@@ -373,7 +373,7 @@ Specs:
   on the normal boot (`?snapshot=0&memcap=400`, Chromium only); a streamed run (six lines, 200 ms apart: the log shows
   them in order while the run goes, in steps that each extend the last, and complete at the end) and, with
   `DOFILE_STREAM_BENCH=1`, a measurement of the log's cost per chunk over 50 and 500 lines (no assertion beyond the run
-  completing).
+  completing); too little memory to unpack the start files (the start fails with reason `memory`, the files stay cached).
 - `graphics.spec.ts` (experiment E1c, a lazy snapshot only; skipped without a graphics part): the part's request held or
   refused with `page.route`. A run at ready that draws nothing does not wait for it; a Break while a graph waits is rc 1
   with the data kept and the part fetched once; "Graphs loading" and its ring while it downloads (every project, the
