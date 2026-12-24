@@ -68,6 +68,7 @@ export type FromWorker =
   // /work could not take the page's version after a run (the store has the run's files): it is out of step with the
   // store. Sent right after that run's answer.
   | { folderError: string }
+  | { uncaught: PageError } // an error thrown outside any op: the worker crashed
   // the lazy graphics part. With a shared buffer: "again" (a graph found it failed) or "damaged" (the page refetches
   // it). Without one the worker fetches it and these tell the page how it goes; "damaged" then means the worker dropped
   // its copy

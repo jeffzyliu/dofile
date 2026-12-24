@@ -603,7 +603,7 @@ cross-origin isolated (some hosts, or plain HTTP on a local network). The data i
 ## 6. Worker protocol (step 2; step 1 for the Python side of the new calls; the transport and the ops, step 3.5 C and D)
 
 The page posts `{id, op, args}`; the worker answers `{id, result}` or `{id, error, name, type?}` (`type`: the Python exception class, set for a `PythonError`; a start fails with reason `memory` for a `RangeError` or a `type` of `MemoryError`, never from the message), posts `{stage}` (a typed `Stage` id,
-never text) as each start-up stage begins, and `{id, log}` chunks while a run prints. Ops run one at a time in a queue, except
+never text) as each start-up stage begins, `{id, log}` chunks while a run prints, and `{uncaught: {message, name, type?}}` when an error thrown outside any op crashes it (the page's own `ErrorEvent` names no error). Ops run one at a time in a queue, except
 `boot` and `graphics`. The ops are one typed map, `Ops` in `web/src/engine/types.ts`, in three sets; each op belongs to one
 set, and the set decides who may send it. The worker answers them through one table keyed by op (`OpTable` in
 `web/src/engine/worker-dispatch.ts`, filled in `web/src/engine/worker.ts`), typed from `Ops`: an op without a handler, or a
@@ -697,7 +697,7 @@ As built:
   through `reply`: `stage` as each stage begins, then `started` (with `storeFailed`, `storeError.cause`, when it is set);
   `start-failed` when there is no WebAssembly, the worker cannot be made, `mount`, `boot` or `startup` fails in the worker,
   or the store is of a newer version (`storeError.name` `VersionError`: reason `updated`); `crashed` when the worker errors
-  (cause `error`), the browser closes the file storage (cause `storage`), or `/work` cannot take a change of the page's
+  (cause `error`; the reason from the worker's `{uncaught}` as for a failed start, `unknown` from `worker.onerror`), the browser closes the file storage (cause `storage`), or `/work` cannot take a change of the page's
   (cause `folder`: a `sync` the worker failed, or the worker's `{folderError}`, posted right after the answer of a run whose
   files the store kept but whose `/work` could not then take the page's version), now or at any time while it is live. The worker is made before `start()`
   returns, so calls made right after it queue behind `mount`. A worker that failed is not ended by the transport: the machine
@@ -780,6 +780,7 @@ type Stage = "download" | "unpack" | "python" | "files" | "packages" | "engine";
 type FromWorker = { id: number; result: Ops[Op]["result"] } | { id: number; error: string; name: string; type?: string }
                | { id: number; log: string }    // a chunk of a running run's log (OQ-1)
                | { stage: Stage }               // a start-up stage began
+               | { uncaught: PageError }        // an error thrown outside any op: the worker crashed
                | { graphics: "again" | "damaged" | "fetching" | "landed" }   // the lazy graphics part (below)
                | { graphics: "progress"; received: number } | { graphics: "failed"; why: string };
 // `mount`'s arguments: the start's folders, and for a snapshot start the build's list (built, and the two big files)
