@@ -718,7 +718,7 @@ test("a worker's error is said as `crashed`, with the reason; the transport neit
     type: "crashed",
     cause: "error",
     reason: "memory",
-    detail: "Out of memory",
+    detail: "RangeError: Out of memory",
   });
   assert.equal(made, 1, "no restart: that is the machine's to say (RESET, then TWICE)");
   assert.notEqual(eng.worker, null, "and it is not ended until the machine says so");
@@ -738,7 +738,23 @@ test("a worker's error is said as `crashed`, with the reason; the transport neit
   const said: Said = [];
   await startWorker(other, null, said);
   workers[0].onmessage!({ data: { uncaught: { message: "the script stopped", name: "Error" } } });
-  assert.deepEqual(said.at(-1), { type: "crashed", cause: "error", reason: "unknown", detail: "the script stopped" });
+  assert.deepEqual(said.at(-1), {
+    type: "crashed",
+    cause: "error",
+    reason: "unknown",
+    detail: "Error: the script stopped",
+  });
+  workers[0].onmessage!({ data: { uncaught: { message: "", name: "RangeError" } } });
+  assert.deepEqual(said.at(-1), { type: "crashed", cause: "error", reason: "memory", detail: "RangeError" });
+
+  // a script that did not load: a plain Event, with no message
+  workers[0].onerror!(new Event("error"));
+  assert.deepEqual(said.at(-1), {
+    type: "crashed",
+    cause: "error",
+    reason: "unknown",
+    detail: "the engine's worker did not load",
+  });
 });
 
 test("interrupt(n) puts SIGINT into the buffer the live worker was given at boot; another number, or no worker, does nothing", async () => {

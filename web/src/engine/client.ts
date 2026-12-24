@@ -577,7 +577,8 @@ export class EngineClient implements Reader, Lifecycle, Builds {
         return reply({ type: "crashed", cause: "folder", reason: "unknown", detail: data.folderError });
       if ("uncaught" in data) {
         const { message, ...error } = data.uncaught;
-        return reply({ type: "crashed", cause: "error", reason: reasonOf(error), detail: message });
+        const detail = message ? `${error.name}: ${message}` : error.name;
+        return reply({ type: "crashed", cause: "error", reason: reasonOf(error), detail });
       }
       if ("graphics" in data) {
         if (this.#graphics) this.#workerSaysGraphics(this.#graphics, data);
@@ -592,8 +593,9 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       else p.resolve(data.result);
     };
     worker.onerror = (e: any) => {
-      // what the worker could not say itself (`uncaught`), such as a script that did not load: the event names no error
-      reply({ type: "crashed", cause: "error", reason: "unknown", detail: String(e?.message ?? e) });
+      // what the worker could not say itself (worker.ts, `self.onerror`); a script that did not load gives no message
+      const detail = e.message || "the engine's worker did not load";
+      reply({ type: "crashed", cause: "error", reason: "unknown", detail });
     };
     // A sync that end() cuts loses nothing: its journal row stays, and the next worker copies the whole store. A
     // database the browser closes under the page ("Clear site data") may leave /work with files no row explains: that

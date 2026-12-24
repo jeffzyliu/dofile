@@ -315,8 +315,7 @@ test("a damaged file in the cache fails the start once and is fetched again by t
   await runSample(page);
 });
 
-// The page's own ErrorEvent for a worker names no error (its `error` is null), so only a real worker shows whether the
-// reason gets across. The worker's script throws outside any op, where no answer can carry the error.
+// Only a real worker shows whether the reason gets across (worker.ts, `self.onerror`): its script throws outside any op.
 test("a worker that crashes twice while it starts: out of memory is named and keeps the start files; another error drops them", async ({
   page,
 }) => {
