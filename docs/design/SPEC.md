@@ -780,6 +780,7 @@ type Stage = "download" | "unpack" | "python" | "files" | "packages" | "engine";
 type FromWorker = { id: number; result: Ops[Op]["result"] } | { id: number; error: string; name: string; type?: string }
                | { id: number; log: string }    // a chunk of a running run's log (OQ-1)
                | { stage: Stage }               // a start-up stage began
+               | { uncaught: PageError }        // an error thrown outside any op: the worker crashed
                | { graphics: "again" | "damaged" | "fetching" | "landed" }   // the lazy graphics part (below)
                | { graphics: "progress"; received: number } | { graphics: "failed"; why: string };
 // `mount`'s arguments: the start's folders, and for a snapshot start the build's list (built, and the two big files)
