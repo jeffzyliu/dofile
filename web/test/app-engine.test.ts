@@ -232,10 +232,11 @@ test("the controller on the real transport, with a scripted worker: ready, a run
 
   // two crashes in a row: the second, while the new worker starts, stops it for good
   silent = true;
-  workers[1].onerror!(new RangeError("out of memory"));
+  const uncaught = { message: "out of memory", name: "RangeError" };
+  workers[1].onmessage!({ data: { uncaught } });
   await until("starting-worker");
   assert.equal(workers.length, 3);
-  workers[2].onerror!(new RangeError("out of memory"));
+  workers[2].onmessage!({ data: { uncaught } });
   assert.deepEqual(S.engine.value, {
     s: "failed-twice",
     reason: "memory",
