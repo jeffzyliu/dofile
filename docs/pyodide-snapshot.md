@@ -141,7 +141,8 @@ How the page starts from the snapshot now (`web/src/engine/worker-boot.ts`, `cli
   worker's messages (`fetching`, `progress`, `landed`, `failed`) are how the page shows the download.
 - **The patched loader is imported from a `blob:` URL** made from the cached bytes, so it is not fetched twice; if a
   browser refuses, the worker imports the loader's own URL. Checked in Chromium, Firefox and WebKit.
-- **A cached file that `unpack` refuses is deleted**, so the next start fetches it again.
+- **A cached file that `unpack` refuses is deleted**, so the next start fetches it again. A `RangeError` (the browser
+  refused the memory) keeps it.
 - **No IDBFS.** `/work` is a plain in-memory folder. The files live in dofile's own IndexedDB store, which the page reads
   and writes directly; `mount` copies it into `/work`, and after each run the worker writes back what the run changed.
 

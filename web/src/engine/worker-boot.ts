@@ -226,9 +226,10 @@ async function loadFromSnapshot(
       try {
         const [out, decoder] = await unpackAsync(brotli, packed, file, native);
         return [out, since(t), decoder];
-      } catch (e) {
-        // a damaged or wrong file: the next start fetches it again
-        await cache?.delete(`${base}${file.name}`).catch(() => {});
+      } catch (e: any) {
+        // A damaged or wrong file: the next start fetches it again. A RangeError is the browser refusing the memory: the
+        // file is not at fault. Any other error drops it (brotli-wasm's own have no fixed name), or damage would stay.
+        if (e?.name !== "RangeError") await cache?.delete(`${base}${file.name}`).catch(() => {});
         throw e;
       }
     };
