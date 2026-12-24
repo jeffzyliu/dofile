@@ -241,7 +241,7 @@ test("the controller on the real transport, with a scripted worker: ready, a run
     s: "failed-twice",
     reason: "memory",
     message: FAILED_TWICE,
-    detail: "the engine's worker failed twice (out of memory); reload the page",
+    detail: "the engine's worker failed twice (RangeError: out of memory); reload the page",
   });
   assert.deepEqual(
     [workers.map((w) => w.terminated), transport.worker],
