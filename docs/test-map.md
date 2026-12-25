@@ -28,16 +28,18 @@ tests (the "deselected" part is the slow Stata comparison; `-o addopts=` counts 
   matrices.
 - Error containment: a Python exception is rc 9999; a MemoryError or a full WebAssembly heap is r(909) after
   `on_memory_error`; a crash inside a program closes its scope; each call is a do-file scope. `exit` (also `exit, clear`
-  in a do-file) ends the code with its own rc, and `continue` outside a loop is rc 198.
+  in a do-file) ends the code with its own rc, and `continue` outside a loop is rc 198. The error fields come from the
+  error raised, never from what the code printed.
 - Regression tests for OpenDTA fixes (`test_odtN_*`, with the patches in `scripts/patches/`); Stata expressions cannot
   reach Python.
 
 **2. Engine features added for the web demo** (`test_engine_web.py`)
 - Output streaming (`on_output`); error line numbers, including nested, included and earlier-run programs.
-- Which command made each graph, and the dark plot theme; `describe_file`, `fresh_locals`, memory size.
+- Which command made each graph, how many graphs a run holds, and the dark plot theme; `describe_file`, `fresh_locals`, memory size.
 
 **3. Interrupt and Break** (`test_break.py`; also the timeout and cancel tests in `test_worker.py`)
-- A Break stops between commands and keeps the data; loops stop between passes.
+- A Break stops between commands and keeps the data; loops stop between passes; the drawing of a run's graphs stops at
+  once (`test_engine_web.py`).
 - A command with no safe point is ended with rc 9998.
 - Windows' interrupt (a shared flag a thread in the child turns into SIGINT) runs on every platform: it takes the
   Break, one set between calls stops nothing, and setting it never waits for a child that holds its GIL or is dead.

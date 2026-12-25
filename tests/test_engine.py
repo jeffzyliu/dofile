@@ -766,6 +766,70 @@ def test_error_command_names_the_failing_command(eng):
     assert eng.run("display 1").error_command is None
 
 
+def test_error_fields_come_from_the_error_not_from_what_the_code_printed(eng, tmp_path):
+    program = "capture program drop p\nprogram p\n{}\nend\np"
+    own = 'capture program drop own\nprogram own\ndisplay as error "own msg"\nexit 198\nend\n'
+    STATA_FAILED = "stata():   111  Stata returned error <istmt>:     -  function returned error"
+    (tmp_path / "inner.do").write_text('display "all good"\nexit 5\n')
+    (tmp_path / "own.do").write_text(program.format('display as error "not " "allowed"\nexit 198'))
+    for code, error, command in (
+        ("error 498", "error 498", "error 498"),
+        (program.format('display "all good"\nexit 5'), "exit 5", "p"),
+        ("do inner.do", "exit 5", "exit 5"),
+        # a program that prints its own message, as ado code does before `exit 198`
+        (program.format('display as error "not " "allowed"\nexit 198'), "not allowed", "p"),
+        ("do own.do", "not allowed", "p"),
+        ('display as error "a warning"\ndisplay 1\nerror 498', "error 498", "error 498"),
+        ("capture noisily regress nosuch\nerror 498", "error 498", "error 498"),
+        ("capture noisily do own.do\nerror 498", "error 498", "error 498"),
+        ('forvalues i = 1/2 {\n  display ". q"\n  error 111\n}', "invalid syntax", "forvalues i = 1/2 {"),
+        ("mata:\nx = nosuch\ny = 1\nend", "<istmt>:  3499  nosuch not found (1 line skipped)", "mata:"),
+        # exit() has no message: what the code printed is one
+        ('mata:\nerrprintf("bad\\n")\nexit(198)\nend', "bad", "mata:"),
+        ("mata:\nexit(198)\nend", "error 198", "mata:"),
+        # a line that mixes styles is one message
+        (
+            program.format('display as error "option " as result "foo" as error " not allowed"\nexit 198'),
+            "option foo not allowed",
+            "p",
+        ),
+        (program.format('display as error "one"\ndisplay as error "two"\nexit 198'), "one two", "p"),
+        # a return code passed on keeps its cause; another one has none
+        (program.format("capture noisily regress nosuch\nexit _rc"), "variable nosuch not found", "p"),
+        (program.format("capture noisily regress nosuch\nexit 5"), "exit 5", "p"),
+        (program.format("capture regress nosuch\nexit _rc"), "exit 111", "p"),
+        (program.format("capture noisily regress nosuch\ncapture regress other\nexit _rc"), "exit 111", "p"),
+        (
+            program.format("capture noisily regress nosuch\nlocal rc = _rc\ncapture display 1\nexit `rc'"),
+            "variable nosuch not found",
+            "p",
+        ),
+        ("capture noisily regress nosuch\nexit _rc", "variable nosuch not found", "exit _rc"),
+        ('mata: stata("regress nosuch")', "variable nosuch not found", 'mata: stata("regress nosuch")'),
+        (
+            'capture noisily regress nosuch\nmata: stata("regress other", 1)',
+            STATA_FAILED,
+            'mata: stata("regress other", 1)',
+        ),
+        ('mata: rc = _stata("regress nosuch")\ncapture regress other\nexit _rc', "exit 111", "exit _rc"),
+        # an error with the same code that was dealt with is not the cause
+        (program.format("capture noisily regress y x, bad\ndisplay 1\nexit 198"), "exit 198", "p"),
+        ("capture noisily regress y x, bad\ndisplay 1\nexit 198", "exit 198", "exit 198"),
+        ("capture noisily regress y x, bad\ndisplay 1\nexit (198)", "exit 198", "exit (198)"),
+        ('capture noisily regress y x, bad\nif "error x" != "" exit 198', "exit 198", 'if "error x" != "" exit 198'),
+        (own + "capture noisily regress y x, bad\ncapture noisily own\nexit _rc", "own msg", "exit _rc"),
+        (own + 'mata: stata("own")', "own msg", 'mata: stata("own")'),
+        ('mata:\nerrprintf("bad\\n")\nexit(198)\nx = 1\nend', "bad", "mata:"),
+        # spaces in a name are the user's
+        ('use "a  b.dta"', "file a  b.dta not found", 'use "a b.dta"'),
+        # as run: no comments, no delimiter
+        ("regress nosuch zz /// why\n    , robust", "variable nosuch not found", "regress nosuch zz , robust"),
+        ("#delimit ;\nregress nosuch\n  zz ;", "variable nosuch not found", "regress nosuch zz"),
+    ):
+        r = eng.run(code)
+        assert (r.error, r.error_command) == (error, command), r.log
+
+
 def test_error_command_names_a_block_error_that_was_never_echoed(eng, tmp_path):
     """An unclosed block or a stray `}` fails before it runs, so it is never echoed: the last echo is an earlier
     command, or a blank line's bare `. ` in a do-file run by `do` (OpenDTA 29a3b28 echoes those, as Stata does).
