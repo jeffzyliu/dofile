@@ -1195,6 +1195,10 @@ input.filter::placeholder {
 .log.wrap .head .art {
   white-space: pre;
 }
+/* some lines of a run, each with its line break, laid out on their own (LogParts.tsx) */
+.log .lines {
+  display: block;
+}
 /* the notes at a run's end (Break's with its Go to line, OQ-10's, the files not kept): they wrap in the pane */
 .log .endnote {
   display: block;

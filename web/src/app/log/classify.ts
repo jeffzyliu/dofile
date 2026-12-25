@@ -32,12 +32,39 @@ const RULE = /^-{20,}$/;
 
 /** The kind of each line of `text` (split at "\n"; a final empty line is kept, so the lines join back to the text). */
 export function classify(text: string): LogLine[] {
-  const lines = text.split("\n");
-  const out: LogLine[] = [];
-  let hintFrom = -1; // the first line of the hint block in progress, or -1
-  let echoed = false; // an echo seen: no log file's head after it
-  for (let i = 0; i < lines.length; i++) {
-    const t = lines[i];
+  const growing = noText();
+  growText(growing, text);
+  return growing.lines;
+}
+
+/** A text that grows at its end, and its lines. The last line may still grow, so what it did is kept to be undone. */
+export interface GrowingText {
+  text: string;
+  lines: LogLine[];
+  hintFrom: number; // before the last line: the first line of the hint block in progress, or -1
+  echoed: boolean; // before the last line: an echo seen, so no log file's head after it
+  messageAt: number; // the line that the last line, an r(N);, made an error message, or -1
+}
+export const noText = (): GrowingText => ({ text: "", lines: [], hintFrom: -1, echoed: false, messageAt: -1 });
+
+/** Make `growing` the lines of `text`, which starts with its text: only the last line and the new ones are read.
+ *  @returns the index of the first line that may have changed. */
+export function growText(growing: GrowingText, text: string): number {
+  const out = growing.lines;
+  const last = out.pop();
+  let changedFrom = out.length;
+  if (growing.messageAt >= 0) {
+    out[growing.messageAt].kind = "out";
+    changedFrom = growing.messageAt;
+  }
+
+  const lines = `${last?.text ?? ""}${text.slice(growing.text.length)}`.split("\n");
+  let { hintFrom, echoed } = growing;
+  let messageAt = -1;
+  for (let k = 0; k < lines.length; k++) {
+    if (k === lines.length - 1) Object.assign(growing, { hintFrom, echoed });
+    const t = lines[k];
+    const i = out.length;
     const prev = out[i - 1];
     let kind: LineKind = "out";
     if (ECHO.test(t)) kind = "echo";
@@ -49,20 +76,27 @@ export function classify(text: string): LogLine[] {
     else if (!echoed && (HEADER.test(t) || RULE.test(t))) kind = "note"; // a log file's head
     if (kind === "echo") echoed = true;
     if (kind === "hint" && hintFrom < 0) hintFrom = i;
+    messageAt = -1;
     if (kind !== "hint") {
       // an error's r(N); (or a hint block, which only comes under an error): its message is the line right above
-      if (RC.test(t)) markMessage(out, hintFrom >= 0 ? hintFrom - 1 : i - 1);
+      if (RC.test(t)) messageAt = markMessage(out, hintFrom >= 0 ? hintFrom - 1 : i - 1);
+      if (messageAt >= 0) changedFrom = Math.min(changedFrom, messageAt);
       hintFrom = -1;
     }
     out.push({ kind, text: t });
   }
-  return out;
+
+  growing.text = text;
+  growing.messageAt = messageAt;
+  return changedFrom;
 }
 
-function markMessage(out: LogLine[], at: number) {
+/** The line at `at` is an error's message, unless it cannot be one: then -1. */
+function markMessage(out: LogLine[], at: number): number {
   const l = out[at];
-  if (l?.kind !== "out" || !l.text.trim() || /^\s/.test(l.text) || l.text === "end of do-file") return;
+  if (l?.kind !== "out" || !l.text.trim() || /^\s/.test(l.text) || l.text === "end of do-file") return -1;
   l.kind = "err";
+  return at;
 }
 
 /** The error a run ended with: its last error line that is not `r(N);` (an error caught earlier, by `capture noisily`,
