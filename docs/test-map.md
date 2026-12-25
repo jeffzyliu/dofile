@@ -159,7 +159,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   refused twice still counts its stored bytes; a folder deleted and made again holds no file back;
   a folder the page writes in between the separate saves stays; a refused file in the place of a stored folder the page
   writes in goes, and `/work` has the whole folder again; a folder whose only file the page removed at once;
-  random sequences of runs, refusals and page edits (`FUZZ=20000`: that many; `FUZZ_SEED=7`: one, printed).
+  random sequences of runs, crashes in a run, refusals, other store errors and page edits (`FUZZ=20000`: that many; `FUZZ_SEED=7`: one, printed).
 - `worker-boot.test.ts`: the worker's start (`engine/worker-boot.ts`) without Pyodide: `fetchBytes` and `watchFetch`
   (the Cache first, a .wasm's type, a missing or failed fetch and a .wasm that breaks off a `DownloadError`, the real
   `fetch` put back), a refused or absent Cache, the snapshot start's stage order and errors (a missing file `DownloadError`, a broken Cache its own
