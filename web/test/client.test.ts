@@ -276,6 +276,25 @@ test("download: abort stops the fetches and rejects; a second try keeps the fini
   assert.deepEqual(await cached(caches), []);
 });
 
+test("download: after a start that failed, a file missing from the Cache is fetched past the HTTP cache (reload); before one it is revalidated (no-cache)", async () => {
+  const caches = fakeCaches();
+  const { fetch, calls, modes } = fakeFetch();
+  const eng = client(fetch, caches, {
+    createWorker: () => fakeWorker((m, post) => post({ id: m.id, error: "brotli: corrupt input", name: "Error" })),
+  });
+  const done = await eng.download();
+  assert.deepEqual(modes, ["no-cache", "no-cache", "no-cache"]);
+
+  await assert.rejects(startWorker(eng, done.build), { type: "start-failed" });
+  eng.end(live(eng), { kind: "failed", reason: "brotli: corrupt input" });
+  await (await caches.open("dofile-snapshot-777")).delete(`${BASE}snapshot/heap.bin`); // as the worker does
+  calls.length = modes.length = 0;
+  await eng.download();
+
+  assert.deepEqual(calls, [`${BASE}snapshot/heap.bin`]);
+  assert.deepEqual(modes, ["reload"], "a 304 would hand back the damaged bytes");
+});
+
 test("download: a failed fetch rejects (kind failed, reason download) and stops the others", async () => {
   const caches = fakeCaches();
   const { fetch } = fakeFetch({ missing: "pyodide/pyodide.asm.wasm", hold: "snapshot/heap.bin" });

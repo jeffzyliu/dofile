@@ -144,6 +144,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   declare wasm: object | null | undefined;
   declare nextId: number;
   #live: Live | null = null;
+  #startFailed = false; // a start failed in this page: the worker may have deleted a damaged file from the Cache
   #graphics: GraphicsPart | null = null;
   #graphicsListeners = new Set<(p: GraphicsProgress) => void>();
 
@@ -362,8 +363,9 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     const one = async (f: StartFile) => {
       const url = new URL(f.path, list.base).href;
       if (await cache.match(url)) return count(f, f.size); // kept from an earlier try
-      // not an older build's file from the HTTP cache
-      const res = await this.fetch(url, { signal: stop.signal, cache: "no-cache" });
+      // not an older build's file from the HTTP cache; after a failed start not a revalidated one either
+      // (#downloadGraphics says why)
+      const res = await this.fetch(url, { signal: stop.signal, cache: this.#startFailed ? "reload" : "no-cache" });
       if (!res.ok) throw fail(`${url}: ${res.status}`, "failed", { reason: "download" });
       const chunks: Uint8Array<ArrayBuffer>[] = [];
       const reader = res.body!.getReader();
@@ -683,7 +685,9 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       (e: ClientError) => {
         // "op": mount, boot or startup failed in the worker. Any other kind: the worker was ended, and whoever ended it
         // knows.
-        if (e.kind === "op") reply({ type: "start-failed", reason: reasonOf(e), detail: e.message });
+        if (e.kind !== "op") return;
+        this.#startFailed = true;
+        reply({ type: "start-failed", reason: reasonOf(e), detail: e.message });
       },
     );
   }

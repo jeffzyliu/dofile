@@ -665,7 +665,8 @@ As built:
   so a start the visitor begins fetches no list a second time. On abort it rejects with an `AbortError` (the signal's reason
   when that is one) and no `kind`; every other failure is a client error with a `kind` (an unreachable list:
   `failed`/`download`). It checks the list's build (`checkBuild`, below) before fetching anything, fetches with
-  `cache: "no-cache"`, and never caches a file whose byte count is not the listed size.
+  `cache: "no-cache"` (after a start that failed in this page with `"reload"`: a file the worker found damaged and deleted
+  from the Cache would come back from the HTTP cache on a 304), and never caches a file whose byte count is not the listed size.
   `download()` is the Cache's writer for the start files; the worker only reads it. Without a SharedArrayBuffer (no
   cross-origin isolation) a lazy snapshot's graphics part is a start file: `download()` fetches it with the others and
   counts it (`total` is the whole `download`), and `cached()` checks it. With one, the part is the

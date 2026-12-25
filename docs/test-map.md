@@ -201,7 +201,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   task at a time in order, each call's value, a failed task rejects its call and the queue goes on, two queues
   independent.
 - `client.test.ts`: engine client and worker transport: downloading start files into the Cache (size checks, abort,
-  build mismatch, stale entries), start and end rules, error kinds, interrupt (`run()` clears the buffer as it posts; a lost
+  build mismatch, stale entries, `cache: "reload"` after a failed start), start and end rules, error kinds, interrupt (`run()` clears the buffer as it posts; a lost
   SIGINT is written again while the run is on, never into the next run); store failures (`started` with `storeFailed`,
   `VersionError` as reason `updated`, a failed `sync` or `folderError` as `crashed`, cause `folder`); a crash's reason
   from the worker's `uncaught`, never from `onerror`; the start's facts
