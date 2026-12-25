@@ -267,6 +267,13 @@ export const isUnchanged = (path: string, seen: Seen | undefined): boolean => {
   return now !== undefined && seen !== undefined && now.eq(seen);
 };
 
+/** A Save of the text tab `path` that waits for its turn writes nothing: save() writes only the part it took. */
+export function cancelSave(path: string): void {
+  const d = find(path);
+  const part = textOfDoc(d);
+  if (d && part) d.content.value = { ...part };
+}
+
 /** The store's copy of the open text file `path` was replaced (an upload over it, "Reload from the run"): show `file`;
  *  unsaved edits are dropped, the dot cleared, and its run-changed and save-failed banners go. Only files/follow.ts calls
  *  it: whether the edits may go is decided there. */
@@ -313,7 +320,7 @@ export function ranOver(
     if (text !== null && r.dirty) part.form = formOf(text);
   }
   const dirty = r.t === "kept" && r.dirty;
-  if (dirty && cancelsSave) d.content.value = { ...part }; // save() writes only the part it took
+  if (dirty && cancelsSave) cancelSave(path);
   // an earlier run's banner (one that was not text, say) no longer applies
   if (!dirty) for (const b of banners.peek()) if (b.b === "run-changed" && b.path === path) dismiss(b);
   return r.t === "shown" ? "shown" : dirty ? "kept" : "same";

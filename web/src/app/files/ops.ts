@@ -15,6 +15,7 @@ import { store } from "../store.ts";
 
 import { close, closeUnder, moved, retype, tabs } from "../editor/documents.ts";
 
+import { followEmptied } from "./follow.ts";
 import { decodeText, noteNotText } from "./open.ts";
 import { saveAs } from "./save.ts";
 import { baseName, extOf, freeName, joinPath, parentOf } from "./tree.ts";
@@ -112,16 +113,21 @@ export const NEW_NAMES = { file: "untitled.do", folder: "folder" } as const;
 /** Make an empty file or a folder when the visitor leaves the name field of a draft row (rename.ts,
  *  docs/web-page-flows.md section 1): `name` in `dir`, or with no `name` the first free `untitled.do` (`untitled-2.do`,
  *  ...) or `folder`. The store is listed fresh and in a turn, so two quick ones cannot both take a name; a `name` in
- *  use rejects with a StoreConflict, "already exists" (a write would replace it). Returns its path. */
+ *  use rejects with a StoreConflict, "already exists" (a write would replace it). The name of a tab whose
+ *  file is gone is not a free one; asked for, it is in use for a folder, and for a file when the tab has unsaved edits
+ *  (as in a rename): a clean tab shows the new file. Returns its path. */
 export async function createEntry(kind: keyof typeof NEW_NAMES, dir = "", name?: string): Promise<string> {
   return fileTurn(function* (io) {
     const listed = yield* io.list();
-    const taken = listed.map((f) => f.path);
+    const taken = [...listed, ...tabs.value].map((f) => f.path);
     const path = name === undefined ? freeName(dir, NEW_NAMES[kind], taken) : joinPath(dir, name);
-    const there = listed.find((f) => f.path === path);
-    if (there) throw new StoreConflict(`${path} already exists`, there);
-    if (kind === "file") yield* io.write(path, new Uint8Array(0), "absent");
-    else yield* io.mkdir(path);
+    const there = listed.find((f) => f.path === path) ?? null;
+    if (there || tabs.value.some((t) => t.path === path && (t.dirty || kind === "folder")))
+      throw new StoreConflict(`${path} already exists`, there);
+    if (kind === "file") {
+      yield* io.write(path, new Uint8Array(0), "absent");
+      followEmptied(path);
+    } else yield* io.mkdir(path);
     return path;
   });
 }
@@ -139,7 +145,8 @@ function* removeAll(io: Io, paths: string[]): Turn<void> {
   }
 }
 
-/** "Delete all files…": every file and folder the store has when its turn comes; every tab closes. */
+/** "Delete all files…": every file and folder the store has when its turn comes, and their tabs. A tab
+ *  whose file was gone already stays. */
 export async function deleteAll(): Promise<void> {
   return fileTurn(function* (io) {
     const top = (yield* io.list()).filter((f) => !f.path.includes("/")).map((f) => f.path);

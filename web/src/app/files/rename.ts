@@ -13,6 +13,8 @@ import { store } from "../store.ts";
 
 import { cancel } from "../ui/focus-targets.ts";
 
+import { tabs } from "../editor/documents.ts";
+
 import { openFile } from "./open.ts";
 import { createEntry, fail, NEW_NAMES, renameEntry } from "./ops.ts";
 import { baseName, freeName, joinPath, NAME_NOT_ALLOWED, nameProblem, newPathProblem, parentOf } from "./tree.ts";
@@ -47,7 +49,7 @@ export function startDraft(kind: keyof typeof NEW_NAMES, dir: string) {
     freeName(
       dir,
       NEW_NAMES[kind],
-      files.value.map((f) => f.path),
+      [...files.value, ...tabs.value].map((f) => f.path), // as createEntry counts them
     ),
     kind,
   );

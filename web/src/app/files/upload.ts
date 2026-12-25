@@ -29,6 +29,7 @@ export interface Incoming {
 export const WORDS = {
   upload: {
     title: (path: string) => `${path} is already here`,
+    openTitle: (path: string) => `${path} is still open here`, // its file is gone, its tab has unsaved edits
     question: "The upload has a file with the same name. Keep yours, or replace it with the uploaded one?",
     replace: "Replace with uploaded",
     theirs: "uploaded",
@@ -38,6 +39,7 @@ export const WORDS = {
   },
   sample: {
     title: (path: string) => `${path} differs from the sample`,
+    openTitle: (path: string) => `${path} is still open here`,
     question: "Keep yours, or replace it with the sample's? Your other files are untouched.",
     replace: "Replace with the sample",
     theirs: "sample",
@@ -236,7 +238,7 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
         return yield* writeItem(io, clash, expectedStored, true);
       });
       if (outcome === "unsaved") {
-        askedAboutUnsaved = false;
+        askedAboutUnsaved = changedWhileAsked = false;
         continue;
       }
       if (typeof outcome !== "object") break;

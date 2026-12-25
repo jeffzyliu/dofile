@@ -1304,6 +1304,21 @@ test("a clash asked again because the file changed while the dialog was open: th
   expect(await storedText(page, "a.do")).toBe("saved again");
 });
 
+test("the clash over a tab with unsaved edits whose file is gone says the file is still open", async ({ page }) => {
+  await setUp(page, { "a.do": "old" });
+  await row(page, /^a\.do/).click();
+  await expect.poll(() => openTabs(page)).toEqual(["a.do"]);
+  await markDirty(page, "a.do");
+  await page.evaluate(() => window.__dofile.store.remove("a.do")); // as a run's erase does: the tab stays
+  if (isPhone(page)) await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Files" }).click();
+  await page
+    .locator('input[data-upload="files"]')
+    .setInputFiles({ name: "a.do", mimeType: "text/plain", buffer: Buffer.from("uploaded") });
+  const clash = page.getByRole("alertdialog", { name: "a.do is still open here" });
+  await expect(clash).toContainText("a.do is open with unsaved edits; replacing it discards them.");
+  await clash.getByRole("button", { name: "Keep mine" }).click();
+});
+
 test("the clash over an open file with unsaved edits says so", async ({ page }) => {
   await setUp(page, { "a.do": "old a" });
   await row(page, /^a\.do/).click();

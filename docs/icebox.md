@@ -122,7 +122,11 @@ estimated splits) are the study's, not checked again here.
   synchronization flow. it should not happen as a bunch of one-off fixes but it should be redesigned according to some
   ground rules. but we do not have time for that now." Much of it has since been built: `docs/design/workspace.md` (one record
   per tab, the turns, and the rule that a tab's text goes only when the visitor agreed to drop it). What is left are
-  product choices, not races (plan, steps 4 and 5):
+  the choices below (plan, steps 4 and 5) and one state with no owner, **a tab whose file is gone from the store** (a run's
+  `erase`, another browser tab). Upload, New file and rename each look for it by themselves (`files/upload.ts`, `files/ops.ts`),
+  and a rename onto its name still misses typing in that tab while the rename is written (milliseconds; two tabs then have one path).
+  If one more case turns up, don't patch it: put "its file is gone" on the tab's record (`editor/documents.ts`), which
+  the "(deleted)" mark below needs too. The choices:
   - step 4's B 7: a run that writes binary (not UTF-8) over an open text tab keeps the tab's text, marks it unsaved and
     shows the `run-changed` banner in other words, with no "Reload from the run";
   - step 4's C 7: a file a run deleted keeps its tab, and Save writes it again (kept, as other editors do; see the

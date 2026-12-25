@@ -641,13 +641,16 @@ test("typing during an upload's Replace is kept, unsaved, with the banner that n
   assert.equal(await textOf("a.do"), "more edited old a");
 });
 
-test("a clash over unsaved edits: text typed after its Replace and before the write is asked about again", async () => {
+test("a clash over unsaved edits: text typed after its Replace and before the write is asked about again, in the unsaved words also when the clash before said the file changed", async () => {
   await reset({ "a.do": "old a" });
   await openFile("a.do");
   edit("a.do");
   const done = Up.upload([{ path: "a.do", data: enc("new a") }]);
   await until(() => clashOf() === "a.do", "asked");
-  const first = S.dialog.value;
+  await store.write("a.do", enc("a run's a"));
+  give({ replace: true, isForRest: false });
+  await until(() => clashOf() === "a.do" && !!Up.clashNow()?.changedWhileAsked, "asked again: the file changed");
+  const changed = S.dialog.value;
   // the write waits behind another turn, whose read is held
   let release = () => {};
   const { read } = store;
@@ -665,11 +668,12 @@ test("a clash over unsaved edits: text typed after its Replace and before the wr
   store.read = read;
   release();
   await other;
-  await until(() => clashOf() === "a.do" && S.dialog.value !== first, "asked again");
+  await until(() => clashOf() === "a.do" && S.dialog.value !== changed, "asked again: typed since");
+  assert.deepEqual([Up.clashNow()?.changedWhileAsked, Up.clashNow()?.hasUnsavedEdits], [false, true]);
   give({ replace: false, isForRest: false });
   assert.deepEqual(await done, []);
   assert.equal(D.textOf("a.do"), "edited edited old a");
-  assert.equal(await textOf("a.do"), "old a");
+  assert.equal(await textOf("a.do"), "a run's a");
 });
 
 test("upload over an open tab whose file is gone: a clean tab shows the upload, and undo brings its text back; one with unsaved edits is asked; typing during the write is kept", async () => {
@@ -728,6 +732,86 @@ test("a banner's Reload: the edits go; text typed while the file is read stays, 
   assert.deepEqual(shown(), ["edited edited theirs", [banner]]);
   assert.match(S.toast.value ?? "", /Couldn't reload a\.do/);
   assert.equal(await reloadFromStore("none.do", undefined), true, "no such tab: nothing to reload");
+});
+
+test("a Save pressed before an upload's Replace or a Reload took its text, then typing: the Save writes nothing, and the tab keeps its text with the banner", async () => {
+  await reset({ "a.do": "old a", "b.do": "theirs" });
+  await openFile("a.do");
+  await openFile("b.do");
+  edit("a.do");
+  edit("b.do");
+  const { stop } = answering([{ replace: true, isForRest: false }]);
+  const saves: Promise<boolean>[] = [];
+  const saveThenType = (path: string) => () => {
+    saves.push(D.save(path)); // its turn comes after the one that is held
+    edit(path);
+  };
+  await whileHeld("write", "a.do", () => Up.upload([{ path: "a.do", data: enc("new a") }]), saveThenType("a.do"));
+  await whileHeld("read", "b.do", () => reloadFromStore("b.do", undefined), saveThenType("b.do"));
+  stop();
+  assert.deepEqual(await Promise.all(saves), [false, false]);
+  assert.deepEqual([await textOf("a.do"), await textOf("b.do")], ["new a", "theirs"]);
+  assert.deepEqual(
+    D.tabs.value.map((t) => [D.textOf(t.path), t.dirty]),
+    [
+      ["edited edited old a", true],
+      ["edited edited theirs", true],
+    ],
+  );
+  assert.deepEqual(S.banners.value, [
+    { b: "run-changed", path: "a.do", by: "upload" },
+    { b: "run-changed", path: "b.do" },
+  ]);
+});
+
+test("a new file where a tab is still open though its file is gone: the free names pass over it; asked for by name, a clean tab shows the empty file, one with unsaved edits is refused, and typing during the write is kept", async () => {
+  await reset({ "untitled.do": "u", "clean.do": "old", "edited.do": "old", "typed.do": "old" });
+  for (const p of ["untitled.do", "clean.do", "edited.do", "typed.do"]) {
+    await openFile(p);
+    await store.remove(p); // as a run's erase does: the tab stays
+  }
+  edit("edited.do");
+  assert.equal(await Ops.createEntry("file"), "untitled-2.do");
+  assert.equal(await Ops.createEntry("file", "", "clean.do"), "clean.do");
+  await assert.rejects(Ops.createEntry("file", "", "edited.do"), /already exists/);
+  await assert.rejects(Ops.createEntry("folder", "", "untitled.do"), /already exists/);
+  await whileHeld(
+    "write",
+    "typed.do",
+    () => Ops.createEntry("file", "", "typed.do"),
+    () => edit("typed.do"),
+  );
+  assert.deepEqual(
+    D.tabs.value.map((t) => [t.path, D.textOf(t.path), t.dirty]),
+    [
+      ["untitled.do", "u", false],
+      ["clean.do", "", false],
+      ["edited.do", "edited old", true],
+      ["typed.do", "edited old", true],
+    ],
+  );
+  undo({ state: D.stateOf("clean.do")!, dispatch: (tr) => D.update("clean.do", tr) });
+  assert.equal(D.textOf("clean.do"), "old");
+});
+
+test("a banner's Reload that the store does not answer in time says so, and the tab keeps its text", async (t) => {
+  await reset({ "a.do": "theirs" });
+  await openFile("a.do");
+  edit("a.do");
+  const { read } = store;
+  store.read = () => new Promise(() => {});
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const done = reloadFromStore("a.do", undefined);
+    for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); // the turn reaches its read
+    t.mock.timers.tick(10 * 60_000);
+    assert.equal(await done, false);
+  } finally {
+    t.mock.timers.reset();
+    store.read = read;
+  }
+  assert.match(S.toast.value ?? "", /Couldn't reload a\.do/);
+  assert.equal(D.textOf("a.do"), "edited theirs");
 });
 
 test("upload: a file the store refuses is counted in the toast; a path given twice is written once (the last)", async () => {

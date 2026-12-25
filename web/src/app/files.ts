@@ -122,8 +122,7 @@ async function followOpen(path: string, by: Writer) {
       return; // the store cannot give it now (or the other tab deleted it): nothing is known of a new version
     }
     if (!textTab()) return; // closed meanwhile
-    // a Save pressed after a take-over and before this read was pressed without knowing of the other tab's version
-    followStored(path, bytes, by, { cancelsSave: by === "other-tab" });
+    followStored(path, bytes, by);
   });
 }
 
@@ -134,18 +133,17 @@ async function followOpen(path: string, by: Writer) {
 export async function reloadFromStore(path: string, by: Writer): Promise<boolean> {
   const seen = seenText(path); // now, not when the turn comes
   if (!store || !seen) return true;
-  return fileTurn(function* (io) {
-    let bytes: Uint8Array;
-    try {
-      bytes = yield* io.read(path);
-    } catch (e) {
-      if (!seenText(path)) return true; // closed or renamed meanwhile
-      console.warn(`[dofile] reload ${path}: ${(e as Error)?.message ?? e}`);
-      Notices.showToast(`Couldn't reload ${baseName(path)}: the file can't be read.`, "error");
-      return false;
-    }
-    return replaceStored(path, bytes, seen, { by, notText: "keep" });
-  });
+  try {
+    return await fileTurn(function* (io) {
+      return replaceStored(path, yield* io.read(path), seen, { by, notText: "keep" });
+    });
+  } catch (e) {
+    // the store refused the read, or did not answer it in time
+    if (!seenText(path)) return true; // closed or renamed meanwhile
+    console.warn(`[dofile] reload ${path}: ${(e as Error)?.message ?? e}`);
+    Notices.showToast(`Couldn't reload ${baseName(path)}: the file can't be read.`, "error");
+    return false;
+  }
 }
 
 /** "Download all (.zip)": made in the page from the store, with or without an engine. Never rejects.
