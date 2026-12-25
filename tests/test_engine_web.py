@@ -3,6 +3,9 @@ error_line, graph_commands, plot_theme, describe_file, macros, data_rows, memory
 does not send these; tests/test_mcp.py checks that its output is unchanged. browser.py's side: tests/test_browser.py."""
 
 import io
+import os
+import subprocess
+import sys
 import time
 
 import pytest
@@ -331,6 +334,49 @@ def test_a_break_stops_the_drawing_and_keeps_the_data(eng, monkeypatch):
     request_break()  # after the call: an ordinary request, dropped before the next one
     clear_break()
     assert eng.run("scatter y x", images=True).rc == 0
+
+
+def test_a_break_waits_for_an_import_to_end(eng, monkeypatch, tmp_path):
+    """matplotlib loads parts of itself while it draws, and a module whose import is cut short may never load again."""
+    (tmp_path / "loads_slowly.py").write_text("import dofile.engine\ndofile.engine.request_break()\ndone = True\n")
+    monkeypatch.syspath_prepend(tmp_path)
+    real = engine_mod._png
+
+    def png(g, theme=None):
+        import loads_slowly
+
+        assert loads_slowly.done
+        return real(g, theme)
+
+    monkeypatch.setattr(engine_mod, "_png", png)
+    r = eng.run("scatter y x\nline y x", images=True)
+    assert (r.rc, r.error, r.graph_commands) == (RC_BREAK, engine_mod.BREAK, ["scatter y x"]), r.log
+
+
+def test_a_break_taken_by_the_commands_draws_no_graphs(eng, monkeypatch):
+    """The Break is used up, so nothing would stop a long drawing, and the worker would kill the session."""
+    monkeypatch.setattr(engine_mod, "_png", lambda g, theme=None: pytest.fail("drawn"))
+    put = eng.session._graphs.put
+
+    def then_break(g, *, replace):
+        put(g, replace=replace)
+        request_break()
+
+    monkeypatch.setattr(eng.session._graphs, "put", then_break)
+    r = eng.run("scatter y x\ndisplay 1", images=True)
+    assert (r.rc, r.error, r.nobs, r.new_graphs, r.images) == (RC_BREAK, engine_mod.BREAK, 5, 1, [])
+    assert "graphs were not drawn" in r.log
+
+
+def test_a_matplotlib_that_cannot_load_does_not_fail_the_run(tmp_path):
+    code = """
+from dofile.engine import Engine
+r = Engine().run("clear\\nset obs 3\\ngen x = _n\\nscatter x x", images=True)
+print(r.rc, r.nobs, r.images, "could not be drawn" in r.log)
+"""
+    env = {**os.environ, "MPLBACKEND": "garbage"}
+    p = subprocess.run([sys.executable, "-c", code], cwd=tmp_path, env=env, capture_output=True, text=True, check=False)
+    assert p.stdout.strip() == "0 3 [] True", p.stderr
 
 
 def test_graph_commands_skip_a_graph_that_cannot_be_drawn(eng, monkeypatch):

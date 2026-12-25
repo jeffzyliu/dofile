@@ -10,6 +10,7 @@ import errno
 import math
 import os
 import re
+import sys
 import time
 import traceback
 from collections import deque
@@ -230,7 +231,34 @@ class _Tee:
         self.sink = None
         self.pending: list[str] = []
         self.last = 0.0
-        self.said = ""  # the error text the code printed last (`display as error`), with no other output after it
+        self.forget()
+
+    def forget(self) -> None:
+        """Start afresh on what the code says."""
+        self._lines = ""  # the last lines with error text in them (`display as error`), with no other output after them
+        self._line, self._is_error = "", False  # the line being written, and whether it has error text
+
+    @property
+    def said(self) -> str:
+        """The error text the code printed last, whole lines, when no other output came after it."""
+        if self._is_error:
+            return self._lines + self._line
+        return "" if self._line.strip() else self._lines
+
+    def _listen(self, text: str, style: str) -> None:
+        if style != "error" and not self._lines and not self._is_error:  # ordinary output: only its last line counts
+            start = text.rfind("\n") + 1
+            self._line = text[start:] if start else (self._line + text)[-SAID_MAX:]
+            return
+        for part in text[-SAID_MAX:].splitlines(keepends=True):
+            self._line = (self._line + part)[-SAID_MAX:]
+            self._is_error = self._is_error or (style == "error" and bool(part.strip()))
+            if part.endswith("\n"):
+                if self._is_error:
+                    self._lines = (self._lines + self._line)[-SAID_MAX:]
+                elif self._line.strip():
+                    self._lines = ""
+                self._line, self._is_error = "", False
 
     def start(self, sink) -> None:
         self.sink, self.pending, self.last = sink, [], 0.0  # the first text goes at once
@@ -238,10 +266,8 @@ class _Tee:
     def __call__(self, text: str, style: str = "") -> None:
         head = getattr(self.capture, "head_n", None)  # a _BoundedCapture: send only what goes to its head
         self.capture(text, style)
-        if style == "error":
-            self.said = (self.said + text)[-SAID_MAX:]
-        elif self.said and style != "command":
-            self.said = "" if text.strip() else self.said + text  # its own line end comes as plain text
+        if style != "command":
+            self._listen(text, style)
         if self.sink is None:
             return
         if head is not None:
@@ -387,12 +413,23 @@ _drawing = False  # Engine._draw_all is drawing: request_break raises
 def request_break() -> None:
     """From a signal handler: Break at the next safe point (between commands, or in a long computation that leaves
     the data alone). Never mid-command, which could leave the data half changed (PATCH-2). While a call's graphs are
-    drawn after its commands, nothing can be left half changed, so there it stops at once: one graph can take long."""
+    drawn after its commands, nothing can be left half changed, so there it stops at once: one graph can take long.
+    Except in an import, which matplotlib does as it draws: a module cut short may never load again, so the Break waits
+    for the end of that graph."""
     global _drawing
     brk.request()
-    if _drawing:
+    if _drawing and not _importing():
         _drawing = False  # only once: a second Break must not escape the handler of the first
         raise KeyboardInterrupt
+
+
+def _importing() -> bool:
+    f = sys._getframe()
+    while f is not None:
+        if f.f_code.co_filename.startswith("<frozen importlib"):
+            return True
+        f = f.f_back
+    return False
 
 
 def clear_break() -> None:
@@ -409,11 +446,11 @@ def _png(g, theme: str | None = None) -> bytes:
     from ._vendor.opendta.graphics import render, scheme
 
     get = scheme.get
-    if theme == "dark":
-        light, dark = scheme.SCHEMES["opendta"], scheme.SCHEMES["opendta_dark"]
-        scheme.get = lambda name=None: dark if get(name) is light else get(name)
     buf = io.BytesIO()
     try:
+        if theme == "dark":
+            light, dark = scheme.SCHEMES["opendta"], scheme.SCHEMES["opendta_dark"]
+            scheme.get = lambda name=None: dark if get(name) is light else get(name)
         fig = render.figure(g)
         fig.savefig(buf, format="png", dpi=100, facecolor=fig.get_facecolor())
     finally:
@@ -467,18 +504,30 @@ class Engine:
         self.session.output.add_listener(self._tee)
         self._reported: StataError | None = None  # the last error printed
         self._said = ""  # and, when it has no message, the error text the code had printed before it
-        report_error = self.session.report_error
+        self._cause: StataError | None = None  # the last error printed with a message: `exit _rc` may pass it on
+        report_error, set_rc = self.session.report_error, self.session.set_rc
+        printed = False  # the error whose code is set next was printed
 
         def report(e, **k):
-            if e.message:
+            nonlocal printed
+            if _one_line(e.message):
                 self._said = ""
+                if not _from_stata(e.message):
+                    self._cause = e
             elif self._reported is None or e.__context__ is not self._reported:  # else `do` passes up what it printed
                 self._said = _one_line(self._tee.said)
-            self._reported = e
+            self._reported, printed = e, True
             report_error(e, **k)
-            self._tee.said = ""  # the engine's message, not the code's
+            self._tee.forget()  # the engine's message, not the code's
 
-        self.session.report_error = report
+        def set_code(rc):
+            nonlocal printed
+            if rc and not printed and self._cause and self._cause.rc == rc:
+                self._cause = None  # `capture` hid another error with the same code: _rc is that one's
+            printed = False
+            set_rc(rc)
+
+        self.session.report_error, self.session.set_rc = report, set_code
         self._track_lines()
         _install_tick()
 
@@ -561,18 +610,23 @@ class Engine:
         if not frames:
             return None
         deepest = max(depth for _, depth in frames)
-        return _joined(list(next(ln for ln, depth in frames if depth == deepest).echo_lines)) or None
+        return " ".join(next(ln for ln, depth in frames if depth == deepest).text.split()) or None
 
     def _error_message(self, rc: int) -> str:
         """The message of the error that ended the code. `do` passes an error it has printed up without its text, so
-        look at what it came from; `exit #` and `error 498` have none, and Stata code prints its own just before."""
+        look at what it came from; `exit #` and `error 498` have none, and Stata code prints its own just before, or
+        passes on the code of an error that `capture noisily` printed."""
         e, exited, said = self._reported, False, self._said
         while e is not None:
-            if isinstance(e, StataError) and e.message:
-                return _one_line(translate_error(e.message))
+            if isinstance(e, StataError) and (message := _one_line(translate_error(e.message))):
+                return (_from_stata(e.message) and self._passed_on(rc)) or message
             exited = exited or isinstance(e, ExitRequest)
             e = e.__context__ if isinstance(e.__context__, (StataError, ExitRequest)) else None
-        return said or f"{'exit' if exited else 'error'} {rc}"
+        return said or self._passed_on(rc) or f"{'exit' if exited else 'error'} {rc}"
+
+    def _passed_on(self, rc: int) -> str:
+        """The message of the error whose code `rc` the code passes on, or ""."""
+        return _one_line(translate_error(self._cause.message)) if self._cause and self._cause.rc == rc else ""
 
     def _graph_command(self) -> tuple[str, int | None]:
         """The command of this call's code that is drawing a graph, and its first line: the innermost one being run,
@@ -601,8 +655,8 @@ class Engine:
         store.start(MAX_IMAGES if images else 0)
         self._frames.clear()
         self._failure, self._top, self._depth = None, set(), self.session.do_depth
-        self._reported, self._said = None, ""
-        self._tee.said = ""
+        self._reported, self._said, self._cause = None, "", None
+        self._tee.forget()
         error = None
         sandbox.refusals.clear()
         if fresh_locals:
@@ -629,7 +683,9 @@ class Engine:
             ) as e:  # `exit` outside a do-file or program, or `exit, clear`: the code ends here, data kept
                 rc = e.rc
                 if rc:
-                    error = _one_line(self._tee.said) or f"exit {rc}"  # Stata prints only the code
+                    error = (
+                        _one_line(self._tee.said) or self._passed_on(rc) or f"exit {rc}"
+                    )  # Stata prints only the code
                     self._tee(f"r({rc});\n", "error")
                     self.session.set_rc(rc)
             except LoopControl:  # as `do` reports it
@@ -678,7 +734,11 @@ class Engine:
         log = self._capture.text  # built once: it joins up to 2 MB
         failed = self._failed_command() if rc else None
         line = self._error_line() if rc else None
-        drawn, lost, stopped = self._draw_all(plot_theme)
+        if error == BREAK and store.drawn:
+            # the Break that would stop a long drawing is used up, and the worker would end the session
+            drawn, lost, stopped = [], ["(this call's graphs were not drawn)\n"], False
+        else:
+            drawn, lost, stopped = self._draw_all(plot_theme)
         if stopped and not rc:
             rc, error = RC_BREAK, BREAK
             self.session.set_rc(rc)
@@ -700,7 +760,7 @@ class Engine:
         )
         store.start(0)  # don't keep graphs alive past the call
         self._frames.clear()
-        self._failure, self._top, self._reported = None, set(), None
+        self._failure, self._top, self._reported, self._cause = None, set(), None, None
         return result
 
     def _draw_all(self, theme: str | None) -> tuple[list, list[str], bool]:
@@ -712,10 +772,13 @@ class Engine:
             return drawn, lost, False
         try:
             brk.check()  # a Break that came as the last command ended
-            # loaded before a Break may stop at any line: a half-done import may not load again
-            import matplotlib.backends.backend_agg  # noqa: F401  (as above)
+            try:  # loaded first, as a Break waits for an import to end (request_break)
+                import matplotlib.backends.backend_agg
+                import matplotlib.figure  # noqa: F401  (as above)
 
-            from ._vendor.opendta.graphics import render  # noqa: F401  (as above)
+                from ._vendor.opendta.graphics import render  # noqa: F401  (as above)
+            except Exception:  # noqa: BLE001, S110 - _draw meets it again and the log says so
+                pass
 
             _drawing = True
             # n counts the call's graphs, as the user would
@@ -893,10 +956,12 @@ def _summary(d, names: list[str], offset: int, limit: int | None, filename: str 
 
 
 def _one_line(message: str) -> str:
-    """A message's lines as one, without the rule that closes a Mata block."""
-    return " ".join(w for w in message.split() if w.strip("-") or len(w) < 20)
+    """A message's lines as one, without the rule that closes a Mata block. Spaces inside a line stay: a file name can
+    have two."""
+    lines = (ln.strip() for ln in message.splitlines())
+    return " ".join(ln for ln in lines if ln.strip("-") or 0 < len(ln) < 20)
 
 
-def _joined(parts: list[str]) -> str:
-    """A command's lines as one, `///` continuations joined and runs of spaces made one."""
-    return " ".join(" ".join(p.strip().removesuffix("///") for p in parts).split())
+def _from_stata(message: str) -> bool:
+    """Mata's message that a command run by `stata()` failed, which had its own."""
+    return "Stata returned error" in message

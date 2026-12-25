@@ -781,7 +781,34 @@ def test_error_fields_come_from_the_error_not_from_what_the_code_printed(eng, tm
         ("capture noisily regress nosuch\nerror 498", "error 498", "error 498"),
         ("capture noisily do own.do\nerror 498", "error 498", "error 498"),
         ('forvalues i = 1/2 {\n  display ". q"\n  error 111\n}', "invalid syntax", "forvalues i = 1/2 {"),
-        ("mata:\nx = nosuch\ny = 1\nend", "<istmt>: 3499 nosuch not found (1 line skipped)", "mata:"),
+        ("mata:\nx = nosuch\ny = 1\nend", "<istmt>:  3499  nosuch not found (1 line skipped)", "mata:"),
+        # exit() has no message: what the code printed is one
+        ('mata:\nerrprintf("bad\\n")\nexit(198)\nend', "bad", "mata:"),
+        ("mata:\nexit(198)\nend", "error 198", "mata:"),
+        # a line that mixes styles is one message
+        (
+            program.format('display as error "option " as result "foo" as error " not allowed"\nexit 198'),
+            "option foo not allowed",
+            "p",
+        ),
+        (program.format('display as error "one"\ndisplay as error "two"\nexit 198'), "one two", "p"),
+        # a return code passed on keeps its cause; another one has none
+        (program.format("capture noisily regress nosuch\nexit _rc"), "variable nosuch not found", "p"),
+        (program.format("capture noisily regress nosuch\nexit 5"), "exit 5", "p"),
+        (program.format("capture regress nosuch\nexit _rc"), "exit 111", "p"),
+        (program.format("capture noisily regress nosuch\ncapture regress other\nexit _rc"), "exit 111", "p"),
+        (
+            program.format("capture noisily regress nosuch\nlocal rc = _rc\ncapture display 1\nexit `rc'"),
+            "variable nosuch not found",
+            "p",
+        ),
+        ("capture noisily regress nosuch\nexit _rc", "variable nosuch not found", "exit _rc"),
+        ('mata: stata("regress nosuch")', "variable nosuch not found", 'mata: stata("regress nosuch")'),
+        # spaces in a name are the user's
+        ('use "a  b.dta"', "file a  b.dta not found", 'use "a b.dta"'),
+        # as run: no comments, no delimiter
+        ("regress nosuch zz /// why\n    , robust", "variable nosuch not found", "regress nosuch zz , robust"),
+        ("#delimit ;\nregress nosuch\n  zz ;", "variable nosuch not found", "regress nosuch zz"),
     ):
         r = eng.run(code)
         assert (r.error, r.error_command) == (error, command), r.log
