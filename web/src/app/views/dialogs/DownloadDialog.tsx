@@ -29,7 +29,7 @@ const size = engineBytes ? `${megabytes(engineBytes, 0)} MB` : null;
 function ProgressDialog() {
   const st = engine.value;
   const busy = engineStarting(st);
-  const now = useNow(250, busy);
+  const now = useNow(busy);
   const close = () => {
     closeDialog();
   };

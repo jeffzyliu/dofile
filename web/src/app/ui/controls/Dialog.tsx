@@ -20,22 +20,13 @@ export interface DialogProps {
   actions?: ComponentChildren; // the buttons, in the drawn order: the primary one last (right; first on a phone)
   role?: "dialog" | "alertdialog"; // alertdialog: a question about something destructive, or an alert
   onCancel?: () => void; // Esc; leave out for a blocking dialog
-  class?: string;
   describedBy?: string; // id of the sentence that says what the dialog is about (default: none)
 }
 
 /** Render it while it should be open: the `dialog` signal decides that (app/views/dialogs/index.tsx maps each kind to its view).
  *  Esc calls `onCancel`; without it the dialog is blocking. A dialog unmounted with no answer (another replaced it in
  *  the `dialog` signal) is treated by its owner as Cancel. */
-export function Dialog({
-  title,
-  children,
-  actions,
-  role = "dialog",
-  onCancel,
-  class: cls = "",
-  describedBy,
-}: DialogProps) {
+export function Dialog({ title, children, actions, role = "dialog", onCancel, describedBy }: DialogProps) {
   const titleId = useId();
   const closing = useRef(false);
   const cancel = useRef(onCancel);
@@ -71,7 +62,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      class={`dialog ${cls}`}
+      class="dialog"
       role={role === "alertdialog" ? "alertdialog" : undefined}
       aria-labelledby={titleId}
       aria-describedby={describedBy}

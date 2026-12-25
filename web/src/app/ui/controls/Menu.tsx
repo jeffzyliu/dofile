@@ -146,14 +146,12 @@ export function MenuButton({
   items,
   class: cls = "btn quiet icon",
   children,
-  title,
   ref: given,
 }: {
   label: string;
   items: Items;
   class?: string;
   children: ComponentChildren;
-  title?: string;
   ref?: { current: HTMLButtonElement | null }; // the owner's, for a focus request of its own (Preact passes `ref` on)
 }) {
   const own = useRef<HTMLButtonElement>(null);
@@ -166,7 +164,6 @@ export function MenuButton({
       type="button"
       class={cls}
       aria-label={label}
-      title={title}
       aria-haspopup="menu"
       aria-expanded={open}
       onClick={() => (open ? closeMenu() : show("first"))}

@@ -13,11 +13,11 @@ interface Entry {
   createReader?(): { readEntries(ok: (es: Entry[]) => void, no: (e: unknown) => void): void };
 }
 
-/** The files of a file input (`webkitRelativePath` keeps a folder upload's folders) put under the folder `dir`. */
-export async function fromFileList(list: Iterable<File>, dir = ""): Promise<Incoming[]> {
+/** The files of a file input (`webkitRelativePath` keeps a folder upload's folders). */
+export async function fromFileList(list: Iterable<File>): Promise<Incoming[]> {
   return Promise.all(
     [...list].map(async (f) => ({
-      path: joinPath(dir, (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name),
+      path: (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name,
       data: new Uint8Array(await f.arrayBuffer()),
     })),
   );

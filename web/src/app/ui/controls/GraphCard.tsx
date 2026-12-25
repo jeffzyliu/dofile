@@ -1,6 +1,4 @@
 // A graph on its card, and the thumbnails that choose one: drawn by the Graph tab and the full-size view.
-import type { ComponentChildren } from "preact";
-
 import type { Graph } from "#app/types.ts";
 
 import { cardTheme } from "#app/lib/output/card-theme.ts";
@@ -32,9 +30,8 @@ export function Thumbs({ list, current, label }: { list: Graph[]; current: numbe
   );
 }
 
-export const GraphCard = ({ g, list, children }: { g: Graph; list: Graph[]; children?: ComponentChildren }) => (
+export const GraphCard = ({ g, list }: { g: Graph; list: Graph[] }) => (
   <div class="graph-card" data-theme={cardTheme(g)}>
     <img src={src(g)} alt={graphAlt(g, list)} />
-    {children}
   </div>
 );
