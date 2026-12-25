@@ -4,6 +4,7 @@ dist/
 .wheel/
 test-results/
 .shots/
+.phone/
 playwright-report/
 public/snapshot/
 .wrangler/

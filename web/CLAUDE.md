@@ -29,7 +29,7 @@ npm run format            # Biome: layout, import order, safe lint fixes
 npm run lint:strict       # Biome as CI runs it: warnings fail too
 ```
 
-The other scripts (the screenshot run, `preview`, the `check-*` runs inside Pyodide, `test-counts`, the design checks,
+The other scripts (the screenshot run, `phone` (the page in a real iOS Safari with its keyboard), `preview`, the `check-*` runs inside Pyodide, `test-counts`, the design checks,
 `sample`): `web/README.md`.
 
 ## Rules
