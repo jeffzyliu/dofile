@@ -21,12 +21,12 @@ import { waitSeq } from "./seqlock.ts";
 import type { SnapshotPy } from "./snapshot.ts";
 import { hasNativeBrotli, unpackNative, unpackSteps, writeGraphics } from "./snapshot.ts";
 import type { Browser, GraphicsArgs, PartSource } from "./worker-boot.ts";
-import { since } from "./worker-boot.ts";
+import { secondsSince } from "./worker-boot.ts";
 
 /** A read of the part threw: its bytes copied out of the region are a copy a phone may not allocate. */
 class ReadFailed extends Error {}
 
-const UNPACK_STEP = 256 << 10; // input bytes: ~1.1 MB out, ~0.12 s at the 9 MB/s brotli-wasm did on an iPhone
+const UNPACK_STEP_BYTES = 256 << 10; // input bytes: ~1.1 MB out, ~0.12 s at the 9 MB/s brotli-wasm did on an iPhone
 
 /** The unpack, one state. Each phase but none and warmed names the copy whose bytes it came from (boot's write, without
  *  a shared buffer: copy 0, the first fetch). */
@@ -113,14 +113,14 @@ export function graphicsWorker(env: GraphicsEnv) {
     return why;
   }
 
-  // One step of the brotli-wasm unpack (UNPACK_STEP of input); the first is given the landed part. A waiting graph and
+  // One step of the brotli-wasm unpack (UNPACK_STEP_BYTES of input); the first is given the landed part. A waiting graph and
   // the idle steps share one unpack.
   function unpackStep(from?: LandedPart) {
     if (rec.unpack.phase !== "unpacking") {
       rec.unpack = {
         phase: "unpacking",
         copy: from!.copy,
-        steps: unpackSteps(rec.source.brotliWasm!, from!.bytes!, rec.part!.file, UNPACK_STEP),
+        steps: unpackSteps(rec.source.brotliWasm!, from!.bytes!, rec.part!.file, UNPACK_STEP_BYTES),
         t0: performance.now(),
         longest: 0,
       };
@@ -128,13 +128,13 @@ export function graphicsWorker(env: GraphicsEnv) {
     const u = rec.unpack;
     const t = performance.now();
     const r = u.steps.next();
-    u.longest = Math.max(u.longest, since(t));
+    u.longest = Math.max(u.longest, secondsSince(t));
     if (r.done) {
       rec.unpack = {
         phase: "unpacked",
         copy: u.copy,
         raw: r.value,
-        secs: since(u.t0),
+        secs: secondsSince(u.t0),
         decoder: "wasm",
         longest: u.longest,
       };
@@ -147,7 +147,7 @@ export function graphicsWorker(env: GraphicsEnv) {
     const n = writeGraphics(env.py(), d.raw);
     rec.unpack = { phase: "written", copy: d.copy };
     console.info(
-      `[dofile] graphics part: written ${where} (unpack (${d.decoder}) ${d.secs.toFixed(2)}s, longest step ${d.longest.toFixed(2)}s; write ${n} files ${since(tWrite).toFixed(2)}s)`,
+      `[dofile] graphics part: written ${where} (unpack (${d.decoder}) ${d.secs.toFixed(2)}s, longest step ${d.longest.toFixed(2)}s; write ${n} files ${secondsSince(tWrite).toFixed(2)}s)`,
     );
   }
 
@@ -247,7 +247,7 @@ export function graphicsWorker(env: GraphicsEnv) {
           // else a graph that came meanwhile unpacked the part itself (see nativeSoon), and may have found it damaged
           // secs: to the unpack's end; the write waits for IDLE_MS more
           if (still()) {
-            rec.unpack = { phase: "unpacked", copy, raw, secs: since(t0), decoder: "native", longest: 0 };
+            rec.unpack = { phase: "unpacked", copy, raw, secs: secondsSince(t0), decoder: "native", longest: 0 };
           }
         },
         (e) => {
@@ -323,10 +323,10 @@ export function graphicsWorker(env: GraphicsEnv) {
       rec.unpack = { phase: "warmed" };
       return;
     }
-    w.longest = Math.max(w.longest, since(t));
+    w.longest = Math.max(w.longest, secondsSince(t));
     if (w.at < 0) {
       console.info(
-        `[dofile] graphics part: warmed (imported) in ${since(w.t0).toFixed(2)}s, longest step ${w.longest.toFixed(2)}s`,
+        `[dofile] graphics part: warmed (imported) in ${secondsSince(w.t0).toFixed(2)}s, longest step ${w.longest.toFixed(2)}s`,
       );
       rec.unpack = { phase: "warmed" };
     }
@@ -372,7 +372,7 @@ export function graphicsWorker(env: GraphicsEnv) {
     runEnded() {
       if (rec.run.writtenAt) {
         console.info(
-          `[dofile] graphics part: in the run, after the write: import and draw ${since(rec.run.writtenAt).toFixed(2)}s`,
+          `[dofile] graphics part: in the run, after the write: import and draw ${secondsSince(rec.run.writtenAt).toFixed(2)}s`,
         );
         rec.run.writtenAt = 0;
       }

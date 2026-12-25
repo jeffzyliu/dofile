@@ -38,7 +38,7 @@ const SKIPS = [
 // browser killing the tab (iOS does not return a failed grow). `dofileHeapMax` (bytes) comes from the module's
 // configuration; the snapshot's build sets none, so it keeps 4 GB. The restore's own growMemory() bypasses the cap, so
 // the cap must leave room above the restored heap (130 MB).
-const HEAP_MAX = ["getHeapMax=()=>4294901760", 'getHeapMax=()=>Module["dofileHeapMax"]??4294901760'] as const;
+const HEAP_MAX_PATCH = ["getHeapMax=()=>4294901760", 'getHeapMax=()=>Module["dofileHeapMax"]??4294901760'] as const;
 
 function replaceAll(src: string, pairs: readonly (readonly string[])[]): string {
   for (const [from, to] of pairs) {
@@ -104,7 +104,7 @@ export type CreateModule = (
 export type BundleIndex = { path: string; size: number }[];
 
 /** pyodide.asm.mjs's text with only the heap cap added (the `?snapshot=0` boot with a cap). */
-export const patchHeapMax = (src: string): string => replaceAll(src, [HEAP_MAX]);
+export const patchHeapMax = (src: string): string => replaceAll(src, [HEAP_MAX_PATCH]);
 
 /** `create` with the heap capped at `bytes`. */
 export const withHeapCap =
@@ -114,7 +114,7 @@ export const withHeapCap =
 
 /** pyodide.asm.mjs's text with the library log and the re-link added. Throws if Pyodide's loader looks different. */
 export function patchAsm(src: string, { noTrampoline = false } = {}): string {
-  return replaceAll(src, [[ALLOC, ALLOC_PATCHED], ...SKIPS, HEAP_MAX, ...(noTrampoline ? [NO_TRAMPOLINE] : [])]);
+  return replaceAll(src, [[ALLOC, ALLOC_PATCHED], ...SKIPS, HEAP_MAX_PATCH, ...(noTrampoline ? [NO_TRAMPOLINE] : [])]);
 }
 export const isStorageRefusal = (e: any): boolean => STORAGE_REFUSALS.has(e?.name);
 

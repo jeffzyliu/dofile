@@ -481,10 +481,10 @@ test("a /work that cannot take the page's version after a run keeps the run's re
   assert.equal(mirror.takeOutOfStep(), null);
 });
 
-test("inRoot refuses a path outside /work", async () => {
+test("pathInRoot refuses a path outside /work", async () => {
   const { mirror } = await mirrorOf();
-  assert.equal(mirror.inRoot("a/../b.dta"), "/work/b.dta");
-  assert.throws(() => mirror.inRoot("../etc/x"), /not in the working folder/);
+  assert.equal(mirror.pathInRoot("a/../b.dta"), "/work/b.dta");
+  assert.throws(() => mirror.pathInRoot("../etc/x"), /not in the working folder/);
 });
 
 // ---- over the real store ----

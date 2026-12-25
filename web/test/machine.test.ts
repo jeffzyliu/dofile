@@ -17,10 +17,10 @@ import type {
   AnyAnswer,
   Effect,
   Env,
-  Event,
   Expect,
   GroupName,
   Machine,
+  MachineEvent,
   PlainEvent,
   Reply,
   RowName,
@@ -32,11 +32,11 @@ import type {
 } from "#engine/machine.ts";
 import { accepts, cutResult, GROUPS, initial, isIn, lost, RC_RESET, ticketOf, transition } from "#engine/machine.ts";
 
-type EventType = Event["type"];
+type EventType = MachineEvent["type"];
 /** What a test feeds: a visitor's event or `lock-lost`, or an answer without its ticket. */
 type Feed = PlainEvent | AnyAnswer;
 /** One step that was made: the machine before, the event, and what transition() gave. */
-type Moved = { before: Machine; event: Event; step: Step };
+type Moved = { before: Machine; event: MachineEvent; step: Step };
 /** A machine reached from initial() by events, with how it got there. `clock`: the time of the last event. */
 type At = { m: Machine; clock: number; first: Step; trail: Moved[] };
 /** T with every ticket as its number: expected values written as plain data. */
@@ -124,7 +124,7 @@ function deepFreeze<T>(value: T): T {
 }
 
 /** transition(), as every test calls it: the machine and the event are frozen first, and the call is made twice. */
-function pure(m: Machine, e: Event): Step {
+function pure(m: Machine, e: MachineEvent): Step {
   deepFreeze(m);
   deepFreeze(e);
   const step = transition(m, e);
@@ -152,7 +152,7 @@ function numbered(at: At, n: number): Ticket {
 
 /** `f` as an event at `at`: an answer gets its effect's ticket (or `ticket`), and each event comes 1000 ms after the
  *  last. */
-function eventAt(at: At, f: Feed, o: { ticket?: Ticket; at?: number } = {}): Event {
+function eventAt(at: At, f: Feed, o: { ticket?: Ticket; at?: number } = {}): MachineEvent {
   const time = o.at ?? at.clock + 1000;
   return isAnswer(f) ? { ...f, ticket: o.ticket ?? asked(at, ASKED_BY[f.type]), at: time } : { ...f, at: time };
 }
@@ -270,7 +270,7 @@ type Variant = {
   from: At;
   feed: Feed;
   want: (c: Ctx) => Want;
-  also?: (step: Step, event: Event) => void;
+  also?: (step: Step, event: MachineEvent) => void;
 };
 
 const firstStage = (m: Machine): Stage => (m.env.snapshotStart ? "download" : "python");
@@ -1105,9 +1105,9 @@ type Case = {
   type: EventType;
   name: string;
   from: At;
-  event: Event;
+  event: MachineEvent;
   want: "stale" | "not-valid" | ((c: Ctx) => Want);
-  also?: (step: Step, event: Event) => void;
+  also?: (step: Step, event: MachineEvent) => void;
 };
 
 function casesOf(r: RowName, t: EventType): Case[] {

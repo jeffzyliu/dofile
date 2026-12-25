@@ -15,7 +15,7 @@ import { StoreConflict } from "#engine/store.ts";
 import { zipParts } from "#engine/zip.ts";
 
 import { close, closeUnder, moved, retype, setAside, tabs } from "./documents.ts";
-import { followEmptied, openUnsaved } from "./file-follow.ts";
+import { followEmptied, isOpenUnsaved } from "./file-follow.ts";
 import { decodeText, noteNotText } from "./file-open.ts";
 import type { Io, Turn } from "./file-turns.ts";
 import { fileTurn } from "./file-turns.ts";
@@ -42,7 +42,7 @@ function* renameNow(io: Io, from: string, to: string): Turn<void> {
     for (const { path } of [...listed, ...tabs.value]) if (within(path, from)) newPaths.add(movedPath(path, from, to));
   }
   // after the listing: what was typed meanwhile counts
-  if (leftTabs.some((t) => openUnsaved(t.path))) throw new StoreConflict(`${to} already exists`, null);
+  if (leftTabs.some((t) => isOpenUnsaved(t.path))) throw new StoreConflict(`${to} already exists`, null);
   const tabsAside = setAside(leftTabs.map((t) => t.path).filter((p) => newPaths.has(p)));
   let isRenamed = false;
   try {
@@ -64,7 +64,7 @@ function* renameNow(io: Io, from: string, to: string): Turn<void> {
   const reads = new Map<string, { was: string; text: string | null | Error }>();
   for (const t of tabs.value.filter((t) => within(t.path, from))) {
     const p = movedPath(t.path, from, to);
-    if (kindOf(p) === "text" && retypes(t.path, "text")) reads.set(p, { was: t.path, text: yield* readText(io, p) });
+    if (kindOf(p) === "text" && willRetype(t.path, "text")) reads.set(p, { was: t.path, text: yield* readText(io, p) });
   }
   // one batch: the tabs are seen moved and retyped together
   batch(() => {
@@ -73,7 +73,7 @@ function* renameNow(io: Io, from: string, to: string): Turn<void> {
     for (const [p, { was }] of reads) if (!before.has(p) && tabs.value.some((t) => t.path === p)) close(was);
     for (const p of moved(from, to)) {
       const kind = kindOf(p);
-      if (!retypes(p, kind)) continue; // closed, or edited, meanwhile
+      if (!willRetype(p, kind)) continue; // closed, or edited, meanwhile
       if (kind === null) close(p);
       else if (kind === "dta") retype(p);
       else {
@@ -94,7 +94,7 @@ function* renameNow(io: Io, from: string, to: string): Turn<void> {
 }
 
 /** Whether the tab `path` is open, has no unsaved edits, and opens as another `kind` than it does. */
-const retypes = (path: string, kind: "text" | "dta" | null) => {
+const willRetype = (path: string, kind: "text" | "dta" | null) => {
   const tab = tabs.value.find((t) => t.path === path);
   return !!tab && !tab.dirty && tab.kind !== kind;
 };
@@ -146,7 +146,7 @@ export async function createEntry(kind: keyof typeof NEW_NAMES, dir = "", name?:
     const taken = [...listed, ...tabs.value].map((f) => f.path);
     const path = name === undefined ? freeName(dir, NEW_NAMES[kind], taken) : joinPath(dir, name);
     const there = listed.find((f) => f.path === path) ?? null;
-    if (there || openUnsaved(path) || (kind === "folder" && tabs.value.some((t) => t.path === path)))
+    if (there || isOpenUnsaved(path) || (kind === "folder" && tabs.value.some((t) => t.path === path)))
       throw new StoreConflict(`${path} already exists`, there);
     if (kind === "file") {
       yield* io.write(path, new Uint8Array(0), "absent");

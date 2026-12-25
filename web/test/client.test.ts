@@ -554,7 +554,7 @@ test("run sends its options; what an ended worker still says settles no call of 
       settled = true;
     },
   );
-  workers[0].onmessage!({ data: { id: eng.nextId, result: "from the old worker" } });
+  workers[0].onmessage!({ data: { id: eng.lastId, result: "from the old worker" } });
   workers[0].onmessage!({ data: { stage: "engine" } });
   await sleep(10);
   assert.equal(settled, false, "the old worker's answer is not taken for the new worker's call");
@@ -564,7 +564,7 @@ test("run sends its options; what an ended worker still says settles no call of 
     "said through the first worker's reply: its ticket is out of date, and the machine drops it",
   );
   assert.deepEqual(second, [{ type: "started" }]);
-  workers[1].onmessage!({ data: { id: eng.nextId, result: { rc: 0 } } });
+  workers[1].onmessage!({ data: { id: eng.lastId, result: { rc: 0 } } });
   assert.deepEqual(await next, { rc: 0 });
 });
 

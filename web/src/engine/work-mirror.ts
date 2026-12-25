@@ -92,7 +92,7 @@ export class WorkMirror {
   }
 
   /** The path in /work of `path`; throws for one outside it. */
-  inRoot(path: string): string {
+  pathInRoot(path: string): string {
     const full = this.#path.normalize(`${ROOT}/${path}`);
     if (full !== ROOT && !full.startsWith(`${ROOT}/`)) throw new Error(`not in the working folder: ${path}`);
     return full;

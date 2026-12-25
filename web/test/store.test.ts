@@ -100,18 +100,18 @@ test("write with an expectation: compared in the write's transaction; a mismatch
   const taken = await store.write("a.do", bytes("two"), "absent").catch((e) => e);
   assert.equal(taken.name, CONFLICT);
   assert.ok(isConflict(taken));
-  assert.deepEqual(taken.now, a, "what the store holds");
+  assert.deepEqual(taken.found, a, "what the store holds");
   assert.match(taken.message, /already exists/);
   const b = await store.write("a.do", bytes("four"), { size: a.size, mtime: a.mtime }); // the file as read: written
   const stale = await store.write("a.do", bytes("five"), { size: a.size, mtime: a.mtime }).catch((e) => e);
   assert.ok(isConflict(stale), "the file changed since it was read");
-  assert.deepEqual(stale.now, b);
+  assert.deepEqual(stale.found, b);
   await store.mkdir("d");
   assert.ok(isConflict(await store.write("d", bytes("x"), "absent").catch((e) => e)), "a folder takes the name too");
   assert.ok(isConflict(await store.write("d", bytes("x"), b).catch((e) => e)), "a folder is not the file read");
   const gone = await store.write("gone.do", bytes("x"), b).catch((e) => e);
   assert.ok(isConflict(gone));
-  assert.equal(gone.now, null, "deleted since it was read");
+  assert.equal(gone.found, null, "deleted since it was read");
   assert.equal(text(await store.read("a.do")), "four", "nothing written by a mismatch");
   assert.equal(await store.info("gone.do"), null);
   assert.deepEqual(

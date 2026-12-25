@@ -10,12 +10,12 @@ import { CONTROL } from "#stata/quote.ts";
 
 import { closeDialog, dialog, openDialog, showToast } from "#app/state/notices.ts";
 
-import type { Expect } from "#engine/store.ts";
+import type { Expectation } from "#engine/store.ts";
 import { isConflict } from "#engine/store.ts";
 
 import type { Seen } from "./documents.ts";
 import { isUnchanged, seenText } from "./documents.ts";
-import { followStored, openUnsaved, replaceStored } from "./file-follow.ts";
+import { followStored, isOpenUnsaved, replaceStored } from "./file-follow.ts";
 import type { Io, Turn } from "./file-turns.ts";
 import { fileTurn } from "./file-turns.ts";
 
@@ -48,7 +48,7 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
   function* writeItem(
     io: Io,
     item: Incoming,
-    expected?: Expect,
+    expected?: Expectation,
     isReplace = false,
     seen = seenText(item.path), // before the write: what is typed during it is kept
   ): Turn<boolean | FileInfo> {
@@ -56,9 +56,9 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
       if (CONTROL.test(item.path)) throw new Error("a name with a control character");
       yield* io.write(item.path, item.data, expected);
     } catch (e) {
-      if (isConflict(e) && e.now === null && expected !== "absent")
+      if (isConflict(e) && e.found === null && expected !== "absent")
         return yield* writeItem(io, item, undefined, isReplace, seen); // deleted since it was asked about: written unasked
-      if (isConflict(e) && e.now?.dir === false) return e.now;
+      if (isConflict(e) && e.found?.dir === false) return e.found;
       failedCount++;
       console.warn(`[dofile] upload ${item.path}: ${(e as Error)?.message ?? e}`);
       return false;
@@ -76,9 +76,9 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
     const storedByPath = new Map((yield* io.list()).map((f) => [f.path, f]));
     for (const item of itemByPath.values()) {
       if (storedByPath.get(item.path)?.dir === false && !CONTROL.test(item.path)) {
-        if (!openUnsaved(item.path) && (yield* holds(io, item))) alreadyStoredCount++;
+        if (!isOpenUnsaved(item.path) && (yield* holds(io, item))) alreadyStoredCount++;
         else clashes.push(item);
-      } else if (!storedByPath.has(item.path) && openUnsaved(item.path)) {
+      } else if (!storedByPath.has(item.path) && isOpenUnsaved(item.path)) {
         clashes.push(item); // its file is gone, but the tab's edits are asked about
       } else if (typeof (yield* writeItem(io, item, storedByPath.has(item.path) ? undefined : "absent")) === "object")
         clashes.push(item); // a run wrote it meanwhile
@@ -91,7 +91,7 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
   for (const [index, clash] of clashes.entries()) {
     let willReplace: boolean | null = answerForRest;
     // what a Replace writes over: the file as its dialog showed it, or as it was when "Do the same" decided it
-    let expectedStored: Expect | undefined = answerForRest
+    let expectedStored: Expectation | undefined = answerForRest
       ? (storedWhenRestDecided.get(clash.path) ?? "absent")
       : undefined;
     let changedWhileAsked = false; // asked again
@@ -101,7 +101,7 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
     for (;;) {
       // an open file with unsaved edits is asked before "Do the same" replaces it; keeping it (Esc, Keep mine for the
       // rest) needs no question
-      const hasUnsavedEdits = openUnsaved(clash.path);
+      const hasUnsavedEdits = isOpenUnsaved(clash.path);
       if (
         changedWhileAsked ||
         willReplace === null ||
@@ -153,7 +153,7 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
       }
       const outcome = await fileTurn(function* (io) {
         // edited since: asked in the unsaved words
-        if (openUnsaved(clash.path) && !(askedAboutUnsaved && isUnchanged(clash.path, seen))) return "unsaved";
+        if (isOpenUnsaved(clash.path) && !(askedAboutUnsaved && isUnchanged(clash.path, seen))) return "unsaved";
         return yield* writeItem(io, clash, expectedStored, true);
       });
       if (outcome === "unsaved") {

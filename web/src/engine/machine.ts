@@ -104,7 +104,7 @@ export function isIn<G extends GroupName, S extends { s: RowName }>(
 
 /** Whether the row of `s` has a cell for an event of this type: the event is valid there. A control that exists to send
  *  an event asks this, rather than spell the states that take it. */
-export const accepts = (s: RowName, type: Event["type"]): boolean => TABLE[s][type] !== undefined;
+export const accepts = (s: RowName, type: MachineEvent["type"]): boolean => TABLE[s][type] !== undefined;
 
 export interface Machine {
   readonly env: Env;
@@ -163,7 +163,7 @@ type Happening =
   | { type: "run-failed"; ticket: Ticket; message: string; saved?: SavedRun } // saved: of the run's files, all the same
   | { type: "break-timeout"; ticket: Ticket };
 /** at: Date.now(), stamped once, where the controller queues the event. */
-export type Event = Happening & { at: number };
+export type MachineEvent = Happening & { at: number };
 
 /** The events that present a ticket, and those that do not. */
 export type TicketedEvent = Extract<Happening, { ticket: Ticket }>;
@@ -299,7 +299,7 @@ export function initial(env: Env): Step {
 // ---- shorthands used by the table ----
 
 type In<R extends RowName> = Machine & { state: StateOf<R> };
-export type EventOf<T extends Event["type"]> = Extract<Event, { type: T }>;
+export type EventOf<T extends MachineEvent["type"]> = Extract<MachineEvent, { type: T }>;
 
 const step = (machine: Machine, effects: Effect[] = []): Step => ({ machine, effects, outcome: "taken" });
 const same = (machine: Machine, outcome: "stale" | "not-valid"): Step => ({ machine, effects: [], outcome });
@@ -455,9 +455,9 @@ const crashReason = (e: EventOf<"crashed">): string =>
 
 // ---- table ----
 
-type Cell<R extends RowName, T extends Event["type"]> = (m: In<R>, e: EventOf<T>) => Step;
+type Cell<R extends RowName, T extends MachineEvent["type"]> = (m: In<R>, e: EventOf<T>) => Step;
 /** An event with no cell in a row is not valid there. */
-type Row<R extends RowName> = { [T in Event["type"]]?: Cell<R, T> };
+type Row<R extends RowName> = { [T in MachineEvent["type"]]?: Cell<R, T> };
 
 const TABLE: { [R in RowName]: Row<R> } = {
   "checking-lock": {
@@ -621,8 +621,8 @@ const TABLE: { [R in RowName]: Row<R> } = {
 };
 
 /** An event that changes nothing says why in `outcome`: "stale" (its ticket is not the state's) or "not-valid". */
-export function transition(m: Machine, e: Event): Step {
+export function transition(m: Machine, e: MachineEvent): Step {
   if ("ticket" in e && e.ticket !== ticketOf(m.state)) return same(m, "stale");
-  const cell = TABLE[m.state.s][e.type] as Cell<RowName, Event["type"]> | undefined;
+  const cell = TABLE[m.state.s][e.type] as Cell<RowName, MachineEvent["type"]> | undefined;
   return cell ? cell(m, e) : same(m, "not-valid");
 }

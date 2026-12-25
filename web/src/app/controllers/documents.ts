@@ -78,7 +78,7 @@ const language = new Compartment(); // the file's language and its name, which c
 const wrapping = new Compartment(); // EditorView.lineWrapping while the "Wrap lines" preference is on, else nothing
 const viewing = new Compartment(); // the view's extensions (EditorSurface), once it is attached
 const wrapExt = () => (wrap.value ? EditorView.lineWrapping : []);
-const named = (path: string): Extension => [
+const languageExtensions = (path: string): Extension => [
   languageOf(path),
   EditorView.contentAttributes.of({ "data-editor": "", "aria-label": `Editor: ${baseName(path)}` }),
 ];
@@ -98,7 +98,7 @@ function stateFor(path: string, text: string) {
       lineMarksField,
       selectedLines,
       leaveFileDrops,
-      language.of(named(path)),
+      language.of(languageExtensions(path)),
       wrapping.of(untracked(wrapExt)),
     ],
   });
@@ -331,7 +331,7 @@ export function moved(from: string, to: string): string[] {
       d.path.value = now;
       paths.push(now);
       const part = textOfDoc(d);
-      if (part) updatePart(part, { effects: language.reconfigure(named(now)) });
+      if (part) updatePart(part, { effects: language.reconfigure(languageExtensions(now)) });
       // its banners follow it
       for (const b of banners.peek())
         if ((b.b === "run-changed" || b.b === "save-failed") && b.path === was) {

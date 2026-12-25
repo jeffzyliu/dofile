@@ -33,20 +33,20 @@ import type { FileInfo } from "#app/types.ts";
 
 import { SequentialPromiseQueue } from "#app/lib/async/promise-queue.ts";
 
-import type { Expect, FileStore } from "#engine/store.ts";
+import type { Expectation, FileStore } from "#engine/store.ts";
 
 import { store } from "./store.ts";
 
 declare const opBrand: unique symbol;
 
-interface Request {
+interface StoreRequest {
   name: string;
   run: () => Promise<unknown>;
 }
 const requests = new WeakSet<object>();
 
 function* op<T>(name: string, run: () => Promise<T>): Turn<T> {
-  const request: Request = { name, run };
+  const request: StoreRequest = { name, run };
   requests.add(request);
   return (yield request as unknown as Op) as T; // the brand is a type only: the runner gets the request back
 }
@@ -76,15 +76,17 @@ class TurnTimeout extends Error {
 }
 
 /** The store call, rejected with a TurnTimeout if it has not answered in time. */
-async function callWithTimeout(request: Request): Promise<unknown> {
-  const OP_TIMEOUT = 30_000; // ms: an IndexedDB call that has not answered by then is stuck (a hung disk, a blocked upgrade)
+async function callWithTimeout(request: StoreRequest): Promise<unknown> {
+  const OP_TIMEOUT_MS = 30_000; // ms: an IndexedDB call that has not answered by then is stuck (a hung disk, a blocked upgrade)
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       reject(
-        new TurnTimeout(`the store did not answer ${request.name} within ${OP_TIMEOUT / 1000} s; it may still do it`),
+        new TurnTimeout(
+          `the store did not answer ${request.name} within ${OP_TIMEOUT_MS / 1000} s; it may still do it`,
+        ),
       );
-    }, OP_TIMEOUT);
+    }, OP_TIMEOUT_MS);
   });
   const answer = (async () => request.run())(); // a store method that throws at once rejects here too, so the timer is still cleared
   return Promise.race([answer, late]).finally(() => clearTimeout(timer));
@@ -110,7 +112,7 @@ async function perform<T>(body: (io: Io) => Turn<T>): Promise<T> {
   for (;;) {
     if (self.nested) throw end(new Error("a turn cannot start inside another turn"));
     if (next.done) return next.value;
-    const request = next.value as unknown as Request;
+    const request = next.value as unknown as StoreRequest;
     if (!requests.has(request))
       throw end(new Error("a turn yielded something that is not a store operation: yield* io.<op>(...)"));
     let value: unknown;
@@ -141,7 +143,7 @@ export type Turn<T> = Generator<Op, T, unknown>;
 export interface Io {
   list(): Turn<FileInfo[]>;
   read(path: string): Turn<Uint8Array<ArrayBuffer>>;
-  write(path: string, data: Uint8Array, expect?: Expect): Turn<FileInfo>;
+  write(path: string, data: Uint8Array, expect?: Expectation): Turn<FileInfo>;
   info(path: string): Turn<FileInfo | null>;
   mkdir(path: string): Turn<void>;
   rename(from: string, to: string): Turn<void>;

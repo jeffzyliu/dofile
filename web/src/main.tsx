@@ -39,7 +39,7 @@ const client = new EngineClient({
   // no fallback when the snapshot is missing or stale: the engine is `failed`, with the cause
   snapshotURL: snapshotStart ? here("snapshot/") : undefined,
   brotli,
-  memcap: memcap.mb,
+  memcap: memcap.mib,
 });
 console.info(capLine(memcap));
 

@@ -40,7 +40,7 @@ TEMPFILE_HINT = "a tempfile lasts one run: save it under a name to use it in a l
 # Memory kept in reserve (memory cap, docs/browser-engine.md): when the heap is full, even the interpreter's own error
 # handling and the next call's compile need a little room, and without it every later call fails ("lost sys.stderr"), so
 # the session cannot recover. A run that ends in "out of memory" frees this, and the next run takes it again if it can.
-BALLAST = 20_000_000
+BALLAST_BYTES = 20_000_000
 
 _eng: Engine | None = None
 _root = "/work"  # start()'s
@@ -53,7 +53,7 @@ def _hold_ballast() -> None:
     global _ballast
     if _ballast is None:
         try:
-            _ballast = bytearray(BALLAST)
+            _ballast = bytearray(BALLAST_BYTES)
         except MemoryError:  # no room for it now: the run goes without, the next one tries again
             pass
 

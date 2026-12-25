@@ -65,7 +65,7 @@ function ended(r: RunResult) {
   progress.current = null;
   const { runId } = run;
   const seconds = (performance.now() - run.t0) / 1000;
-  const own = engine.fromClient(r); // no log of its own
+  const own = engine.isMachineResult(r); // no log of its own
   const reset = own && r.kind !== "run-failed"; // the engine is gone (or another tab has it); run-failed keeps it
 
   // a rename during the run moved the log's run head (state/run.ts runMoved), not `run.head`

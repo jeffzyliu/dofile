@@ -141,7 +141,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   declare fetch: typeof globalThis.fetch;
   declare caches: CacheStorage | null | undefined;
   declare wasm: object | null | undefined;
-  declare nextId: number;
+  declare lastId: number;
   #live: Live | null = null;
   #startFailed = false; // a start failed in this page: the worker may have deleted a damaged file from the Cache
   #graphics: GraphicsPart | null = null;
@@ -202,7 +202,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       caches,
       wasm,
     });
-    this.nextId = 0;
+    this.lastId = 0;
   }
 
   /** The live worker, or null. */
@@ -226,7 +226,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
 
   /** The build's list of start files. `base` is the list's own URL, which the files' paths are relative to. A list that
    *  cannot be fetched or read (offline, a host's error page) rejects with kind "failed", reason "download". */
-  async startList(signal: AbortSignal | undefined = undefined): Promise<StartFiles & { base: string }> {
+  async fetchStartFiles(signal: AbortSignal | undefined = undefined): Promise<StartFiles & { base: string }> {
     if (typeof this.startFiles !== "string") return { base: globalThis.location?.href, ...this.startFiles! };
     try {
       const res = await this.fetch(this.startFiles, { cache: "no-cache", signal });
@@ -268,7 +268,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
    *  site has now. */
   async build(): Promise<Build | null> {
     if (!this.snapshotURL) return null;
-    return this.#buildOf(await this.startList());
+    return this.#buildOf(await this.fetchStartFiles());
   }
 
   /** Whether the Cache holds every file the list marks `download`, so the page can start without asking. False when it
@@ -276,7 +276,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   async cached(): Promise<boolean> {
     try {
       if (!this.snapshotURL || !this.caches) return false;
-      const list = await this.startList();
+      const list = await this.fetchStartFiles();
       const name = `dofile-snapshot-${list.built}`;
       if (!list.built || !(await this.caches.has(name))) return false; // has() first: open() would make an empty one
       const cache = await this.caches.open(name);
@@ -318,7 +318,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   } = {}): Promise<Downloaded> {
     if (!this.snapshotURL) return { cached: false, why: "the normal start loads from the CDN", build: null };
     if (signal?.aborted) throw aborted(signal);
-    const list = await this.startList(signal);
+    const list = await this.fetchStartFiles(signal);
     const build = this.#buildOf(list);
     if (!this.caches) return { cached: false, why: "there is no Cache API here (not a secure context?)", build };
     let cache: Cache;
@@ -769,7 +769,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   ): Promise<Ops[K]["result"]> {
     return new Promise((resolve, reject) => {
       if (live.ended) return reject(live.ended);
-      const id = ++this.nextId;
+      const id = ++this.lastId;
       live.pending.set(id, { resolve, reject, onLog });
       live.worker.postMessage({ id, op, args }); // a ToWorker message
     });

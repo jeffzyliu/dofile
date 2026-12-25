@@ -10,7 +10,7 @@ import { openStore } from "./store.ts";
 import type { MirrorStore } from "./work-mirror.ts";
 import { WorkMirror } from "./work-mirror.ts";
 import type { Browser } from "./worker-boot.ts";
-import { since, startEngine, startPython } from "./worker-boot.ts";
+import { secondsSince, startEngine, startPython } from "./worker-boot.ts";
 import type { OpTable } from "./worker-dispatch.ts";
 import { dispatcher, errorForPage as pageError } from "./worker-dispatch.ts";
 import { graphicsWorker } from "./worker-graphics.ts";
@@ -106,7 +106,7 @@ const table: OpTable = {
       const tFiles = performance.now();
       stage("files");
       await mirror.copyStore(() => self.dofileStore ?? openStore());
-      startup.filesS = since(tFiles);
+      startup.filesS = secondsSince(tFiles);
       if (mirror.storeError) startup.storeError = mirror.storeError;
     },
   },
@@ -179,7 +179,7 @@ const table: OpTable = {
     queued: true,
     async handle({ path }) {
       await booted;
-      mirror!.inRoot(path);
+      mirror!.pathInRoot(path);
       return JSON.parse(browser.describe_file(path));
     },
   },
@@ -223,7 +223,7 @@ const table: OpTable = {
   read: {
     queued: true,
     handle({ path }) {
-      return py.FS.readFile(mirror!.inRoot(path));
+      return py.FS.readFile(mirror!.pathInRoot(path));
     },
   },
   // no mirror (before mount, or after one that failed): no store either, so nothing to take
@@ -236,7 +236,7 @@ const table: OpTable = {
 };
 
 /** Pyodide's type takes only a TypedArray; undefined turns its reading of the buffer off (its docs). */
-function readInterrupts(buffer: Int32Array | null) {
+function setInterruptBuffer(buffer: Int32Array | null) {
   (py.setInterruptBuffer as (b: Int32Array | undefined) => void)(buffer ?? undefined);
 }
 
@@ -247,7 +247,7 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
     // Positional: a plain Pyodide call passes no keyword arguments; undefined (not null) is Python's None.
     // Python reads the buffer only during a run: a Break pressed while an op ahead of the run was answered waits there
     // for it (Python would take it as no run's and drop it), and the page clears it when it sends a run
-    readInterrupts(interrupt);
+    setInterruptBuffer(interrupt);
     let result: RunResult;
     try {
       let text: string;
@@ -256,7 +256,7 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
           self.postMessage({ id, log }),
         );
       } finally {
-        if (!pythonDied()) readInterrupts(null); // it would throw, in place of the error that ended Python
+        if (!pythonDied()) setInterruptBuffer(null); // it would throw, in place of the error that ended Python
       }
       result = JSON.parse(text);
     } catch (e) {

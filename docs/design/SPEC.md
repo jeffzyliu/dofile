@@ -686,7 +686,7 @@ As built:
   build kept at an older address (the editor's move to another path or origin with an unchanged snapshot) would otherwise stay until the next
   snapshot. The list's own files are never deleted, so a resumed download keeps what it has.
   The machine's effect `start-download` calls `download()` before every start the visitor triggers; if it fails (other than by
-  "Stop download") the state is `failed` and no worker is made. There is no offline start. `startList()` fetches the list.
+  "Stop download") the state is `failed` and no worker is made. There is no offline start. `fetchStartFiles()` fetches the list.
   A restart is another path: the machine's `starting-list` state asks `build()` for the list, fetched fresh and checked, before
   it makes a worker (the Cache may have been evicted since the first start). The page's download size, `engineBytes`, is a
   constant of `web/src/app/state/engine.ts`, read from the page's meta tag at load.

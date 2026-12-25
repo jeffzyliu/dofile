@@ -81,7 +81,7 @@ function open(factory: IDBFactory | null | undefined, closed: () => void) {
 const DB_NAME = "dofile";
 
 /** Throws unless `path` is inside the working folder: relative, with "/", no "..", not in the hidden folder. */
-function cleanPath(path: string): string {
+function checkPath(path: string): string {
   const parts = typeof path === "string" ? path.split("/") : [""];
   if (parts[0] === HIDDEN || parts.some((p) => p === "" || p === "." || p === ".."))
     throw new Error(`not in the working folder: ${path}`);
@@ -114,14 +114,14 @@ export const CONFLICT = "StoreConflict";
 
 /** What `write` expects at its path: "absent" (no file or folder), or the file as it was read. Two writes of one path never
  *  share an mtime (`write` moves it on by 1 ms when the clock has not), so the size and mtime tell them apart. */
-export type Expect = "absent" | Pick<FileInfo, "size" | "mtime">;
+export type Expectation = "absent" | Pick<FileInfo, "size" | "mtime">;
 
 export class StoreConflict extends Error {
-  declare now: FileInfo | null; // what the store holds at the path
-  constructor(message: string, now: FileInfo | null) {
+  declare found: FileInfo | null; // what the store holds at the path
+  constructor(message: string, found: FileInfo | null) {
     super(message);
     this.name = CONFLICT;
-    this.now = now;
+    this.found = found;
   }
 }
 
@@ -218,7 +218,7 @@ export class FileStore {
   }
 
   async read(path: string): Promise<Uint8Array<ArrayBuffer>> {
-    cleanPath(path);
+    checkPath(path);
     const bytes: ArrayBuffer | undefined = await this.tx(["data"], "readonly", (t) =>
       req(t.objectStore("data").get(path)),
     );
@@ -228,8 +228,8 @@ export class FileStore {
 
   /** Rejects with a StoreConflict, writing nothing, when the path does not hold what `expect` says (checked in the
    *  write's transaction). */
-  async write(path: string, data: Uint8Array, expect?: Expect): Promise<FileInfo> {
-    cleanPath(path);
+  async write(path: string, data: Uint8Array, expect?: Expectation): Promise<FileInfo> {
+    checkPath(path);
     const bytes = exact(data); // only the view's bytes, not the whole buffer under it
     return this.change({ op: "write", path }, async (t) => {
       await makeParents(t, path);
@@ -256,21 +256,21 @@ export class FileStore {
 
   /** The record of `path`, a file or a folder; null when there is none. */
   async info(path: string): Promise<FileInfo | null> {
-    cleanPath(path);
+    checkPath(path);
     return (
       (await this.tx(["info"], "readonly", (t) => req<FileInfo | undefined>(t.objectStore("info").get(path)))) ?? null
     );
   }
 
   async mkdir(path: string): Promise<void> {
-    cleanPath(path);
+    checkPath(path);
     await this.change({ op: "mkdir", path }, (t) => makeParents(t, `${path}/`));
   }
 
   /** A file, or a folder with everything under it. */
   async rename(from: string, to: string): Promise<void> {
-    cleanPath(from);
-    cleanPath(to);
+    checkPath(from);
+    checkPath(to);
     if (to === from) return;
     if (to.startsWith(`${from}/`)) throw new Error(`cannot move ${from} into itself`);
     await this.change({ op: "rename", path: from, to }, async (t) => {
@@ -294,7 +294,7 @@ export class FileStore {
 
   /** A path that is not there is not an error. */
   async remove(path: string): Promise<void> {
-    cleanPath(path);
+    checkPath(path);
     await this.change({ op: "remove", path }, (t) => {
       for (const s of ["info", "data"]) {
         t.objectStore(s).delete(path);
