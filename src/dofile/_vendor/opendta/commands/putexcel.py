@@ -147,7 +147,8 @@ def cmd_putexcel(s: "Session", args: str) -> None:
     else:
         import openpyxl
         if path.exists() and not fresh:
-            wb = openpyxl.load_workbook(path)
+            import io
+            wb = openpyxl.load_workbook(io.BytesIO(path.read_bytes()))   # dofile patch (ODT-43): any extension
         else:
             wb = openpyxl.Workbook()
             if sheet:

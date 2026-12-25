@@ -2,7 +2,9 @@
 
 Problems found in the vendored OpenDTA engine (`src/dofile/_vendor/opendta`, commit in its `VENDORED` file):
 bugs (ODT-*), missing features (GAP-*), and dofile's own patches to it (PATCH-*). **None of these are reported
-upstream yet.** Each needs a hand check against real Stata by someone who knows it before anything is reported.
+upstream yet**; how and in what order: "Reporting upstream", below. Before an entry is reported, it must reproduce on
+OpenDTA's latest version without our patches, and the report must cite a documented source for the expected behavior or
+ask it as a question. A Stata run of our own is not required.
 The "Expected in Stata" line in each entry's details is our reading of the Stata manual or of OpenDTA's Stata 14
 reference logs (`tests_opendta/compat/expected/`), not a Stata run.
 
@@ -42,7 +44,7 @@ in `tests/conformance/data/`; the Card data is Wooldridge's public `card.dta` (C
 | ODT-23 | `capture` does not catch the sandbox's `PermissionError` raised outside a command (the autoload of an ado file on an `adopath` or `sysdir` folder outside the workdir, macro expansion inside a `capture { }` block): the call stops with rc 603 | `tests/test_sandbox.py::test_capture_catches_a_refusal_raised_outside_a_command`, `::test_capture_catches_a_sandbox_refusal_like_any_file_error` | patched (upstream 00cd4dc covers a refusal inside a command only) |
 | ODT-24 | `xtreg ..., fe|re|be` and `areg ..., absorb()` ignore `[aweight=]`, `[pweight=]` and `[fweight=]`: the coefficient is the unweighted one | `tests/test_engine.py::test_odt24_*` | patched |
 | ODT-25 | `describe` prints a long wrong `Sorted by:` list for a Stata-written file whose sort list is one variable | found 2026-11-05 (castle.dta); `tests/test_engine.py::test_odt25_the_sort_list_ends_at_the_first_zero` rebuilds the bytes | patched |
-| ODT-26 | `mkdir`, `rmdir`, `copy` and `dir` delete the backslashes of an unquoted path (`shlex` in POSIX mode) | found 2026-11-06 (path shim tests) | unverified |
+| ODT-26 | `mkdir`, `rmdir`, `copy` and `dir` delete the backslashes of an unquoted path (`shlex` in POSIX mode) | found 2026-11-06 (path shim tests); `tests/test_engine.py::test_odt26_*` | patched |
 | ODT-27 | `save using name, replace` writes `using name.dta`; Stata presumably refuses it (assumed) | found 2026-11-06 (web demo); not checked against Stata | unverified |
 | ODT-28 | Python errors escaping a command (`OSError` for a missing folder or a directory, `MemoryError`) give uncatchable rc 9999 instead of r(603)/r(909); a failed command leaves the data partly changed | found 2026-11-07 (web demo); `tests/test_engine.py::test_odt28_*`; the 603 text is in compat 2006, 909 assumed | `OSError`: vendored (upstream 00cd4dc); `MemoryError`: patched; the partly changed data is not |
 | ODT-29 | numpy `RuntimeWarning: overflow encountered in exp` in delta-method intervals (`mleq.py:157`, `models2.py:759`); results `inf`, as in Stata's logs. Details under ODT-31, the same issue | `poe slow`: `test_matches_stata14_reference_log[1907_models]` and `[1918_models3]`; `tests_opendta/tests/test_models_block_c.py::test_nb1_nbreg_and_tnbreg` (`mleq.py:157` only); no test of our own | left as is |
@@ -56,6 +58,10 @@ in `tests/conformance/data/`; the Card data is Wooldridge's public `card.dta` (C
 | ODT-38 | `ustrregexm()`, `ustrregexs()`, `ustrregexrf()` and `ustrregexra()` are unknown functions (rc 133); upstream's later ones misread the row and the pattern errors | issue #169; `tests/test_engine.py::test_odt38_*` | patched |
 | ODT-39 | a string with a `'` inside an inline `` `=exp' `` (a compound quote's end, an apostrophe) gives rc 198 "unmatched quote" | issue #169; `tests/test_engine.py::test_odt39_*` | patched |
 | ODT-40 | `regexs()` over the data gives every row the last row's match, without a message; an invalid pattern in `regexm()` or `regexr()` is rc 9999 | found 2026-12-24 (fixing ODT-38); `tests/test_engine.py::test_odt40_*` | patched |
+| ODT-41 | `mkdir`, `rmdir`, `copy` (rc 198) and `cd` (rc 170) refuse a compound-quoted path | issue #169; `tests/test_engine.py::test_odt41_*` | patched |
+| ODT-42 | `egen ... group(), label` defines the value label but does not attach it; `lname()` is ignored | issue #169; `tests/test_engine.py::test_odt42_*` | patched |
+| ODT-43 | tempfile names have no extension, so commands that add a default one miss the file (`import delimited` rc 601) or write another | issue #169; `tests/test_engine.py::test_odt43_*` | patched |
+| ODT-44 | `display` and `file write` end a date format at the first character that is not a letter (`%tdCCYY-NN-DD`) | issue #169; `tests/test_engine.py::test_odt44_*` | patched |
 | GAP-1 | community commands `reghdfe`, `esttab`, `outreg2` don't exist (not bugs) | corpus `hdfe_b_x1`, probes `p06_esttab.do`, `p07_outreg2.do` (xfail) | known |
 | GAP-2 | `estat firststage` after `ivregress` is not implemented (rc 321) | found 2026-11-04 (Card 1995 replication), no test | known |
 | GAP-3 | `estat endogenous` and `estat overid` after `ivregress` are not implemented (rc 321), like GAP-2's `estat firststage` | found 2026-11-05, no test | known |
@@ -67,6 +73,33 @@ in `tests/conformance/data/`; the Card data is Wooldridge's public `card.dta` (C
 | PATCH-3 | dofile patch: every user file name goes through one hook (`core/userpath.user_path`), for the web demo's path shim (`dofile/pathshim.py`) | `tests/test_pathshim.py` | patched (dofile-only, not for upstream) |
 | PATCH-4 | dofile patch: `expand` and `stsplit` build `np.repeat` counts as `np.intp`, which wasm32 numpy needs | `expand` and `stsplit` cases of `tests_opendta/compat` in Pyodide (`web/scripts/check-snapshot.ts`); a CPython test cannot show it | patched (dofile-only, wasm32); the 11 cases pass in Pyodide |
 | PATCH-5 | dofile patch: upstream turns an `IndexError`, `KeyError` or `ValueError` in a command into r(198) "invalid syntax" (00cd4dc); when the error is reported, the log gets a line `engine error: <Type>: <message>` before it, naming the Python error (an engine fault, or a value the command could not read) | `tests/test_engine.py::test_patch5_*` | patched (dofile-only, not for upstream) |
+
+## Reporting upstream
+
+We have no Stata; OpenDTA's maintainer settles doubtful cases by running do-files (OpenDTA's `compat/do/`) in Stata 14, and has
+accepted reports that quote only the manual (yaskepalhares/opendta issues 128 and 130; the Stata log corrected a detail of 128). So a
+report says that we have no Stata and what the manual says, and leaves the verdict to a Stata run.
+
+1. **One short first issue**: thanks, what dofile is, that it carries patches, and two questions: issues or pull requests, and how many
+   at a time.
+2. **Small batches, worst first.** The next one waits until the last is dealt with.
+
+| Batch | What | Entries |
+|---|---|---|
+| 1 | wrong numbers without a message | ODT-40 with ODT-38 (rows), ODT-24, ODT-37, ODT-36, ODT-18 |
+| 2 | crashes | ODT-2, ODT-6, ODT-15, ODT-35, the invalid patterns of ODT-38 and ODT-40 |
+| 3 | from issue #169 | ODT-39, ODT-41, ODT-42, ODT-43, ODT-44 |
+| 4 | differs from the manual | ODT-3, ODT-4, ODT-5, ODT-8, ODT-11, ODT-13, ODT-22 |
+| 5 | questions, not claims | ODT-9, ODT-26, ODT-27, ODT-34 |
+| later | graphs, then feature requests (check OpenDTA's ROADMAP first) | ODT-10, ODT-16, ODT-17, ODT-20, ODT-21; PATCH-1, GAP-2 to GAP-5 |
+
+Batches 1 to 5 were run on unpatched OpenDTA 0.15.0 (5b9a863) on 2026-12-25 and all reproduce. Not run there: the
+graph entries, ODT-12, ODT-25, ODT-28 and ODT-30, which need that run before they are reported or given a batch. Not for upstream: ODT-19, ODT-23, ODT-29, ODT-32, ODT-33, PATCH-2 to PATCH-5.
+
+**A report** is one bug in OpenDTA's issue template: a do-file of about 10 lines, the actual output, the expected output with its
+source, and one line on the cause. A batch also gets one do-file for a single Stata run, each section under `capture noisily`. Patches are
+offered, not sent unasked: ours are made for the vendored copy, and OpenDTA's pull requests need its tests, a compat case and both
+documentation languages. Set an entry's status to `reported`, with the issue number, when it is sent.
 
 ## Details
 
@@ -394,8 +427,7 @@ areg y x [aweight=w], absorb(id)  // 0.47292
   macOS and Linux a literal character (the folder is `C:\proj\out`). Stata's only backslash rule is in macro expansion.
 - Impact: small in the CLI. It matters for the web demo's path shim, which needs the original text to map a Windows
   path; do-files written on Windows use unquoted backslash paths.
-- Fix: split with `posix=False` and strip the outer quotes, or split on whitespace outside quotes as the other file
-  commands do.
+- Patched with ODT-41 (`opendta-odt41-compound-quoted-paths.patch`): the arguments are split on whitespace outside quotes.
 
 ### ODT-27: `save using name` is not a syntax error
 `save using my_new_data, replace` prints `file using my_new_data.dta saved` and creates `using my_new_data.dta`;
@@ -678,6 +710,43 @@ but `help foreach` stops with rc 111 `help for foreach not found`, as do `if`, `
 - Not covered: the pattern is still read by Python's `re`, not by Stata's older syntax ([FN]: Henry Spencer's), where for example `\d`
   is no digit class; non-ASCII text is matched by character, in Stata by byte.
 - OpenDTA 5b9a863 still has both faults.
+
+### ODT-41: compound-quoted paths
+`` mkdir `"newdir"' `` ([issue #169](https://github.com/jeffzyliu/dofile/issues/169); needs `--unsafe`).
+- dofile: rc 198 `invalid syntax`; the same for `rmdir` and `copy`. `cd` takes the quotes as part of the name, rc 170. `erase` works.
+- Expected in Stata: the folder is made, as with plain quotes. [D] mkdir mentions only double quotes; that compound quotes work
+  wherever a quoted string does is our reading of [U] 18.3.5.
+- Patched (`opendta-odt41-compound-quoted-paths.patch`): the commands split with `lang/words.py`'s `split_words`; a quote that does not
+  close is still rc 198. Cause: `_split` in `commands/datautil.py` uses `shlex`, which reads the closing `'` as an open quote (ODT-26 has the same cause);
+  `cd` is in `commands/system.py`.
+
+### ODT-42: `egen group(), label`
+`clear`, `set obs 2`, `gen s = "a" + string(_n)`, `egen g = group(s), label`, `decode g, gen(gs)` (issue #169).
+- dofile: rc 182 `g not labeled`, though `label list` shows `g`. With `lname(foo)` the label is still named `g`.
+- Expected in Stata: the new variable has the label, named by `lname()` if given. [D] egen (Stata 14): the integers are labeled,
+  `lname()` implies `label`, and `truncate(#)` shortens each variable's part of the label and needs `label`.
+- Patched (`opendta-odt42-egen-group-label.patch`), with `truncate()`, which was ignored too.
+- VERIFY: a value label of that name is replaced without a message, as before; the display format widens as with `label values`;
+  the messages for a wrong `truncate()`.
+
+### ODT-43: tempfile names without an extension
+`tempfile t`, write a CSV to it with `file write`, then ``import delimited using "`t'"`` (issue #169).
+- dofile: rc 601, `S__000000.csv not found`. `save` and `export delimited` to a tempfile write `S__000000.dta` and `.csv`, so
+  `confirm file` and `file open` on the tempfile then fail with rc 601.
+- Expected in Stata: the file itself is read and written. [P] macro (Stata 14) shows names with a period, `/tmp/St13310.0001`.
+- Patched (`opendta-odt43-tempfile-extension.patch`): the names end in `.tmp` (`engine.py`'s `_TEMPFILE` matches them). openpyxl refuses to
+  open a path with that extension, so `import excel`, `export excel` and `putexcel` now give it the file's contents.
+- Changed with it: `log using` a tempfile without `text` or `smcl` writes a text log, as the engine does for any extension but `.smcl`
+  (it was SMCL).
+
+### ODT-44: date formats with punctuation
+`display %tdCCYY-NN-DD 20000` (issue #169).
+- dofile: rc 111 `NN not found`; `/`, `.`, `:` and `,` in the format fail too, and so does `file write` (rc 198).
+- Expected in Stata: `2014-10-04`, which `string(20000, "%tdCCYY-NN-DD")` and `format` give here.
+  [D] datetime display formats lists `. , : - / \ _ + !c` among the codes, with `%tdCCYY.NN.DD` as an example.
+- Patched (`opendta-odt44-date-format-punctuation.patch`): both commands read these codes. `+`, which only separates codes, no longer
+  prints. VERIFY: a sign or a parenthesis right before a number still starts the expression, as in `display %tdCCYY-5`.
+- Not covered: Mata's `printf()` has the same letters-only pattern (`mata/lib_strings.py`).
 
 ### GAP-1: community commands
 `reghdfe`, `esttab` and `outreg2` are SSC packages, not part of Stata, and OpenDTA doesn't implement them. Not

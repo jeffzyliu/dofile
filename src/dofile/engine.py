@@ -36,7 +36,7 @@ RC_NOMEM = (
 NOMEM = "op. sys. refuses to provide memory"
 
 
-# a tempfile's path (OpenDTA names them <tmp>/opendta-<pid>/S__000001.dta)
+# a tempfile's path (OpenDTA names them <tmp>/opendta-<pid>/S__000001.tmp)
 _TEMPFILE = re.compile(r"opendta-\d+[/\\]S__\d+")
 TEMPFILE_HINT = "a tempfile lasts one run_do call: save it under a name to use it in a later call"
 

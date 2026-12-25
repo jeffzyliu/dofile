@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from ..session import Session
 
 _DIR = re.compile(r"_(newline|n|tab|skip|char|dup)\b(\s*\(\s*([^)]*)\s*\))?")
-_FMT = re.compile(r"%-?~?0?\d*(\.\d+)?[a-zA-Z]+c?")
+from .display import _FORMAT as _FMT   # dofile patch (ODT-44): date formats with punctuation
 
 
 class Handle:
