@@ -273,7 +273,7 @@ test('Save rule: "Reload from the run" whose turn comes before a pending Save of
   await store.write("out.log", enc("the run's")); // as the run wrote it
   S.addBanner({ b: "run-changed", path: "out.log" });
   const open = await hold();
-  const reloaded = reloadFromStore("out.log");
+  const reloaded = reloadFromStore("out.log", undefined);
   const saved = D.save("out.log");
   open();
   await reloaded;
@@ -377,7 +377,7 @@ test("a Save whose turn comes before a reload's writes first: the reload then re
   await store.write("out.log", enc("the run's"));
   const open = await hold();
   const saved = D.save("out.log");
-  const reloaded = reloadFromStore("out.log");
+  const reloaded = reloadFromStore("out.log", undefined);
   open();
   await reloaded;
   assert.equal(await saved, true);
@@ -393,7 +393,7 @@ test("Save rule: a Save pressed while a reload of the edited tab waits on its st
   const restore = slow();
   let saved: Promise<boolean>;
   try {
-    const reloaded = reloadFromStore("out.log");
+    const reloaded = reloadFromStore("out.log", undefined);
     await readIssued; // the reload's read is issued before the Save's write
     saved = D.save("out.log");
     await reloaded;

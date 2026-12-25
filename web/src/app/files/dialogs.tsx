@@ -59,7 +59,7 @@ export function ClashDialog({ dialog: d }: { dialog: DialogOf<"clash"> }) {
   return (
     <Dialog
       role="alertdialog"
-      title={facts?.changedWhileAsked ? words.changedTitle(d.path) : words.title(d.path)}
+      title={words[facts?.changedWhileAsked ? "changedTitle" : facts && !facts.yours ? "openTitle" : "title"](d.path)}
       describedBy="clash-question"
       onCancel={() => give("stop")}
       actions={

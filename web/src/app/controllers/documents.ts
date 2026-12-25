@@ -1,7 +1,7 @@
 // The open tabs and their documents (docs/design/workspace.md, section 2): one record per tab, with no DOM; `tabs`,
 // `activeTab`, `selection` and each dot are computed from the records.
 
-import type { Extension, StateEffect, TransactionSpec } from "@codemirror/state";
+import type { Extension, StateEffect, Text, TransactionSpec } from "@codemirror/state";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView, highlightActiveLineGutter, lineNumbers } from "@codemirror/view";
 import type { ReadonlySignal, Signal } from "@preact/signals-core";
@@ -254,8 +254,28 @@ export function retype(path: string, file?: string): void {
   d.content.value = file === undefined ? { kind: "dta" } : textPart(path, file);
 }
 
+/** The text a tab had when the visitor agreed to drop it. */
+export type Seen = Text;
+
+/** The text of the open text tab `path` now, for isUnchanged later; undefined when there is no such tab. */
+export const seenText = (path: string): Seen | undefined => textOfDoc(find(path))?.state.peek().doc;
+
+/** Whether the text tab `path` still has the text `seen`. */
+export const isUnchanged = (path: string, seen: Seen | undefined): boolean => {
+  const now = seenText(path);
+  return now !== undefined && seen !== undefined && now.eq(seen);
+};
+
+/** A Save of the text tab `path` that waits for its turn writes nothing: save() writes only the part it took. */
+export function cancelSave(path: string): void {
+  const d = find(path);
+  const part = textOfDoc(d);
+  if (d && part) d.content.value = { ...part };
+}
+
 /** The store's copy of the open text file `path` was replaced (an upload over it, "Reload from the run"): show `file`;
- *  unsaved edits are dropped, the dot cleared, and its run-changed and save-failed banners go. */
+ *  unsaved edits are dropped, the dot cleared, and its run-changed and save-failed banners go. Only file-follow.ts calls
+ *  it: whether the edits may go is decided there. */
 export function reload(path: string, file: string): void {
   const d = find(path);
   if (!textOfDoc(d)) return; // closed, renamed or retyped meanwhile
@@ -299,7 +319,7 @@ export function ranOver(
     if (text !== null && r.dirty) part.form = formOf(text);
   }
   const dirty = r.t === "kept" && r.dirty;
-  if (dirty && cancelsSave) d.content.value = { ...part }; // save() writes only the part it took
+  if (dirty && cancelsSave) cancelSave(path);
   // an earlier run's banner (one that was not text, say) no longer applies
   if (!dirty) for (const b of banners.peek()) if (b.b === "run-changed" && b.path === path) dismiss(b);
   return r.t === "shown" ? "shown" : dirty ? "kept" : "same";
