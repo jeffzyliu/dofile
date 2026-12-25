@@ -415,7 +415,7 @@ matrix after it; no mapping stands between them. A row below that lists two stat
 | `running` | "**Running** lines 14–15 · 3.4 s" (`E?r`); "**Running** · 12 s" (`S 11`) | Log banner (`E?r`): "Running lines 14–15 · **3.4 s**. Break stops between commands. If one long command doesn't stop within 5 s, the engine is reset: **the data in memory is lost**; your files are kept." | `aria-disabled` | "Break", live |
 | `breaking` | "**Stopping** · resets in 4 s", the run's time | `S 9` from the press until the engine confirms (OQ-21): "**Stopping…** This command can't stop until it ends. **In 4 s the engine is reset:** the data in memory is lost; your files are kept." / "Don't reset: wait for it" (focused), after 1 s | disabled | "Stopping…", disabled |
 | `waiting` | "**Waiting** · Break after this command", the run's time | `S 9b`, a banner with `tabindex="-1"` that takes the focus: "**Waiting for this command to end.** The Break is still pending: the run stops after this command, with the data kept. If it never ends, **Reset now** resets the engine: the data in memory is lost; your files are kept." | disabled | "Reset now", live; asks nothing |
-| `failed` | "**Not started** · the engine didn't start" | `S 6` (not `role="alert"`: the live region says "The engine didn't start" once): "**The engine didn't start:** this browser has no WebAssembly support. Your files are safe: you can still edit and download them." / "Browsers that work" (a link), "Download all (.zip)". Other reasons, other first action: download failed, "Try again"; not enough memory, "Try again", after a message that says "Close other tabs, then try again" (`FAILED` in `states/words.ts`). | "Start engine" where the banner has "Try again" (download, memory, unknown): the same new try. Else (no-wasm, updated) "Not started" (the play icon; named "Not started: the engine didn't start, so Run is not available"), disabled | disabled |
+| `failed` | "**Not started** · the engine didn't start" | `S 6` (not `role="alert"`: the live region says "The engine didn't start" once): "**The engine didn't start:** this browser has no WebAssembly support. Your files are safe: you can still edit and download them." / "Browsers that work" (a link), "Download all (.zip)". Other reasons, other first action: download failed, "Try again"; not enough memory, "Try again", after a message that says "Close other tabs, then try again" (`FAILED` in `lib/engine/status-words.ts`). | "Start engine" where the banner has "Try again" (download, memory, unknown): the same new try. Else (no-wasm, updated) "Not started" (the play icon; named "Not started: the engine didn't start, so Run is not available"), disabled | disabled |
 | `failed-twice` | "**Stopped** · failed twice" | `S 7` (not `role="alert"`; the live region says it once): "**The engine stopped after failing twice (out of memory).** It won't restart by itself, since each attempt can use a lot of memory. Your files are safe: you can still edit and download them." / "Reload the page", "Download all (.zip)" | "Not started" (the play icon; named "Not started: the engine didn't start, so Run is not available"), disabled | disabled |
 | `other-tab-idle`, `other-tab-taking` | "**Paused** · another tab has the engine" | `WS 6`, blocking: "dofile is open in another tab" / "Only one tab can use your files at a time, so they are not overwritten. The other tab keeps its data until you take over here." / "Close editor" (focused, so a stray Enter does not take over), "Use dofile in this tab". WS 6 draws "Close this tab", but a page may close only a tab a script opened: "Close editor" goes to the landing page (`landing.html`, built in step 5) | none shown (hidden, under the blocking dialog). "Start engine" in `other-tab-idle` (Ctrl/Cmd+Enter, the command line's button, should the dialog not be up) opens this dialog again and takes no lock; off in `other-tab-taking` | none |
 
@@ -433,7 +433,7 @@ focusable (section 3.4).
 ### States and groups
 
 The states are also grouped by what they mean. Each group is written once, in `GROUPS` in `machine.ts`; the views ask the
-predicates of the same names in `app/states/predicates.ts`. `x` marks a state in the group. `test/machine.test.ts` compares
+predicates of the same names in `app/lib/engine/predicates.ts`. `x` marks a state in the group. `test/machine.test.ts` compares
 this table with the code, and each group with what the transition table does in its states.
 
 | State | `engineUp` | `runOn` | `breakAsked` | `engineStarting` | `engineLoading` | `workerReachable` | `otherTab` |
@@ -596,7 +596,7 @@ What the cells mean as a visitor meets them:
 | `checking-lock` | the lock is this tab's | `checking-cache` (or `none` with `?test=manual`): the store is unblocked and listed, and `client.cached()` is asked. |
 | `checking-cache` | this build's start files are not all in the Cache (`client.cached()`: every file `start-files.json` marks `download` is in `dofile-snapshot-<built>`; false offline, with no Cache API, storage refused or `?snapshot=0`) | `asking`. Otherwise `downloading` then `starting-worker`, with no dialog (`S 4`). There is no "downloaded" flag: evicted or cleared files, a partial download, or a new build ask again. |
 | `asking` | "Download 48 MB"; "Not now" | `downloading`; `declined`. From `declined` (and `none`), "Start engine" (the toolbar's, the command line's, the banner's, Ctrl/Cmd+Enter: the event `ask`) leads back to `asking`; a `run` is not valid with no engine, so nothing is run or kept. |
-| `downloading` | all bytes in; "Stop download" or "Not now"; a failed fetch | `starting-worker`; the fetches are aborted, `declined`; `failed`. "Edit files while it loads" only closes the dialog. Stage list (`S 2`): "Downloading the engine", "Starting Python", "Loading your files", "Loading packages", "Starting the engine" (the snapshot start differs: OQ-11; the words are one list, `stageNow` in `states/words.ts`, decided 2026-11-12). A download that fails is `failed`: no worker is made and there is no offline start. |
+| `downloading` | all bytes in; "Stop download" or "Not now"; a failed fetch | `starting-worker`; the fetches are aborted, `declined`; `failed`. "Edit files while it loads" only closes the dialog. Stage list (`S 2`): "Downloading the engine", "Starting Python", "Loading your files", "Loading packages", "Starting the engine" (the snapshot start differs: OQ-11; the words are one list, `stageNow` in `lib/engine/status-words.ts`, decided 2026-11-12). A download that fails is `failed`: no worker is made and there is no offline start. |
 | `starting-worker` | the last stage ends; the start is rejected | `ready` (nothing runs by itself: with no engine only "Start engine" is offered): the dialog closes by itself, focus goes to the editor, the live region says "Engine ready". A worker that has no file store is `ready` too, with an empty `/work`, and an error banner above the editor (on a phone on every view), by where its copy failed (`storeError.cause`): the storage did not open or could not be read (`open`), "**Your files couldn't be opened:** the browser refused to store them. Reload the page to try again."; it was read but the files could not be written into `/work` (`copy`), "**Your files couldn't be loaded into the engine.** Reload the page to try again." (the maintainer's words, 2026-11-16) / "Reload the page", "Dismiss" (`store-failed`; a later start that opens the store removes it). `failed`, or `failed-twice` when the worker failed twice; a file store of a newer version (another page of a newer build upgraded it: `VersionError`) is `failed` with reason `updated`. |
 | `ready`, `running` | a run starts; its result arrives; Break | `running`; `ready`; `breaking`. |
 | `breaking` | the run ends with rc 1; 5 s pass; "Don't reset: wait for it" | `ready` (the log has "--Break--", "r(1);" and the note of `S 10`, OQ-9; a run that had ended before a safe point keeps its own rc); reset; `waiting`. |
@@ -745,7 +745,7 @@ As built:
   (`DownloadError`, `SnapshotError`), never from a message's text.
 - **Stages:** the worker posts `{stage}` with a typed id: `download` (the snapshot start: the cache read, also after the
   page's `download()`), `unpack`, `python`, `files`, `packages`, `engine`. The snapshot start has no `packages`; `?snapshot=0`
-  has no `unpack` (OQ-11). The words are `states/words.ts`' (`stageNow`, `stageStatus`). A failed fetch during the start ends
+  has no `unpack` (OQ-11). The words are `lib/engine/status-words.ts`' (`stageNow`, `stageStatus`). A failed fetch during the start ends
   it with a `DownloadError`.
 - **Test hook:** with `?test` in the URL the page sets `window.__dofile = {engine, store, start, persisted, engineBytes, state,
   run, breakRun, reset, selection, drops}`: `engine` is the transport (its facts `worker` and `startup`, and `cached()` and
@@ -1033,7 +1033,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
 ```
 
 **As built** (steps 3 and 3.5; the step 4 agents write against this):
-- **Files.** The signals: `web/src/app/state/`, one module per owner (`engine.ts`, `files.ts`, `run.ts`, `layout.ts`, `notices.ts`, `saved.ts`), with `theme` in `theme.ts` and `pickedVar` in `output/view.ts` (TypeScript on `@preact/signals-core`, so the Node tests import it as it is;
+- **Files.** The signals: `web/src/app/state/`, one module per owner (`engine.ts`, `files.ts`, `run.ts`, `layout.ts`, `notices.ts`, `saved.ts`), with `theme` in `state/theme.ts` and `pickedVar` in `state/output.ts` (TypeScript on `@preact/signals-core`, so the Node tests import it as it is;
   components read the same signals through `@preact/signals`). The types above: `web/src/app/types.ts`; section 6's:
   `web/src/engine/types.ts`. Everything in `web/src/engine/`, the controllers and `web/test/` is TypeScript, which Node runs by
   removing the types. The controllers are `.ts` files that import no `.tsx`, tested in `web/test/app-*.test.ts`.
@@ -1140,7 +1140,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     `hasFiles` is false. In the file list at 700 to 1199 px, Esc folds the list: a handler of 4a's that uses Esc itself (the
     inline rename) calls `preventDefault()`. The Node tests of the close-tab and reload paths make
     an edit with `editor/documents.ts` `update`, as the view would.
-    **As built in step 4a:** the plain logic is in `files/tree.ts` (the rows: in each folder its folders first, then its
+    **As built in step 4a:** the plain logic is in `lib/files/tree.ts` (the rows: in each folder its folders first, then its
     files, by name with numbers in order and case ignored; sizes in decimal units, "41 KB"; free names; what is wrong
     with a new name; tab labels, the folder added when two open files share a name), `files/ops.ts` (rename, new,
     delete, a folder's .zip from the store with `engine/zip.ts`) and `files/upload.ts` (upload: the files that clash with none
@@ -1187,7 +1187,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     Safari zooms in when they take the focus: `app.css` sets every `input`, `textarea` and `[contenteditable]` (CodeMirror's
     `.cm-content`) to at least 16 px under 700 px; do not set a smaller size on them there.
     **As built in step 4b:** the logic with no DOM is in plain `.ts` files tested in Node (`web/test/editor.test.ts`):
-    `log/classify.ts` (the .log tokenizer, OQ-4, used by the log and by a .log in the editor: an echo is `. cmd`, or a
+    `lib/log/classify.ts` (the .log tokenizer, OQ-4, used by the log and by a .log in the editor: an echo is `. cmd`, or a
     loop body `  2. cmd` or a continued `> ` line right after an echo; the error is `r(N);`, `--Break--` and the line
     right above the hint or above `r(N);`; the hint runs from `  → ` to `r(N);`; notes are the path shim's lines, the
     tempfile note and a log file's head, before the file's first echo only; the rest is output), `log/align.ts` (the echo
@@ -1202,9 +1202,9 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     the body of a `quietly { }` or `capture { }` outside a loop or a program), and a local's or global's braces open no
     block; the code is indexed by text, so the walk is linear, and the log keeps each run's answer; the code is kept by the
     run's head, `editor/commands.ts` `codeOf`), `log/paste.ts` (the command line's pasted lines),
-    `log/find.ts`, `editor/csv.ts` (a .csv's columns), `editor/words.ts` (the run-head, last-run, time and memory words).
-    `editor/cm.ts` has the CodeMirror pieces (the languages by extension, the line marks as a state field mapped through
-    edits, the drop guard) and `editor/clock.ts` the 100 ms clock of the timers (it reads `breaking`'s `resetAt`, as does 4d's `states/banners.tsx`, for
+    `log/find.ts`, `lib/editor/csv.ts` (a .csv's columns), `lib/run/words.ts` (the run-head, last-run, time and memory words).
+    `lib/editor/codemirror.ts` has the CodeMirror pieces (the languages by extension, the line marks as a state field mapped through
+    edits, the drop guard) and `state/clock.ts` the 100 ms clock of the timers (it reads `breaking`'s `resetAt`, as does 4d's `states/banners.tsx`, for
     the Break countdown). The editor is one `EditorView`, mounted once, with one `EditorState` per
     open text tab; `data-editor` is on CodeMirror's content with a file shown and on the empty view without one. The unsaved
     dot is "the text differs from the saved text", so an undo back clears it. Ctrl/Cmd+S saves anywhere on the page, the
@@ -1212,9 +1212,9 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     layout whose key there types no Latin letter (Cyrillic, Greek...), the key in S's place (`editor/keys.ts`); a held
     Ctrl/Cmd+S saves once, and a held Ctrl/Cmd+Enter runs once; a Ctrl/Cmd+Enter that the engine does not take (run.ts
     `requestRun` answers it was refused, where the Run buttons are disabled) says why in a toast, in the words of the
-    engine's state (`editor/words.ts` `refusedRunWords`, decided by the maintainer, plan's list A; nothing where the
+    engine's state (`lib/run/words.ts` `refusedRunWords`, decided by the maintainer, plan's list A; nothing where the
     press runs, `ready`, or does what "Start engine" does: `none`, `asking`, `declined`, `other-tab-idle`, and a `failed` start that can be tried again); with a dialog open it saves nothing (the browser's Save page is still kept away; C 8 of the plan's list); a failed save adds the banner `save-failed`, which a Save that works removes, and so does the editor taking the store's text again (`reload`: "Reload from the run", "Replace with uploaded"); a Save that answers after a rename of its tab follows the tab to its new name (its dot, its noted form, its banner, its toast), and a Save pressed while a rename or a delete is being written waits for it, then writes under the new name or, for a deleted file, nothing. **The Save rule: the later action wins.** A Save takes the tab's document when pressed; a reload (an upload's Replace, "Restore the sample" over the tab), "Reload from the run", or a run's text shown in the tab (the tab was clean) before its turn comes swaps in another document and cancels it: nothing is written, no answer and no banner, and it resolves false. This holds for a tab with unsaved edits too ("Reload from the run" is offered only for one). A run that keeps the tab's edits (the run-changed banner) swaps nothing, so a Save pressed before it still writes and replaces the run's version; after a take-over, one pressed before the tab has read the other tab's version writes nothing. A Save pressed while "Reload from the run" or a run's read of the tab waits on its store read is cancelled too: the read and what the tab does with it share a turn (`docs/design/workspace.md`, section 3), which comes before the Save's. A Save whose turn comes first writes, and the read then takes what it wrote. An upload's Replace takes a turn too: one whose turn comes before a pending Save's cancels it, and one that comes after finds the file changed and asks again (3.10's dialogs, "Name clash"). Save (and Ctrl/Cmd+S) is off unless the active tab is a text tab. The error
-    mark keeps to its text when the tab is left and shown again. **The error mark's rule** (`editor/errormark.ts`, one
+    mark keeps to its text when the tab is left and shown again. **The error mark's rule** (`lib/editor/error-mark.ts`, one
     place to change it; the joining agent's, for the maintainer to approve: `docs/phase2-history.md`, "Step 4: decisions and open questions", B 1): the mark belongs to the file's last run: set
     when a run of that file (whole or a selection) ends with an error on a line (not Break's rc 1); cleared when a new run
     of that same file starts, when the engine is reset or restarted (the effect `engine-gone` sets `lastRun` to null, which
@@ -1222,7 +1222,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     deleted; it moves with edits; a command from the command line and a run of another file leave it; it lives in the
     tab's editor state, so it goes when the tab closes (a file opened again has none) and stays with a renamed tab. **A run that
     rewrites an open file** (files.ts `afterRun`, from the run's `files`, through `ranOver` of `editor/documents.ts`; the decision
-    in `editor/ranover.ts`, Node-tested, on the texts with their line breaks as CodeMirror holds them, `\n`, so a clean
+    in `lib/editor/ran-over.ts`, Node-tested, on the texts with their line breaks as CodeMirror holds them, `\n`, so a clean
     tab of a `\r\n` file follows a run as any other; Save keeps the file's form, noted when its text is read
     (`formOf`): its line break (`lineBreakOf`: `\r\n` or `\n`, the more common one in a file with both, `\n` on a tie, for
     a new or empty file and for lone `\r`; the mixed and lone-`\r` cases are the maintainer's, 2026-11-23, B 9 of the
@@ -1314,8 +1314,8 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     run.ts `moreRows()`, which appends (run.ts is the one writer of `rows`). Calls
     `call("matrix" | "describe_file", ...)`, `moreRows()`, `runCommand` (Load), `showToast` ("Copied").
     As built (step 4c): `tabs.tsx` only re-exports the three tabs, one file each (`GraphTab.tsx`, `DataTab.tsx`,
-    `ResultsTab.tsx`); the logic with no DOM is `format.ts` (tested in Node, `test/output.test.ts`), the clipboard and PNG
-    helpers `clip.ts`, and the views' own state `view.ts` (module signals: the filter text, the focused name and value,
+    `ResultsTab.tsx`); the logic with no DOM is `lib/output/format.ts` (tested in Node, `test/output.test.ts`), the clipboard and PNG
+    helpers `clip.ts`, and the views' own state `state/output.ts` (module signals: the filter text, the focused name and value,
     the folds, the open matrices, the cells shown whole, what `describe_file` said of each .dta). Details where the
     sections above are silent: "graph n of N" counts by the graph's number `n` (the log's links) against the newest
     graph's number; the alt text is "Graph: scatter wage educ", and "Graph 2: scatter wage educ" when another kept graph
@@ -1323,7 +1323,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     .png from the files is on the light card; the full-size view is a fixed overlay (not a native modal dialog, whose top
     layer would hide the toast) with its own focus trap (`ui/modal-trap.ts`, the dialog's too: the first focus is the view, Tab and Shift+Tab wrap inside it, Esc hands the focus back to the opener or, when that has left the page, to `focusStable`), which leaves the keys to a native dialog opened over it, and a
     move to another graph is said through `say()` (the graph's alt text); the .dta bar's size is the tree's
-    (`formatSize` in `app/bytes.ts`, decimal units); picking the picked
+    (`formatSize` in `app/lib/files/bytes.ts`, decimal units); picking the picked
     name again clears it; a Browse cell over 60 characters, or with a line break, is cut to one line (a break shows as ↵)
     and shows whole when pressed; the r() scalars start open when e() has no scalars; an open matrix closes when another
     run replaces the results; Load says "Loaded wages.dta" (or "Couldn't load wages.dta: r(601)") in a toast when it
@@ -1344,9 +1344,9 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     `ask()` (the declined banner's "Start engine" leads back to `asking`, section 5), `decline`,
     `stopDownload`, `takeOver` (while the take-over is in progress the state is `other-tab-taking`, for a few
     milliseconds, and a second press does nothing: 4d may mark "Use dofile in this tab" `aria-disabled` then, with the
-    same label), `keepWaiting`, `reset`, `editorCommands.runFile` ("Run the file again"), `focusStable` (`ui/focus-targets.ts`), `downloadAll`, and run.ts `refreshData`.
-    **As built (4d, to review).** `states/words.ts` holds the logic and the words with no view (Node-tested:
-    `test/states.test.ts`), `states/clock.ts` the `useNow` timer of the download dialog (the machine has no clock; a view reads `Date.now()`). Every other elapsed time (the Break pill, the status bar, the running and stopping banners) reads the one `now` of `editor/clock.ts` and the status bar's `ticking` formatter, so they show the same seconds at every tick.
+    same label), `keepWaiting`, `reset`, `editorCommands.runFile` ("Run the file again"), `focusStable` (`state/focus-targets.ts`), `downloadAll`, and run.ts `refreshData`.
+    **As built (4d, to review).** `lib/engine/status-words.ts` holds the logic and the words with no view (Node-tested:
+    `test/states.test.ts`), `states/clock.ts` the `useNow` timer of the download dialog (the machine has no clock; a view reads `Date.now()`). Every other elapsed time (the Break pill, the status bar, the running and stopping banners) reads the one `now` of `state/clock.ts` and the status bar's `ticking` formatter, so they show the same seconds at every tick.
     S 2 and S 3 are one progress dialog: while `downloading` the header row "Downloading  14.2 of 48 MB · 6 s", the bar
     (`aria-valuetext` "Downloading the engine, step 1 of 5": the stage, not the megabytes) and the stage list with the
     bytes on the current stage; from `starting-*` the row "Loading packages  step 4 of 5 · 9 s" (a stage seen twice adds up),
@@ -1354,12 +1354,12 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     and `.off` (same label; ui.css's disabled look, as Run's) in `other-tab-taking`, and a press then does nothing.
     Reset (the maintainer settled it with C 1, 2026-11-13: B 5 and C 1 of the plan's list): `askReset()` is synchronous and
     resets at once only while the engine is `ready` and nothing has run on it since it started (`state/run.ts` `engineRuns`, a
-    count of runs begun on the live engine, 0 after a reset; `words.ts` `resetAsks`). Anything that has run asks, so a run
+    count of runs begun on the live engine, 0 after a reset; `lib/engine/status-words.ts` `resetAsks`). Anything that has run asks, so a run
     that left only a global or a scalar asks too; it no longer describes the memory again. The dialog closes itself if the engine can no
     longer be reset. A banner with controls that goes away with the focus inside it (Dismiss, "Try again", the run ending
     under "Don't reset: wait for it"; the editor's save-failed and run-changed banners and the Files pane's not-text banner too) hands the focus to the editor (the `editor` target, which focuses at once; with a .dta tab
     active its own target wins, the tab or Load, in one move), or to the top bar's "More actions" when that moved the
-    focus nowhere (the Editor pane hidden: another phone view) (`ui/focus-targets.ts` `focusStable`). `ui/modal-trap.ts` (which `ui/Dialog.tsx` and the
+    focus nowhere (the Editor pane hidden: another phone view) (`state/focus-targets.ts` `focusStable`). `ui/modal-trap.ts` (which `ui/Dialog.tsx` and the
     full-size view use) calls the same `focusStable` when a modal closes and its opener has left the page (a banner's button: another tab took
     the lock during a Break, then "Use dofile in this tab"), after the timers its answer set and only for a focus left on
     `<body>`; the opener lets go of the focus before `showModal()`, so the browser keeps no element to give it back to on
@@ -1376,7 +1376,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     Download all, never "Try again". Download all is `disabled` while `hasFiles` is false. Above the log: running
     (`not isolated`: S 11's words instead of the Break sentence, as a warning banner with its icon, as S 11 draws it),
     stopping from the Break press until the engine confirms (the button and the pill say "Stopping…" too; "Don't reset: wait for it" and the
-    focus on it come once Break has been pending 1 s, `STOPPING_AFTER_S`, so a Break that lands at once moves no focus; the 5 s is the constant `GRACE_S`, as in the running banner's own text, and the time Break was pressed is `resetAt` minus it: `breakPending` in `editor/clock.ts`; at 0 s, until the reset lands, the bold part
+    focus on it come once Break has been pending 1 s, `STOPPING_AFTER_S`, so a Break that lands at once moves no focus; the 5 s is the constant `GRACE_S`, as in the running banner's own text, and the time Break was pressed is `resetAt` minus it: `breakPending` in `state/clock.ts`; at 0 s, until the reset lands, the bold part
     reads "The engine is being reset now:" instead of "In 0 s"), waiting (takes
     the focus), the reset banner ("Run the file again" is drawn only after a Break or a crash that cut a file run, runs that file, is on while the engine is `ready` and the file is open as a text tab, and dismisses the banner: C 3 of the plan's list, fixed 2026-11-13). The toast was not changed. Not built (no signal or owner exists): a "too big" state, "next error",
     the memory banner (not in prototype 1: no limit is measured, OQ-8; its unused view was removed in the post-merge review, C 12 of the list in `docs/phase2-history.md`, "Step 4: decisions and open questions"). ("Find" and the failed save's banner `save-failed` are 4b's, built.)
@@ -1385,7 +1385,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     (the reason, a cause in parentheses cut off) or, with no cross-origin isolation, "Break reset the engine." "This page
     can't ask a run to stop, so Break resets it." / crash "The engine crashed and was reset." (a storage failure: "The browser closed the file storage, and the engine was reset."); each then "The data in memory is lost; your files are kept." Running banner: "Running lines 14–15 · 3.4 s" also "Running line 9",
     "Running analysis.do", "Running a command". The failed banner: "The engine didn't start." then the engine's
-    `message` for the reason (`FAILED` in `states/words.ts`), then "Your files are safe: you can still edit and download them."
+    `message` for the reason (`FAILED` in `lib/engine/status-words.ts`), then "Your files are safe: you can still edit and download them."
     The declined banner's "(about 48 MB)" is the build's size. Failed twice: "The engine stopped after failing twice (out of memory)." (the head) then "It won't restart by itself, since each attempt can use a lot of memory. Your files are safe: you can still edit and download them." (the parenthesis only for reason memory) `DownloadFailedBanner` (OQ-16, storage unavailable): "Your files couldn't be downloaded. This browser wouldn't open the storage where dofile keeps your files. Try again, or reload the page." / Try again, Dismiss. Stopping banner at 0 s: "**The engine is being
     reset now:** the data in memory is lost; your files are kept."  The memory banner is not in prototype 1: no limit is measured (OQ-8); its code is removed. Progress rows: "Downloading the engine",
     "Unpacking the engine", "Starting Python", "Loading your files", "Loading packages", "Starting the engine", "step N
@@ -1393,7 +1393,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     step 5 built listing the browsers that run dofile, opened in a new tab. OQ-10, the
     notes (`noteFor(rc, error)` in `log/notes.ts`; 4b's log shows the note as a `.note` line after the run's text, under its
     error, where `error` is the error the run ended with, its last error line that is not `r(N);`, not one an earlier
-    `capture noisily` caught: `log/classify.ts` `runError`): `restore` with nothing preserved (r(622);
+    `capture noisily` caught: `lib/log/classify.ts` `runError`): `restore` with nothing preserved (r(622);
     the engine prints only "nothing to restore") "Nothing was preserved. A run restores its data when it ends, so put preserve and restore in the same run."; a community command (the engine says "command reghdfe is unrecognized" with r(199), which the code matches, so the note shows; it may suggest a near name, "did you mean recode?") (r(199), `reghdfe`, `esttab`, `estout`, `outreg2`, `ivreg2`, `xtivreg2`, `ftools`, `winsor2`)
     "reghdfe is a community command. OpenDTA, the engine behind dofile, doesn't include it." No note for a
     temporary name from an earlier run (r(601) naming the engine's temporary file): the engine's own line after `r(601);`
@@ -1443,7 +1443,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   it treats that as Cancel.
 - **Primitives** (`web/src/app/ui/`): `Dialog` (a native modal `<dialog>`: `title`, `actions`, `role`, `onCancel` = Esc,
   none = blocking; `data-autofocus` marks the first focus; focus returns to the opener when it unmounts, or, when the
-  opener has left the page, to the editor or "More actions" (`ui/focus-targets.ts` `focusStable`), after the timers its answer
+  opener has left the page, to the editor or "More actions" (`state/focus-targets.ts` `focusStable`), after the timers its answer
   set and only for a focus left on nothing, so it moves once (`ui/modal-trap.ts` `useModalTrap`, which the full-size view uses too); a bottom sheet
   under 700 px); `MenuButton` and `openMenu({label, items, anchor | at})` (one menu at a time, in the top layer, arrows,
   Home, End (the menu owns its active item, a position among all its items; an item takes the focus from its own render), Esc returns focus, Tab closes and moves on from the trigger; an item is `{label, onSelect | href, hint,
@@ -1465,7 +1465,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   reason `build()` gives for the same error: "download" for a failed fetch, "updated" as below, else "unknown"; `kind: "updated"`, from `download()` or `build()`, is `failed` with
   reason "updated": 4d offers "Reload the page", keyed on the reason. The message of reason "updated" says in plain words
   that the site has a newer version and the page must be reloaded (`UPDATED`), with no cause. The visitor's `message` is one
-  fixed sentence per reason (`FAILED` in `states/words.ts`; `FAILED_TWICE` for `failed-twice`): what happened and what to do (try
+  fixed sentence per reason (`FAILED` in `lib/engine/status-words.ts`; `FAILED_TWICE` for `failed-twice`): what happened and what to do (try
   again, reload the page, close other tabs, another browser), with no command, file name, byte count or build term. The
   cause (it may name `npm run snapshot`, a file, bytes) is `detail`, logged to the console by the effect `warn` and not shown
   by default. No message names `?snapshot=0`, and there is no automatic fallback to the normal boot. The failed states'

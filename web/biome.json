@@ -56,7 +56,7 @@
               ":BLANK_LINE:",
               ["**/types.ts"],
               ":BLANK_LINE:",
-              ["**/paths.ts", "#stata/**", "#engine/machine.ts"],
+              ["#app/lib/**", "#stata/**", "#engine/machine.ts"],
               ":BLANK_LINE:",
               ["#app/state/**"],
               ":BLANK_LINE:",

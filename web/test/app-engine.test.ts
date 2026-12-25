@@ -7,11 +7,11 @@ import { mock, test } from "node:test";
 import type { EngineStateName, RunHead } from "#app/types.ts";
 import type { FileInfo, Results, RunResult } from "#engine/types.ts";
 
+import { FAILED, FAILED_TWICE, UPDATED } from "#app/lib/engine/status-words.ts";
+
+import { focusRequest } from "#app/state/focus-targets.ts";
+
 import { EngineClient } from "#engine/client.ts";
-
-import { focusRequest } from "#app/ui/focus-targets.ts";
-
-import { FAILED, FAILED_TWICE, UPDATED } from "#app/states/words.ts";
 
 import { fakeWorker, sleep, starts } from "./harness.ts";
 import {

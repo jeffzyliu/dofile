@@ -1,5 +1,5 @@
 // The Output tabs' own state: signals that live as long as the page, so a tab unmounted and mounted again when the
-// layout changes (a phone turned, a window resized) comes back as it was. The shared signals are in state/.
+// layout changes (a phone turned, a window resized) comes back as it was.
 
 import type { ReadonlySignal } from "@preact/signals-core";
 import { signal } from "@preact/signals-core";

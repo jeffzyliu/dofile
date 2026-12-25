@@ -413,7 +413,7 @@ test("the filter's count names the commands of the total and, when there are any
 });
 
 test("the theme button of the landing and commands pages has the editor's words, order and key", async () => {
-  const app = await import("#app/theme.ts");
+  const app = await import("#app/state/theme.ts");
   const site = await import("#site/theme.ts");
   assert.deepEqual(site.WORD, app.THEME_LABEL);
   assert.deepEqual(site.ARIA, app.THEME_ARIA);

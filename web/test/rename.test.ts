@@ -10,7 +10,7 @@ const { connectFiles, refresh } = await import("#app/files.ts");
 const D = await import("#app/editor/documents.ts");
 const R = await import("#app/files/rename.ts");
 const TS = await import("#app/files/tree-state.ts");
-const { cancel } = await import("#app/ui/focus-targets.ts");
+const { cancel } = await import("#app/state/focus-targets.ts");
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

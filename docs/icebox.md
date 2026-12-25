@@ -235,7 +235,7 @@ estimated splits) are the study's, not checked again here.
   1 in 100 before the repeat and 0 in 100 after. 2026-11-17.
 - **Two byte units.** The file tree, the `.dta` header and the clash dialog use decimal units (`formatSize`); the Data tab's
   "in memory" uses binary ones (`binarySize`): a file of 1,048,576 bytes reads "1.0 MB" in the tree and "1 MB" in Data
-  (06-F14). C4 put the formatters in `app/bytes.ts` and kept each unit, because it changes no visitor-facing text. Left
+  (06-F14). C4 put the formatters in `app/lib/files/bytes.ts` and kept each unit, because it changes no visitor-facing text. Left
   for the maintainer to decide whether to unify them, and on which unit, since it changes what visitors read. 2026-11-17.
 
 ## Web audit phase 2: left by the moves (added 2026-11-22)

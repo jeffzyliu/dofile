@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 
-import { cancel, register } from "#app/ui/focus-targets.ts";
+import { cancel, register } from "#app/state/focus-targets.ts";
 
 import { filesOpen, foldFiles, onFilesKey } from "#app/files/fold.ts";
 import { focusWanted } from "#app/files/tree-state.ts";

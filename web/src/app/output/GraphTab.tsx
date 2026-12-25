@@ -6,10 +6,11 @@ import type { ComponentChildren } from "preact";
 
 import type { Graph } from "#app/types.ts";
 
+import { graphAlt, graphSubject, graphTitle } from "#app/lib/output/format.ts";
+
 import { graphIndex, graphs, selectGraph, showFullSize } from "#app/state/run.ts";
 
 import { exportPng } from "./clip.ts";
-import { graphAlt, graphSubject, graphTitle } from "./format.ts";
 
 const NO_GRAPHS = "Graphs drawn by a run appear here, for example ";
 const FILE_HINT = ". A .png from the file list opens here too.";

@@ -281,7 +281,11 @@ test("no CSS reads data-engine, and no view spells a set of engine state names",
     "(?:ready|running|breaking|waiting|starting-list|starting-worker|downloading|other-tab-idle|other-tab-taking)";
   const set = new RegExp(`"${names}"\\s*(?:\\|\\||&&|,)\\s*(?:[\\w.]+\\s*===?\\s*)?"${names}"`);
   for (const f of SRC.filter((f) => f.endsWith(".tsx")))
-    assert.equal(count(source(f), set), 0, `${f} spells a set of state names: src/app/states/predicates.ts has them`);
+    assert.equal(
+      count(source(f), set),
+      0,
+      `${f} spells a set of state names: src/app/lib/engine/predicates.ts has them`,
+    );
 });
 
 // A tap on iOS leaves :hover on until the next tap elsewhere (the Files pane's caret and ⋯ and the heads' "+" stayed
@@ -330,13 +334,13 @@ test("ui/ imports nothing from states/ or files/ (types included): the shared pi
   assert.deepEqual(up, []);
 });
 
-test("a state module imports values only from the signals package, app/paths.ts and other state modules", () => {
+test("a state module imports values only from the signals package, lib/, engine/types.ts and other state modules", () => {
   const stateFiles = files("src/app/state");
   assert.ok(stateFiles.length >= 6, "the scan found the state modules");
   const stray = stateFiles.flatMap((f) =>
     importsOf(f)
       .filter((i) => !i.typeOnly && i.from !== "@preact/signals-core")
-      .filter((i) => !(i.file !== null && /^src\/app\/(state\/[^/]+|paths)\.ts$/.test(i.file)))
+      .filter((i) => !(i.file !== null && /^src\/(app\/(state\/[^/]+|lib\/.+)|engine\/types)\.ts$/.test(i.file)))
       .map((i) => `${f} imports ${i.from}`),
   );
   assert.deepEqual(stray, []);

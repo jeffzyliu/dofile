@@ -70,7 +70,7 @@ export const { runCode, runCommand, clearLog, canClearLog, moreRows, handlers } 
 export const { addFileGraph, MAX_GRAPHS } = await import("#app/graphs.ts");
 export const { keep, connectFiles, afterRun, downloadAll } = await import("#app/files.ts");
 export const { startEngine } = await import("#app/start.ts");
-export const { cycleTheme, applyTheme } = await import("#app/theme.ts");
+export const { cycleTheme, applyTheme } = await import("#app/state/theme.ts");
 export const { setSplit, toggleWrap } = await import("#app/state/layout.ts");
 export const { decodeText } = await import("#app/files/open.ts");
 export const { watchViewport, KEYBOARD, SETTLE } = await import("#app/viewport.ts");

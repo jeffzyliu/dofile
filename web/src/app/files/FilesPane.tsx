@@ -1,5 +1,8 @@
 // The file panel (docs/design/SPEC.md, section 3.1): the head menu and the body (tree, dropzone). Files change through the
 // store (ops.ts, upload.ts), never the worker.
+
+import { treeRows } from "#app/lib/files/tree.ts";
+
 import { files, hasFiles } from "#app/state/files.ts";
 import { openDialog } from "#app/state/notices.ts";
 
@@ -18,7 +21,6 @@ import { send, useDrop } from "./drop.ts";
 import { fromFileList } from "./intake.ts";
 import { renaming, startDraft } from "./rename.ts";
 import { TreeRow } from "./TreeRow.tsx";
-import { treeRows } from "./tree.ts";
 import { currentDir, folded, newFileDir, rovingPath } from "./tree-state.ts";
 
 let pickFiles: HTMLInputElement | null = null; // the hidden file inputs

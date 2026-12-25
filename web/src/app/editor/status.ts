@@ -7,12 +7,10 @@
 import type { EngineState, LastRun, Memory } from "#app/types.ts";
 import type { GraphicsProgress } from "#engine/types.ts";
 
-import { breakAsked, engineLoading, engineUp } from "#app/states/predicates.ts";
-import { stageStatus, stagesOf } from "#app/states/words.ts";
-
-import { megabytes } from "#app/bytes.ts";
-
-import { jumpLine, lastRunWords, linesWords, memoryTitle, memoryWords, ticking } from "./words.ts";
+import { breakAsked, engineLoading, engineUp } from "#app/lib/engine/predicates.ts";
+import { stageStatus, stagesOf } from "#app/lib/engine/status-words.ts";
+import { megabytes } from "#app/lib/files/bytes.ts";
+import { jumpLine, lastRunWords, linesWords, memoryTitle, memoryWords, ticking } from "#app/lib/run/words.ts";
 
 /** LICENSE-POLICY.md's sentence; the status bar shows it short. */
 export const AFFILIATION = "Stata is a registered trademark of StataCorp LLC; dofile is not affiliated with StataCorp.";

@@ -5,6 +5,8 @@ import type { ComponentChildren } from "preact";
 
 import type { OutputTab, PhoneTab } from "./types.ts";
 
+import { takesReset } from "#app/lib/engine/predicates.ts";
+
 import { engine } from "#app/state/engine.ts";
 import { files, hasFiles } from "#app/state/files.ts";
 import {
@@ -18,6 +20,7 @@ import {
   toggleWrap,
   wrap,
 } from "#app/state/layout.ts";
+import { cycleTheme, THEME_ARIA, THEME_LABEL, theme } from "#app/state/theme.ts";
 
 import { downloadAll } from "./files.ts";
 
@@ -43,13 +46,11 @@ import { PhoneStrip } from "#app/log/PhoneStrip.tsx";
 import { DtaView } from "#app/output/DtaView.tsx";
 import { FullSize } from "#app/output/FullSize.tsx";
 import { DataTab, GraphTab, ResultsTab } from "#app/output/tabs.tsx";
-import { takesReset } from "#app/states/predicates.ts";
 import { askReset } from "#app/states/ResetDialog.tsx";
 
 import { BannerSlot } from "./banners.tsx";
 import { DialogHost } from "./dialogs.tsx";
 import { ABOUT, COMMANDS_URL, LANDING_URL } from "./env.ts";
-import { cycleTheme, THEME_ARIA, THEME_LABEL, theme } from "./theme.ts";
 
 /** Wrap lines leaves the menu open, so the visitor sees it flip. */
 const wrapItem = (): MenuItem => ({ label: "Wrap lines", checked: wrap.value, onSelect: toggleWrap, keepOpen: true });

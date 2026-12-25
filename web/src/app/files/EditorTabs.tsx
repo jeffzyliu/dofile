@@ -5,10 +5,12 @@ import { useRef } from "preact/hooks";
 
 import type { OpenTab } from "#app/types.ts";
 
+import { baseName, tabLabels } from "#app/lib/files/tree.ts";
+
+import { fromNothing } from "#app/state/focus-targets.ts";
 import { showPhone } from "#app/state/layout.ts";
 
 import { useFocusRequest, useFocusTarget } from "#app/ui/focus-hooks.ts";
-import { fromNothing } from "#app/ui/focus-targets.ts";
 import { Icon } from "#app/ui/Icon.tsx";
 import { roveKey } from "#app/ui/keys.ts";
 import type { MenuItem } from "#app/ui/Menu.tsx";
@@ -17,7 +19,6 @@ import { closeMenu, openMenu, openMenuState } from "#app/ui/Menu.tsx";
 import { activate, activeTab, askClose, save, tabs } from "#app/editor/documents.ts";
 
 import { focusAfterClose } from "./close-focus.ts";
-import { baseName, tabLabels } from "./tree.ts";
 
 const tabId = (i: number) => `file-tab-${i}`;
 const Unsaved = () => <span class="dot" role="img" aria-label="unsaved changes" />;

@@ -5,7 +5,6 @@ import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
 
 import commandData from "#stata/commands.json" with { type: "json" };
-import { outDirOf } from "./paths.ts";
 
 import type { BuildInputs } from "../build-id.ts";
 import { about } from "../build-id.ts";
@@ -20,6 +19,7 @@ import {
 } from "../site-pages.ts";
 import { EDITOR_URL, PRODUCTION, SITE_URL } from "../urls.ts";
 import { hideHeadersFile, slash } from "./headers.ts";
+import { outDirOf } from "./paths.ts";
 
 const web = new URL("../../", import.meta.url);
 

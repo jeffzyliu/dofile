@@ -4,13 +4,13 @@ import { effect } from "@preact/signals-core";
 
 import type { RunResult } from "#engine/types.ts";
 
+import { takesRun } from "#app/lib/engine/predicates.ts";
+
 import { engine } from "#app/state/engine.ts";
 import { lastRun } from "#app/state/run.ts";
 
 import { runCommand } from "#app/run.ts";
 import { noEngine } from "#app/start.ts";
-
-import { takesRun } from "#app/states/predicates.ts";
 
 import type { InTurn, RunOne } from "./paste.ts";
 import { inTurnWords, pastedLines } from "./paste.ts";

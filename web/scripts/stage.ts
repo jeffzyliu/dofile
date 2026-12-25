@@ -8,10 +8,9 @@ import { copyFileSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync }
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { web } from "./lib/paths.ts";
-
 import type { BuildInputs, StageRecord } from "./build-id.ts";
 import { inputs, publicDir } from "./build-id.ts";
+import { web } from "./lib/paths.ts";
 import { extraWheelsDir, wheelDir } from "./lib/wheels.ts";
 import { RUNTIME_FILES } from "./start-files.ts";
 

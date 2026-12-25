@@ -9,7 +9,7 @@ import { dirname } from "node:path";
 
 import type { Locator, Page } from "@playwright/test";
 
-import { FAILED, FAILED_TWICE } from "#app/states/words.ts";
+import { FAILED, FAILED_TWICE } from "#app/lib/engine/status-words.ts";
 
 import { expect, isPhone, ready, settle, startEngine, test, unblocked } from "../e2e/fixtures.ts";
 import type { PhoneTab } from "../e2e/seed.ts";

@@ -1,8 +1,8 @@
-// Reads a .dta file's variables for the .dta tab (DtaView.tsx) and keeps the answer in view.ts `dtaInfo`.
+// Reads a .dta file's variables for the .dta tab (DtaView.tsx) and keeps the answer in state/output.ts `dtaInfo`.
+
+import { dtaInfo } from "#app/state/output.ts";
 
 import { call } from "#app/engine.ts";
-
-import { dtaInfo } from "./view.ts";
 
 const asking = new Map<string, string>(); // path -> key of the describe_file in flight
 

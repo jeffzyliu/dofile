@@ -4,9 +4,8 @@
 import type { CrashCause, EngineStateName, FailReason, ResetKind, RunHead, Stage } from "#app/types.ts";
 import { BREAK_GRACE_MS } from "#engine/types.ts";
 
+import { megabytes } from "#app/lib/files/bytes.ts";
 import type { Line } from "#engine/machine.ts";
-
-import { megabytes } from "#app/bytes.ts";
 
 /** How long Break waits before the engine is reset (`BREAK_GRACE_MS` in engine/types.ts, the machine's `graceMs` by
  *  default). The page's words count from it ("In 4 s the engine is reset"); the machine decides, not these words. */

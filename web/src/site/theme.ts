@@ -1,4 +1,4 @@
-// The theme button's words and order on the landing and commands pages: the same as the editor's (src/app/theme.ts), which
+// The theme button's words and order on the landing and commands pages: the same as the editor's (src/app/state/theme.ts), which
 // these pages may not import (test/imports.test.ts); test/site.test.ts checks that the two agree.
 export type Theme = "system" | "light" | "dark";
 export const NEXT: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };

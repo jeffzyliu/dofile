@@ -1,6 +1,8 @@
 // Opening a file (docs/design/SPEC.md, section 3.11): every way to open one (the tree, the phone's file switcher, "Go
 // to line") goes through openFile. Plain TypeScript (no JSX), so the Node tests can run it.
 
+import { baseName, extOf } from "#app/lib/files/tree.ts";
+
 import { isPhone, outputTab, showPhone } from "#app/state/layout.ts";
 import { addBanner, banners, dismiss, say, showToast } from "#app/state/notices.ts";
 import { showFullSize } from "#app/state/run.ts";
@@ -9,12 +11,11 @@ import { activate, addDta, addText, tabs } from "#app/editor/documents.ts";
 
 import { addFileGraph } from "#app/graphs.ts";
 
-import { baseName, extOf } from "./tree.ts";
 import { fileTurn } from "./turns.ts";
 
 /** A file's text when its bytes are strict UTF-8, else null: the editor would change such a file, so it is not opened
  *  as text. A leading BOM is dropped, or with `keepBom` kept as "\uFEFF": the editor's text is decoded so
- *  (editor/ranover.ts formOf notes the BOM, which Save writes back). */
+ *  (lib/editor/ran-over.ts formOf notes the BOM, which Save writes back). */
 export function decodeText(bytes: Uint8Array, keepBom = false): string | null {
   try {
     return new TextDecoder("utf-8", { fatal: true, ignoreBOM: keepBom }).decode(bytes);

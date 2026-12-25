@@ -4,27 +4,6 @@
 // Focus: docs/web-page-flows.md, section 1.
 import type { BannerOf, EngineStateOf } from "#app/types.ts";
 
-import { engine, engineBytes, isolated } from "#app/state/engine.ts";
-import { hasFiles } from "#app/state/files.ts";
-import { dismiss } from "#app/state/notices.ts";
-
-import * as eng from "#app/engine.ts";
-import { downloadAll } from "#app/files.ts";
-
-import { DismissibleBanner } from "#app/ui/DismissibleBanner.tsx";
-import { useFocusOnLeave, useFocusOnMount } from "#app/ui/focus-hooks.ts";
-import { focusStable } from "#app/ui/focus-targets.ts";
-import { Banner } from "#app/ui/Live.tsx";
-
-import { breakPending, resetsIn, since } from "#app/editor/clock.ts";
-import { editorCommands } from "#app/editor/commands.ts";
-import { tabs } from "#app/editor/documents.ts";
-import { canRunFile } from "#app/editor/runnable.ts";
-import { ticking } from "#app/editor/words.ts";
-
-import { megabytes } from "#app/bytes.ts";
-import { LANDING_URL } from "#app/env.ts";
-
 import {
   FAILED_HEAD,
   FILES_SAFE,
@@ -36,7 +15,28 @@ import {
   runningWhat,
   STOPPING_AFTER_S,
   twiceWords,
-} from "./words.ts";
+} from "#app/lib/engine/status-words.ts";
+import { megabytes } from "#app/lib/files/bytes.ts";
+import { ticking } from "#app/lib/run/words.ts";
+
+import { breakPending, resetsIn, since } from "#app/state/clock.ts";
+import { engine, engineBytes, isolated } from "#app/state/engine.ts";
+import { hasFiles } from "#app/state/files.ts";
+import { focusStable } from "#app/state/focus-targets.ts";
+import { dismiss } from "#app/state/notices.ts";
+
+import * as eng from "#app/engine.ts";
+import { downloadAll } from "#app/files.ts";
+
+import { DismissibleBanner } from "#app/ui/DismissibleBanner.tsx";
+import { useFocusOnLeave, useFocusOnMount } from "#app/ui/focus-hooks.ts";
+import { Banner } from "#app/ui/Live.tsx";
+
+import { editorCommands } from "#app/editor/commands.ts";
+import { tabs } from "#app/editor/documents.ts";
+import { canRunFile } from "#app/editor/runnable.ts";
+
+import { LANDING_URL } from "#app/env.ts";
 
 /** Where "Browsers that work" (S 6) goes: the landing page's section of that name (`/#browsers`). */
 export const BROWSERS_URL = `${LANDING_URL}#browsers`;

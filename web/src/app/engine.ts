@@ -9,6 +9,7 @@ import type { ClientError, ReadOps, RunResult, ViewOp } from "#engine/types.ts";
 import { BREAK_GRACE_MS } from "#engine/types.ts";
 import type { EngineState, RunHead } from "./types.ts";
 
+import { FAILED, FAILED_TWICE, SAY, stageNow } from "#app/lib/engine/status-words.ts";
 import type {
   Answered,
   AnyAnswer,
@@ -27,16 +28,12 @@ import type {
 import { initial, RC_RESET, transition } from "#engine/machine.ts";
 
 import { engineBytes, engineWriter, graphicsWriter } from "#app/state/engine.ts";
+import { ask as askFocus, fromAnywhere } from "#app/state/focus-targets.ts";
 import * as Notices from "#app/state/notices.ts";
+import { resolvedTheme } from "#app/state/theme.ts";
 
 import type { Builds, Lifecycle, Reader } from "#engine/client.ts";
 import { block, own } from "./files.ts";
-
-import { ask as askFocus, fromAnywhere } from "#app/ui/focus-targets.ts";
-
-import { FAILED, FAILED_TWICE, SAY, stageNow } from "#app/states/words.ts";
-
-import { resolvedTheme } from "./theme.ts";
 
 // ---- the wiring ----
 

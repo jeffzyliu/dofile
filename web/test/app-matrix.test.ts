@@ -6,15 +6,17 @@ import { beforeEach, test } from "node:test";
 
 import type { Results } from "#app/types.ts";
 
-import type { ResultRow } from "#app/output/format.ts";
+import type { ResultRow } from "#app/lib/output/format.ts";
+
+import { copiedRow, openMatrices } from "#app/state/output.ts";
+
 import { COPIED_MS, closeMatrix, copyRow, matrixFor, NO_ENGINE, readMatrix } from "#app/output/matrix.ts";
-import { copiedRow, openMatrices } from "#app/output/view.ts";
 
 import { client, readyEngine, S, tick, useWiring, writable } from "./wiring.ts";
 
 useWiring();
 beforeEach(() => {
-  openMatrices.value = {}; // view.ts's signals are not the state modules': resetState() leaves them
+  openMatrices.value = {}; // state/output.ts's signals are not the state modules': resetState() leaves them
   copiedRow.value = null;
 });
 

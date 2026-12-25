@@ -6,7 +6,7 @@ import { computed, signal } from "@preact/signals-core";
 
 import type { BrowseRows, DataSummary, Graph, LastRun, LogItem, Macros, Memory, Results } from "#app/types.ts";
 
-import { movedPath, within } from "#app/paths.ts";
+import { movedPath, within } from "#app/lib/files/paths.ts";
 
 export const runWriter = {
   log: signal<LogItem[]>([{ t: "head" }]), // "Clear log" keeps the head

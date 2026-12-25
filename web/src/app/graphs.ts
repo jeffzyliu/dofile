@@ -3,8 +3,7 @@
 import type { Graph } from "./types.ts";
 
 import { selectGraph, runWriter as W } from "#app/state/run.ts";
-
-import { resolvedTheme } from "./theme.ts";
+import { resolvedTheme } from "#app/state/theme.ts";
 
 export const MAX_GRAPHS = 20; // the graphs a session keeps; the oldest go first
 

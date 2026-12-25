@@ -1,6 +1,6 @@
-// The editor's and the log's logic with no DOM: the .log tokenizer (log/classify.ts), where a code line is echoed
-// (log/align.ts), pasted lines (log/paste.ts), .csv columns (editor/csv.ts), what a run does to an open tab
-// (editor/ranover.ts), and the run-head, status bar and Break pill words (editor/words.ts).
+// The editor's and the log's logic with no DOM: the .log tokenizer (lib/log/classify.ts), where a code line is echoed
+// (log/align.ts), pasted lines (log/paste.ts), .csv columns (lib/editor/csv.ts), what a run does to an open tab
+// (lib/editor/ran-over.ts), and the run-head, status bar and Break pill words (lib/run/words.ts).
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -9,12 +9,8 @@ import { ChangeSet, Text } from "@codemirror/state";
 
 import type { LastRun, RunHead } from "#app/types.ts";
 
-import type { RoveAxis } from "#app/ui/keys.ts";
-import { ignoreHeldEnter, isHeldEnter, roveKey } from "#app/ui/keys.ts";
-
-import { CSV_COLORS, csvFields } from "#app/editor/csv.ts";
-import { lineDeleted, onLastRun, onRunStart } from "#app/editor/errormark.ts";
-import { isRunKey, isSaveKey } from "#app/editor/keys.ts";
+import { CSV_COLORS, csvFields } from "#app/lib/editor/csv.ts";
+import { lineDeleted, onLastRun, onRunStart } from "#app/lib/editor/error-mark.ts";
 import {
   dropsBom,
   editorText,
@@ -24,7 +20,8 @@ import {
   lineBreakOf,
   PLAIN,
   savedForm,
-} from "#app/editor/ranover.ts";
+} from "#app/lib/editor/ran-over.ts";
+import { classify, hintParts, plainLog, runError } from "#app/lib/log/classify.ts";
 import {
   jumpLine,
   lastRunWords,
@@ -35,9 +32,13 @@ import {
   runheadWords,
   seconds,
   ticking,
-} from "#app/editor/words.ts";
+} from "#app/lib/run/words.ts";
+
+import type { RoveAxis } from "#app/ui/keys.ts";
+import { ignoreHeldEnter, isHeldEnter, roveKey } from "#app/ui/keys.ts";
+
+import { isRunKey, isSaveKey } from "#app/editor/keys.ts";
 import { commandEnd, echoed, echoLines, inBlocks, nestedTarget, unsavedTarget } from "#app/log/align.ts";
-import { classify, hintParts, plainLog, runError } from "#app/log/classify.ts";
 import { matches } from "#app/log/find.ts";
 import type { RunOne } from "#app/log/paste.ts";
 import { inTurnWords, opensBlock, pastedLines, runInTurn } from "#app/log/paste.ts";
@@ -782,7 +783,7 @@ test("the words: run-heads, lines, times, the last run, memory", () => {
   assert.equal(memoryWords({ heap_bytes: 1612e6, data_bytes: 0 }, true), "Engine 1,612 MB");
 });
 
-test("the error mark's rule (editor/errormark.ts): the file's last run sets it, a new run of that file, a reset or the line's deletion clears it; a command or another file leaves it", () => {
+test("the error mark's rule (lib/editor/error-mark.ts): the file's last run sets it, a new run of that file, a reset or the line's deletion clears it; a command or another file leaves it", () => {
   const file = (path: string, rc: number, line: number | null, kind: "file" | "selection" = "file"): LastRun => ({
     kind,
     path,
@@ -842,7 +843,7 @@ test("runError: the error a run ended with is its last error line, not one captu
   assert.equal(runError(classify(". sleep 5000\n--Break--\nr(1);\n")), "--Break--");
 });
 
-test("a run's version of an open file (editor/ranover.ts): compared with line breaks as the editor holds them; one change where a clean tab differs; kept with edits or not text; clean again when the run wrote the editor's text", () => {
+test("a run's version of an open file (lib/editor/ran-over.ts): compared with line breaks as the editor holds them; one change where a clean tab differs; kept with edits or not text; clean again when the run wrote the editor's text", () => {
   // the change, applied to the document as CodeMirror would apply it
   const apply = (doc: string, r: ReturnType<typeof followRun>) =>
     r.t === "shown" ? doc.slice(0, r.from) + r.insert + doc.slice(r.to) : doc;
@@ -870,7 +871,7 @@ test("a run's version of an open file (editor/ranover.ts): compared with line br
   assert.deepEqual(followRun("a\n", null, "b\n"), { t: "kept", dirty: true });
 });
 
-test("a file's form (editor/ranover.ts): its line break, the more common one, \\n on a tie or with none, and its BOM; noted when it opens; Save writes it back, byte for byte", () => {
+test("a file's form (lib/editor/ran-over.ts): its line break, the more common one, \\n on a tie or with none, and its BOM; noted when it opens; Save writes it back, byte for byte", () => {
   assert.equal(lineBreakOf("a\r\nb\r\n"), "\r\n");
   assert.equal(lineBreakOf("a\nb\n"), "\n");
   // mixed: the more common one; a tie is "\n"

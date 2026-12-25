@@ -10,7 +10,6 @@ import { join, relative, resolve } from "node:path";
 import { test } from "node:test";
 
 import { repo, web } from "../scripts/lib/paths.ts";
-
 import { resolveImport } from "./resolve-import.ts";
 
 const git = (...args: string[]) =>

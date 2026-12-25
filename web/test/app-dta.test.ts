@@ -3,8 +3,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { dtaInfo } from "#app/state/output.ts";
+
 import { readDta } from "#app/output/dta.ts";
-import { dtaInfo } from "#app/output/view.ts";
 
 import { client, readyEngine, tick, useWiring } from "./wiring.ts";
 

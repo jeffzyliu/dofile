@@ -9,24 +9,25 @@ import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 
 import type { RunHead } from "#app/types.ts";
 
+import { wholeLines } from "#app/lib/editor/codemirror.ts";
+import { refusedRunWords } from "#app/lib/run/words.ts";
+
 import { engine } from "#app/state/engine.ts";
+import { shownElement } from "#app/state/focus-targets.ts";
 import { dialog, showToast } from "#app/state/notices.ts";
 
 import { requestRun } from "#app/run.ts";
 import { startEngine } from "#app/start.ts";
 
 import { useFocusTarget } from "#app/ui/focus-hooks.ts";
-import { shownElement } from "#app/ui/focus-targets.ts";
 import { openMenuState } from "#app/ui/Menu.tsx";
 
 import { openFile } from "#app/files/open.ts";
 
-import { wholeLines } from "./cm.ts";
 import { codeOf, editorAsked, editorCommands } from "./commands.ts";
 import { activeTab, attachView, edited, save, selection, stateOf, tabs } from "./documents.ts";
 import { isRunKey, isSaveKey } from "./keys.ts";
 import { activeRunRefusal } from "./runnable.ts";
-import { refusedRunWords } from "./words.ts";
 
 let view: EditorView | null = null;
 let empty: HTMLElement | null = null;
@@ -130,7 +131,7 @@ function takeAsk(ask: { path: string; line: number }) {
   view.focus();
 }
 
-/** The registry's target `editor` (ui/focus-targets.ts): the element that takes the focus, without changing the active tab or
+/** The registry's target `editor` (state/focus-targets.ts): the element that takes the focus, without changing the active tab or
  *  the phone's view. `[data-editor]` marks it for a text tab and for no tab:
  *  - a text tab shown: CodeMirror's content;
  *  - no tab open: the empty view;

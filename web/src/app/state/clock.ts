@@ -6,9 +6,9 @@ import { effect, signal } from "@preact/signals-core";
 import type { EngineStateOf } from "#app/types.ts";
 import { BREAK_GRACE_MS } from "#engine/types.ts";
 
-import { engine } from "#app/state/engine.ts";
+import { engineLoading, runOn } from "#app/lib/engine/predicates.ts";
 
-import { engineLoading, runOn } from "#app/states/predicates.ts";
+import { engine } from "./engine.ts";
 
 export const now = signal(Date.now());
 

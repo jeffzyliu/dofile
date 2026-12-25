@@ -1,15 +1,20 @@
 // A .dta file's tab (docs/design/SPEC.md, section 3.11): two bars (the file's facts; the `use` command with Load and
 // Copy) and the variables table. The table comes from call("describe_file", { path }): the file is read apart, so the
-// data in memory, r() and the log stay untouched until Load. What was read stays in view.ts `dtaInfo`, since this view
+// data in memory, r() and the log stay untouched until Load. What was read stays in state/output.ts `dtaInfo`, since this view
 // is unmounted when another tab is made active.
 
 import { useEffect } from "preact/hooks";
 
+import { workerReachable } from "#app/lib/engine/predicates.ts";
+import { formatSize } from "#app/lib/files/bytes.ts";
+import { baseName } from "#app/lib/files/tree.ts";
+import { count } from "#app/lib/output/format.ts";
 import { fileCommand } from "#stata/quote.ts";
 
 import { engine } from "#app/state/engine.ts";
 import { files } from "#app/state/files.ts";
 import { showToast } from "#app/state/notices.ts";
+import { dtaInfo } from "#app/state/output.ts";
 
 import { runCommand } from "#app/run.ts";
 
@@ -17,15 +22,8 @@ import { CommandBar } from "#app/ui/CommandBar.tsx";
 import { useFocusTarget } from "#app/ui/focus-hooks.ts";
 import { Icon } from "#app/ui/Icon.tsx";
 
-import { baseName } from "#app/files/tree.ts";
-import { workerReachable } from "#app/states/predicates.ts";
-
-import { formatSize } from "#app/bytes.ts";
-
 import { readDta } from "./dta.ts";
-import { count } from "./format.ts";
 import { VarTable } from "./VarTable.tsx";
-import { dtaInfo } from "./view.ts";
 
 const NOTE = " the data in memory is untouched until you press Load.";
 

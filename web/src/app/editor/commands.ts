@@ -13,7 +13,7 @@ import type { RunHead } from "#app/types.ts";
 export const codeOf = new WeakMap<RunHead, string>();
 
 /** Go to line, taken by the Editor from its own render, once the page has drawn (the phone's Editor view shown). It ends
- *  there, taken or not. The editor's focus is the registry's target `editor` (ui/focus-targets.ts). */
+ *  there, taken or not. The editor's focus is the registry's target `editor` (state/focus-targets.ts). */
 export const editorAsked = signal<{ path: string; line: number } | null>(null);
 
 export const editorCommands = {

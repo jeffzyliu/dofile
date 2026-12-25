@@ -10,17 +10,6 @@ import { minimalSetup } from "codemirror";
 
 import type { OpenTab, RunHead } from "#app/types.ts";
 
-import { movedPath, within } from "#app/paths.ts";
-
-import { engine } from "#app/state/engine.ts";
-import { wrap } from "#app/state/layout.ts";
-import { addBanner, banners, dismiss, openDialog, say, showToast } from "#app/state/notices.ts";
-import { lastRun } from "#app/state/run.ts";
-
-import { baseName } from "#app/files/tree.ts";
-import { fileTurn } from "#app/files/turns.ts";
-import { runOn } from "#app/states/predicates.ts";
-
 import {
   languageOf,
   leaveFileDrops,
@@ -29,16 +18,26 @@ import {
   setErrorLine,
   setRunLines,
   wholeLines,
-} from "./cm.ts";
-import type { MarkChange } from "./errormark.ts";
-import { onLastRun, onRunStart } from "./errormark.ts";
-import type { FileForm } from "./ranover.ts";
-import { editorText, fileText, followRun, formOf, savedForm } from "./ranover.ts";
+} from "#app/lib/editor/codemirror.ts";
+import type { MarkChange } from "#app/lib/editor/error-mark.ts";
+import { onLastRun, onRunStart } from "#app/lib/editor/error-mark.ts";
+import type { FileForm } from "#app/lib/editor/ran-over.ts";
+import { editorText, fileText, followRun, formOf, savedForm } from "#app/lib/editor/ran-over.ts";
+import { runOn } from "#app/lib/engine/predicates.ts";
+import { movedPath, within } from "#app/lib/files/paths.ts";
+import { baseName } from "#app/lib/files/tree.ts";
+
+import { engine } from "#app/state/engine.ts";
+import { wrap } from "#app/state/layout.ts";
+import { addBanner, banners, dismiss, openDialog, say, showToast } from "#app/state/notices.ts";
+import { lastRun } from "#app/state/run.ts";
+
+import { fileTurn } from "#app/files/turns.ts";
 
 interface TextPart {
   kind: "text";
   state: Signal<EditorState>; // always current, shown or not: the view writes it through edited()
-  saved: Signal<string | null>; // the store's text in the editor's form (ranover.ts editorText); null: not text
+  saved: Signal<string | null>; // the store's text in the editor's form (ran-over.ts editorText); null: not text
   form: FileForm; // line break and BOM, as Save writes them; no computed reads it
   dirty: ReadonlySignal<boolean>; // the text differs from `saved` (always, when `saved` is null)
 }
@@ -374,7 +373,7 @@ export async function save(path: string | undefined = activeTab.peek() ?? undefi
 
 // ---- the run's marks, the wrap setting ----
 
-// The run's marks: a selection run's lines while it runs, and the file's error line (errormark.ts has the rule). Each
+// The run's marks: a selection run's lines while it runs, and the file's error line (error-mark.ts has the rule). Each
 // effect depends on its one signal (`engine`, `lastRun`) and on nothing it reads while it marks, the shown tab above
 // all: a tab switch would place the error again at the run's line number, not where its text has moved since.
 let marked: { head: RunHead; doc: Doc } | null = null;

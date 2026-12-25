@@ -467,7 +467,7 @@ test("the banners above the log: running, stopping (focus on Don't reset), waiti
   await expect(waiting).toHaveAttribute("tabindex", "-1");
 });
 
-// A fake clock, so the page's one clock (editor/clock.ts) is read between its ticks, not across them. The Break pill (a
+// A fake clock, so the page's one clock (state/clock.ts) is read between its ticks, not across them. The Break pill (a
 // phone) or the status bar (else) and the banner must show the same time at every tick, with the same rounding.
 test("one clock: the Break pill, the status bar and the banners agree, and Stopping… shows from the press", async ({
   page,
