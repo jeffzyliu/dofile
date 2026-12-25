@@ -1,6 +1,6 @@
 // The clock the run, Break and start timers count with, so they agree (docs/design/SPEC.md, S 9): `now` (Date.now(), as
 // the engine states' t0) ticks every 100 ms while a timer shows, and stands still otherwise. The download dialog keeps
-// its own (states/clock.ts).
+// its own (views/dialogs/download-clock.ts).
 import { effect, signal } from "@preact/signals-core";
 
 import type { EngineStateOf } from "#app/types.ts";

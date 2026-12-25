@@ -1,5 +1,5 @@
 // The focus registry: components register named targets, callers move the focus to one by name. Plain TypeScript, so the
-// Node tests run it; the hook that registers from a component is ui/focus-hooks.ts `useFocusTarget`.
+// Node tests run it; the hook that registers from a component is ui/focus/hooks.ts `useFocusTarget`.
 import type { ReadonlySignal } from "@preact/signals-core";
 import { signal } from "@preact/signals-core";
 
@@ -79,7 +79,7 @@ export function focusNow(name: TargetName, key?: string): boolean {
 
 /** Put the focus on the editor, or on the visible "More actions" button when the editor cannot take it (the Editor pane
  *  hidden, a phone on another view). It focuses at once, and with a .dta tab active the editor's target is that tab's own
- *  (editor/Editor.tsx), so the focus moves once. Where the focus goes when what held it leaves the page: never <body>
+ *  (views/editor/Editor.tsx), so the focus moves once. Where the focus goes when what held it leaves the page: never <body>
  *  (docs/web-page-flows.md, section 1). */
 export function focusStable() {
   if (!focusNow("editor")) focusNow("more-actions");

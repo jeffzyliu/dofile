@@ -1,7 +1,7 @@
 # Releasing to PyPI
 
-Status (2026-11-09): `0.1.0.dev1` is on PyPI (https://pypi.org/project/dofile/), published by the release workflow from
-the tag `v0.1.0.dev1`; `0.1.0.dev0` was uploaded by hand from `origin/main` at `818f4ed`. It is a pre-release: `pip install dofile` skips it, `pip install --pre dofile` installs it. The version number
+Status (2026-12-25): `0.1.0.dev2` is on PyPI (https://pypi.org/project/dofile/), published by the release workflow from
+the tag `v0.1.0.dev2`, as `0.1.0.dev1` was; `0.1.0.dev0` was uploaded by hand from `origin/main` at `818f4ed`. It is a pre-release: `pip install dofile` skips it, `pip install --pre dofile` installs it. The version number
 is used up for good: PyPI never accepts a number twice, even after a file is deleted. The web demo's landing page labels
 `pip install dofile` "with the first release"; keep that label until a non-pre-release is on PyPI.
 
@@ -87,7 +87,7 @@ partial upload (the wheel but not the sdist) counts as published.
 
 Deleting a tag does not delete a GitHub Release made from it; delete the Release too.
 
-**One-time setup (not done yet; the workflow fails at `publish` until it is):**
+**One-time setup (done for `0.1.0.dev1`: the publisher and the `pypi` environment, whose reviewer approves each upload; not checked: that the token was revoked):**
 - PyPI: project `dofile` → Manage → Publishing → add a GitHub publisher: owner `jeffzyliu`, repository `dofile`,
   workflow `release.yml`, environment `pypi`.
 - GitHub: Settings → Environments → create `pypi`. Recommended: add yourself as a required reviewer, so a pushed tag
@@ -95,8 +95,7 @@ Deleting a tag does not delete a GitHub Release made from it; delete the Release
 - Revoke the account-wide token from the first upload.
 
 The workflow's shell steps were run locally (version check, on-main check, build, wheel smoke test) and `actionlint`
-passes; the workflow itself has not run on GitHub yet. A tag push is the only way to run it, so the first one is the
-real test: use a pre-release number.
+passes. A tag push is the only way to run the workflow on GitHub.
 
 ## Releasing by hand
 1. Two-factor authentication on, and a token scoped to the `dofile` project (PyPI → Account settings → API tokens; the

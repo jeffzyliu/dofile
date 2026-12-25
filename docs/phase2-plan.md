@@ -19,7 +19,7 @@ brotli 11; one real iPhone took about 3 s to unpack with the browser's own decod
 The editor page, the landing and commands pages and the sample project are built and merged (prototype 1 steps 0 to 5, pull
 requests #13, #17 and #18, then fix rounds up to #55). CI runs on every pull request and every push to `main`, and each merge
 to `main` deploys, once the tests pass, to `dofile.dev` and `app.dofile.dev` ([deploying.md](deploying.md); the first deploy
-is still to run). PyPI has only the pre-release `0.1.0.dev1`
+is still to run). PyPI has only pre-releases (`0.1.0.dev2` the newest)
 ([releasing.md](releasing.md)).
 
 The maintainer bought `dofile.dev` on 2026-11-14 and set up its Cloudflare zone. The two-origin split (`dofile.dev` for the
@@ -151,7 +151,7 @@ browser suite was not run).
 - [ ] No request leaves the page after load except for the static assets (the browser's network tab). Not checked for the
       editor. `e2e/landing.spec.ts` checks that the landing and commands pages ask only for their own assets, by path only (it
       ignores the host). `?snapshot=0` uses the CDN by design (verification pass).
-- [~] `pip install dofile` works from PyPI: `pip install --pre dofile` does (`0.1.0.dev1`); no non-pre-release yet (PyPI
+- [~] `pip install dofile` works from PyPI: `pip install --pre dofile` does (`0.1.0.dev2`); no non-pre-release yet (PyPI
       release).
 
 ## Later UI work (the maintainer's ideas, 2026-11-12; not started)

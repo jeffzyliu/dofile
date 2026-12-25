@@ -9,7 +9,7 @@ import { signal } from "@preact/signals-core";
 import type { RunHead } from "#app/types.ts";
 
 /** The code each run of the editor sent, by its head (the object run.ts keeps in the run-head item). The log needs the
- *  lines that were sent to put each graph's link after the echo of its line (log/align.ts). */
+ *  lines that were sent to put each graph's link after the echo of its line (views/log/align.ts). */
 export const codeOf = new WeakMap<RunHead, string>();
 
 /** Go to line, taken by the Editor from its own render, once the page has drawn (the phone's Editor view shown). It ends

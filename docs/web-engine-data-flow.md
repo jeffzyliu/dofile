@@ -460,7 +460,7 @@ What Part 3 listed before step 3.5 was answered by its steps A to D. What remain
    journal alone would not need it; it stays because a deleted database leaves `/work` with files the store no longer has,
    which no journal row says (the maintainer's ruling, 2026-11-11).
 5. **The failed states' banners** (closed by step 4d). `failed` and `failed-twice` are in the `engine` signal, with a
-   visitor's `message`; step 4d's banners above the editor show them (`web/src/app/states/banners.tsx`).
+   visitor's `message`; step 4d's banners above the editor show them (`web/src/app/views/banners/EngineBanners.tsx`).
 6. **The synchronous Python call.** While a run is on, the worker answers nothing: no `sync`, no `browse`. The journal and
    `resync` make that safe. The alternative (passing changes mid-run through shared memory) is recorded as a prototype 2 idea.
 7. **JSON text with base64 images.** Simple and one parse, but every graph is encoded in Python, embedded in a string,

@@ -1,5 +1,5 @@
 // The Output tabs (Graph, Data, Results), the full-size graph view and a .dta file's tab in real browsers
-// (src/app/output/). The tests reach the page through its test hook: `run` runs code through the run controller, `state`
+// (src/app/views/output/). The tests reach the page through its test hook: `run` runs code through the run controller, `state`
 // holds the signals (a test sets `tabs` and `activeTab` itself, and the phone's view and the full-size view through `showPhone` and `showFullSize`). The
 // clipboard is replaced by a recorder in every page (reading the real one needs a permission each browser handles its own
 // way), so a test reads what the page copied.

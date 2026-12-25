@@ -71,7 +71,7 @@ test("the keyboard's layout: the full-size graph view covers the visible area wi
 });
 
 // The command line takes a tap's focus itself, with preventScroll, so iOS does not pan the page up to it
-// (log/CommandLine.tsx); only the profiles with touch tap.
+// (views/log/CommandLine.tsx); only the profiles with touch tap.
 test("a tap on the phone's command line focuses it without scrolling the page, the caret at the end", async ({
   page,
   hasTouch,

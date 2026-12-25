@@ -1,5 +1,5 @@
 // The editor, Run, Break, the log, the run-head, the command line, the status bar and the phone's strip in real browsers
-// (docs/design/SPEC.md, sections 3.3 to 3.6 and 4; src/app/editor/, src/app/log/). Tests with no engine use `?test=manual`
+// (docs/design/SPEC.md, sections 3.3 to 3.6 and 4; src/app/views/editor/, src/app/views/log/). Tests with no engine use `?test=manual`
 // (the log's formatting is measured as computed styles from log items written through state.runWriter); those with an
 // engine start one per test.
 import { readFileSync } from "node:fs";
@@ -874,7 +874,7 @@ test("the Output tabs by keyboard: each key moves the focus to the tab it select
   await expect(tab("Results")).toBeFocused();
 });
 
-// "Clear log…" asks first (SPEC 3.5, 3.10; log/ClearLogDialog.tsx): the head's "Clear…" button, and on a phone the strip's
+// "Clear log…" asks first (SPEC 3.5, 3.10; views/dialogs/ClearLogDialog.tsx): the head's "Clear…" button, and on a phone the strip's
 // "Log ⋯" menu item.
 test("Clear log asks first: Cancel and Esc keep the log and the graphs, Clear log removes them and the head stays", async ({
   page,

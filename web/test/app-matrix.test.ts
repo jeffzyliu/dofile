@@ -1,4 +1,4 @@
-// The Results tab's matrix protocol (src/app/output/matrix.ts): a read's answer, the answer that is stale, an error,
+// The Results tab's matrix protocol (src/app/views/output/matrix.ts): a read's answer, the answer that is stale, an error,
 // Copy of an open and a closed matrix, and the copied check's timer.
 
 import assert from "node:assert/strict";
@@ -10,7 +10,7 @@ import type { ResultRow } from "#app/lib/output/format.ts";
 
 import { copiedRow, openMatrices } from "#app/state/output.ts";
 
-import { COPIED_MS, closeMatrix, copyRow, matrixFor, NO_ENGINE, readMatrix } from "#app/output/matrix.ts";
+import { COPIED_MS, closeMatrix, copyRow, matrixFor, NO_ENGINE, readMatrix } from "#app/views/output/matrix.ts";
 
 import { client, readyEngine, S, tick, useWiring, writable } from "./wiring.ts";
 

@@ -1,4 +1,4 @@
-// The dialogs and states in real browsers (docs/design/SPEC.md, sections 3.10 and 5; src/app/states/). With
+// The dialogs and states in real browsers (docs/design/SPEC.md, sections 3.10 and 5; src/app/views/dialogs/, src/app/views/banners/). With
 // `?test=manual` the machine is in `none` and takes no step by itself, so a test sets the `engine` signal through the
 // hook to show a state that is hard to reach (a failed start of each reason, Break pending, ...); that is a view test, not
 // a machine test (test/machine.test.ts decides the states). The real machine is used where it is cheap: the prompt's

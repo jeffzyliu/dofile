@@ -28,7 +28,7 @@ import {
   twiceWords,
 } from "#app/lib/engine/status-words.ts";
 
-import { noteFor } from "#app/log/notes.ts";
+import { noteFor } from "#app/views/log/notes.ts";
 
 test("Reset resets at once only when the engine is ready and nothing has run on it; anything else asks", () => {
   assert.equal(resetAsks("ready", 0), false, "a new engine, or one just reset");

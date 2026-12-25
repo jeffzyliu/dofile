@@ -55,8 +55,11 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   that assigns it fails `npm run check`. The controllers (`src/app/controllers/engine.ts`, `run.ts`, `files.ts`, `start.ts`) are `.ts`
   files that import no `.tsx`, tested in Node (`test/app-*.test.ts`, on `test/wiring.ts`; each file starts from
   `resetState()`). Views read signals and call the controllers' actions; they never call the transport or the machine.
-  Dialogs and banners go through the registries `dialogs.tsx` and `banners.tsx`, one view per kind; shared UI pieces are in `src/app/ui/`. A phone piece sits next to its desktop
-  counterpart in `App.tsx`, and components read `isPhone` rather than take a `phone` prop. Toolbar buttons share one
+  Dialogs and banners go through the registries `views/dialogs/index.tsx` and `views/banners/index.tsx`, one view per kind; shared UI pieces are in `src/app/ui/`.
+- **Views.** `src/app/views/App.tsx` places the views. A folder there is a boundary: its `index.tsx` exports one component,
+  imported as `#views/<folder>`, and nothing else in it is imported from outside. A view takes only its direct children: what two
+  views need goes down a layer (`ui/`, `controllers/`, `state/`, `lib/`), and `App.tsx` hands one view to another as a prop
+  (a pane's `banners`). A phone piece sits next to its desktop counterpart, and components read `isPhone` rather than take a `phone` prop. Toolbar buttons share one
   height (`--control` in `tokens.css`), a pane head's controls another (`--control-sm`).
 - **One state machine decides the engine's state: `src/engine/machine.ts`.** `transition(machine, event)` is pure (type
   imports only, no clock, timer, console or top-level `let`/`var`; the time comes in the event) and returns the next state
@@ -78,7 +81,7 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
 - **Architecture rules are Biome rules, a type check and tests**: `biome.json` (imports by folder),
   `biome/architecture.grit` (a Biome plugin: each rule's files are a regex on `$filename`), `test/signals.types.ts`,
   `test/imports.test.ts` and `test/cycles.test.ts`. `biome.json` matches the path as written, so another folder's code is
-  imported by its root (`#app/`, `#engine/`, ...: `STYLE.md`, Imports), which a test checks. Each rule says itself in its
+  imported by its root (`#app/`, `#views/`, `#engine/`, ...: `STYLE.md`, Imports), which a test checks. Each rule says itself in its
   message or test name. A violation
   fails `npm run check`, `npm run lint:strict` or `npm test`: fix the code, not the rule, unless the rule has changed.
   A type a view needs lives in `src/app/types.ts`, not in a registry (type imports count as cycles). Tests that read

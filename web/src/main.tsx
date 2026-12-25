@@ -20,7 +20,8 @@ import { EngineClient } from "#engine/client.ts";
 import { capLine } from "#engine/memcap.ts";
 import { tabLock } from "#engine/tab.ts";
 
-import { App } from "#app/App.tsx";
+import { App } from "#app/views/App.tsx";
+
 import { brotli, kbLog, memcap, snapshotStart, testMode } from "#app/env.ts";
 
 const here = (path: string) => new URL(`${import.meta.env.BASE_URL}${path}`, location.href).href;

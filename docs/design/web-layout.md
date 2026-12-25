@@ -561,3 +561,28 @@ Pull requests into `audit/3-close`, in series, each reviewed in a fresh context.
 - **Checks for each:** `npm run check`, `lint:strict`, `npm test`, CI's browsers, and the screenshot run with no pixel
   changed. After 4 and after 7: `npm run phone`.
 - **One merge to `main` after 4 and one after 7,** so that no long branch drifts from `main`.
+
+### The views as built (pull request 4, 2026-12-25)
+
+The map in (c) gave each feature folder an `index.tsx` that re-exports several components, which (c) addendum 2 then ruled
+out: a folder's entry exports one component, and a view takes only its direct children. `App.tsx` took about 20 names from five
+folders, so the views were cut by what `App.tsx` places, not by feature:
+
+| Folder in `views/` | Its component | Was in |
+|---|---|---|
+| `toolbar/` | `Toolbar`: the desktop's bar or the phone's (`RunControls.tsx`, `FileSwitcher.tsx`) | `App.tsx`, `editor/`, `files/EditorTabs.tsx` |
+| `files/` | `FilesPane` | `App.tsx`, `files/` |
+| `file-actions/` | `FileActions`, in the Files pane's head and in the phone strip | `files/FilesPane.tsx`, `App.tsx` |
+| `editor/` | `EditorPane` (`Editor.tsx`, `EditorTabs.tsx`, `FileBar.tsx`, `FilesToggle.tsx`) | `App.tsx`, `editor/`, `files/` |
+| `dta/` | `DtaView` | `output/` |
+| `log/` | `LogPane` | `App.tsx`, `log/` |
+| `log-actions/` | `LogActions`, in the Log pane's head and in the phone strip | `log/`, `App.tsx` |
+| `output/` | `OutputPanel`: one tab, Graph, Data or Results | `output/`, `App.tsx` |
+| `full-size/` | `FullSize` | `output/` |
+| `status-bar/`, `phone-strip/` | `StatusBar`, `PhoneStrip` | `editor/`, `log/` |
+| `banners/`, `dialogs/` | `BannerSlot`, `DialogHost`, each with every view of its kind | the registries and the feature folders |
+
+What two views need went down a layer: `controllers/` has `file-tree.ts`, `file-fold.ts`, `file-rename.ts`, `file-picker.ts`,
+`close-focus.ts`, `log-find.ts`, `reset.ts` and `status-now.ts`; `lib/` has `engine/status.ts`, `output/card-theme.ts` and
+`output/tabs.ts`; `ui/controls/` has `GraphCard`, `GraphsLoading`, `Pane`, `UnsavedDot` and `VarTable`. `App.tsx` keeps the
+layout: the Output pane, the phone's two output views and its tab bar.

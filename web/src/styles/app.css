@@ -1,4 +1,4 @@
-/* The editor page's layout (docs/design/SPEC.md, section 2; app/App.tsx). Components are in ui.css; this file only
+/* The editor page's layout (docs/design/SPEC.md, section 2; app/views/App.tsx). Components are in ui.css; this file only
    places them. Widths: desktop B from 1200 px; 700 to 1199 px the same with the file list folded away; the phone under
    700 px. */
 
@@ -223,7 +223,7 @@ body {
   gap: 0;
   grid-row: 3;
 }
-/* every pane in the one cell, one shown at a time (App.tsx Pane); .out adds no box, so it never covers a view */
+/* every pane in the one cell, one shown at a time (ui/controls/Pane.tsx); .out adds no box, so it never covers a view */
 .app[data-layout="phone"] .out {
   display: contents;
 }
@@ -245,7 +245,7 @@ body {
   grid-row: 4;
 }
 
-/* the editor's place in the Editor pane: hidden, not unmounted, while a .dta tab shows its view (App.tsx) */
+/* the editor's place in the Editor pane: hidden, not unmounted, while a .dta tab shows its view (views/editor/index.tsx) */
 .editor-slot {
   flex: 1;
   min-height: 0;
@@ -261,8 +261,8 @@ body {
   transform: translate(-50%, -100%);
 }
 
-/* no key chips or key hints on a phone (the shortcuts still work with a keyboard): a chip (ui/Icon.tsx Key) is
-   aria-hidden, its control's aria-keyshortcuts says the key; a menu's key hint (ui/Menu.tsx key-hint: "Rename F2") is
+/* no key chips or key hints on a phone (the shortcuts still work with a keyboard): a chip (ui/controls/Icon.tsx Key) is
+   aria-hidden, its control's aria-keyshortcuts says the key; a menu's key hint (ui/controls/Menu.tsx key-hint: "Rename F2") is
    only hidden from sight, so the item's name keeps it; a Results row's copy icon is always shown on touch
    (ResultsTab.tsx). The desktop's sizes do not change: the phone shows neither the toolbar nor its chips. */
 .app[data-layout="phone"] .key {
@@ -280,7 +280,7 @@ body {
   border: 0;
 }
 
-/* Step 4c: graph, data, results (app/output/). Used here and nowhere else: the Output tabs, the full-size graph view and
+/* Step 4c: graph, data, results (app/views/output/, full-size/, dta/). Used here and nowhere else: the Output tabs, the full-size graph view and
    a .dta file's tab. The classes of ui.css (.graph-card, .thumb, .facts, .t, .grid, .rs, .empty ...) are used as drawn. */
 
 /* a plot drawn dark (plot_theme "dark") sits on a dark card: OQ-21, the card follows the plot's theme. The colour is
@@ -561,7 +561,7 @@ input.filter::placeholder {
   }
 }
 
-/* Step 4a: files and tabs (app/files/). The tree, the dropzone and the tabs are ui.css's; this block adds the inline
+/* Step 4a: files and tabs (app/views/files/, editor/EditorTabs.tsx). The tree, the dropzone and the tabs are ui.css's; this block adds the inline
    rename (DS-7), the link buttons of the dropzone, the drop target (OQ-16), the bars over a .csv, .tsv or .log
    (.filebar; 4c's .dta bars may share it) and the phone's file switcher. */
 .files-body {
@@ -751,7 +751,7 @@ input.filter::placeholder {
   }
 }
 
-/* Step 4b: the editor, the log, the command line, the status bar and the phone's strip (app/editor/, app/log/). The log's
+/* Step 4b: the editor, the log, the command line, the status bar and the phone's strip (app/views/editor/, log/, status-bar/, phone-strip/). The log's
    line kinds (.echo, .err, .hint, .note, .runhead, .head, .glink, .jump) and the editor's tokens (.k .s .c .m .num) are
    ui.css's; this block styles CodeMirror on the tokens, the editor's line marks (ui.css draws them on .code .ln; here
    on CodeMirror's lines), a .csv's columns and a .log's lines in the editor, the log's buttons, Find, the banner art,
@@ -1050,7 +1050,7 @@ input.filter::placeholder {
   text-overflow: ellipsis;
   min-width: 0;
 }
-/* "Not affiliated with StataCorp" (editor/StatusBar.tsx): one line, never cut; from 1200 px only, since under it the
+/* "Not affiliated with StataCorp" (views/status-bar/index.tsx): one line, never cut; from 1200 px only, since under it the
    bar has no room beside the longest last run (the phone has no status bar) */
 .statusbar .affiliation {
   white-space: nowrap;
@@ -1104,7 +1104,7 @@ input.filter::placeholder {
   white-space: nowrap;
   overflow-x: clip; /* not overflow: hidden, which would cut the ⋯ button's tap target at the strip's edge */
 }
-/* the Files view's "Files ⋯" and the Log view's "Log ⋯" buttons (their head's actions, App.tsx): at the right end; the status text gives way to it with an
+/* the Files view's "Files ⋯" and the Log view's "Log ⋯" buttons (views/file-actions/, views/log-actions/): at the right end; the status text gives way to it with an
    ellipsis, and the word goes when the strip is narrow, leaving the ⋯ */
 .phone-strip > span {
   min-width: 0;
@@ -1260,7 +1260,7 @@ input.filter::placeholder {
   }
 }
 
-/* Step 4d: dialogs and states (app/states/). The dialog, banner, progress and stage list are ui.css's; this block adds the
+/* Step 4d: dialogs and states (app/views/dialogs/, banners/). The dialog, banner, progress and stage list are ui.css's; this block adds the
    progress dialog's header row (the take-over button's disabled look is ui.css's `.btn.off`). */
 .dialog .row {
   display: flex;

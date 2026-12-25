@@ -1,4 +1,4 @@
-// Reads a .dta file's variables for the .dta tab (DtaView.tsx) and keeps the answer in state/output.ts `dtaInfo`.
+// Reads a .dta file's variables for the .dta tab (views/dta/) and keeps the answer in state/output.ts `dtaInfo`.
 
 import { dtaInfo } from "#app/state/output.ts";
 

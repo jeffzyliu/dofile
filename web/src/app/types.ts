@@ -119,7 +119,7 @@ export interface Graph {
 }
 
 /** The open dialog, or null. `delete-all`: `count` is the files that are not folders. A new value with another payload
- *  (clash 1, then clash 2) draws a new dialog (dialogs.tsx keys on the whole value). */
+ *  (clash 1, then clash 2) draws a new dialog (views/dialogs/index.tsx keys on the whole value). */
 export type Dialog =
   | null
   | { d: "download" }

@@ -47,7 +47,7 @@ on Break in `E?r` is a placeholder: do not show or bind it); the Safari "7 days"
 - **Glyphs:** ⌘ ▶ ■ ● ▾ ⋯ are SVG icons (`.ico`), never typed. Key chips say ⌘ on a Mac, Ctrl elsewhere; a disabled button
   shows none. The phone layout (under 700 px) shows no key chip or key hint (the shortcuts still work with a keyboard,
   app.css): a chip (`Key`) is `aria-hidden` and its control's `aria-keyshortcuts` says the key; a menu's key hint
-  ("Rename F2": an item with `hintIsKey`, class `key-hint` in `ui/Menu.tsx`) is only hidden from sight, so the item's
+  ("Rename F2": an item with `hintIsKey`, class `key-hint` in `ui/controls/Menu.tsx`) is only hidden from sight, so the item's
   name keeps it; a Results row draws no "↵ Copy" (its copy icon is always shown on touch; decided by the maintainer 2026-11-14, `docs/phase2-history.md`, "Step 4: decisions and open questions", B 8; `docs/phase2-history.md`, the prototype 1 record, #54); the nested-do note (`S 15`) names
   the file dropdown's Save instead of the key (on a phone). An icon-only button has an `aria-label`.
 - **Clean room** (`LICENSE-POLICY.md`): no Stata manual or help text, no Stata example datasets, nothing copied from its
@@ -245,7 +245,7 @@ Files and the editor work in every engine state except `other-tab` (section 5).
   and the landing page carries the line. State texts: section 5. Last run: "Last run: whole file (started with no locals)
   · r(111) at line 17 · 0.38 s" (`E`); "Last run: stopped by Break · r(1) · 18.4 s" (`S 10`); the rc in the error color.
   Memory comes from the `memory` op after the start and each run; it cannot update during a run (OQ-8).
-- **One model for the bar and the phone's strip** (`editor/status.ts`, tested in Node): the bar draws its full form, the strip
+- **One model for the bar and the phone's strip** (`lib/engine/status.ts`, tested in Node): the bar draws its full form, the strip
   its short form of the same parts (the state's words without the run's timer, "Engine 612 MB", the last run as "r(111)"
   and "line 17 · 0.38 s", Go to line, and "Graphs loading" after the memory). The affiliation line and the files note
   are the bar's only. The words of the strip are as section 3.5's Phone only item gives them.
@@ -1127,16 +1127,15 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
 - **Where each step 4 part goes.** `App.tsx` places the parts; each part edits only its own files. (`App.tsx` was edited
   three times in step 4: the phone ⋯'s file actions and the focus on the tree's row when 4a was
   joined, and the phone's Save off on a .dta tab when 4b and 4d were joined.) A part reads any signal; it writes only those listed for it.
-  - **4a** `files/FilesPane.tsx` (`FilesHead`, `FilesBody`), `files/TreeRow.tsx` (a row and its rename field), `files/drop.ts`
-    (the drop listeners), `files/rename.ts` (the inline rename and the draft rows, plain TypeScript), `files/tree-state.ts` (what
-    is folded, the current folder, the focus request), `files/EditorTabs.tsx` (`EditorTabs`, the phone's
-    `FileSwitcher`), `files/FileBar.tsx` (`FileBar`: the bars over an open .csv, .tsv or .log), `controllers/file-open.ts`
-    (`openFile(path)`, the one way a file opens, 3.11; `decodeText(bytes)`, built), `files/dialogs.tsx` (clash, delete,
-    delete-all, close-tab; the words of the last two are decided in 3.10), `files/banners.tsx` (not-text). Opens, closes,
+  - **4a** `views/files/index.tsx` (`FilesPane`), `views/file-actions/index.tsx` (the "+" and the ⋯ menu, for the head and the phone strip), `views/files/TreeRow.tsx` (a row and its rename field), `views/files/drop.ts`
+    (the drop listeners), `controllers/file-rename.ts` (the inline rename and the draft rows, plain TypeScript), `controllers/file-tree.ts` (what
+    is folded, the current folder, the focus request), `views/editor/EditorTabs.tsx`, `views/toolbar/FileSwitcher.tsx` (the phone's), `views/editor/FileBar.tsx` (`FileBar`: the bars over an open .csv, .tsv or .log), `controllers/file-open.ts`
+    (`openFile(path)`, the one way a file opens, 3.11; `decodeText(bytes)`, built), `views/dialogs/FileDialogs.tsx` (clash, delete,
+    delete-all, close-tab; the words of the last two are decided in 3.10), `views/banners/FileBanners.tsx` (not-text). Opens, closes,
     renames and activates tabs through `controllers/documents.ts`; opens `dialog`s (its four kinds, `openDialog`) and closes them (`closeDialog`), writes `banners` (not-text); `openFile` calls `showPhone("editor")` on
     a phone when a text or .dta tab opens, and for a .png `outputTab` "graph" (desktop) or `showFullSize()` (phone); the phone's
     `FileSwitcher` calls `showPhone("files")` ("Show all files"). Calls `store.*`, `downloadAll`, `saveAs`,
-    `controllers/documents.ts` `save(path)`, `focusAfterClose()` (`files/close-focus.ts`: after a tab closes the selected tab takes
+    `controllers/documents.ts` `save(path)`, `focusAfterClose()` (`controllers/close-focus.ts`: after a tab closes the selected tab takes
     the focus, else the tree, and only when neither can `ask("editor")`), `addFileGraph`,
     `runCommand` (Import), `addBanner`, `dismiss`, `showToast`, `say`. Its "Download all (.zip)" is disabled while
     `hasFiles` is false. In the file list at 700 to 1199 px, Esc folds the list: a handler of 4a's that uses Esc itself (the
@@ -1157,8 +1156,8 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     so the focus moves once there too; cancelled meanwhile, or with the text edited since, the file is saved and the tab stays. The commands built from a path (Import here, Load in 4c) come
     from `web/src/stata/quote.ts` `fileCommand` (3.11). The page's drop listeners are the window's, in the capture phase,
     so 4b's CodeMirror never sees a file drop; a drag that began in the page (a graph image, which Chromium and WebKit
-    list as carrying a file) is not an upload (a guard kept on partial evidence: C 15 of the plan's list). `FilesPane.tsx` exports
-    `fileMenuItems()` (the head menu); on a phone the Files pane's head is hidden (the top bar already says "Files") and
+    list as carrying a file) is not an upload (a guard kept on partial evidence: C 15 of the plan's list). The file actions are
+    `views/file-actions/`; on a phone the Files pane's head is hidden (the top bar already says "Files") and
     `App.tsx` puts those items in a "Files ⋯" button in the phone strip while the Files view is shown, as it does the Log head's in "Log ⋯" (decided 2026-11-11 for the top bar's ⋯; changed by the maintainer on 2026-11-12). A drop of files anywhere on the page uploads them (3.1); the Files pane is outlined meanwhile (OQ-16), except while a
     dialog is open or another tab has the files, when the drop uploads nothing and there is no outline (C 16 of the
     plan's list).
@@ -1172,14 +1171,14 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     data/?" / "The folder and its files exist only in this browser. This can't be undone."); an upload with files
     the store refused ("2 files uploaded · 1 failed", the pattern "N files uploaded · M failed"); the live region's "survey.xlsx can't be opened in the
     editor" and "Couldn't create the file", "Couldn't create the folder", "The upload failed". The rename's refusal from the store is "That name isn't allowed.", the same sentence as for `.` and `..` (`NAME_NOT_ALLOWED`).
-  - **4b** `editor/Editor.tsx`, `controllers/editor-commands.ts` (fills `editorCommands`), `editor/RunControls.tsx`
+  - **4b** `views/editor/Editor.tsx`, `controllers/editor-commands.ts` (fills `editorCommands`), `views/toolbar/RunControls.tsx`
     (built for the section 5 states, each button at one size, 3.4; 4b adds the timers, and the pill's time goes into
-    its `Labels` with a sizer of its widest form), `editor/StatusBar.tsx` (built: draws the status bar; 4b adds the
+    its `Labels` with a sizer of its widest form), `views/status-bar/index.tsx` (built: draws the status bar; 4b adds the
     timers, last run, memory, the right side, and the "Not affiliated with StataCorp" line from 1200 px; the words are
-    `editor/status.ts`, one model with a full form for the bar and a short form for the phone's strip),
-    `editor/banners.tsx` (save-failed; run-changed, which files.ts adds), `log/LogView.tsx` (the log),
-    `log/CommandLine.tsx` (`CommandLine`), `log/LogActions.tsx` (`LogActions`: Find and Download log, `logMenuItems` for the phone strip's "Log ⋯" button; "Clear" too),
-    `log/PhoneStrip.tsx` (`PhoneStrip`: draws the short form), `log/find.ts` (Find's signals and `openFind`). The dot is derived (`controllers/documents.ts`); writes `banners` (`addBanner` for save-failed; `dismiss` for
+    `lib/engine/status.ts`, one model with a full form for the bar and a short form for the phone's strip),
+    `views/banners/EditorBanners.tsx` (save-failed; run-changed, which files.ts adds), `views/log/LogView.tsx` (the log),
+    `views/log/CommandLine.tsx` (`CommandLine`), `views/log-actions/index.tsx` (`LogActions`: Find and Download log, "Clear" too; in the phone strip, the "Log ⋯" button),
+    `views/phone-strip/index.tsx` (`PhoneStrip`: draws the short form), `controllers/log-find.ts` (Find's signals and `openFind`). The dot is derived (`controllers/documents.ts`); writes `banners` (`addBanner` for save-failed; `dismiss` for
     save-failed and run-changed), `outputTab` (a graph link; `outputTab` "log" when Find opens with the
     Output pane unsplit), and selects a graph with `selectGraph` (a graph link), and opens the full-size view with `showFullSize` (a tap on an inline graph, phone), `showPhone("log")` (a tap on the phone's Break
     pill). Calls `runCode`, `runCommand` (the command line clears its field only when it answers `how: "started"`), `breakRun`, `reset`
@@ -1192,7 +1191,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     `lib/log/classify.ts` (the .log tokenizer, OQ-4, used by the log and by a .log in the editor: an echo is `. cmd`, or a
     loop body `  2. cmd` or a continued `> ` line right after an echo; the error is `r(N);`, `--Break--` and the line
     right above the hint or above `r(N);`; the hint runs from `  → ` to `r(N);`; notes are the path shim's lines, the
-    tempfile note and a log file's head, before the file's first echo only; the rest is output), `log/align.ts` (the echo
+    tempfile note and a log file's head, before the file's first echo only; the rest is output), `views/log/align.ts` (the echo
     of each line of the code sent: the echoes are walked beside the code, an echo that is not the code's next line is
     passed over, so a graph's link goes after the echo of line `graph_lines[i]`, and at the run's end when it is not found;
     a nested do-file is passed over whole when its `do` or `include` is a line outside any block (`{ }`, a program, a mata
@@ -1203,15 +1202,15 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     down, so the walk gets back in step after a mata block; lines never echoed are passed over (a `/* */` comment's inside,
     the body of a `quietly { }` or `capture { }` outside a loop or a program), and a local's or global's braces open no
     block; the code is indexed by text, so the walk is linear, and the log keeps each run's answer; the code is kept by the
-    run's head, `controllers/editor-commands.ts` `codeOf`), `log/paste.ts` (the command line's pasted lines),
-    `log/find.ts`, `lib/editor/csv.ts` (a .csv's columns), `lib/run/words.ts` (the run-head, last-run, time and memory words).
+    run's head, `controllers/editor-commands.ts` `codeOf`), `views/log/paste.ts` (the command line's pasted lines),
+    `controllers/log-find.ts`, `lib/editor/csv.ts` (a .csv's columns), `lib/run/words.ts` (the run-head, last-run, time and memory words).
     `lib/editor/codemirror.ts` has the CodeMirror pieces (the languages by extension, the line marks as a state field mapped through
-    edits, the drop guard) and `state/clock.ts` the 100 ms clock of the timers (it reads `breaking`'s `resetAt`, as does 4d's `states/banners.tsx`, for
+    edits, the drop guard) and `state/clock.ts` the 100 ms clock of the timers (it reads `breaking`'s `resetAt`, as does 4d's `views/banners/EngineBanners.tsx`, for
     the Break countdown). The editor is one `EditorView`, mounted once, with one `EditorState` per
     open text tab; `data-editor` is on CodeMirror's content with a file shown and on the empty view without one. The unsaved
     dot is "the text differs from the saved text", so an undo back clears it. Ctrl/Cmd+S saves anywhere on the page, the
     editor too, and Ctrl/Cmd+Enter runs from anywhere on the page too (not with a dialog open, not in another text field), each with Ctrl or Cmd on every platform; S is the key that types "s" or, on a
-    layout whose key there types no Latin letter (Cyrillic, Greek...), the key in S's place (`editor/keys.ts`); a held
+    layout whose key there types no Latin letter (Cyrillic, Greek...), the key in S's place (`views/editor/keys.ts`); a held
     Ctrl/Cmd+S saves once, and a held Ctrl/Cmd+Enter runs once; a Ctrl/Cmd+Enter that the engine does not take (run.ts
     `requestRun` answers it was refused, where the Run buttons are disabled) says why in a toast, in the words of the
     engine's state (`lib/run/words.ts` `refusedRunWords`, decided by the maintainer, plan's list A; nothing where the
@@ -1290,7 +1289,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     `program define` or `mata` on its own (`mata: x = 1` runs); a
     toast says how many were not run, and a line that did not run goes back into the field unless the field is disabled
     by then; with no engine a paste is an ordinary paste and no line runs, and with an engine that is not ready a paste
-    of lines is refused whole, the field untouched (`log/pasterun.ts` `pastePlan`, `putBack`)
+    of lines is refused whole, the field untouched (`views/log/paste-run.ts` `pastePlan`, `putBack`)
     (these stops: the maintainer, 2026-11-23, B 3 of the plan's list). The next line starts in a microtask
     after the step that ended the one before, so no other Run or Enter is taken between two pasted lines. Load on a phone's
     .dta tab still shows only its toast (4c): the Log view does not open, as a command run from the command line opens
@@ -1313,13 +1312,13 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     "Another tab changed …", "the file the other tab saved" and "Reload the saved file"); a time of a minute or
     more in the status bar and the last run, "2 min 5 s"; "the selection" (a selection's run-head or last run with no
     lines) and "the file" (a run-head with no path).
-  - **4c** `output/tabs.tsx` (`GraphTab`, `DataTab`, `ResultsTab`; they may be mounted again when the layout changes, so
-    their state lives in signals), `output/FullSize.tsx` (`FullSize`, placed once over the page for every width, open
-    while `graphFull`), `output/DtaView.tsx` (`DtaView({path})`, a .dta tab, shown in the editor's place). Writes
+  - **4c** `views/output/` (`GraphTab`, `DataTab`, `ResultsTab`, drawn by its `OutputPanel`; they may be mounted again when the layout changes, so
+    their state lives in signals), `views/full-size/index.tsx` (`FullSize`, placed once over the page for every width, open
+    while `graphFull`), `views/dta/index.tsx` (`DtaView({path})`, a .dta tab, shown in the editor's place). Writes
     through `selectGraph`, `selectGraphAt`, `showFullSize`, `closeFullSize`, and `pickedVar`. It does not write `rows` and does not call `browse`: "Show 50 more" calls
     run.ts `moreRows()`, which appends (run.ts is the one writer of `rows`). Calls
     `call("matrix" | "describe_file", ...)`, `moreRows()`, `runCommand` (Load), `showToast` ("Copied").
-    As built (step 4c): `tabs.tsx` only re-exports the three tabs, one file each (`GraphTab.tsx`, `DataTab.tsx`,
+    As built (step 4c): `views/output/index.tsx` (`OutputPanel`) draws one of the three tabs, one file each (`GraphTab.tsx`, `DataTab.tsx`,
     `ResultsTab.tsx`); the logic with no DOM is `lib/output/format.ts` (tested in Node, `test/output.test.ts`), the clipboard and PNG
     helpers `controllers/clip.ts`, and the views' own state `state/output.ts` (module signals: the filter text, the focused name and value,
     the folds, the open matrices, the cells shown whole, what `describe_file` said of each .dta). Details where the
@@ -1327,7 +1326,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     graph's number; the alt text is "Graph: scatter wage educ", and "Graph 2: scatter wage educ" when another kept graph
     has the same command; the card of a run's graph drawn dark is dark (`--graph-card-dark`, OQ-21: the run's theme), and a
     .png from the files is on the light card; the full-size view is a fixed overlay (not a native modal dialog, whose top
-    layer would hide the toast) with its own focus trap (`ui/modal-trap.ts`, the dialog's too: the first focus is the view, Tab and Shift+Tab wrap inside it, Esc hands the focus back to the opener or, when that has left the page, to `focusStable`), which leaves the keys to a native dialog opened over it, and a
+    layer would hide the toast) with its own focus trap (`ui/focus/modal-trap.ts`, the dialog's too: the first focus is the view, Tab and Shift+Tab wrap inside it, Esc hands the focus back to the opener or, when that has left the page, to `focusStable`), which leaves the keys to a native dialog opened over it, and a
     move to another graph is said through `say()` (the graph's alt text); the .dta bar's size is the tree's
     (`formatSize` in `app/lib/files/bytes.ts`, decimal units); picking the picked
     name again clears it; a Browse cell over 60 characters, or with a line break, is cut to one line (a break shows as ↵)
@@ -1341,9 +1340,9 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     "Next"; the toasts "Couldn't read the matrix", "Couldn't copy: the browser refused" and "Couldn't copy the image: the browser refused"; a matrix opened in place: "Reading e(b)…", "Couldn't read e(b): <reason>" ("the engine isn't running" with no engine), the buttons' names "e(b), 1 x 3" (the caret) and "Copy e(b)" (the icon); Browse with every row shown "500
     rows · read only"; the live region's "More rows shown" (Show 50 more) and "Copied" (Copy image in the full-size
     view).
-  - **4d** `states/DownloadDialog.tsx` (the prompt and "dofile is open in another tab", built as far as the start and the
+  - **4d** `views/dialogs/DownloadDialog.tsx` (the prompt and "dofile is open in another tab", built as far as the start and the
     tab lock need: 4d adds S 2's stage times and S 3; "Close editor" goes to `LANDING_URL`, the landing page since step 5),
-    `states/ResetDialog.tsx` (`askReset`, which the ⋯ menu calls, and the dialog), `states/banners.tsx` (the engine-state
+    `controllers/reset.ts` (`askReset`, which the ⋯ menu calls), `views/dialogs/ResetDialog.tsx`, `views/banners/EngineBanners.tsx` (the engine-state
     banners above the editor and the log, and the reset and storage banners (the unused memory banner view was removed in the post-merge review); `DownloadFailedBanner` was built in
     step 3, "Try again" (`downloadAll`), "Dismiss", an error banner with no role, since the live region says it; 4d
     reworded it: "Step 4d: decided words" below). A failed start's `message` is for the visitor and `detail` is the cause (see "Engine controller choices"). Opens the reset dialog (`openDialog`) and closes download and other-tab (`closeDialog(kind)`), `banners` (only `dismiss`). Calls `start`,
@@ -1352,7 +1351,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     milliseconds, and a second press does nothing: 4d may mark "Use dofile in this tab" `aria-disabled` then, with the
     same label), `keepWaiting`, `reset`, `editorCommands.runFile` ("Run the file again"), `focusStable` (`state/focus-targets.ts`), `downloadAll`, and run.ts `refreshData`.
     **As built (4d, to review).** `lib/engine/status-words.ts` holds the logic and the words with no view (Node-tested:
-    `test/states.test.ts`), `states/clock.ts` the `useNow` timer of the download dialog (the machine has no clock; a view reads `Date.now()`). Every other elapsed time (the Break pill, the status bar, the running and stopping banners) reads the one `now` of `state/clock.ts` and the status bar's `ticking` formatter, so they show the same seconds at every tick.
+    `test/states.test.ts`), `views/dialogs/download-clock.ts` the `useNow` timer of the download dialog (the machine has no clock; a view reads `Date.now()`). Every other elapsed time (the Break pill, the status bar, the running and stopping banners) reads the one `now` of `state/clock.ts` and the status bar's `ticking` formatter, so they show the same seconds at every tick.
     S 2 and S 3 are one progress dialog: while `downloading` the header row "Downloading  14.2 of 48 MB · 6 s", the bar
     (`aria-valuetext` "Downloading the engine, step 1 of 5": the stage, not the megabytes) and the stage list with the
     bytes on the current stage; from `starting-*` the row "Loading packages  step 4 of 5 · 9 s" (a stage seen twice adds up),
@@ -1365,7 +1364,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     longer be reset. A banner with controls that goes away with the focus inside it (Dismiss, "Try again", the run ending
     under "Don't reset: wait for it"; the editor's save-failed and run-changed banners and the Files pane's not-text banner too) hands the focus to the editor (the `editor` target, which focuses at once; with a .dta tab
     active its own target wins, the tab or Load, in one move), or to the top bar's "More actions" when that moved the
-    focus nowhere (the Editor pane hidden: another phone view) (`state/focus-targets.ts` `focusStable`). `ui/modal-trap.ts` (which `ui/Dialog.tsx` and the
+    focus nowhere (the Editor pane hidden: another phone view) (`state/focus-targets.ts` `focusStable`). `ui/focus/modal-trap.ts` (which `ui/controls/Dialog.tsx` and the
     full-size view use) calls the same `focusStable` when a modal closes and its opener has left the page (a banner's button: another tab took
     the lock during a Break, then "Use dofile in this tab"), after the timers its answer set and only for a focus left on
     `<body>`; the opener lets go of the focus before `showModal()`, so the browser keeps no element to give it back to on
@@ -1395,9 +1394,9 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     The declined banner's "(about 48 MB)" is the build's size. Failed twice: "The engine stopped after failing twice (out of memory)." (the head) then "It won't restart by itself, since each attempt can use a lot of memory. Your files are safe: you can still edit and download them." (the parenthesis only for reason memory) `DownloadFailedBanner` (OQ-16, storage unavailable): "Your files couldn't be downloaded. This browser wouldn't open the storage where dofile keeps your files. Try again, or reload the page." / Try again, Dismiss. Stopping banner at 0 s: "**The engine is being
     reset now:** the data in memory is lost; your files are kept."  The memory banner is not in prototype 1: no limit is measured (OQ-8); its code is removed. Progress rows: "Downloading the engine",
     "Unpacking the engine", "Starting Python", "Loading your files", "Loading packages", "Starting the engine", "step N
-    of M". OQ-18: "Browsers that work" goes to `/#browsers` (`BROWSERS_URL` in `states/banners.tsx`), the section
+    of M". OQ-18: "Browsers that work" goes to `/#browsers` (`BROWSERS_URL` in `views/banners/EngineBanners.tsx`), the section
     step 5 built listing the browsers that run dofile, opened in a new tab. OQ-10, the
-    notes (`noteFor(rc, error)` in `log/notes.ts`; 4b's log shows the note as a `.note` line after the run's text, under its
+    notes (`noteFor(rc, error)` in `views/log/notes.ts`; 4b's log shows the note as a `.note` line after the run's text, under its
     error, where `error` is the error the run ended with, its last error line that is not `r(N);`, not one an earlier
     `capture noisily` caught: `lib/log/classify.ts` `runError`): `restore` with nothing preserved (r(622);
     the engine prints only "nothing to restore") "Nothing was preserved. A run restores its data when it ends, so put preserve and restore in the same run."; a community command (the engine says "command reghdfe is unrecognized" with r(199), which the code matches, so the note shows; it may suggest a near name, "did you mean recode?") (r(199), `reghdfe`, `esttab`, `estout`, `outreg2`, `ivreg2`, `xtivreg2`, `ftools`, `winsor2`)
@@ -1406,8 +1405,8 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     says it (`browser.py` TEMPFILE_HINT, "(a tempfile lasts one run: save it under a name to use it in a later run)"), so
     the draft "A tempfile, tempvar or tempname lasts one run. …" was dropped when 4b and 4d were joined.
   - **Start engine: decided words**, decided by the maintainer on 2026-11-13 (written 2026-11-12, with the queued run's removal; the words
-    are in `app/controllers/start.ts`, `editor/RunControls.tsx`, `editor/StatusBar.tsx`, `log/CommandLine.tsx` and
-    `states/banners.tsx`): the button "Start engine" (the toolbar's Run, the command line's button on a desktop and a
+    are in `app/controllers/start.ts`, `views/toolbar/RunControls.tsx`, `views/status-bar/index.tsx`, `views/log/CommandLine.tsx` and
+    `views/banners/EngineBanners.tsx`): the button "Start engine" (the toolbar's Run, the command line's button on a desktop and a
     phone, and the declined banner's button, which was "Download the engine"); the command line's hint "Start the
     engine to run code", and "The engine isn't running" where nothing can start it from here (a failed start whose
     banner says to reload or to use another browser, failed twice, a take-over in progress); the toasts of the controls
@@ -1424,10 +1423,10 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     "This removes the log and the graphs. Your data and your files stay.", the buttons "Clear log" (danger) and "Cancel"
     (focused, as Delete all's); the Log head's button "Clear…" (accessible name "Clear log…") and the menus' item "Clear
     log…" (the "…" says it asks first). They are disabled when `canClearLog()` (`run.ts`) is false: no log item but the
-    head and the streaming run's text, and no graph. The view is `log/ClearLogDialog.tsx`. The focus goes back to the
-    opener (a menu's item: the menu's button); when the answer disabled the opener (the head's "Clear…"), `ui/modal-trap.ts`
+    head and the streaming run's text, and no graph. The view is `views/dialogs/ClearLogDialog.tsx`. The focus goes back to the
+    opener (a menu's item: the menu's button); when the answer disabled the opener (the head's "Clear…"), `ui/focus/modal-trap.ts`
     gives it to the editor or "More actions" (`focusStable`), as for an opener that has left the page.
-  - A dialog kind or banner kind maps to its view in `dialogs.tsx` and `banners.tsx`; a new kind goes there, in
+  - A dialog kind or banner kind maps to its view in `views/dialogs/index.tsx` and `views/banners/index.tsx`; a new kind goes there, in
     `types.ts` and here together. A kind's entry there has its place (files, editor, log) and may add `phone: "every"`:
     on a phone every view draws it (store-failed, download-failed, run-changed); the hidden views are `display: none`, so it is read and tabbed once.
 - **The editor's interface.** The tabs' documents are `controllers/documents.ts`'s, which needs no view: `addText(path, text)`
@@ -1439,9 +1438,9 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   once written; the Save rule is in 4b). `reload` does nothing when the file has no text tab. What needs the mounted view is `controllers/editor-commands.ts` (no-op defaults until the editor mounts):
   `runFile()`, `runSelection()`, `focus()`, and for 4b's log and 4d `goToLine(line, path?)`. The editor fills
   `editorCommands` field by field when it mounts: call through the object (`editorCommands.runFile(path)`) and never destructure it or keep a field, or the caller keeps the no-op.
-- **Slots in `App.tsx`.** `FileBar` above the editor; the editor sits in `.editor-slot`, hidden (never unmounted) while a
+- **Slots in the panes** (`App.tsx` places the panes and hands each its banners and actions). `FileBar` above the editor; the editor sits in `.editor-slot`, hidden (never unmounted) while a
   `dta` tab shows `DtaView`; `FullSize` once, after `main`; on a phone the Log head is hidden, so its actions are in the strip's "Log ⋯"
-  button through `logMenuItems()` (its "Clear log…" asks first) while the Log view is shown (the phone's top bar, `PhoneTopBar` in `App.tsx`, which also
+  button (`views/log-actions/`; its "Clear log…" asks first) while the Log view is shown (the phone's top bar, `PhoneBar` in `views/toolbar/`, which also
   places `PhoneRun` and `FileSwitcher`; `PhoneStrip` goes under it); the command line is at the Log pane's foot,
   so on a phone it shows on the Log view only (section 2).
 - **Dialogs.** The host keys each view on the whole `dialog` value, so a new value (clash 2 after clash 1) is a new
@@ -1450,7 +1449,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
 - **Primitives** (`web/src/app/ui/`): `Dialog` (a native modal `<dialog>`: `title`, `actions`, `role`, `onCancel` = Esc,
   none = blocking; `data-autofocus` marks the first focus; focus returns to the opener when it unmounts, or, when the
   opener has left the page, to the editor or "More actions" (`state/focus-targets.ts` `focusStable`), after the timers its answer
-  set and only for a focus left on nothing, so it moves once (`ui/modal-trap.ts` `useModalTrap`, which the full-size view uses too); a bottom sheet
+  set and only for a focus left on nothing, so it moves once (`ui/focus/modal-trap.ts` `useModalTrap`, which the full-size view uses too); a bottom sheet
   under 700 px); `MenuButton` and `openMenu({label, items, anchor | at})` (one menu at a time, in the top layer, arrows,
   Home, End (the menu owns its active item, a position among all its items; an item takes the focus from its own render), Esc returns focus, Tab closes and moves on from the trigger; an item is `{label, onSelect | href, hint,
   danger, disabled, keepOpen}` or `"rule"`; `keepOpen` leaves the menu open with the focus on the item, as the phone's
@@ -1475,7 +1474,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   again, reload the page, close other tabs, another browser), with no command, file name, byte count or build term. The
   cause (it may name `npm run snapshot`, a file, bytes) is `detail`, logged to the console by the effect `warn` and not shown
   by default. No message names `?snapshot=0`, and there is no automatic fallback to the normal boot. The failed states'
-  banners are 4d's (`states/banners.tsx`).
+  banners are 4d's (`views/banners/EngineBanners.tsx`).
   - **Tickets and the drop record.** Each request (the tab lock, the cache check, the download, the list fetch, each worker,
     each take-over) has a ticket, a number the machine issues. An answer presents the ticket of the request it answers, and the
     machine drops an answer whose ticket is not the state's current one: a reset during a start, a lock lost during a
@@ -1511,8 +1510,8 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   never by a kept index. A run's graphs keep the theme it was sent with. Run calls `showPhone("log")` on a phone; a
   command does not. A run cut because another tab took the lock (kind "stopped") does not set `lastRun`.
 - **Layout as built.** One component tree for every width (the editor and the log are never mounted twice), in
-  `web/src/app/App.tsx`, each phone piece next to its desktop counterpart (`PhoneTopBar` after `Toolbar`, the phone's ⋯
-  items after the desktop's, `PhoneOutputViews` after `OutputPane`, the `PhoneViews` tab bar in place of the status bar);
+  `web/src/app/views/App.tsx`, each phone piece next to its desktop counterpart (`PhoneBar` after `DesktopBar` and the phone's ⋯
+  items after the desktop's in `views/toolbar/`, `PhoneOutputViews` after `OutputPane`, the `PhoneViews` tab bar in place of the status bar);
   each pane is a `Pane`, which on a phone is also a Views panel. Desktop B from 1200 px: `230px | minmax(400px, 1fr) | minmax(0, 660px)`.
   From 700 to 1199 px the file list is folded away; a "Files" button with the count of files ("Files 3"; `aria-expanded`,
   `aria-controls`, a pressed look while open) at the start of the Editor head unfolds it, moves the focus into it (the
