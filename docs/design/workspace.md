@@ -185,6 +185,10 @@ whole operation.**
 7. One door: in `web/src/app/` the store's `write`, `mkdir`, `rename`, `remove` and `change` are called only through
    the `Io` a turn's body is given (`files/turns.ts`). A Biome rule holds it (`web/biome/architecture.grit`), with no
    exceptions.
+8. The later action wins, and typing is an action (added 2026-12-25). The chain orders the store calls, not the
+   keystrokes. So a turn that puts the store's text in a tab names the text the visitor agreed to drop
+   (`documents.ts` `seenText`), and a tab that has another text by then keeps it, with the banner. `files/follow.ts` is
+   the only caller of `reload` and `ranOver`; a Biome rule holds it.
 
 **What a write's turn checks again after a question.** An upload decides from a listing taken before any dialog
 (`files/actions.ts:272, 290-295`) and from whether the file is open with unsaved edits (`:303`); a Save, a run or

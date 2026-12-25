@@ -78,6 +78,17 @@ or {
     $filename <: not r".*/src/(?:app/engine\.ts|engine/machine\.ts)$",
     register_diagnostic(span=$m, message="only the engine controller (src/app/engine.ts) calls transition() and initial()")
   },
+  // A tab takes the store's text only through follow.ts, which keeps what the visitor typed and did not agree to drop.
+  `import { $names } from $source` as $m where {
+    $filename <: r".*/src/app/.*",
+    $filename <: not r".*/src/app/files/follow\.ts$",
+    $source <: r".*editor/documents.*|\./documents.*",
+    $names <: contains or {
+      `ranOver`,
+      `reload`
+    },
+    register_diagnostic(span=$m, message="only files/follow.ts calls documents.ts's reload() and ranOver(): call replaceStored() or followStored()")
+  },
   // Each signal has one writer: a writer object is named only by its state module and its owner.
   or {
     `engineWriter`,

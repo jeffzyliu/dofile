@@ -40,16 +40,21 @@ export const SaveFailedBanner = ({ banner }: { banner: BannerOf<"save-failed"> }
 // A run rewrote an open file that has unsaved edits, or wrote something that is not text over an open file. The editor
 // keeps its text and the tab stays unsaved, so a Save then replaces the run's version knowingly. "Reload from the run"
 // takes the store's version and drops the edits. A save, a reload, a close or a delete of the file removes the banner;
-// a rename moves it (documents.ts). After a take-over the same goes for a file another browser tab saved.
+// a rename moves it (documents.ts). The same goes for a file another browser tab saved, after a take-over, and for text
+// typed while an upload or "Restore the sample" replaced the file.
+const CHANGED_BY = {
+  run: { who: "The run", theirFile: "the file the run wrote", button: "Reload from the run" },
+  "other-tab": { who: "Another tab", theirFile: "the file the other tab saved", button: "Reload the saved file" },
+  upload: { who: "The upload", theirFile: "the uploaded file", button: "Reload the uploaded file" },
+  sample: { who: "Restoring the sample", theirFile: "the sample's file", button: "Reload the sample's file" },
+};
+
 export const RunChangedBanner = ({ banner }: { banner: BannerOf<"run-changed"> }) => {
   const name = baseName(banner.path);
   const text = savedIsText(banner.path);
-  const otherTab = banner.by === "other-tab";
-  const who = otherTab ? "Another tab" : "The run";
-  const theirFile = otherTab ? "the file the other tab saved" : "the file the run wrote";
+  const { who, theirFile, button } = CHANGED_BY[banner.by ?? "run"];
   const reload = async () => {
-    await reloadFromStore(banner.path);
-    dismiss(banner);
+    if (await reloadFromStore(banner.path, banner.by)) dismiss(banner);
   };
   return (
     <DismissibleBanner
@@ -58,7 +63,7 @@ export const RunChangedBanner = ({ banner }: { banner: BannerOf<"run-changed"> }
       actions={
         text && (
           <button type="button" class="btn" onClick={reload}>
-            {otherTab ? "Reload the saved file" : "Reload from the run"}
+            {button}
           </button>
         )
       }

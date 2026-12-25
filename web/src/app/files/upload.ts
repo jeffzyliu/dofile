@@ -12,9 +12,10 @@ import { closeDialog, dialog, openDialog, showToast } from "../state/notices.ts"
 import type { Expect } from "../../engine/store.ts";
 import { isConflict } from "../../engine/store.ts";
 
-import { close, reload, tabs } from "../editor/documents.ts";
+import type { Seen } from "../editor/documents.ts";
+import { isUnchanged, seenText, tabs } from "../editor/documents.ts";
 
-import { decodeText } from "./open.ts";
+import { followStored, replaceStored } from "./follow.ts";
 import { SequentialPromiseQueue } from "./sequential-promise-queue.ts";
 import type { Io, Turn } from "./turns.ts";
 import { fileTurn } from "./turns.ts";
@@ -99,7 +100,9 @@ const uploadQueue = new SequentialPromiseQueue();
  *  (it counts as uploaded), unless the file is open with unsaved edits. A clash over an open file with unsaved edits is
  *  asked even after "Do the same" with Replace. After Esc, or "Do the same" with Keep mine, the clashes left are kept
  *  with no question: keeping loses nothing. A clash waits while another dialog is open: it never replaces one. A Replace writes only over the file the dialog showed: one changed while it was open is asked again ("changed while you were deciding"), even after "Do the same" with Replace; one deleted meanwhile is written without asking. Each write takes a turn (files/turns.ts), with the list it was checked against.
- *  Replacing an open file reloads it in the editor; one that is no longer UTF-8 text closes its tab. Ends with the
+ *  Replacing an open file reloads it in the editor; one that is no longer UTF-8 text closes its tab. Text typed there
+ *  after the answer is kept (follow.ts). A free path whose tab is still open (its file deleted) is followed in the tab,
+ *  or asked about like a clash when the tab has unsaved edits. Ends with the
  *  toast "3 files uploaded". A file the store refuses (a path where a folder is, the quota) or whose name holds a
  *  control character is counted, and its reason goes to the console. Uploads run one at a time, in the order of the
  *  calls: two quick drops of one path apply in drop order, whichever read ends first.
@@ -118,22 +121,30 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
   if (!items.length) return [];
   const writtenPaths: string[] = [];
   let failedCount = 0;
-  /** Write `item` (in a turn's body), expecting `expected` at its path (none: whatever is there); a replace reloads its
-   *  open tab. True once written, false when refused (counted), or the file found when the expectation fails. */
-  function* writeItem(io: Io, item: Incoming, expected?: Expect, isReplace = false): Turn<boolean | FileInfo> {
+  /** Write `item` (in a turn's body), expecting `expected` at its path (none: whatever is there); its open tab follows,
+   *  or is reloaded by a replace. True once written, false when refused (counted), or the file found when the expectation
+   *  fails. */
+  function* writeItem(
+    io: Io,
+    item: Incoming,
+    expected?: Expect,
+    isReplace = false,
+    seen = seenText(item.path), // before the write: what is typed during it is kept
+  ): Turn<boolean | FileInfo> {
     try {
       if (CONTROL.test(item.path)) throw new Error("a name with a control character");
       yield* io.write(item.path, item.data, expected);
     } catch (e) {
       if (isConflict(e) && e.now === null && expected !== "absent")
-        return yield* writeItem(io, item, undefined, isReplace); // deleted since it was asked about: written unasked
+        return yield* writeItem(io, item, undefined, isReplace, seen); // deleted since it was asked about: written unasked
       if (isConflict(e) && e.now?.dir === false) return e.now;
       failedCount++;
       console.warn(`[dofile] upload ${item.path}: ${(e as Error)?.message ?? e}`);
       return false;
     }
     writtenPaths.push(item.path);
-    if (isReplace) reopen(item);
+    if (isReplace) replaceStored(item.path, item.data, seen, { by: words, notText: "close" });
+    else followStored(item.path, item.data, words);
     return true;
   }
   const itemByPath = new Map(items.map((item) => [item.path, item])); // the same path twice in one upload: the last one
@@ -146,6 +157,8 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
       if (storedByPath.get(item.path)?.dir === false && !CONTROL.test(item.path)) {
         if (!openUnsaved(item.path) && (yield* holds(io, item))) alreadyStoredCount++;
         else clashes.push(item);
+      } else if (!storedByPath.has(item.path) && openUnsaved(item.path)) {
+        clashes.push(item); // its file is gone, but the tab's edits are asked about
       } else if (typeof (yield* writeItem(io, item, storedByPath.has(item.path) ? undefined : "absent")) === "object")
         clashes.push(item); // a run wrote it meanwhile
     }
@@ -162,6 +175,7 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
       : undefined;
     let changedWhileAsked = false; // asked again
     let askedAboutUnsaved = false; // asked with the unsaved words
+    let seen: Seen | undefined; // the tab's text when that was answered
     let triesSinceAnswer = 0; // writes tried since the last question: every retry asks first, so more than 3 is a bug
     for (;;) {
       // an open file with unsaved edits is asked before "Do the same" replaces it; keeping it (Esc, Keep mine for the
@@ -194,6 +208,7 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
             words: WORDS[words],
           });
           lastClashDialog = reply.shown;
+          seen = seenText(clash.path);
           if (reply.answer === "stop") answerForRest = willReplace = false;
           else {
             willReplace = reply.answer.replace;
@@ -216,10 +231,14 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
         break;
       }
       const outcome = await fileTurn(function* (io) {
-        if (openUnsaved(clash.path) && !askedAboutUnsaved) return "unsaved"; // edited since: asked in the unsaved words
+        // edited since: asked in the unsaved words
+        if (openUnsaved(clash.path) && !(askedAboutUnsaved && isUnchanged(clash.path, seen))) return "unsaved";
         return yield* writeItem(io, clash, expectedStored, true);
       });
-      if (outcome === "unsaved") continue;
+      if (outcome === "unsaved") {
+        askedAboutUnsaved = false;
+        continue;
+      }
       if (typeof outcome !== "object") break;
       changedWhileAsked = true; // the file found instead of the one expected: asked again
     }
@@ -276,17 +295,4 @@ function* holds(io: Io, { path, data }: Incoming): Turn<boolean> {
   } catch {
     return false;
   }
-}
-
-/** The editor of the text tab `path` shows `bytes` (a leading BOM kept: the editor notes it). Bytes that are not text
- *  close the tab, or with `notText` "keep" leave it as it is. */
-export function reloadTab(path: string, bytes: Uint8Array, notText: "close" | "keep"): void {
-  const text = decodeText(bytes, true);
-  if (text !== null) reload(path, text);
-  else if (notText === "close") close(path);
-}
-
-// an upload replaced an open file: the editor shows the new text, or the tab closes if it is not text any more
-function reopen({ path, data }: Incoming) {
-  if (tabs.value.find((t) => t.path === path)?.kind === "text") reloadTab(path, data, "close");
 }
