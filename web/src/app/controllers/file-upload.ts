@@ -14,8 +14,8 @@ import type { Expect } from "#engine/store.ts";
 import { isConflict } from "#engine/store.ts";
 
 import type { Seen } from "./documents.ts";
-import { isUnchanged, seenText, tabs } from "./documents.ts";
-import { followStored, replaceStored } from "./file-follow.ts";
+import { isUnchanged, seenText } from "./documents.ts";
+import { followStored, openUnsaved, replaceStored } from "./file-follow.ts";
 import type { Io, Turn } from "./file-turns.ts";
 import { fileTurn } from "./file-turns.ts";
 
@@ -284,9 +284,6 @@ async function askClash(
   askedClash = null;
   return { answer, shown };
 }
-
-/** The file is open in a tab with unsaved edits. */
-const openUnsaved = (path: string) => tabs.value.some((t) => t.path === path && t.dirty);
 
 /** The store's copy of the file is the uploaded bytes (a copy that cannot be read is not). */
 function* holds(io: Io, { path, data }: Incoming): Turn<boolean> {

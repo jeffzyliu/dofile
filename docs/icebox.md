@@ -122,19 +122,19 @@ estimated splits) are the study's, not checked again here.
   synchronization flow. it should not happen as a bunch of one-off fixes but it should be redesigned according to some
   ground rules. but we do not have time for that now." Much of it has since been built: `docs/design/workspace.md` (one record
   per tab, the turns, and the rule that a tab's text goes only when the visitor agreed to drop it). What is left are
-  the choices below (plan, steps 4 and 5) and one state with no owner, **a tab whose file is gone from the store** (a run's
-  `erase`, another browser tab). Upload, New file and rename each look for it by themselves (`controllers/file-upload.ts`, `controllers/file-ops.ts`),
-  and a rename onto its name still misses typing in that tab while the rename is written (milliseconds; two tabs then have one path).
-  If one more case turns up, don't patch it: put "its file is gone" on the tab's record (`controllers/documents.ts`), which
-  the "(deleted)" mark below needs too. The choices:
+  product choices, not races (plan, steps 4 and 5):
   - step 4's B 7: a run that writes binary (not UTF-8) over an open text tab keeps the tab's text, marks it unsaved and
     shows the `run-changed` banner in other words, with no "Reload from the run";
   - step 4's C 7: a file a run deleted keeps its tab, and Save writes it again (kept, as other editors do; see the
     "(deleted)" mark below);
   - step 4's C 14: a clash over an open file with unsaved edits is asked again after "Do the same" with Replace;
   - Delete and "Delete all files…" close a tab with unsaved edits, and the dialogs do not mention the edits (2026-12-25).
+- **A store call that lands after its 30 s timeout.** The page takes it as failed (`controllers/file-turns.ts`). After such a rename onto
+  the name of an open tab whose file is gone, that tab still shows its old text as saved, and a Save writes it over the
+  renamed file. It takes a store stuck for 30 s. 2026-12-25.
 - **A "(deleted)" mark on a tab whose file a run deleted.** The tab stays, as in other editors, and Save writes the file again
-  (step 4's C 7, kept); a mark would tell the visitor the file is gone. 2026-11-13.
+  (step 4's C 7, kept); a mark would tell the visitor the file is gone. Compute it from `files` and `tabs`, for display only
+  (`docs/design/workspace.md`, section 3, rule 9). 2026-11-13.
 - **A close button (×) on each row of the phone's file dropdown.** The desktop tab has one; on the phone the dropdown has
   "Close <file>" for the open file only. A control inside a menu item needs focus logic the menu does not have. 2026-11-13.
 - **The New draft row's small gaps (#50).** A draft committed by leaving the field shows only its new row (on a phone the

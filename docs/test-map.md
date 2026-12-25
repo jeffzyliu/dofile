@@ -201,7 +201,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
     is read (the clash waits), a Replace against `openFile`'s read.
   - Text typed after the visitor agreed to drop a tab's text (`app/controllers/file-follow.ts`): during an upload's write, between
     a clash's answer and its write, and during a banner's Reload (one the store never answers too); a Save pressed before that typing. An upload or a new
-    file over an open tab whose file is gone.
+    file over an open tab whose file is gone, and a rename onto one (set aside while it is written, put back when it fails).
 - `rename.test.ts`: the inline rename and the draft rows (`app/controllers/file-rename.ts`, with the tree's state in
   `file-tree.ts`) over fake-indexeddb, as the focus request and the tree's state show them.
   - A field starting (the row in the tab order, the draft's free default, a blocked store), Enter, Esc and leaving a
