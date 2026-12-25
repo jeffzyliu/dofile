@@ -780,7 +780,7 @@ test("a worker's error is said as `crashed`, with the reason; the transport neit
   });
 });
 
-test("interrupt(n) puts SIGINT into the buffer the live worker was given at boot; another number, or no worker, does nothing", async () => {
+test("interrupt(ticket) puts SIGINT into the buffer the live worker was given at boot; another number, or no worker, does nothing", async () => {
   let buffer!: Int32Array;
   const { eng } = scripted((m, post) => {
     if (m.op === "boot") buffer = m.args.interruptBuffer;

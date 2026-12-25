@@ -886,7 +886,7 @@ matching `end of do-file` is passed over. A `do` echoed inside that file raises 
 
 `views/log/run-parts.ts` `runParts` (LogView draws its parts: `views/log/LogParts.tsx`), for each text item:
 
-- **Graph links.** Each graph of this run (`graphs` with `from: "run"` and this `run`) goes after
+- **Graph links.** Each graph of this run (`graphs` with `from: "run"` and this `runId`) goes after
   `commandEnd(lines, echoes.get(g.line))`, the last `> ` line of that command. When the line has no echo, or the graph
   has no line, it goes after the item's last line (the one before the text's final line break, which may be blank). A
   graph drawn inside its run's text is not drawn again by its `{t: "graph"}` log item (`placed`).

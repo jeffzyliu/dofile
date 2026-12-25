@@ -34,7 +34,7 @@ function stateWords(i: StatusInput, form: StatusForm): [string | null, string | 
       return ["Starting", " · downloading"];
     case "starting-list":
     case "starting-worker": {
-      const all = stagesOf(i.snapshot);
+      const all = stagesOf(i.snapshotStart);
       return [
         "Starting",
         ` · ${stageStatus[st.stage]} (step ${all.indexOf(st.stage) + 1} of ${all.length}) · ${ticking(i.since(st.t0))}`,
@@ -128,7 +128,7 @@ export interface StatusInput {
   /** Whether the browser keeps the files (null: not known yet). */
   persisted: boolean | null;
   /** The start is the snapshot start (its stages are fewer). */
-  snapshot: boolean;
+  snapshotStart: boolean;
   /** Seconds since a state's `t0`. */
   since: (t0: number) => number;
   /** The whole seconds left before a Break resets the engine. */

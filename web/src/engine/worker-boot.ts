@@ -31,15 +31,15 @@ async function importLoader(
   url: string,
   cache: Cache | undefined,
   isFile: boolean,
-  version: number,
+  built: number,
 ): Promise<CreateModule> {
-  if (isFile) return (await import(/* @vite-ignore */ `${url}?v=${version}`)).default;
+  if (isFile) return (await import(/* @vite-ignore */ `${url}?v=${built}`)).default;
   const blob = URL.createObjectURL(new Blob([await fetchBytes(url, cache)], { type: "text/javascript" }));
   try {
     return (await import(/* @vite-ignore */ blob)).default;
   } catch (e: any) {
     console.warn(`[dofile] the loader could not be imported from the cache (${e?.message ?? e}); using ${url}`);
-    return (await import(/* @vite-ignore */ `${url}?v=${version}`)).default;
+    return (await import(/* @vite-ignore */ `${url}?v=${built}`)).default;
   } finally {
     URL.revokeObjectURL(blob);
   }
@@ -94,7 +94,7 @@ async function loadFromSnapshot(
   const hadCache = Boolean(cache) && Boolean(await cache!.match(`${base}${heapFile.name}`));
   const fetches = isFile ? { failed: new Promise(() => {}), restore() {} } : watchFetch({ cache });
   try {
-    // The two big files are cached compressed (about 42 MB, not 229) and decompressed here.
+    // The two big files are cached compressed (about 42 MB, not 229) and unpacked here.
     const [heapPacked, dso, index, bundlePacked, create, brotli] = await Promise.all([
       fetchBytes(`${base}${heapFile.name}`, cache),
       fetchJSON(`${base}dso.json`, cache),
@@ -329,24 +329,24 @@ export async function importCapped(indexURL: string | undefined, bytes: number):
   }
 }
 
-/** The `mount` op's Python: from the snapshot when `snapshot` is given, else the normal boot. Writes where the time
+/** The `mount` op's Python: from the snapshot when mount's `snapshot` is given, else the normal boot. Writes where the time
  *  went into `startup` once Python is there.
  *  @returns Pyodide, and brotli-wasm (null on the normal boot), which the graphics part's unpack needs */
 export async function startPython(
-  { indexURL, snapshot, built, files, brotli, memcap }: MountArgs,
+  { indexURL, snapshot: snapshotURL, built, files, brotli, memcap }: MountArgs,
   stage: StageOf,
   startup: Partial<Startup>,
 ): Promise<{ py: SnapshotPy; brotli: BrotliWasmType | null }> {
-  if (!snapshot) stage("python"); // a snapshot start names its own steps (loadFromSnapshot)
+  if (!snapshotURL) stage("python"); // a snapshot start names its own steps (loadFromSnapshot)
   const io: Io = { stdout: (l) => console.log(l), stderr: (l) => console.warn(l) };
   const tRuntime = performance.now();
   const capBytes = (memcap ?? 0) * MIB;
-  if (snapshot) {
+  if (snapshotURL) {
     const {
       loaded,
       summary,
       brotli: wasm,
-    } = await loadFromSnapshot(snapshot, built, files, indexURL, io, brotli, capBytes, stage);
+    } = await loadFromSnapshot(snapshotURL, built, files, indexURL, io, brotli, capBytes, stage);
     Object.assign(startup, { mode: "snapshot", ...summary });
     return { py: loaded, brotli: wasm };
   }

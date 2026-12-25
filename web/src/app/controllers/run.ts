@@ -131,7 +131,7 @@ function engineGone() {
   W.lastRun.value = null;
 }
 
-/** The text item of run `id`: still streaming, or (with `end`) the run has ended. */
+/** The text item of the run `runId`: still streaming, or (with `end`) the run has ended. */
 function setText(runId: number, text: string, end: LastRun | undefined = undefined) {
   W.log.value = W.log.value.map((i) =>
     i.t === "text" && i.runId === runId ? { ...i, text, streaming: !end, ...(end ? { end } : {}) } : i,

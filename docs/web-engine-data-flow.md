@@ -198,7 +198,7 @@ sequenceDiagram
   C-->>E: progress (state downloading)
   E->>T: download-done (build)
   T-->>E: starting-worker (effect start-worker)
-  E->>C: start(n, build, reply)
+  E->>C: start(ticket, build, reply)
   C->>W: new Worker, then mount (with the build's files)
   W->>CA: read snapshot files
   W->>W: unpack, restore Python heap
@@ -260,7 +260,7 @@ sequenceDiagram
   E->>T: run event
   T-->>E: running (effect send-run)
   E->>R: handlers.began(head, theme): run-head and an empty text item go into the log
-  E->>C: run(n, args, onLog)
+  E->>C: run(ticket, args, onLog)
   C->>W: id, op run
   W->>W: wait for the clock, walk /work (before)
   W->>P: browser.run(code, ..., on_output)

@@ -13,7 +13,7 @@ const shownLayout = signal<Layout>("desktop");
 export const split = signal(saved.get("dofile.split") !== "0"); // kept in localStorage
 export const outputTab = signal<OutputTab>(split.value ? "graph" : "log"); // "log" only unsplit
 export const phoneView: ReadonlySignal<PhoneView> = shownPhoneView; // through showPhone()
-/** Show the phone's `tab` view. */
+/** Show the phone's `view`. */
 export function showPhone(view: PhoneView) {
   shownPhoneView.value = view;
 }

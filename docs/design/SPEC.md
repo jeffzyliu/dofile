@@ -650,7 +650,7 @@ before a worker exists. It decides nothing: the state machine (section 5) says w
 controller performs that through the transport. Its interface is three parts:
 
 - **`Reader`**: `query(op, args)`, the read ops only. Safe at any time, from anywhere.
-- **`Lifecycle`**: `start(n, build, reply)`, `end(n, ending)`, `run(n, args, onLog)` and `interrupt(n)`. Only the effect
+- **`Lifecycle`**: `start(ticket, build, reply)`, `end(ticket, ending)`, `run(ticket, args, onLog)` and `interrupt(ticket)`. Only the effect
   performer holds this part. `ticket` is the worker's (the effect's); the transport only compares it with the live
   worker's. It never puts a ticket on an event: what a worker has to say goes through `reply`, which the controller bound to
   the ticket.
@@ -658,8 +658,8 @@ controller performs that through the transport. Its interface is three parts:
   the Cache; `onGraphics?(listener)`, the progress of a lazy snapshot's graphics part (optional: a fake may have none).
 
 The transport does not restart, count crashes, hold a timer, make run results or know a state name, and it awaits nothing
-before it makes a worker. One worker is live at a time: `start()` with one still live throws, and so does `end(n)` for a
-number that is not the live worker's. The worker is posted to in one place (`#send`, tested on the source text).
+before it makes a worker. One worker is live at a time: `start()` with one still live throws, and so does `end(ticket)` for a
+ticket that is not the live worker's. The worker is posted to in one place (`#send`, tested on the source text).
 
 As built:
 - `download()` resolves `{cached: true, received, total, build}`, or `{cached: false, why, build}` (no Cache API, storage
@@ -706,7 +706,7 @@ As built:
   no Cache API, or a list that cannot be fetched (offline, say). `forgetDownload()` deletes every `dofile-snapshot-*` Cache,
   logging any error; the machine's effect `forget-download` calls it after `failed-twice` whose reason is not `memory` or
   `no-wasm`.
-- `start(n, build, reply)` makes worker `n` and sends `mount`, `boot` and `startup` to it in order. It says what happens
+- `start(ticket, build, reply)` makes the worker of `ticket` and sends `mount`, `boot` and `startup` to it in order. It says what happens
   through `reply`: `stage` as each stage begins, then `started` (with `storeFailed`, `storeError.cause`, when it is set);
   `start-failed` when there is no WebAssembly, the worker cannot be made, `mount`, `boot` or `startup` fails in the worker,
   or the store is of a newer version (`storeError.name` `VersionError`: reason `updated`); `crashed` when the worker errors
@@ -717,13 +717,13 @@ As built:
   files the store kept but whose `/work` could not then take the page's version), now or at any time while it is live. The worker is made before `start()`
   returns, so calls made right after it queue behind `mount`. A worker that failed is not ended by the transport: the machine
   says so (`end()`). The store is attached to the worker with `store.attach(sync, {onClosed})`.
-- `end(n, ending)` terminates worker `n`, detaches the store, and rejects every call of it still pending with a `ClientError`
+- `end(ticket, ending)` terminates that worker, detaches the store, and rejects every call of it still pending with a `ClientError`
   of the ending's kind (`reset`, `stopped`, `failed` or `failed-twice`). With no live worker it does nothing.
-- `run(n, args, onLog)` runs code on worker `n`; `onLog(text)` gets each chunk of the log while the run prints (a preview: the
+- `run(ticket, args, onLog)` runs code on that worker; `onLog(text)` gets each chunk of the log while the run prints (a preview: the
   result's `log` replaces it). It resolves with the worker's `RunResult`, and rejects with kind `op` when the worker answered
-  with an error (that worker stays), with the ending's kind when the worker was ended meanwhile, and with `no-engine` when `n`
+  with an error (that worker stays), with the ending's kind when the worker was ended meanwhile, and with `no-engine` when that worker
   is not live. The transport makes no run result: rc 9998 results are the machine's (`cutResult`).
-- `interrupt(n)` puts SIGINT in the shared interrupt buffer, which `run(n, ...)` clears as it posts the run, so a Break
+- `interrupt(ticket)` puts SIGINT in the shared interrupt buffer, which `run(ticket, ...)` clears as it posts the run, so a Break
   belongs to the run sent last, however long that run waits in the worker's queue: the worker lets Python read the buffer
   only during a run, and `browser.py` puts back a Break it reads before the run is busy (`keep_breaks`). It writes SIGINT
   again every 100 ms until that run answers: Pyodide reads and clears the buffer in two steps, so a store can be lost. Without
@@ -1086,13 +1086,13 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     next run after the step, for example when the run's promise has resolved. `call(op, args)` is the page's one provider of
     read ops (`ViewOp`: `describe`, `describe_file`, `matrix`, `macros`, `browse`, `memory`); views use `matrix` and
     `describe_file`. It raises no event, and rejects with kind `no-engine` with no worker and `reset` when a reset cut it.
-    `drops()` lists the last 200 events that changed nothing (`{type, n?, row, why}`, `why` "stale" or "not-valid"). A second
+    `drops()` lists the last 200 events that changed nothing (`{type, ticket?, row, why}`, `why` "stale" or "not-valid"). A second
     `connectEngine` replaces the wiring (one record: what it was given, the performer and the performer's handles: the Break
     timer, the download and the graphics subscription): the old handles are released (the timer cleared, the download
     aborted, the subscription ended), the machine, the queue and the drop record are cleared, and nothing of the earlier
     wiring can act again. `FAILED[reason]` and `FAILED_TWICE` are the visitor's messages of a failed start
     (`UPDATED` is reason "updated"'s); `stageNow` (the live region) and `stageStatus` (the status bar) are the words of each
-    `Stage`, which the worker sends as typed ids; `stagesOf(snapshot)` is the stages in order.
+    `Stage`, which the worker sends as typed ids; `stagesOf(snapshotStart)` is the stages in order.
   - `run.ts` is the one writer of `log`, `lastRun`, `results`, `macros`, `data`, `rows`, `memory`, `graphs` and
     `history`; it also shows the newest graph (`selectGraph(null)`; views pick a graph with `selectGraph(n)`). It reads no engine state: the engine controller tells it, through the
     handlers it gives to `connectRun` (a run began, a chunk of its log, its end, an engine is ready, the engine is gone).

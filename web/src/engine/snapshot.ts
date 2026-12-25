@@ -248,7 +248,7 @@ export function bundle(
   return { dso: py._module.__dsoLog, index, blob };
 }
 
-// The graphics part of a lazy snapshot (docs/lazy-matplotlib.md), decompressed, as one file: the index's length (4
+// The graphics part of a lazy snapshot (docs/lazy-matplotlib.md), unpacked, as one file: the index's length (4
 // bytes, little-endian), the index (JSON, a BundleIndex of absolute paths under site-packages), then the files in its
 // order.
 export function packGraphics(index: BundleIndex, blob: Uint8Array): Uint8Array {
@@ -278,7 +278,7 @@ export function writeGraphics(py: PyodideAPI, raw: Uint8Array): number {
 }
 
 /**
- * loadPyodide options for a restore. The second argument is {snapshot, dso, index, blob} as the build script wrote
+ * loadPyodide options for a restore. The second argument is {heap, dso, index, blob} as the build script wrote
  * them.
  * @param create - the patched module's default export.
  * @param lap - called after each step, for timing.
@@ -328,7 +328,7 @@ export function restoreOptions(
 }
 
 // ---- compressed files ----
-// The snapshot and the bundle are stored and sent brotli-compressed (quality 11: 229 MB -> 46 MB) and decompressed on
+// The snapshot and the bundle are stored and sent brotli-compressed (quality 11: 229 MB -> 46 MB) and unpacked on
 // every start. The browser's own Content-Encoding is not used, so the Cache API keeps the compressed bytes and no host
 // setting changes the size. brotli-wasm runs the same decoder in the browser and in Node.
 
