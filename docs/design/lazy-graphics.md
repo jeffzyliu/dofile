@@ -1135,7 +1135,7 @@ marked.
   (`client.ts:482`, `client.ts:492-497`); every later fetch of the part is fresh, so none reads the damaged copy back.
 - Section 2's rows say an unpack or write step's throw is damage. A throw of the read of the part (the copy of its bytes out
   of the region) is not: `ReadFailed` (`worker-graphics.ts:25-26`, `:86-92`) ends in `readFailed` (`:94-100`), a console
-  warning and the graph's answer "the graphics files could not be read (...); the next graph reads them again", with
+  warning and the graph's answer "the graphics files could not be read (...); they are read again when next needed", with
   nothing posted and no fetch, in a graph (`:208`), the browser decoder's own task (`:234`) and an idle step (`:304`, which
   leaves the idle work to the next wake). Decided (see Decisions, "A read of the part that throws"); on `startNative`'s timer it logs a
   warning instead of ending the worker.
@@ -1211,7 +1211,7 @@ The maintainer's, all on 2026-11-23, quoted as given.
   said. Sections 1 and 2, race 11; built in R1b with race 11's fix, kept in R1c's table (section 8).
 - **A read of the part that throws.** "keep option 1". Option 1: a read of the graphics part that throws (an allocation
   failure copying the bytes out of the region) is not damage: nothing is posted, no re-fetch, the graph says "the graphics
-  files could not be read (<reason>); the next graph reads them again", and the next graph or idle step reads again; on
+  files could not be read (<reason>); they are read again when next needed", and the next graph or idle step reads again; on
   `startNative`'s timer it logs a warning instead of ending the worker. The maintainer, 2026-11-23. Built in R1c part 1b's fix rounds (#151); listed in section 8, As built.
 - **Without cross-origin isolation.** "A, eager part without isolation". Without cross-origin isolation the worker
   fetches the part at boot, before "ready"; lazy always has the buffer (section 5).

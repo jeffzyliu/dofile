@@ -7,7 +7,7 @@
 // with boot (its layout: lazy-part.ts). A graph that finds it failed posts {graphics: "again", copy} and waits for the
 // page's next fetch. Without one (no cross-origin isolation) it is a start file instead: boot fetches, unpacks and writes
 // it (worker-boot.ts), and only its import is left for the idle steps.
-// Only a graph waits for the part (waitGraphics). Nothing happens before `startup` is answered, so a return visit is no
+// Only a graph, or a change to a workbook with pictures (browser.py, _keep_pictures), waits for the part (waitGraphics). Nothing happens before `startup` is answered, so a return visit is no
 // slower. Then the browser's own decoder unpacks it off this thread (nativeSoon); the brotli-wasm unpack, the write and
 // the import of what a first graph needs run in one-task steps once the engine has been idle IDLE_MS (runIdleStep), so
 // a run sent meanwhile waits for one step at most.
@@ -95,7 +95,7 @@ export function graphicsWorker(env: GraphicsEnv) {
   // A read that throws leaves the part as it was, so it is not damage: nothing is posted, and the next graph or idle
   // step reads it again.
   function readFailed(e: ReadFailed): string {
-    const why = `the graphics files could not be read (${e.message}); the next graph reads them again`;
+    const why = `the graphics files could not be read (${e.message}); they are read again when next needed`;
     console.warn(`[dofile] ${why}`);
     return why;
   }
@@ -104,7 +104,7 @@ export function graphicsWorker(env: GraphicsEnv) {
   // damage is tied to the copy the step had: the graph that finds it, or else the next one that reads that copy, says
   // why, and it keeps that copy (not a fresh one) from being unpacked again.
   function dropDamaged(e: unknown): string {
-    const why = `the graphics files arrived damaged (${env.errorOf(e).message}); they are fetched again for the next graph`;
+    const why = `the graphics files arrived damaged (${env.errorOf(e).message}); they are fetched again when next needed`;
     // every phase a step unpacks or writes in names its copy
     rec.damage = { copy: "copy" in rec.unpack ? rec.unpack.copy : -1, why, said: false };
     if (rec.unpack.phase === "unpacking" || rec.unpack.phase === "unpacked") rec.unpack = { phase: "none" };

@@ -27,7 +27,8 @@ tests (the "deselected" part is the slow Stata comparison; `-o addopts=` counts 
 - Result shape: log, rc, `results()`, `r(table)`, the e_changed and r_changed flags, JSON for missing values and
   matrices.
 - Error containment: a Python exception is rc 9999; a MemoryError or a full WebAssembly heap is r(909) after
-  `on_memory_error`; a crash inside a program closes its scope; each call is a do-file scope.
+  `on_memory_error`; a crash inside a program closes its scope; each call is a do-file scope. `exit` (also `exit, clear`
+  in a do-file) ends the code with its own rc, and `continue` outside a loop is rc 198.
 - Regression tests for OpenDTA fixes (`test_odtN_*`, with the patches in `scripts/patches/`); Stata expressions cannot
   reach Python.
 
@@ -38,6 +39,8 @@ tests (the "deselected" part is the slow Stata comparison; `-o addopts=` counts 
 **3. Interrupt and Break** (`test_break.py`; also the timeout and cancel tests in `test_worker.py`)
 - A Break stops between commands and keeps the data; loops stop between passes.
 - A command with no safe point is ended with rc 9998.
+- Windows' interrupt (a shared flag a thread in the child turns into SIGINT) runs on every platform: it takes the
+  Break, one set between calls stops nothing, and setting it never waits for a child that holds its GIL or is dead.
 
 **4. Log cutting** (`test_log_cut.py`): the biggest blocks go first, short results survive, and the cut is fast.
 
@@ -64,10 +67,12 @@ tests (the "deselected" part is the slow Stata comparison; `-o addopts=` counts 
 - The browser entry point's JSON API, and the ballast the memory cap relies on.
 - Break: a SIGINT while no run is busy (the top or the end of a run, between runs) is put back, not dropped, and stops
   nothing by itself.
-- Mapping of foreign paths; the `numpy.linalg` shim.
+- Mapping of foreign paths, where a write prefers the path's own folder and a read any file of that name (also in commands
+  that do both: `copy`, `file open`, `graph combine`); the `numpy.linalg` shim.
 - Guards: the web highlighter's command list matches the engine, and no new path sites appear in the engine.
-- The lazy graphics part (two tests): a graph waits for it, and a Break or a failure stops only that graph; the run's log
-  so far reaches the page before the graph waits.
+- The lazy graphics part: a graph waits for it, and a Break or a failure stops only that graph; the run's log so far
+  reaches the page before the graph waits; a change to a workbook with pictures waits and keeps them, or leaves the file
+  as it was; a workbook without pictures, or reading one, does not wait.
 
 **10. Packaging** (`test_version.py`, `test_vendor.py`, `test_sample_data.py`)
 - Version stamps, the `MCP-SCHEMA.md` version line, the vendor stamp; the patched vendored package has no undefined
@@ -143,11 +148,12 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
 - `work-mirror.test.ts`: the worker's `/work` mirror (`engine/work-mirror.ts`) on a fake file system and store: mount's
   copy and a store that cannot be opened or copied; `sync` of a write, remove, rename and mkdir; a run's created,
   deleted and renamed files, a same-size rewrite (time only) and an emptied file (size only), an untouched file not
-  read; a refused write tried again until the page replaces it; a file where the store has a folder; a `/work` that
-  cannot take the page's version (said once).
+  read; a refused write tried again until the page replaces it; a file over the quota that keeps no other file out, and
+  the run's deletions waiting for it; the current folder renamed or removed; a file where the store has a folder; a
+  `/work` that cannot take the page's version (said once).
 - `worker-boot.test.ts`: the worker's start (`engine/worker-boot.ts`) without Pyodide: `fetchBytes` and `watchFetch`
-  (the Cache first, a .wasm's type, a missing or failed fetch a `DownloadError`, the real `fetch` put back), a refused
-  or absent Cache, the snapshot start's stage order and errors (a missing file `DownloadError`, a broken Cache its own
+  (the Cache first, a .wasm's type, a missing or failed fetch and a .wasm that breaks off a `DownloadError`, the real
+  `fetch` put back), a refused or absent Cache, the snapshot start's stage order and errors (a missing file `DownloadError`, a broken Cache its own
   error, a refused one still fetched), and `boot`'s steps on a stand-in Pyodide (wheels only on the normal boot, the
   Break callback, the graphics hook).
 - `worker-dispatch.test.ts`: the worker's dispatch (`engine/worker-dispatch.ts`) over stand-in handlers: an unknown op
@@ -196,7 +202,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
 - `client.test.ts`: engine client and worker transport: downloading start files into the Cache (size checks, abort,
   build mismatch, stale entries), start and end rules, error kinds, interrupt (`run()` clears the buffer as it posts; a lost
   SIGINT is written again while the run is on, never into the next run); store failures (`started` with `storeFailed`,
-  `VersionError` as reason `updated`, a failed `sync` or `folderError` as `crashed`, cause `folder`); the start's facts
+  `VersionError` as reason `updated`, a failed `sync` or `folderError` as `crashed`, cause `folder`); a crash's reason
+  from the worker's `uncaught`, never from `onerror`; the start's facts
   (`about`, `startup`, `storeError`) are the live worker's, none after an ending or before a start is complete.
   - The lazy graphics part's page side, with a shared buffer: the header pending, then landed with the bytes; damaged:
     dropped from the Cache, a copy counted, fetched again with `cache: "reload"`; a second damaged copy in a row fails the
@@ -429,8 +436,9 @@ Specs:
   - Restore the sample as an upload: toast, "already here", the clash dialog (Keep mine, Replace with the sample).
   - The sample runs in the real engine at the editor's base to a table and a graph.
   - Where the browser keeps no storage, the sample's write brings no banner and the visitor's own change does.
-- `start-and-lock.spec.ts`: download counts, damaged cache, restart without cache, tab lock take-over, no test hook, seeds, `data-engine` or test module without the
-  URL flag.
+- `start-and-lock.spec.ts`: download counts, damaged cache, a worker that crashes twice while it starts (out of memory
+  is named and keeps the start files, another error drops them), restart without cache, tab lock take-over, no test hook,
+  seeds, `data-engine` or test module without the URL flag.
 - `hook.ts` and `seed.ts` (no tests): the hook's type (`DofileHook`, from `src/app/test-hook.ts`) and the named helpers that
   put the page's state in a shape (an engine state, a banner, log items, ...); the tabs' helpers (`markDirty`, `showTabs`,
   `seedEditorBox`) call the page's `src/app/editor/seeds.ts` through the hook's `documents`, so a seeded tab has a document; `fixtures.ts` holds the helpers shared by
@@ -451,7 +459,7 @@ Specs:
   on the normal boot (`?snapshot=0&memcap=400`, Chromium only); a streamed run (six lines, 200 ms apart: the log shows
   them in order while the run goes, in steps that each extend the last, and complete at the end) and, with
   `DOFILE_STREAM_BENCH=1`, a measurement of the log's cost per chunk over 50 and 500 lines (no assertion beyond the run
-  completing).
+  completing); too little memory to unpack the start files (the start fails with reason `memory`, the files stay cached).
 - `graphics.spec.ts` (a lazy snapshot only; skipped without a graphics part): the part's request held or
   refused with `page.route`. A run at ready that draws nothing does not wait for it; a Break while a graph waits is rc 1
   with the data kept and the part fetched once; "Graphs loading" and its ring while it downloads (every project, the
@@ -460,11 +468,13 @@ Specs:
   r(199) with a clear message, no lasting label, and the next graph once online fetches it and draws.
   - A return visit (a persistent profile, so every project): the page's "landed (cache)" line comes before "ready" (the
     page's own clock), a graph sent at ready draws, the part is written once and fetched once.
+  - A workbook with a picture (`web/test/data/logo.xlsx`): `putexcel` and `export excel` wait for the part and keep the
+    picture; offline they are r(199) and the file is unchanged.
   - A damaged part found while idle: the Cache entry is dropped and the part fetched again at once, and a graph draws
     without saying the damage (race 11; the graph that finds a damaged copy itself and says it: `lazy-graphics.test.ts`).
   - Without cross-origin isolation (no SharedArrayBuffer): the part is a start file: one request for it, the start's
     download, and the worker writes it before ready; a graph at ready draws with no waiting line and no ring; other runs
-    work. A damaged part fails the start as a damaged heap does: it is dropped from the Cache, and the next start
+    work; `putexcel` and `export excel` keep a workbook's picture with no wait. A damaged part fails the start as a damaged heap does: it is dropped from the Cache, and the next start
     fetches it again and a graph draws.
 - `output.spec.ts` (step 4c): the Output tabs; Copy image twice in the full-size view (fake clock: the first "Copied" timer
   does not clear the second).

@@ -188,6 +188,11 @@ estimated splits) are the study's, not checked again here.
   4.8 GB, which could crash a machine with little memory (a reading, not seen). If it happens again: the `about:crashes`
   entry, the machine's memory and OS, whether the tab or the whole browser went, and whether `?memcap=1500` avoids it; an
   out-of-memory crash would mean a cap for desktop Firefox too (`engine/memcap.ts` `chooseCap`). 2026-11-13.
+- **Firefox: out of memory can read as an unknown error** (the maintainer, 2026-12-24: "leave it as a known gap"). When Firefox
+  cannot allocate, it throws the bare string "out of memory", which has no name (seen on `WebAssembly.Memory`; a request over
+  a limit is a `RangeError`, as elsewhere). The reason is then "unknown": the failed start doesn't name memory, and the start
+  files may be downloaded again. The maintainer does not want the worker to match the string. If it comes to matter: after
+  two crashes, drop the start files only on a sign that they are damaged; damage nothing recognises would then stay cached.
 
 ## Engine text (added 2026-11-13)
 

@@ -316,7 +316,7 @@ test("a damaged copy: the graph that finds it says so (r(199)), the page fetches
   assert.equal(found.rc, 199, found.log);
   assert.match(
     found.log,
-    /graphs are not available: the graphics files arrived damaged \(.*\); they are fetched again for the next graph/,
+    /graphs are not available: the graphics files arrived damaged \(.*\); they are fetched again when next needed/,
   );
   assert.doesNotMatch(found.log, /reload the page/);
   assert.deepEqual(net.modes, ["no-cache", "reload"]);

@@ -24,7 +24,7 @@ import { ROOT } from "./work-mirror.ts";
 export interface Browser {
   start(root: string): string;
   keep_breaks(putBack: () => void): void;
-  lazy_graphics(wait: (ms: number) => string): void; // a lazy snapshot (waitGraphics)
+  lazy_graphics(wait: (ms: number) => string): void; // a lazy snapshot (waitGraphics, or a part boot wrote)
   graphics_written(): void;
   warm_graphics(start: number, count: number): number;
   run(
@@ -98,11 +98,12 @@ export function asWasm(res: Response, url: string): Response {
 }
 
 // Pyodide's loader has no option to be given the .wasm's bytes, so while the engine starts every GET in this worker
-// goes through here: it looks in `cache` first (a miss goes to the network and is not stored), and a fetch that fails
-// rejects `failed`, because Pyodide's loader only logs a failed .wasm and then waits for ever. `restore()` puts the
-// real fetch back.
+// goes through here: it looks in `cache` first (a miss goes to the network and is not stored), and a fetch that fails,
+// or a .wasm that breaks off or is not instantiated, rejects `failed`, because Pyodide's loader only logs a failed .wasm
+// and then waits for ever. `restore()` puts the real functions back.
 export function watchFetch({ cache }: { cache?: Cache } = {}): { failed: Promise<never>; restore: () => void } {
   const real = globalThis.fetch;
+  const realInstantiate = WebAssembly.instantiateStreaming;
   let fail!: (error: Error) => void;
   const failed = new Promise<never>((_, err) => {
     fail = err;
@@ -124,10 +125,23 @@ export function watchFetch({ cache }: { cache?: Cache } = {}): { failed: Promise
     if (!res.ok) fail(failedDownload(`${url}: ${res.status}`));
     return asWasm(res, url);
   };
+  // missing in an old browser, where Pyodide's own call fails the same way
+  if (realInstantiate)
+    WebAssembly.instantiateStreaming = async (source, imports) => {
+      try {
+        return await realInstantiate.call(WebAssembly, source, imports);
+      } catch (e: any) {
+        // a body that breaks off: Firefox gives an AbortError, the others a TypeError
+        const brokeOff = e?.name === "TypeError" || e?.name === "AbortError";
+        fail(brokeOff ? failedDownload(`the engine's .wasm: ${e.message}`) : e);
+        throw e;
+      }
+    };
   return {
     failed,
     restore: () => {
       globalThis.fetch = real;
+      WebAssembly.instantiateStreaming = realInstantiate;
     },
   };
 }
@@ -236,9 +250,10 @@ async function loadFromSnapshot(
       try {
         const [out, decoder] = await unpackAsync(brotli, packed, file, native);
         return [out, since(t), decoder];
-      } catch (e) {
-        // a damaged or wrong file: the next start fetches it again
-        await cache?.delete(`${base}${file.name}`).catch(() => {});
+      } catch (e: any) {
+        // A damaged or wrong file: the next start fetches it again. A RangeError is the browser refusing the memory: the
+        // file is not at fault. Any other error drops it (brotli-wasm's own have no fixed name), or damage would stay.
+        if (e?.name !== "RangeError") await cache?.delete(`${base}${file.name}`).catch(() => {});
         throw e;
       }
     };
@@ -407,6 +422,7 @@ export async function startEngine(
     lazyGraphics(browser, graphics, graphics.sab); // a lazy part: nothing else of it before `startup`
   } else if (graphics) {
     await writePartAtStart(py, graphics.file, part);
+    browser.lazy_graphics(() => ""); // for openpyxl, which was imported without Pillow (_keep_pictures); nothing waits
     browser.graphics_written(); // importlib's caches
     partWritten(graphics);
   }

@@ -67,6 +67,9 @@ const devList = startListDev(publicDir, stamp, inputs);
 const site = (): UserConfig => ({
   appType: "mpa", // a path that is no file is a 404: never the editor in its place
   base: "/",
+  // not the editor's (node_modules/.vite): the two dev servers start together, and the one that wrote its pre-bundled
+  // dependencies last replaced the other's, whose page then got 504s and stayed blank
+  cacheDir: "node_modules/.vite-site",
   server: { port: DEV_SITE_PORT, strictPort: true }, // the editor's dev server links here
   publicDir: false, // the editor's public files (snapshot, runtime, wheels) are its own build's
   build: {

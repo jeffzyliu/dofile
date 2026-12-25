@@ -480,7 +480,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     if (step.effect === "fail" && event.type === "fetch-failed")
       this.#writePart(part, () => failPart(region, partReason(event.why)));
     if (step.effect === "fail-damaged") {
-      const why = "the graphics files arrived damaged twice in a row; they are fetched again for the next graph";
+      const why = "the graphics files arrived damaged twice in a row; they are fetched again when next needed";
       void this.#uncache(part); // a reload would read it again
       console.warn(`[dofile] graphics part: ${why}`);
       this.#writePart(part, () => failPart(region, partReason(why)));
@@ -527,7 +527,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       if (bytes.length !== part.file.size)
         throw new Error(`${part.url}: ${bytes.length} bytes arrived, the build's list says ${part.file.size}`);
     } catch (e: any) {
-      why = `the graphics files could not be downloaded (${e?.message ?? e}); they are fetched again for the next graph`;
+      why = `the graphics files could not be downloaded (${e?.message ?? e}); they are fetched again when next needed`;
     }
     if (!why && bytes) {
       console.info(
@@ -608,6 +608,11 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       if ("stage" in data) return reply({ type: "stage", stage: data.stage });
       if ("folderError" in data)
         return reply({ type: "crashed", cause: "folder", reason: "unknown", detail: data.folderError });
+      if ("uncaught" in data) {
+        const { message, ...error } = data.uncaught;
+        const detail = message ? `${error.name}: ${message}` : error.name;
+        return reply({ type: "crashed", cause: "error", reason: reasonOf(error), detail });
+      }
       if ("graphics" in data) {
         // an ended worker's `again` or `damaged` was about its own graphs: dropped
         if (this.#live === live && this.#graphics) this.#workerSaysGraphics(this.#graphics, data);
@@ -622,15 +627,9 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       else p.resolve(data.result);
     };
     worker.onerror = (e: any) => {
-      const what = String(e?.message ?? e);
-      // an ErrorEvent holds the thrown value in `error`; a test or another browser may hand over the value itself
-      const thrown = e?.error ?? e;
-      reply({
-        type: "crashed",
-        cause: "error",
-        reason: reasonOf({ name: thrown?.name, type: thrown?.type }),
-        detail: what,
-      });
+      // what the worker could not say itself (worker.ts, `self.onerror`); a script that did not load gives no message
+      const detail = e.message || "the engine's worker did not load";
+      reply({ type: "crashed", cause: "error", reason: "unknown", detail });
     };
     // A sync that end() cuts loses nothing: its journal row stays, and the next worker copies the whole store. A
     // database the browser closes under the page ("Clear site data") may leave /work with files no row explains: that

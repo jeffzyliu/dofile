@@ -240,6 +240,36 @@ test("?snapshot=0&memcap=400: the normal boot is capped too", async ({ page, bro
   await overTheCap(page, `?snapshot=0&test&memcap=${CAP_MB}`);
 });
 
+// Browsers refuse a buffer with a RangeError. Refused here in the worker's script: the unpacked heap and site-packages are
+// over 50 MB each, and nothing else the start allocates by length is.
+test("too little memory to unpack the start files: the start fails with reason memory and the files stay in the Cache", async ({
+  page,
+}) => {
+  await page.route("**/assets/worker-*.js", async (route) => {
+    const response = await route.fetch();
+    const refuse = `{
+      const Real = Uint8Array;
+      self.Uint8Array = new Proxy(Real, {
+        construct(target, args, asked) {
+          if (typeof args[0] === "number" && args[0] > 50e6) throw new RangeError("Array buffer allocation failed");
+          return Reflect.construct(target, args, asked === self.Uint8Array ? target : asked);
+        },
+      });
+    }`;
+    await route.fulfill({ response, body: `${refuse}\n${await response.text()}` });
+  });
+  await page.goto("?test");
+  await startEngine(page);
+  await expect.poll(() => engineState(page), { timeout: 120_000 }).toBe("failed");
+
+  const failure = await page.evaluate(() => {
+    const st = window.__dofile.state.engine.value;
+    return "reason" in st ? st.reason : undefined;
+  });
+  expect(failure).toBe("memory");
+  expect(await page.evaluate(() => window.__dofile.engine.cached()), "the files are not damaged").toBe(true);
+});
+
 /** The numbers n of the log's lines "line n", in the order they are shown. */
 const lineNumbers = (text: string) => [...text.matchAll(/^line (\d+)$/gm)].map((m) => Number(m[1]));
 

@@ -1,0 +1,171 @@
+diff --git a/src/dofile/_vendor/opendta/estimation/ivregress.py b/src/dofile/_vendor/opendta/estimation/ivregress.py
+index 3ccad8b..0cf578c 100644
+--- a/src/dofile/_vendor/opendta/estimation/ivregress.py
++++ b/src/dofile/_vendor/opendta/estimation/ivregress.py
+@@ -14,7 +14,7 @@ from ..core.stats import chi2_tail as _chi2_tail
+ from ..lazy import lazy
+ from . import fvars
+ from .panel import _predict_xt, g
+-from .regress import Sample, cmdline, comma, sig5
++from .regress import Sample, cmdline, comma, sig5, wexp_macros  # dofile patch (ODT-37): wexp_macros
+ from .results import Estimates, coef_table, post, rows_from_columns
+ 
+ if TYPE_CHECKING:
+@@ -205,7 +205,7 @@ def cmd_ivregress(s: "Session", args: str) -> None:
+         macros.append(("small", "small"))
+     title = f"Instrumental variables ({estimator.upper()}) regression"
+     est.extra["title"] = title
+-    macros += [("title", title), ("properties", "b V")]
++    macros += [("title", title), ("properties", "b V")] + wexp_macros(smp)   # dofile patch (ODT-37); VERIFY the place
+     mats = []
+     if gmm:
+         from ..commands.matrix import Matrix
+diff --git a/src/dofile/_vendor/opendta/estimation/margins.py b/src/dofile/_vendor/opendta/estimation/margins.py
+index 55fa26f..39226e9 100644
+--- a/src/dofile/_vendor/opendta/estimation/margins.py
++++ b/src/dofile/_vendor/opendta/estimation/margins.py
+@@ -194,8 +194,21 @@ def cmd_margins(s: "Session", args: str) -> None:
+     from .postest import esample
+     sample = esample(s) & touse(s, p)
+     rows = np.nonzero(sample)[0]
++    # dofile patch (ODT-37): the margins are averages weighted by the estimation's weights
++    wv = None
++    if s.e.get("wexp"):
++        from ..commands._util import eval_vector
++        w_ = np.asarray(eval_vector(s, str(s.e["wexp"]).strip().removeprefix("=")), dtype=np.float64)
++        wv = np.broadcast_to(w_, (ds.nobs,))[rows]
++        ok = (wv > 0) & (wv < SYS)   # the weight variable may have changed since
++        rows, wv = rows[ok], wv[ok]
+     if not len(rows):
+         raise StataError(2000, "no observations")
++    n_obs = float(wv.sum()) if wv is not None and s.e.get("wtype") == "fweight" else float(len(rows))
++
++    def avg(x):
++        return float(np.average(x, weights=wv)) if wv is not None else float(np.mean(x))
++
+     f, expr = _transform(est, str(o.get("predict") or ""))
+     b = est.b.copy()
+     V = est.V
+@@ -211,10 +224,10 @@ def cmd_margins(s: "Session", args: str) -> None:
+                 # Stata stores the atmeans means as float (compat 0511: changes the 7th digit of
+                 # the margin)
+                 if not comp.factor:
+-                    means[comp.var] = float(np.float32(np.mean(vals)))
++                    means[comp.var] = float(np.float32(avg(vals)))
+                 elif comp.var not in means:
+                     lv = sorted(set(vals.tolist()))
+-                    means[comp.var] = {v: float(np.float32(np.mean(vals == v))) for v in lv}
++                    means[comp.var] = {v: float(np.float32(avg(vals == v))) for v in lv}
+     dydx_vars = []
+     dydx_kind = ""
+     for key in ("dydx", "eyex", "dyex", "eydx"):
+@@ -233,13 +246,13 @@ def cmd_margins(s: "Session", args: str) -> None:
+             ov[var] = dict(val) if isinstance(val, dict) else np.full(len(rows), val)
+         for var, val in at.items():
+             if val == "mean":
+-                ov[var] = np.full(len(rows), float(np.mean(ds.get(var).data[rows])))
++                ov[var] = np.full(len(rows), avg(ds.get(var).data[rows]))
+             else:
+                 ov[var] = np.full(len(rows), float(val))
+         return ov
+ 
+     def margin_fn(ov):
+-        return lambda bb: float(np.mean(f(_xb(s, est, bb, rows, ov), bb)))
++        return lambda bb: avg(f(_xb(s, est, bb, rows, ov), bb))
+ 
+     factor_vars = {c.var for t in est.terms for c in t.comps if c.factor}
+     for ai, at in enumerate(ats):
+@@ -280,7 +293,7 @@ def cmd_margins(s: "Session", args: str) -> None:
+                         d = d * x
+                     elif dydx_kind == "eydx":
+                         d = d / f(_xb(s, est, bb, rows, ov0), bb)
+-                    return float(np.mean(d))
++                    return avg(d)
+                 results.append(("", var, fn, at_lab))
+         elif terms:
+             for t in terms:
+@@ -315,7 +328,7 @@ def cmd_margins(s: "Session", args: str) -> None:
+         vce_label = "Robust"
+     out.write("\n", "text")
+     out.write(f"{title:<48}{'Number of obs':<18}= ", "text")
+-    out.write(f"{len(rows):>10,}\n", "result")
++    out.write(f"{int(n_obs):>10,}\n", "result")
+     out.write(f"Model VCE    : {vce_label}\n", "text")
+     out.write("\n", "text")
+     out.write(f"Expression   : {expr}\n", "text")
+@@ -328,7 +341,7 @@ def cmd_margins(s: "Session", args: str) -> None:
+                 shown.append(nm)
+         out.write(f"{lab} w.r.t. : {' '.join(shown)}\n", "text")
+     if atmeans or o.get("at"):
+-        _at_legend(s, est, ats, means, rows, atmeans)
++        _at_legend(s, est, ats, means, rows, atmeans, avg)
+     out.write("\n", "text")
+     stat = "t" if (est.df_r and getattr(est, "cmd", "") != "tobit") else "z"      # VERIFY: z after tobit (compat 1903)
+     rws = []
+@@ -390,7 +403,7 @@ def cmd_margins(s: "Session", args: str) -> None:
+             stats_at.append("asobserved")
+     # r(): names and order observed in Stata 14 (compat 0511); the list comes out reversed
+     r = {}
+-    r["_N"] = Matrix(np.full((1, km), float(len(rows))), ["r1"], names)
++    r["_N"] = Matrix(np.full((1, km), n_obs), ["r1"], names)
+     r["b"] = Matrix(vals.reshape(1, -1), ["y1"], names)
+     r["error"] = Matrix(np.zeros((1, km)), ["r1"], names)
+     r["Jacobian"] = Matrix(J, names, list(est.names))
+@@ -425,7 +438,7 @@ def cmd_margins(s: "Session", args: str) -> None:
+     r["cmdline"] = ("margins " + args.strip()).strip()
+     r["cmd"] = "margins"
+     r["mcmethod"] = "noadjust"
+-    r["N"] = float(len(rows))
++    r["N"] = n_obs
+     r["k_margins"] = float(len(terms))
+     r["k_predict"] = 1.0
+     r["k_by"] = 1.0
+@@ -434,11 +447,11 @@ def cmd_margins(s: "Session", args: str) -> None:
+     s.r = r
+     if o.get("post"):
+         from .results import Estimates, post
+-        e2 = Estimates("margins", est.depvar, list(s.r["b"].colnames), vals, Vm, len(rows), stat, est.df_r)
++        e2 = Estimates("margins", est.depvar, list(s.r["b"].colnames), vals, Vm, int(n_obs), stat, est.df_r)
+         e2.rows = rws
+         e2.level = lev
+         e2.display = lambda ss, ee, **kw: _margins_table(ss, ee.rows, stat, est.df_r, lev, col)
+-        post(s, e2, [("N", float(len(rows)))], [("cmd", "margins"), ("properties", "b V")], sample)
++        post(s, e2, [("N", n_obs)], [("cmd", "margins"), ("properties", "b V")], sample)
+ 
+ 
+ def _all_fixed(est, ats) -> bool:
+@@ -447,7 +460,7 @@ def _all_fixed(est, ats) -> bool:
+     return allv <= fixed
+ 
+ 
+-def _at_legend(s, est, ats, means, rows, atmeans):
++def _at_legend(s, est, ats, means, rows, atmeans, avg):
+     """at() legend in the Stata 14 format (compat 0511):
+     1._at        : x1              =           2
+     at           : x1              =        4.77 (mean)"""
+@@ -468,7 +481,7 @@ def _at_legend(s, est, ats, means, rows, atmeans):
+                     items.append((var, val, True))
+         for var, val in at.items():
+             if val == "mean":
+-                items.append((var, float(np.mean(ds.get(var).data[rows])), True))
++                items.append((var, avg(ds.get(var).data[rows]), True))
+             else:
+                 items.append((var, float(val), False))
+         for j, (var, val, is_mean) in enumerate(items):
+diff --git a/src/dofile/_vendor/opendta/estimation/svyreg.py b/src/dofile/_vendor/opendta/estimation/svyreg.py
+index 2068dd8..307d3c8 100644
+--- a/src/dofile/_vendor/opendta/estimation/svyreg.py
++++ b/src/dofile/_vendor/opendta/estimation/svyreg.py
+@@ -522,6 +522,12 @@ def svy_generic(s: "Session", cmd: str, args: str, svyopts: str) -> None:
+             _refresh_rows(est)
+     finally:
+         ds.drop_vars([wname, iname])
++    # dofile patch (ODT-37): the model ran on a temporary weight; margins reads the design's from e(wexp)
++    if d.weight:
++        s.e["wexp"] = f"= {d.weight}"
++    else:
++        for nm in ("wexp", "wtype"):
++            s.e.pop(nm, None)
+     V = np.asarray(est.V, dtype=float)
+     df = dd.df
+     names = list(est.names)

@@ -72,6 +72,52 @@ def test_cancel_interrupts_the_running_call_and_skips_waiting_ones(worker):
     assert worker.run("count").results["r"]["scalars"]["N"] == 1000
 
 
+def test_a_shared_flag_interrupts_where_there_is_no_sigint_for_the_child(worker, monkeypatch):
+    # Windows' path, run on every platform: the parent sets a flag that a thread in the child turns into SIGINT
+    monkeypatch.setattr("dofile.worker._BY_FLAG", True)
+    worker.run("use panel, clear")
+    assert worker._wake is not None  # so _signal() sets the flag and sends no SIGINT
+    worker._wake.set()  # between calls: dropped, as a SIGINT is there
+    time.sleep(0.5)
+    assert worker.run("sleep 300").rc == 0 and not worker._wake.is_set()
+    t = time.monotonic()
+    r = worker.run("while 1 {\n}", timeout=1)
+    assert r.rc == 1 and "keeps its data" in r.error and time.monotonic() - t < 1 + GRACE
+    assert worker.run("count").results["r"]["scalars"]["N"] == 1000
+
+
+def test_the_flag_interrupt_never_waits_for_a_stuck_or_dead_child(tmp_path, monkeypatch):
+    # GRACE and the kill rely on it, and a cancel interrupts from the MCP event loop: a child that holds its GIL in
+    # one long C call, or is dead, must not hold up the parent. A regression hangs, so each call that could gets a
+    # thread and a time limit, and the worker is not closed while a call holds its lock.
+    monkeypatch.setattr("dofile.worker._BY_FLAG", True)
+    monkeypatch.setattr("dofile.worker.GRACE", 0.5)
+    w = Worker(tmp_path, timeout=30)
+
+    def within(seconds, fn):
+        out = {}
+        t = threading.Thread(target=lambda: out.update(value=fn()), daemon=True)
+        t.start()
+        t.join(seconds)
+        assert not t.is_alive(), f"the parent waited more than {seconds} s on a child that cannot answer"
+        return out["value"]
+
+    try:
+        w.run("display 1")
+        t = time.monotonic()
+        r = within(1 + 0.5 + 3, lambda: w.run(f'display regexm("{"a" * 32}!", "^(a+)+$")', timeout=1))  # GIL held
+        assert r.rc == RC_RESET and "did not stop when interrupted" in r.error and time.monotonic() - t < 1 + 0.5 + 3
+        w.run("display 1")
+        w._proc.kill()
+        w._proc.join(5)
+        within(0.5, w._signal)
+    finally:
+        if w.busy:  # a hung call holds the lock close() takes: end the child only
+            w._proc.kill()
+        else:
+            w.close()
+
+
 def test_a_closed_worker_never_starts_a_new_process(tmp_path):
     w = Worker(tmp_path, timeout=30)
     assert w.run("display 1").rc == 0
@@ -181,20 +227,27 @@ def test_full_pool_evicts_only_idle_sessions_and_refuses_when_all_are_busy():
         a, b = pool.get("a"), pool.get("b")  # a is the least recently used
         assert a.run("display 1").rc == 0 and b.run("display 1").rc == 0
         pool.get("b")
-        busy_a = threading.Thread(target=a.run, args=("sleep 2000",))
+        # the busy calls last until the test interrupts them: a fixed sleep can end while a new session starts (slow on
+        # Windows, which spawns), and an idle session would then be evicted instead of refused
+        call_a, call_c = threading.Event(), threading.Event()
+        busy_a = threading.Thread(target=a.run, args=("sleep 600000",), kwargs={"call": call_a})
         busy_a.start()
         time.sleep(0.5)
         pool.get("c")  # full: evicts idle b, not a (least recently used, but running code)
         assert pool.find("a") is a and pool.find("b") is None
         assert pool.get("c").run("display 1").rc == 0
-        busy_c = threading.Thread(target=pool.find("c").run, args=("sleep 2000",))
+        c = pool.find("c")
+        busy_c = threading.Thread(target=c.run, args=("sleep 600000",), kwargs={"call": call_c})
         busy_c.start()
         time.sleep(0.5)
         with pytest.raises(PoolFull):  # every session is running code: refuse, evict nothing
             pool.get("d")
-        assert pool.find("a") is a and pool.find("c") is not None
-        busy_a.join()
-        busy_c.join()
+        assert pool.find("a") is a and pool.find("c") is c
+        a.interrupt(call_a)
+        c.interrupt(call_c)
+        busy_a.join(30)
+        busy_c.join(30)
+        assert not busy_a.is_alive() and not busy_c.is_alive()
         pool.get("d")  # idle again: one is evicted
         assert len(pool) == 2
     finally:

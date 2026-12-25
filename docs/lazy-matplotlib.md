@@ -31,15 +31,15 @@ waits, and a return visit is not slower. The first (E1b) made every run wait for
   from a worker that has ended, about a copy the page has replaced, or of an older build's part is dropped. A failed part is fetched again, as a new copy, on a
   graph's `again` and on `online` (one listener per part: set when the part fails, spent when it fires). A copy the worker found damaged is dropped from the Cache and fetched
   again from the network past the HTTP cache (`cache: "reload"`), as is every fetch after it until a copy lands; each fetch of a fresh copy deletes the Cache entry itself before it looks, so it never reads the damaged copy back.
-  When the copy fetched right after a damaged one is damaged too, the page stops: the part fails ("the graphics files arrived damaged twice in a row; they are fetched again for the
-  next graph"), its Cache entry is deleted without the page waiting for the delete, and no fetch starts until a graph's `again` or `online`, so a part that is damaged every
+  When the copy fetched right after a damaged one is damaged too, the page stops: the part fails ("the graphics files arrived damaged twice in a row; they are fetched again when
+  next needed"), its Cache entry is deleted without the page waiting for the delete, and no fetch starts until a graph's `again` or `online`, so a part that is damaged every
   time costs one download per graph that asks, never a loop with no click. An older build's fetch that ends later still writes its own part's region (a worker booted with it may be waiting on it)
   and shows no progress.
 - **Without a SharedArrayBuffer (no cross-origin isolation, plain http on a LAN address, say) the part is a start file.** `download()` fetches and counts it with the others (the start downloads the whole 41.57 MB; on a secure
   origin it is kept in the Cache with them, and `cached()` checks it), and `boot` reads, unpacks and writes it before it answers (`worker-boot.ts`, `writePartAtStart`). The page does not fetch it, the
   worker posts no `graphics` message and no graph waits for it: only the import of what a first graph needs is left for the idle steps. A part that will not unpack or write is deleted from the Cache and fails the
   start, as a damaged heap does, and the next start fetches it again. There is no "Graphs loading" ring.
-- **Only a graph waits** (with a SharedArrayBuffer). A `sys.meta_path` finder for `matplotlib`, `mpl_toolkits` and `pylab` and a wrapper on the graph
+- **Only a graph waits** (with a SharedArrayBuffer; and one workbook case, below). A `sys.meta_path` finder for `matplotlib`, `mpl_toolkits` and `pylab` and a wrapper on the graph
   store's `put` call `waitGraphics`, which unpacks a landed part with brotli-wasm in 256 KB steps (the interrupt buffer
   read between them: a Break there is rc 1 and the unpack goes on from that step later), or waits on the region's counter (`Atomics.wait`, woken by the page's write) in 100 ms
   slices, looking at the interrupt buffer between them: a Break is rc 1 with the data kept, and the page's fetch goes on
@@ -48,7 +48,12 @@ waits, and a return visit is not slower. The first (E1b) made every run wait for
   next graph draws; the failure of that fetch is final for that run. A part found damaged (an unpack or a write throws) is dropped from the Cache by the page and fetched again; the graph that finds it says so (rc 199), and the next one waits for the fresh fetch.
   When an idle step found the damage and the page has already moved on, the next graph waits for the fresh copy and draws without saying it (race 11). A read of the part that throws (the copy of
   its bytes out of the region, which a phone may not be able to allocate) is not damage: the worker posts nothing and the page does not fetch; the graph answers rc 199
-  "the graphics files could not be read (…); the next graph reads them again", and the next graph, or the idle step after the next wake (a run's end, a page write), reads it again. That holds in a graph, in an idle step and in the browser decoder's own task. A run that does not graph never touches any of it.
+  "the graphics files could not be read (…); they are read again when next needed", and the next graph, or the idle step after the next wake (a run's end, a page write), reads it again. That holds in a graph, in an idle step and in the browser decoder's own task. A run that does not graph never touches any of it.
+- **A change to a workbook with pictures waits too** (`browser.py`, `_keep_pictures`): openpyxl looks for Pillow once, at
+  its import, which is in the heap without it, and then drops a workbook's pictures silently. `putexcel` and
+  `export excel` into an existing workbook that has pictures wait as a graph does, then openpyxl is given Pillow; a part
+  that cannot be had is rc 199 and the file stays as it was. A workbook without pictures and `import excel` never wait. Without a
+  SharedArrayBuffer the part is there before the first run, and the same hook gives openpyxl Pillow with no wait.
 - **A return visit's start and its non-graph runs are not slowed; a graph sent before the idle work is done pays for it in the run.** The page asks for the part at the end of `download()` and again once the worker has `started`: on a first visit after the start files are in (so it never takes
   bandwidth from them), on a return visit at once, so it is read from the Cache while the worker starts ("landed (cache)"
   comes before "ready"). The worker does nothing of it before `startup` is answered. Then the browser's own brotli decoder (Firefox, Safari; it runs

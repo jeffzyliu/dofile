@@ -3,6 +3,7 @@
 Do-files written on someone's computer name files by absolute paths (`use "C:\\Users\\me\\proj\\data\\x.dta"`,
 `cd "/Users/me/proj"`). In the browser only the uploaded files exist, so such a path is mapped to the longest tail
 of it that exists under root (`data/x.dta`, else `x.dta`), or, for a new file, the longest tail whose folder exists.
+A path that is written or deleted (_writes) takes a tail whose folder exists over a shorter one that exists: saving to `C:\\proj\\clean\\x.dta` with a `clean` folder must not replace the `x.dta` above it.
 Each mapping prints a note line in the log. Paths under root, temp files and paths that exist as written are left
 alone. `cd` moves only inside root. The CLI and MCP server never install this: there, real paths stay real.
 """
@@ -20,11 +21,25 @@ from pathlib import Path
 from ._vendor.opendta.core import userpath
 
 _DRIVE = re.compile(r"^[A-Za-z]:")
-_saved_cd = None
+# Commands that only read the files they name, but for saving(): a file uploaded without its folder is still found
+READS = frozenset(
+    "use append merge joinby cross cf import insheet infile infix do run include type describe confirm view checksum dir ls local global zipfile unzipfile".split()  # noqa: SIM905  (a list would take a line per command)
+)
+READS_GRAPH = (("use", 3), ("combine", 4), ("describe", 1))  # with their shortest abbreviations
+COPIES = ("copy", "filefilter", "unicode")  # the last file they name is the one written
+_SAVING = re.compile(r"\bsa(?:v|vi|vin|ving)?\(")
+_SAVED = re.compile(r"""\s*(?:`"(.*?)"'|"([^"]*)"|([^,()"]*)[,)])""")  # the file name in it
+_saved: dict = {}  # the commands as they were before install()
 
 
 def _inside(path: str, folder: str) -> bool:
     return path == folder or path.startswith(folder.rstrip("/") + "/")
+
+
+def _key(path: str, mod=os.path) -> str:
+    """`path` as the platform compares it: case-folded, with "/" for the separator (`_inside` splits on "/")."""
+    path = mod.normcase(path)
+    return path.replace("\\", "/") if mod.sep != "/" else path
 
 
 def _candidates(text: str, root: str) -> tuple[str, list[str]]:
@@ -37,35 +52,72 @@ def _candidates(text: str, root: str) -> tuple[str, list[str]]:
     return full, [posixpath.join(root, *parts[i:]) for i in range(len(parts))]
 
 
-def resolve(text: str, root: str) -> tuple[str, bool]:
+def resolve(text: str, root: str, reading: bool = False) -> tuple[str, bool]:
     """Where a file the user named is in the working folder, and whether that is a mapping worth a note."""
     root = os.path.realpath(root)
-    tmp = os.path.realpath(tempfile.gettempdir())
-    if os.path.exists(text) or (os.path.isabs(text) and _inside(os.path.realpath(text), tmp)):  # tempfiles
+    tmp = _key(os.path.realpath(tempfile.gettempdir()))
+    if os.path.exists(text) or (os.path.isabs(text) and _inside(_key(os.path.realpath(text)), tmp)):  # tempfiles
         return text, False
     full, tails = _candidates(text, root)
     if _inside(full, root):
         return full, False  # relative, maybe with backslashes or `..` that stays inside
     if not tails:
         return root, True
-    hit = next((c for c in tails if os.path.exists(c)), None) or next(
-        c for c in tails if os.path.isdir(posixpath.dirname(c))
-    )  # a new file: the last tail always fits
-    return hit, True
+    found = next((c for c in tails if os.path.exists(c)), None) if reading else None
+    # a new file, or a write: the last tail always fits
+    return found or next(c for c in tails if os.path.exists(c) or os.path.isdir(posixpath.dirname(c))), True
+
+
+def _writes(name: str, args: str, path: Path) -> bool:
+    """Whether the command may write or delete `path`, one of the files it names. True when unsure: a file not found is
+    better than the wrong one replaced."""
+    from ._vendor.opendta.commands.datautil import _split
+
+    for saving in _SAVING.finditer(args):  # a title may hold one too
+        rest = args[saving.end() :]
+        m = _SAVED.match(rest)
+        if (
+            path.stem in rest
+            if m is None
+            else Path(next(g for g in m.groups() if g is not None).strip()).stem == path.stem
+        ):
+            return True
+    first = args.split(maxsplit=1)[0] if args.strip() else ""
+    if name in READS:
+        return name == "confirm" and first == "new"  # as the write it asks about
+    if name == "graph":
+        return not any(sub.startswith(first) and len(first) >= n for sub, n in READS_GRAPH)
+    if name == "file":
+        return any("write".startswith(w) for w in args.rpartition(",")[2].split())
+    if name in COPIES:
+        words = _split(args)[0]
+        return not words or Path(words[-1]) == path or Path(words[-1]).expanduser() == path
+    return True
 
 
 def install(root: str, note: Callable[[str], None]) -> None:
     """Map user paths into `root` and replace `cd`. `note` writes one line to the log."""
-    global _saved_cd
     from ._vendor.opendta.commands import registry
     from ._vendor.opendta.lang.words import strip_outer_quotes
     from ._vendor.opendta.session import Session  # noqa: F401  (registers all commands)
 
     root = os.path.realpath(root)
+    running: list[tuple[str, str]] = []  # the commands running now, innermost last: (name, arguments)
+
+    def tracked(spec):
+        def run(s, args: str) -> None:
+            running.append((spec.name, args))
+            try:
+                spec.fn(s, args)
+            finally:
+                running.pop()
+
+        return dataclasses.replace(spec, fn=run)
 
     def mapper(p: Path) -> Path:
         s = str(p)
-        hit, mapped = resolve(s, root)
+        # none running: the page asks about a file (describe_file)
+        hit, mapped = resolve(s, root, reading=not (running and _writes(*running[-1], p)))
         if mapped:
             note(f"(path {s} is {posixpath.relpath(hit, root)} in the working folder)")
         return Path(hit)
@@ -89,17 +141,20 @@ def install(root: str, note: Callable[[str], None]) -> None:
         os.chdir(target)
 
     userpath.mapper = mapper
-    spec = registry.REGISTRY["cd"]
-    _saved_cd = _saved_cd or spec
-    registry.REGISTRY["cd"] = dataclasses.replace(spec, fn=cd)
+    _restore_commands()
+    _saved.update(registry.REGISTRY)
+    for name, spec in _saved.items():
+        registry.REGISTRY[name] = dataclasses.replace(spec, fn=cd) if name == "cd" else tracked(spec)
+
+
+def _restore_commands() -> None:
+    from ._vendor.opendta.commands import registry
+
+    registry.REGISTRY.update(_saved)
+    _saved.clear()
 
 
 def uninstall() -> None:
     """Back to real paths (tests use this, since the registry and the hook are process-wide)."""
-    global _saved_cd
-    from ._vendor.opendta.commands import registry
-
     userpath.mapper = None
-    if _saved_cd is not None:
-        registry.REGISTRY["cd"] = _saved_cd
-        _saved_cd = None
+    _restore_commands()

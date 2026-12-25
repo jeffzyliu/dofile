@@ -137,7 +137,7 @@ What each file owns and talks to: section 2.2.
 
 ## 2.3 The wire protocol
 
-The page posts `{ id, op, args }`. The worker posts back one of four shapes:
+The page posts `{ id, op, args }`. The worker posts back one of these shapes (`FromWorker` has the rest):
 
 | Message | Meaning |
 |---|---|
@@ -145,6 +145,7 @@ The page posts `{ id, op, args }`. The worker posts back one of four shapes:
 | `{ id, error, name, type? }` | the op threw (`type`: a `PythonError`'s exception class); the call rejects with kind `op` (a failed `run` is ended by the machine with rc 9998, kind `run-failed`; the worker stays) |
 | `{ id, log }` | a chunk of a running run's log; the call stays pending |
 | `{ stage }` | a start-up stage id (`download`, `unpack`, `python`, `files`, `packages`, `engine`), with no id |
+| `{ uncaught: { message, name, type? } }` | an error thrown outside any op: the worker crashed. The worker says it because the page's `ErrorEvent` has no name and `error` null |
 
 The ops are one typed map (`Ops` in `engine/types.ts`) in three sets; the set decides who may send an op:
 
@@ -347,7 +348,8 @@ After every run (`applyRun(changes)`) it writes the run's changes and takes the 
 3. It returns `resync`, the page's version of those paths, which the worker copies into `/work`; the `sync` ops queued
    behind the run then find the journal empty.
 4. `RunResult` gains `files` (what was written), `skipped` (run output lost under a folder the page renamed or removed), and
-   `store_error` (the store refused; the worker remembers the paths in `unsaved` and tries again after the next run). If
+   `store_error` (what the store refused, by name: when it refuses the changes together, they are saved one file at a
+   time, the smallest first, and the run's deletions wait until all are kept; the worker remembers the refused paths in `unsaved` and tries again after the next run). If
   `/work` then cannot take `resync`, the run's files are kept and its result says nothing of it; the worker posts
   `{folderError}` right after the run's answer, and the transport says `crashed` with cause `folder`.
 
@@ -394,7 +396,7 @@ if it ended before a safe point. Without cross-origin isolation there is no `Sha
 
 One event gives the cut result and the new state together, so no ordering between a callback and a promise must be kept.
 
-**Crash.** `worker.onerror` (cause `error`), a closed database (cause `storage`) or a `/work` out of step with the store
+**Crash.** The worker's `{ uncaught }`, or `worker.onerror` for what it could not say itself (cause `error`), a closed database (cause `storage`) or a `/work` out of step with the store
 (cause `folder`) says `crashed`. From `ready`, `running`,
 `breaking` or `waiting` it is a reset of kind `crash`. During a start the first crash is a reset too (no banner, since the
 engine had not been ready); a second before any start has finished is `failed-twice`, so a phone does not loop through

@@ -1,17 +1,18 @@
 // A lazy snapshot's graphics part (docs/lazy-matplotlib.md): matplotlib is in a file the page fetches after the start
-// files. Only a graph waits for it: a run at "ready" that draws nothing does not, a Break while a graph waits is an
+// files. Only a graph and a change to a workbook with pictures wait for it: a run at "ready" that draws nothing does not, a Break while a graph waits is an
 // ordinary Break (rc 1, data kept), and without the part (offline on a first visit) a graph fails with a clear error
 // and the part is fetched again for the next graph. A return visit reads it from the Cache while the engine starts, and
 // a run at "ready" does not wait for its unpack or import. Without a SharedArrayBuffer (no cross-origin isolation)
 // the part is a start file instead: downloaded with the others and written before "ready", so no graph waits for it. The part's
 // request is held or refused with page.route (it sees the page's requests and its worker's).
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { inflateRawSync } from "node:zlib";
 
 import type { Page } from "@playwright/test";
 
-import { expect, keepFiles, ready, retryFirstGoto, startEngine, test } from "./fixtures";
+import { expect, keepFiles, putFiles, ready, retryFirstGoto, startEngine, test } from "./fixtures";
 
 declare global {
   interface Window {
@@ -245,6 +246,85 @@ test("a graph submitted while the part downloads waits for it and draws", async 
   expect(r.images).toHaveLength(1);
 });
 
+// One cell and one picture, xl/media/image1.png.
+const LOGO = readFileSync(new URL("../test/data/logo.xlsx", import.meta.url));
+
+/** The bytes of one entry of a zip, or null without it. Read from the central directory: a local header may leave the size 0. */
+function zipEntry(zip: Buffer, name: string): Buffer | null {
+  for (let at = zip.indexOf("PK\x01\x02"); at >= 0; at = zip.indexOf("PK\x01\x02", at + 4)) {
+    if (zip.toString("latin1", at + 46, at + 46 + zip.readUInt16LE(at + 28)) !== name) continue;
+    const local = zip.readUInt32LE(at + 42);
+    const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+    const packed = zip.subarray(start, start + zip.readUInt32LE(at + 20));
+    return zip.readUInt16LE(at + 10) === 0 ? packed : inflateRawSync(packed);
+  }
+  return null;
+}
+
+/** The picture of a workbook in the store. */
+async function pictureOf(page: Page, path: string) {
+  const bytes = await page.evaluate(async (p) => Array.from(await window.__dofile.store.read(p)), path);
+  return zipEntry(Buffer.from(bytes), "xl/media/image1.png");
+}
+
+test("a workbook's picture survives putexcel and export excel: the command waits for the graphics part, one without a picture does not", async ({
+  page,
+}) => {
+  const logo = zipEntry(LOGO, "xl/media/image1.png");
+  expect(logo?.length).toBeGreaterThan(0);
+  const { release } = await holdPart(page);
+  await page.goto("?test");
+  await putFiles(page, { "a.xlsx": [...LOGO], "b.xlsx": [...LOGO], "c.xlsx": [...LOGO] });
+  await startEngine(page);
+  await ready(page);
+
+  // the part is still held: this would hang if it waited
+  const plain = await run(
+    page,
+    "putexcel set new.xlsx\nputexcel A1 = 1\nputexcel set new.xlsx, modify\nputexcel B2 = 5",
+  );
+  expect(plain.rc, plain.log).toBe(0);
+
+  const edit = run(page, "putexcel set a.xlsx, modify\nputexcel B2 = 5");
+  await expect.poll(() => page.evaluate(() => window.__dofile.state.engine.value.s)).toBe("running");
+  await page.waitForTimeout(500);
+  release();
+  const put = await edit;
+  expect(put.rc, put.log).toBe(0);
+  expect(await pictureOf(page, "a.xlsx"), "putexcel, modify").toEqual(logo);
+
+  const data = "clear\nset obs 3\ngen x = _n\n";
+  const modified = await run(page, `${data}export excel using b.xlsx, sheet("Sheet1", modify) cell(A5)`);
+  expect(modified.rc, modified.log).toBe(0);
+  expect(await pictureOf(page, "b.xlsx"), "export excel, sheet modify").toEqual(logo);
+
+  const replaced = await run(page, `${data}export excel using c.xlsx, sheet("Data", replace)`);
+  expect(replaced.rc, replaced.log).toBe(0);
+  expect(await pictureOf(page, "c.xlsx"), "export excel, another sheet replaced").toEqual(logo);
+});
+
+test("offline on a first visit: a workbook with a picture is not changed, and the command says why; online again, it is changed and keeps the picture", async ({
+  page,
+}) => {
+  await page.route(PART, (route) => route.abort());
+  await page.goto("?test");
+  await putFiles(page, { "a.xlsx": [...LOGO] });
+  await startEngine(page);
+  await ready(page);
+
+  const code = "putexcel set a.xlsx, modify\nputexcel B2 = 5";
+  const failed = await run(page, code);
+  expect(failed.rc, failed.log).toBe(199);
+  expect(failed.log).toContain("the workbook has pictures, which cannot be kept without the graphics files");
+  const left = await page.evaluate(async () => Array.from(await window.__dofile.store.read("a.xlsx")));
+  expect(Buffer.from(left).equals(LOGO), "the file is as it was").toBe(true);
+
+  await page.unroute(PART);
+  const put = await run(page, code);
+  expect(put.rc, put.log).toBe(0);
+  expect(await pictureOf(page, "a.xlsx")).toEqual(zipEntry(LOGO, "xl/media/image1.png"));
+});
+
 test("offline on a first visit: the part never arrives, a graph fails with a clear error, other runs work; online again, the next graph fetches it and draws", async ({
   page,
 }) => {
@@ -304,6 +384,28 @@ test("without a SharedArrayBuffer (no cross-origin isolation): the part is a sta
   expect(types, "one request for the part: the start's download, whose Cache entry the worker read").toHaveLength(1);
   const ok = await run(page, "summarize x");
   expect(ok.rc, ok.log).toBe(0);
+});
+
+test("without a SharedArrayBuffer, a workbook's picture survives putexcel and export excel with no wait", async ({
+  page,
+}) => {
+  await withoutIsolation(page);
+  await page.goto("?test");
+  expect(await page.evaluate(() => crossOriginIsolated)).toBe(false);
+  await putFiles(page, { "a.xlsx": [...LOGO], "b.xlsx": [...LOGO] });
+  await startEngine(page);
+  await ready(page);
+  const logo = zipEntry(LOGO, "xl/media/image1.png");
+
+  const put = await run(page, "putexcel set a.xlsx, modify\nputexcel B2 = 5");
+  expect(put.rc, put.log).toBe(0);
+  expect(put.log).not.toContain("(waiting for the graphics files to download)");
+  expect(await pictureOf(page, "a.xlsx"), "putexcel, modify").toEqual(logo);
+
+  const code = 'clear\nset obs 3\ngen x = _n\nexport excel using b.xlsx, sheet("Sheet1", modify) cell(A5)';
+  const exported = await run(page, code);
+  expect(exported.rc, exported.log).toBe(0);
+  expect(await pictureOf(page, "b.xlsx"), "export excel, sheet modify").toEqual(logo);
 });
 
 test("a damaged part found while idle: the Cache entry is dropped and the part fetched again at once, and a graph draws without saying the damage (race 11)", async ({

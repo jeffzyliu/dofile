@@ -112,6 +112,44 @@ test("watchFetch: a failed or missing fetch rejects `failed` with a DownloadErro
   fetches.restore();
 });
 
+test("watchFetch: a .wasm that breaks off, or that the browser will not instantiate, rejects `failed`", {
+  timeout: 10_000,
+}, async () => {
+  const wasm = new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]); // an empty module
+  const real = WebAssembly.instantiateStreaming;
+  stubFetch(() => new Response(wasm));
+  let fetches = watchFetch();
+  assert.ok((await WebAssembly.instantiateStreaming(fetch("https://x.test/p.wasm"), {})).instance);
+  fetches.restore();
+  assert.equal(WebAssembly.instantiateStreaming, real);
+
+  stubFetch(
+    () =>
+      new Response(
+        new ReadableStream({
+          start: (c) => c.enqueue(wasm.slice(0, 4)),
+          pull: (c) => c.error(new TypeError("network error")),
+        }),
+      ),
+  );
+  fetches = watchFetch();
+  await assert.rejects(WebAssembly.instantiateStreaming(fetch("https://x.test/p.wasm"), {}));
+  await assert.rejects(fetches.failed, { name: "DownloadError" });
+  fetches.restore();
+
+  WebAssembly.instantiateStreaming = async () => {
+    throw new RangeError("out of memory");
+  };
+  try {
+    fetches = watchFetch();
+    await assert.rejects(WebAssembly.instantiateStreaming(new Response(wasm), {}));
+    await assert.rejects(fetches.failed, { name: "RangeError" }); // the page's reason "memory"
+    fetches.restore();
+  } finally {
+    WebAssembly.instantiateStreaming = real;
+  }
+});
+
 test("snapshotCache: no Cache API, or a refusal, is reported and gives no Cache", async () => {
   const seen: Error[] = [];
   setCaches(undefined);

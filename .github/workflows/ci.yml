@@ -1,6 +1,6 @@
 name: ci
 
-# Pull requests and pushes to main both run the full matrix. A pull request starts this workflow itself; a push to main
+# The Python tests, on Ubuntu, for pull requests and pushes to main. A pull request starts this workflow itself; a push to main
 # runs it through deploy.yml (workflow_call), which deploys only if this, web.yml and lint.yml all passed. The run on main
 # tests what the merge made: a pull request may be merged from a branch that is behind main (the ruleset does not require
 # it to be up to date), and a merge commit is a tree no pull request ran.
@@ -69,10 +69,12 @@ jobs:
     if: needs.changes.outputs.code == 'true'   # always 'true' on a push to main
     strategy:
       fail-fast: false
+      # 3.12: floor (OpenDTA's own CI); 3.14: dev default and Pyodide 314's Python. A pull request tests 3.14 only; a push
+      # to main (deploy.yml calls this with its push event) and a manual run test all three before a deploy. macOS and
+      # Windows matter to the PyPI package only, not the web demo this gates: macos.yml, windows.yml and release.yml.
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        # 3.12: floor (OpenDTA's own CI); 3.14: dev default and Pyodide 314's Python
-        python: ["3.12", "3.13", "3.14"]
+        os: [ubuntu-latest]
+        python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.14"]' || '["3.12","3.13","3.14"]') }}
     runs-on: ${{ matrix.os }}
     env:
       # poe runs tasks through a nested `uv run`, which would otherwise pick .python-version (3.14)
@@ -89,6 +91,20 @@ jobs:
     if: always()
     needs: [changes, lint, test]
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
+      # A matrix leg GitHub never ran reads as success in needs, so the run's own job list is checked too. Called from
+      # deploy.yml, every job of the run is listed, named "<caller job> / <name>": only this workflow's jobs are judged
+      # (the prefix is this gate's own name minus "ci ok"), as the others may still be running.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          FILTER: |
+            [.jobs[]] | (map(select(.name | test("(^| / )ci ok$"))) | first | .name | sub("ci ok$"; "")) as $p
+              | .[] | select((.name | startswith($p)) and (.name | test("(^| / )ci ok$") | not)
+                and .conclusion != "success" and .conclusion != "skipped") | .name
+        run: |
+          bad=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" --paginate --jq "$FILTER")
+          [ -z "$bad" ] || { echo "not green: $bad"; exit 1; }

@@ -1,0 +1,30 @@
+name: macos
+
+# Every Python test on macOS, the slow Stata comparison too (release.yml's macOS jobs skip it). Not a required check and
+# not called by deploy.yml: the web demo runs the engine in the browser, never on macOS Python, and GitHub cancels a job
+# that gets no macOS runner within 15 minutes (actions/runner-images#15291), so a red run here does not block a merge or a
+# deploy.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 30   # the suite takes about 10 minutes; GitHub's default limit is 6 hours
+    env:
+      # poe runs tasks through a nested `uv run`, which would otherwise pick .python-version
+      UV_PYTHON: "3.14"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv sync --extra mcp
+      - run: uv run poe ci

@@ -375,7 +375,17 @@ def _regexs(n: Value) -> str:
 # -- distributions ---------------------------------------------------------------
 
 register("normal", 1)(_num(lambda z: stats.norm.cdf(z)))
-register("normalden", 1, 3)(_num(lambda z, m=0.0, s=1.0: stats.norm.pdf(z, m, s) if s > 0 else None))
+def normalden_args(*a):   # dofile patch (ODT-36)
+    """(mean, sd) from normalden's arguments after x: none, (sd) or (mean, sd)."""
+    return a if len(a) == 2 else (0.0, a[0] if a else 1.0)
+
+
+def _normalden(z, *a):
+    m, s = normalden_args(*a)
+    return stats.norm.pdf(z, m, s) if s > 0 else None
+
+
+register("normalden", 1, 3)(_num(_normalden))
 register("invnormal", 1)(_num(lambda p: stats.norm.ppf(p) if 0 < p < 1 else None))
 register("lnnormal", 1)(_num(lambda z: stats.norm.logcdf(z)))
 register("chi2", 2)(_num(lambda df, x: stats.chi2.cdf(x, df) if df > 0 else None))

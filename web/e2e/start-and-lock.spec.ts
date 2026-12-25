@@ -5,7 +5,18 @@
 import type { BrowserContext, Page } from "@playwright/test";
 
 import { LOCAL_SITE_URL } from "../scripts/urls.ts";
-import { expect, isPhone, retryFirstGoto, SAMPLE, startEngine, statusBar, test, toolbarOf } from "./fixtures"; // storage kept by default (fixtures.ts)
+import {
+  bannerOf,
+  expect,
+  isPhone,
+  retryFirstGoto,
+  SAMPLE,
+  settle,
+  startEngine,
+  statusBar,
+  test,
+  toolbarOf,
+} from "./fixtures"; // storage kept by default (fixtures.ts)
 
 type StartFiles = {
   built: number;
@@ -335,6 +346,39 @@ test("a damaged file in the cache fails the start once and is fetched again by t
   await ready(page);
   expect(await cached()).toBe(true);
   await runSample(page);
+});
+
+// Only a real worker shows whether the reason gets across (worker.ts, `self.onerror`): its script throws outside any op.
+test("a worker that crashes twice while it starts: out of memory is named and keeps the start files; another error drops them", async ({
+  page,
+}) => {
+  const crashWith = (thrown: string) =>
+    page.route("**/assets/worker-*.js", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: `${await response.text()}\nsetTimeout(() => { throw ${thrown}; });` });
+    });
+  const failedTwice = async () => {
+    await startEngine(page);
+    await expect.poll(() => state(page), { timeout: 120_000 }).toBe("failed-twice");
+    return page.evaluate(() => {
+      const st = window.__dofile.state.engine.value;
+      return "reason" in st ? st.reason : undefined;
+    });
+  };
+  const cached = () => page.evaluate(() => window.__dofile.engine.cached());
+
+  await crashWith('new RangeError("Out of memory")');
+  await page.goto("?test");
+  expect(await failedTwice()).toBe("memory");
+  await expect(bannerOf(page, "The engine stopped after failing twice (out of memory).")).toBeVisible();
+  await settle(page);
+  expect(await cached(), "the start files are not at fault").toBe(true);
+
+  await page.unroute("**/assets/worker-*.js");
+  await crashWith('new Error("broken")');
+  await page.reload();
+  expect(await failedTwice()).toBe("unknown");
+  await expect.poll(cached, { message: "a reload downloads them fresh" }).toBe(false);
 });
 
 // download() is the one writer of the Cache: a worker that finds its files missing there fetches them itself, and keeps

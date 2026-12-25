@@ -18,7 +18,27 @@ env:
   UV_PYTHON: "3.14"
 
 jobs:
+  # The tests on every platform the package supports, before anything is built: ci.yml covers Ubuntu only.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.12", "3.13", "3.14"]
+        include:
+          - os: windows-latest   # Windows runs 3.14 only, as windows.yml does
+            python: "3.14"
+    runs-on: ${{ matrix.os }}
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv sync --extra mcp
+      - run: uv run poe test
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 PRELUDE = """
-import json, os, sys, threading
+import json, os, signal, sys, threading
 from dofile import browser
 print(browser.start(sys.argv[1]))
 """
@@ -22,6 +22,7 @@ def browser(root, script: str) -> list:
         check=False,
     )
     assert p.returncode == 0, p.stderr
+    browser.last = p  # for an assertion message that shows the subprocess's output
     return [json.loads(line) for line in p.stdout.splitlines()]
 
 
@@ -124,9 +125,9 @@ print(browser.run('use `t\', clear'))
 print(browser.run('forvalues i = 1/30000 {\n  display _dup(100) "x"\n}'))
 """,
     )
-    assert (
-        r["rc"] == 601 and "run_do" not in r["log"] and "MCP" not in r["log"] and "tempfile lasts one run" in r["log"]
-    )
+    shown = f"{r}\nstdout: {browser.last.stdout}\nstderr: {browser.last.stderr}"
+    assert r["rc"] == 601 and "run_do" not in r["log"] and "MCP" not in r["log"], shown
+    assert "tempfile lasts one run" in r["log"], shown
     assert "characters of output omitted" in big["log"] and len(big["log"]) < 2 * LOG_KEEP + 200
 
 
@@ -152,7 +153,7 @@ def test_break_stops_at_a_safe_point_and_keeps_the_data(tmp_path):
         tmp_path,
         """
 print(browser.run('clear\\nset obs 100\\ngen x = 0'))
-threading.Timer(1.0, os.kill, (os.getpid(), 2)).start()   # the Break button: SIGINT, as Pyodide's interrupt buffer
+threading.Timer(1.0, signal.raise_signal, (signal.SIGINT,)).start()   # the Break button: SIGINT, as Pyodide's interrupt buffer
 print(browser.run('while 1 {\\n quietly replace x = x + 1\\n}'))
 print(browser.run('summarize x'))
 threading.Event().wait(0.1)
@@ -168,7 +169,7 @@ def test_a_break_between_runs_does_not_stop_the_next_one(tmp_path):
     _, r = browser(
         tmp_path,
         """
-os.kill(os.getpid(), 2)   # handled at once, while no run is going on
+signal.raise_signal(signal.SIGINT)   # handled at once, while no run is going on
 print(browser.run('display 1'))
 """,
     )
@@ -182,11 +183,11 @@ def test_a_break_before_the_run_is_busy_is_put_back_and_the_run_takes_it(tmp_pat
 put_back = []
 def again():  # Pyodide's buffer: SIGINT is there again, and Python reads it a little later
     put_back.append(1)
-    threading.Timer(0.3, os.kill, (os.getpid(), 2)).start()
+    threading.Timer(0.3, signal.raise_signal, (signal.SIGINT,)).start()
 browser.keep_breaks(again)
 hold = browser._hold_ballast
 def prologue():  # SIGINT read at the top of run(), before it is busy
-    os.kill(os.getpid(), 2)
+    signal.raise_signal(signal.SIGINT)
     hold()
 browser._hold_ballast = prologue
 r = browser.run('while 1 {\\n}')
@@ -204,10 +205,10 @@ def test_a_break_outside_a_run_is_put_back_and_stops_nothing_by_itself(tmp_path)
         """
 put_back = []
 browser.keep_breaks(lambda: put_back.append(1))
-os.kill(os.getpid(), 2)   # between runs (a describe, say)
+signal.raise_signal(signal.SIGINT)   # between runs (a describe, say)
 sizes = browser.matrix_sizes
 def epilogue(results):  # after the run is no longer busy
-    os.kill(os.getpid(), 2)
+    signal.raise_signal(signal.SIGINT)
     return sizes(results)
 browser.matrix_sizes = epilogue
 ended = browser.run('display 1')
@@ -362,3 +363,62 @@ def test_lazy_graphics_the_log_so_far_reaches_the_page_before_a_graph_waits(tmp_
     assert (rc, images) == (0, 1)
     assert "line 1\n" in seen
     assert "line 2\n" in seen
+
+
+PICTURES = """
+from pathlib import Path
+import io
+from PIL import Image as Pillow
+import openpyxl
+from openpyxl.drawing import image
+from openpyxl.reader import drawings
+
+png = io.BytesIO()
+Pillow.new("RGB", (8, 8), "red").save(png, "PNG")
+for name in ("logo.xlsx", "plain.xlsx"):
+    book = openpyxl.Workbook()
+    if name == "logo.xlsx":
+        book.active.add_image(image.Image(io.BytesIO(png.getvalue())), "D2")
+    book.save(name)
+image.PILImage = drawings.PILImage = False  # as openpyxl is when it was imported without Pillow
+
+answers = {answers!r}
+waits = []
+def wait(ms):
+    waits.append(ms)
+    return answers.pop(0) if answers else ""
+browser.lazy_graphics(wait)
+
+def pictures():
+    with openpyxl.reader.excel.ZipFile("logo.xlsx") as z:
+        return [z.read(n) == png.getvalue() for n in z.namelist() if n.startswith("xl/media/")]
+
+for code in {codes!r}:
+    before = Path("logo.xlsx").read_bytes()
+    r = json.loads(browser.run(code))
+    print(json.dumps([r["rc"], len(waits), pictures(), Path("logo.xlsx").read_bytes() == before, r["log"]]))
+"""
+PUT = "putexcel set {}.xlsx, modify\nputexcel B2 = 5"
+EXPORT = 'clear\nset obs 3\ngen x = _n\nexport excel using logo.xlsx, sheet("{}", {})'
+
+
+def test_lazy_graphics_a_change_to_a_workbook_with_pictures_waits_for_the_part_and_keeps_them(tmp_path):
+    """Nothing else about workbooks waits: one without pictures, or reading one that has them."""
+    codes = [
+        PUT.format("plain"),
+        "import excel using logo.xlsx, clear",
+        PUT.format("logo"),
+        EXPORT.format("Sheet", "modify"),
+        EXPORT.format("Data", "replace"),
+    ]
+    _, *runs = browser(tmp_path, PICTURES.format(answers=["pending", ""], codes=codes))
+    assert [r[:3] for r in runs] == [[0, 0, [True]], [0, 0, [True]], *[[0, 2, [True]]] * 3], runs
+
+
+def test_lazy_graphics_a_workbook_with_pictures_is_left_as_it_was_by_a_break_or_a_part_that_cannot_be_had(tmp_path):
+    codes = [PUT.format("logo"), EXPORT.format("Sheet", "modify"), PUT.format("logo")]
+    _, gone, broken, kept = browser(tmp_path, PICTURES.format(answers=["offline", "break"], codes=codes))
+    assert gone[0] == 199 and gone[3], gone
+    assert "the workbook has pictures" in gone[4] and "offline" in gone[4]
+    assert broken[0] == 1 and broken[3], broken
+    assert kept[:3] == [0, 3, [True]], kept  # the next try waits again

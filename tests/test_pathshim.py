@@ -3,6 +3,7 @@ working folder. Each file command runs with a Windows and a POSIX foreign prefix
 fails here; a per-file count of `expanduser` (EXPANDUSER) catches a path site a re-vendor adds."""
 
 import os
+import posixpath
 from pathlib import Path
 
 import pytest
@@ -136,6 +137,69 @@ def test_cd_stays_inside_the_working_folder(shim):
     assert Path.cwd() == root  # bare cd: back to the top
 
 
+# What must not touch the root's d.dta when the path's own folder is here: (code with {F} for that folder's path)
+FOLDER_WINS = {
+    "save": "clear\nset obs 1\ngen z = 1\nsave {F}/d, replace",
+    "save in a do-file": "do code/save.do",
+    "erase": "capture erase {F}/d.dta",
+    "export delimited": "use d, clear\nexport delimited using {F}/d.dta, replace",
+    "file open": "file open fh using {F}/d.dta, write replace\nfile close fh",
+    "copy": 'copy code/sub.do "{F}/d.dta", replace',
+    "filefilter": 'filefilter code/sub.do "{F}/d.dta", from(a) to(b) replace',
+    "checksum saving": "checksum code/sub.do, saving({F}/d.dta) replace",
+    "graph combine saving": "use d, clear\nscatter y x, name(a)\ngraph combine a, saving({F}/d.dta, replace)",
+    "graph combine quoted saving": (
+        'use d, clear\nscatter y x, name(a)\ngraph combine a, title("saving(x)") saving("{F}/d.dta", replace)'
+    ),
+    "zipfile saving": "zipfile code/sub.do, saving({F}/d.dta, replace)",
+}
+
+
+@pytest.mark.parametrize("prefix", PREFIXES)
+@pytest.mark.parametrize("case", FOLDER_WINS)
+def test_a_write_goes_to_the_paths_folder_not_to_a_same_named_file_above_it(shim, case, prefix):
+    eng, root = shim
+    raw = (root / "data" / "d.dta").read_bytes()
+    (root / "d.dta").write_bytes(raw)
+    folder = PREFIXES[prefix] + "/out"
+    (root / "code" / "save.do").write_text(FOLDER_WINS["save"].replace("{F}", folder))
+    r = eng.run(FOLDER_WINS[case].replace("{F}", folder))
+    assert r.rc == 0, r.log
+    assert case == "erase" or "out/d.dta in the working folder)" in r.log  # capture hides the note
+    assert (root / "d.dta").read_bytes() == raw
+    assert (root / "out" / "d.dta").exists() == (case != "erase")
+
+
+def test_a_read_still_finds_a_file_uploaded_without_its_folder(shim):
+    eng, root = shim
+    (root / "d.dta").write_bytes((root / "data" / "d.dta").read_bytes())
+    (root / "raw").mkdir()
+    eng.run("use d, clear\nscatter y x\ngraph save g")
+    for code, found in (
+        ("use {F}/d, clear", "d.dta"),
+        ("append using {F}/d", "d.dta"),
+        ("describe using {F}/d", "d.dta"),
+        ("confirm file {F}/d.dta", "d.dta"),
+        ("file open fh using {F}/d.dta, read binary\nfile close fh", "d.dta"),
+        ('copy "{F}/d.dta" copied.dta', "d.dta"),
+        ('filefilter "{F}/d.dta" filtered.dta, from(a) to(b)', "d.dta"),
+        ('zipfile "{F}/d.dta", saving(z)', "d.dta"),
+        ('unzipfile "{F}/z.zip", replace', "z.zip"),
+        ("graph comb {F}/g.gph, saving(c)", "g.gph"),
+        ("graph combine {F}/g.gph, saving({F}/g_all)", "g.gph"),
+        ('local f : dir "{F}/raw" files "*"', "raw"),
+    ):
+        r = eng.run(code.replace("{F}", PREFIXES["windows"] + "/out"))
+        assert r.rc == 0 and f"is {found} in the working folder)" in r.log, r.log
+
+
+def test_confirm_new_file_asks_about_the_file_a_write_would_make(shim):
+    eng, root = shim
+    (root / "d.dta").write_bytes(b"")
+    r = eng.run("confirm new file {F}/d.dta".replace("{F}", PREFIXES["windows"] + "/out"))
+    assert r.rc == 0 and "is out/d.dta in the working folder)" in r.log, r.log
+
+
 def test_uninstall_restores_real_paths(shim):
     eng, _ = shim
     pathshim.uninstall()
@@ -176,8 +240,25 @@ EXPANDUSER = {
 
 def test_the_engine_has_no_new_path_sites():
     vendor = Path(__file__).parent.parent / "src" / "dofile" / "_vendor" / "opendta"
-    found = {f.relative_to(vendor).as_posix(): f.read_text().count("expanduser") for f in sorted(vendor.rglob("*.py"))}
+    found = {
+        f.relative_to(vendor).as_posix(): f.read_text(encoding="utf-8").count("expanduser")
+        for f in sorted(vendor.rglob("*.py"))
+    }
     assert {k: n for k, n in found.items() if n} == EXPANDUSER
+
+
+def test_a_windows_tempfile_path_is_inside_the_temp_folder_whatever_its_case_and_separators():
+    """The engine's tempfile is C:\\Users\\RUNNER~1\\AppData\\Local\\Temp\\opendta-<pid>\\S__000000.dta and Windows realpath gives
+    backslashes: the folder test compares "/"-separated, case-folded keys."""
+    import ntpath
+
+    tmp = pathshim._key(r"C:\Users\runneradmin\AppData\Local\Temp", ntpath)
+    tempfile_path = pathshim._key(r"c:\users\RunnerAdmin\AppData\Local\Temp\opendta-5080\S__000000.dta", ntpath)
+    elsewhere = pathshim._key(r"C:\Users\runneradmin\AppData\Local\Temporary\x.dta", ntpath)
+    assert pathshim._inside(tempfile_path, tmp) and not pathshim._inside(elsewhere, tmp)
+    assert (
+        pathshim._key("/tmp/A\\b", posixpath) == "/tmp/A\\b"
+    )  # POSIX: a backslash is a name character, nothing is folded
 
 
 def test_the_note_is_in_every_run_that_maps_a_path(shim):
