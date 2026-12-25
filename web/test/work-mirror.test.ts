@@ -618,6 +618,23 @@ test("a folder the page's write made is in /work too when the file has gone agai
   assert.deepEqual(inWork(), { out: "dir" });
 });
 
+for (const pageEdit of ["remove", "rename"] as const)
+  test(`a refused deletion of a folder is made by the next run also when the page has emptied the folder meanwhile (${pageEdit})`, async () => {
+    const { store, mirror, write, remove, run, kept, inWork, now } = await overStore(100, { "out/a": 5 });
+    await run(() => {
+      remove("out");
+      write("huge", 200);
+    });
+    if (pageEdit === "remove") await store.remove("out/a");
+    else await store.rename("out/a", "a2");
+    await mirror.sync();
+    now.quota = Number.POSITIVE_INFINITY;
+    await run(() => {});
+    const all = { huge: 200, ...(pageEdit === "rename" && { a2: 5 }) };
+    assert.deepEqual(await kept(), all);
+    assert.deepEqual(inWork(), all);
+  });
+
 /** Numbers from 0 to n - 1, the same ones for a seed (mulberry32). */
 function dice(seed: number) {
   let a = seed * 0x9e3779b1;
