@@ -13,7 +13,7 @@ import { brotliCompressSync } from "node:zlib";
 import type { FromWorker } from "#engine/types.ts";
 
 import { failPart, IDLE_MS, landPart, PART_HEADER, partReason, partRegion, retryPart } from "#engine/lazy-part.ts";
-import { packGraphics } from "#engine/snapshot.ts";
+import { packGraphics } from "#engine/snapshot-build.ts";
 import { graphicsWorker } from "#engine/worker-graphics.ts";
 
 const brotliWasm = createRequire(import.meta.url)("brotli-wasm");

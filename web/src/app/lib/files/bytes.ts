@@ -1,5 +1,9 @@
-// How the page writes a size. Three ways, each as its visitors saw it: the files' sizes in decimal units (the tree, a
-// .dta file, the clash dialog), the engine's memory in binary units (Data), and a plain count of megabytes (a download).
+// A file's bytes from base64, and a size in words: the files' in decimal units (the tree, a .dta file, the clash
+// dialog), the engine's memory in binary units (Data), a download as a plain count of megabytes.
+
+/** The bytes a base64 string holds. */
+export const fromBase64 = (base64: string): Uint8Array<ArrayBuffer> =>
+  Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
 
 /** A file's size as the tree shows it, in decimal units: "512 B", "41 KB", "1.2 MB", "3.4 GB". */
 export function formatSize(bytes: number): string {

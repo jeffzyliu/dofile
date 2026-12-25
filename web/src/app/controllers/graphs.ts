@@ -5,24 +5,22 @@ import type { Graph } from "#app/types.ts";
 import { selectGraph, runWriter as W } from "#app/state/run.ts";
 import { resolvedTheme } from "#app/state/theme.ts";
 
-let graphCount = 0; // graphs drawn since the log was cleared: their numbers
+let lastGraphNumber = 0; // graphs drawn since the log was cleared: their numbers
 
 export const MAX_GRAPHS = 20; // the graphs a session keeps; the oldest go first
 
-/** The number of the next graph. */
-export const nextGraphNumber = () => ++graphCount;
+export const nextGraphNumber = () => ++lastGraphNumber;
 
-/** No graphs, the first one selected, and the numbers start again from 1. */
 export function clearGraphs() {
   W.graphs.value = [];
   selectGraph(null); // the numbers start again: a number picked before would meet a new graph
-  graphCount = 0;
+  lastGraphNumber = 0;
 }
 
 /** Keep `added` after the graphs there are (the last 20), and show the latest. */
 export function keepGraphs(added: Graph[]) {
   W.graphs.value = [...W.graphs.value, ...added].slice(-MAX_GRAPHS);
-  selectGraph(null); // the latest graph is the one shown
+  selectGraph(null);
 }
 
 /** A .png opened from the files: it joins the session's graphs and is the one shown. Its colors are its own; `theme` is

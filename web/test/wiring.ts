@@ -77,7 +77,7 @@ export const { startEngine } = await import("#app/controllers/start.ts");
 export const { cycleTheme, startTheme } = await import("#app/state/theme.ts");
 export const { setSplit, toggleWrap } = await import("#app/state/layout.ts");
 export const { decodeText } = await import("#app/controllers/file-open.ts");
-export const { watchViewport, KEYBOARD, SETTLE } = await import("#app/controllers/viewport.ts");
+export const { watchViewport, KEYBOARD_MIN_PX, SETTLE_MS } = await import("#app/controllers/viewport.ts");
 
 /** The engine's state, which must be `name`: that member of EngineState, with its own fields. */
 export function state<N extends EngineStateName>(name: N): Extract<EngineState, { s: N }> {

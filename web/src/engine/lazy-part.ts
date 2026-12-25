@@ -14,6 +14,16 @@ function nativeFits(w: PartWork, now: SeqRead<PartRead>): now is { seq: number; 
   return bytes === null || (bytes.length === w.file.size && bytes.length !== w.file.raw);
 }
 
+/** What a waiting graph does next. "wait": wait on the region's counter from the read's count, then answer "pending".
+ *  A give-up carries the read's reason, the graph's answer. */
+type WaitStep = "break" | "write" | "unpack-more" | "unpack" | "say" | "ask-again" | "wait" | { giveUp: PartReason };
+
+/** What an idle step does. "run": nothing, a run is in flight (its end comes back); "later": not idle for IDLE_MS yet;
+ *  "native": the native gate (the read fits; the gate checks the flags again); "unpack": the first unpack step of the
+ *  read's bytes; "none": nothing (busy, not landed, or damage on the read's copy: the op `graphics` after the page's
+ *  write comes back). */
+type IdleStep = "run" | "later" | "write" | "unpack-more" | "warm" | "native" | "unpack" | "none";
+
 // The shared buffer the page hands the part over in (BootArgs.graphics.sab): an Int32 header [state, length, copy,
 // counter] of PART_HEADER bytes, then the compressed part (landed) or the reason it failed, as UTF-8 (failed). The page
 // writes it (client.ts), the worker reads it (worker.ts), each through the SeqRegion it wraps the buffer in.
@@ -126,12 +136,14 @@ export type PartEvent =
   | { type: "again" | "damaged"; copy: number };
 
 /** Page: the effect, and the facts after it. "fetch": a fetch for `facts.fetch`; "land", "fail": the fetch's result
- *  written; "retry": `retryPart`, then a fetch for the next copy; "fail-damaged": decision B, `failPart` on the damaged
- *  copy and no fetch; "none": the event is dropped. `listening` turned on: the `online` listener is added. */
+ *  written; "retry": `retryPart`, then a fetch for the next copy; "fail-damaged": two damaged copies in a row, so
+ *  `failPart` on the damaged copy and no fetch; "none": the event is dropped. `listening` turned on: the `online`
+ *  listener is added. */
 export type PartStep = { effect: "none" | "fetch" | "land" | "fail" | "retry" | "fail-damaged"; facts: PartFacts };
 
 /** Page: the part's machine, one row per event. A message is about one copy, so it acts only on the region's copy, and
- *  only in the state it implies (again: failed; damaged: landed, since decision B fails a landed copy on its own number).
+ *  only in the state it implies (again: failed; damaged: landed, since a second damaged copy is failed while still
+ *  landed, under its own number).
  *  @param now - the region's state and copy (readOwnPart) */
 export function partStep(now: Pick<PartRead, "state" | "copy">, facts: PartFacts, event: PartEvent): PartStep {
   const none: PartStep = { effect: "none", facts };
@@ -159,25 +171,13 @@ export function partStep(now: Pick<PartRead, "state" | "copy">, facts: PartFacts
     case "damaged": {
       if (now.state !== "landed" || event.copy !== now.copy) return none;
       const marked = { ...facts, fresh: true, damagedCopy: now.copy };
-      // the copy fetched right after a damaged copy is damaged too (decision B): without this, damage tied to its copy
+      // the copy fetched right after a damaged copy is damaged too: without this, damage tied to its copy
       // would be fetched and unpacked again in a loop
       if (facts.damagedCopy === now.copy - 1) return { effect: "fail-damaged", facts: { ...marked, listening: true } };
       return { effect: "retry", facts: { ...marked, fetch: fetchOf(now.copy + 1) } };
     }
   }
 }
-
-/** What a waiting graph does next. "wait": wait on the region's counter from the read's count, then answer "pending".
- *  A give-up carries the read's reason, the graph's answer. */
-export type WaitStep =
-  | "break"
-  | "write"
-  | "unpack-more"
-  | "unpack"
-  | "say"
-  | "ask-again"
-  | "wait"
-  | { giveUp: PartReason };
 
 /**
  * The part is read through `read()`, only when needed (a copy of up to 33 MB).
@@ -245,12 +245,6 @@ export function nativeGate(w: PartWork, read: () => SeqRead<PartRead>): LandedPa
 /** How long the engine is idle before the part's next idle step.
  *  IDLE_MS 250 vs 1000: a graph sent 0.5-1.1 s after ready was 0.2-0.5 s faster; a run meeting a step waits as long. */
 export const IDLE_MS = 250;
-
-/** What an idle step does. "run": nothing, a run is in flight (its end comes back); "later": not idle for IDLE_MS yet;
- *  "native": the native gate (the read fits; the gate checks the flags again); "unpack": the first unpack step of the
- *  read's bytes; "none": nothing (busy, not landed, or damage on the read's copy: the op `graphics` after the page's
- *  write comes back). */
-export type IdleStep = "run" | "later" | "write" | "unpack-more" | "warm" | "native" | "unpack" | "none";
 
 /**
  * One idle step. The part is read through `read()` only when nothing is unpacked or under way.

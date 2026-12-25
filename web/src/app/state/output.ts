@@ -6,6 +6,18 @@ import { signal } from "@preact/signals-core";
 
 import type { Macros, Matrix, Results } from "#engine/types.ts";
 
+interface DtaVariable {
+  name: string;
+  label: string | null;
+  type: string;
+  format: string;
+}
+
+interface DtaInfo {
+  key: string;
+  result: { nobs: number; nvars: number; variables: DtaVariable[] } | { error: string };
+}
+
 /** The variable the Data tab picked: it scrolls Browse to its column and marks it; null: none. */
 const picked = signal<string | null>(null);
 export const pickedVar: ReadonlySignal<string | null> = picked;
@@ -37,14 +49,4 @@ export const openMatrices = signal<Readonly<Record<string, OpenMatrix>>>({});
 
 /** A .dta tab's variables as describe_file answered, by path, for the file as it was when asked (`key`: size and
  *  time). */
-export interface DtaVariable {
-  name: string;
-  label: string | null;
-  type: string;
-  format: string;
-}
-export interface DtaInfo {
-  key: string;
-  result: { nobs: number; nvars: number; variables: DtaVariable[] } | { error: string };
-}
 export const dtaInfo = signal<Readonly<Record<string, DtaInfo>>>({});

@@ -15,10 +15,10 @@ const isTextField = (el: Element | null | undefined) =>
   );
 
 /** A move shorter than this (px) on both axes gives no axis to judge by. */
-const TAP = 4;
+const TAP_PX = 4;
 
 /** Whether `el` can still scroll in the drag's direction: (dx, dy) is the finger's last move, so a finger moving up
- *  (dy > 0) scrolls the content towards its end. The axis counts that the finger mostly moves along; under TAP either
+ *  (dy > 0) scrolls the content towards its end. The axis counts that the finger mostly moves along; under TAP_PX either
  *  may go (a zero move, either way). */
 const scrolls = (el: Element, dx: number, dy: number) => {
   const style = getComputedStyle(el);
@@ -26,7 +26,7 @@ const scrolls = (el: Element, dx: number, dy: number) => {
     /auto|scroll/.test(overflow) && (move > 0 ? at < end - 1 : move < 0 ? at > 0 : at > 0 || at < end - 1);
   const y = room(style.overflowY, el.scrollTop, el.scrollHeight - el.clientHeight, dy);
   const x = room(style.overflowX, el.scrollLeft, el.scrollWidth - el.clientWidth, dx);
-  return Math.max(Math.abs(dx), Math.abs(dy)) < TAP ? x || y : Math.abs(dy) >= Math.abs(dx) ? y : x;
+  return Math.max(Math.abs(dx), Math.abs(dy)) < TAP_PX ? x || y : Math.abs(dy) >= Math.abs(dx) ? y : x;
 };
 
 /** Whether the touch is on selected text, in the page or in a field (a drag of a selection handle): left to the browser.
@@ -58,10 +58,10 @@ function revealCaret() {
 
 /** How much shorter than the layout viewport the visual viewport must be to count as a keyboard (a keyboard is about 260
  *  px or more; Safari's toolbars change the height by less). */
-export const KEYBOARD = 120;
+export const KEYBOARD_MIN_PX = 120;
 /** How long the viewport must be quiet before the keyboard counts as settled and the caret is revealed again (ms). On
  *  an iPhone the last event of an opening came about 300 ms after the tap. */
-export const SETTLE = 300;
+export const SETTLE_MS = 300;
 
 /** Start watching. `enabled()` says whether to act (the phone layout); call the returned `update()` when it changes. */
 export function watchViewport({
@@ -145,9 +145,9 @@ export function watchViewport({
     const unzoomed = Math.abs(vv.scale - 1) < 0.01;
     // iOS Safari, Chrome 108+ and Firefox 132+ on Android shrink only the visual viewport for the keyboard, which then
     // covers the page's bottom (index.html sets no `interactive-widget`, so Android keeps that default)
-    const covered = h - vv.height > KEYBOARD;
+    const covered = h - vv.height > KEYBOARD_MIN_PX;
     // an older browser shrinks the layout viewport too, so the two match: compare with the tallest at this width
-    const shrunk = typing() && tallest - h > KEYBOARD;
+    const shrunk = typing() && tallest - h > KEYBOARD_MIN_PX;
     const open = enabled() && unzoomed && (covered || shrunk);
     if (open) {
       const opening = !("keyboard" in root.dataset);
@@ -162,7 +162,7 @@ export function watchViewport({
       const n = ++quiet;
       later(() => {
         if (n === quiet && "keyboard" in root.dataset) reveal();
-      }, SETTLE);
+      }, SETTLE_MS);
     } else if ("keyboard" in root.dataset) {
       root.style.removeProperty("--vv-height");
       delete root.dataset.keyboard;

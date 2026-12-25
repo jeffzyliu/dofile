@@ -25,12 +25,12 @@ type Store = {
   onChange: null | ((row: PendingRow) => void);
   blocked: boolean;
 };
-type Storage = Parameters<typeof keepFiles>[0];
+type KeptStorage = Parameters<typeof keepFiles>[0];
 
 /** What one connectFiles was given, and what this visit did with it. */
 type Connection = {
   store: Store;
-  storage: Storage; // navigator.storage, or the tests' own
+  storage: KeptStorage; // navigator.storage, or the tests' own
   warned: boolean; // the storage banner was added in this visit
   // the sample's paths while the first visit writes them: those writes bring no storage banner; any other change made
   // meanwhile (an upload, a run) does
@@ -67,13 +67,13 @@ async function followOpen(path: string, by: Writer) {
 /** Use `s` as the page's store (its changes list it again) and `manager` as the browser's storage manager. */
 export function connectFiles(
   s: Store & Parameters<typeof turnsOn>[0],
-  manager: Storage = globalThis.navigator?.storage,
+  manager: KeptStorage = globalThis.navigator?.storage,
 ) {
   connection = { store: s, storage: manager, warned: false, seeding: new Set() };
   turnsOn(s);
   s.onChange = (row) => {
     changed(row);
-    refresh();
+    void refresh();
   };
 }
 
@@ -83,14 +83,14 @@ export function own() {
   const mine = connection;
   if (!mine) return;
   mine.store.blocked = false;
-  keep(mine.storage);
-  refresh();
+  void keep(mine.storage);
+  void refresh();
   for (const t of tabs.value) void followOpen(t.path, "other-tab");
 
   // Writing the sample is not a change of the visitor's, so it does not bring the storage banner before they have done
   // anything. seedSample never rejects.
   mine.seeding = new Set(SAMPLE_PATHS);
-  seedSample().finally(() => {
+  void seedSample().finally(() => {
     mine.seeding = new Set();
   });
 }
@@ -114,7 +114,7 @@ export async function refresh() {
 
 /** Ask the browser once to keep the files; `persisted` gets what persisted() says now, and again when persist()
  *  answers. */
-export function keep(manager: Storage = globalThis.navigator?.storage) {
+export function keep(manager: KeptStorage = globalThis.navigator?.storage) {
   return keepFiles(manager, (kept) => {
     W.persisted.value = kept;
   });

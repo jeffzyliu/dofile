@@ -1,4 +1,4 @@
-// The page's layout and the visitor's Split and Wrap choices (kept in localStorage). No DOM, so a Node test runs them.
+// The page's layout and the visitor's Split and Wrap choices (kept in localStorage).
 
 import type { ReadonlySignal } from "@preact/signals-core";
 import { computed, signal } from "@preact/signals-core";
@@ -13,12 +13,10 @@ const shownLayout = signal<Layout>("desktop");
 export const split = signal(saved.get("dofile.split") !== "0"); // kept in localStorage
 export const outputTab = signal<OutputTab>(split.value ? "graph" : "log"); // "log" only unsplit
 export const phoneView: ReadonlySignal<PhoneView> = shownPhoneView; // through showPhone()
-/** Show the phone's `view`. */
 export function showPhone(view: PhoneView) {
   shownPhoneView.value = view;
 }
 export const layout: ReadonlySignal<Layout> = shownLayout; // from the width: phone under 700 px (SPEC section 2), through setLayout()
-/** Set the layout the width asks for. */
 export function setLayout(l: Layout) {
   shownLayout.value = l;
 }

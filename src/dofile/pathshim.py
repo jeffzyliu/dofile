@@ -1,11 +1,5 @@
-"""Web demo only: every file a do-file names is looked for in one working folder (`root`, `/work` in the browser).
-
-Do-files written on someone's computer name files by absolute paths (`use "C:\\Users\\me\\proj\\data\\x.dta"`,
-`cd "/Users/me/proj"`). In the browser only the uploaded files exist, so such a path is mapped to the longest tail
-of it that exists under root (`data/x.dta`, else `x.dta`), or, for a new file, the longest tail whose folder exists.
-A path that is written or deleted (_writes) takes a tail whose folder exists over a shorter one that exists: saving to `C:\\proj\\clean\\x.dta` with a `clean` folder must not replace the `x.dta` above it.
-Each mapping prints a note line in the log. Paths under root, temp files and paths that exist as written are left
-alone. `cd` moves only inside root. The CLI and MCP server never install this: there, real paths stay real.
+"""Web demo only: every file a do-file names is looked for in one working folder (`root`, `/work` in the browser), and
+`cd` moves only inside it. The CLI and MCP server never install this: there, real paths stay real.
 """
 
 from __future__ import annotations
@@ -53,7 +47,14 @@ def _candidates(text: str, root: str) -> tuple[str, list[str]]:
 
 
 def resolve(text: str, root: str, reading: bool = False) -> tuple[str, bool]:
-    """Where a file the user named is in the working folder, and whether that is a mapping worth a note."""
+    """Where a file the user named is in the working folder, and whether that is a mapping worth a note.
+
+    Do-files written on someone's computer name files by absolute paths (`use "C:\\Users\\me\\proj\\data\\x.dta"`): such a
+    path is mapped to the longest tail of it that exists under root (`data/x.dta`, else `x.dta`), or, for a new file, the
+    longest tail whose folder exists. A path that is written or deleted (_writes) takes a tail whose folder exists over a
+    shorter one that exists: saving to `C:\\proj\\clean\\x.dta` with a `clean` folder must not replace the `x.dta` above it.
+    Paths under root, temp files and paths that exist as written are left alone.
+    """
     root = os.path.realpath(root)
     tmp = _key(os.path.realpath(tempfile.gettempdir()))
     if os.path.exists(text) or (os.path.isabs(text) and _inside(_key(os.path.realpath(text)), tmp)):  # tempfiles

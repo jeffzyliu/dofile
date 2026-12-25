@@ -11,7 +11,7 @@ import { restoreOptions, unpack, writeGraphics } from "#engine/snapshot.ts";
 
 export const defaultDir = fileURLToPath(new URL("../public/snapshot", import.meta.url));
 
-export async function bootFromSnapshot(dir = defaultDir, io = { stdout: () => {}, stderr: () => {} }) {
+export async function bootFromSnapshot(dir = defaultDir) {
   dir = resolve(dir);
   const read = (n: string) => readFileSync(`${dir}/${n}`);
   const manifest = JSON.parse(read("manifest.json").toString());
@@ -25,7 +25,7 @@ export async function bootFromSnapshot(dir = defaultDir, io = { stdout: () => {}
     index: JSON.parse(read("files.json").toString()),
     blob,
   });
-  const py = await loadPyodide({ ...options, ...io });
+  const py = await loadPyodide({ ...options, stdout: () => {}, stderr: () => {} });
   // a lazy snapshot: the graphics part written as the page's worker does after "ready"
   const graphics = manifest.files.graphics;
   if (graphics) writeGraphics(py, unpack(brotli, new Uint8Array(read(graphics.name)), graphics));

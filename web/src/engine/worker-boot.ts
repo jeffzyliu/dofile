@@ -5,6 +5,7 @@ import type { BrotliWasmType } from "brotli-wasm";
 import { loadPyodide } from "pyodide";
 
 import type { About, BootArgs, MountArgs, SnapshotFile, SnapshotFiles, Stage, Startup } from "./types.ts";
+import { SIGINT } from "./types.ts";
 
 import { MIB } from "./memcap.ts";
 import type { CreateModule, SnapshotPy } from "./snapshot.ts";
@@ -115,7 +116,7 @@ async function loadFromSnapshot(
       const t = performance.now();
       try {
         const [out, decoder] = await unpackAsync(brotli, packed, file, native);
-        return [out, since(t), decoder];
+        return [out, secondsSince(t), decoder];
       } catch (e: any) {
         // A damaged or wrong file: the next start fetches it again. A RangeError is the browser refusing the memory: the
         // file is not at fault. Any other error drops it (brotli-wasm's own have no fixed name), or damage would stay.
@@ -177,20 +178,41 @@ async function writePartAtStart(
         if (!isStorageRefusal(e)) throw e;
       });
   const packed = await fetchBytes(url, cache);
-  const readS = since(t0);
+  const readS = secondsSince(t0);
   try {
     const tUnpack = performance.now();
     const native = !isFile && brotliMode !== "wasm" && hasNativeBrotli();
     const [raw, decoder] = await unpackAsync(brotliWasm!, packed, file, native); // a snapshot start has brotli-wasm
-    const unpackS = since(tUnpack);
+    const unpackS = secondsSince(tUnpack);
     const tWrite = performance.now();
     const n = writeGraphics(py, raw);
     console.info(
-      `[dofile] graphics part: written at the start (no shared buffer): read ${readS.toFixed(2)}s, unpack (${decoder}) ${unpackS.toFixed(2)}s; write ${n} files ${since(tWrite).toFixed(2)}s`,
+      `[dofile] graphics part: written at the start (no shared buffer): read ${readS.toFixed(2)}s, unpack (${decoder}) ${unpackS.toFixed(2)}s; write ${n} files ${secondsSince(tWrite).toFixed(2)}s`,
     );
   } catch (e: any) {
     if (e?.name !== "RangeError") await cache?.delete(url).catch(() => {});
     throw e;
+  }
+}
+
+const failedDownload = (message: string) => Object.assign(new Error(message), { name: "DownloadError" });
+
+// Browsers compile a .wasm as it arrives only with this Content-Type.
+function asWasm(res: Response, url: string): Response {
+  if (!url.split("?")[0].endsWith(".wasm") || res.headers.get("Content-Type") === "application/wasm") return res;
+  return new Response(res.body, { status: res.status, headers: { "Content-Type": "application/wasm" } });
+}
+
+// The `?snapshot=0` boot's loader with the heap cap (snapshot.ts, HEAP_MAX_PATCH). Used only when there is a cap.
+async function importCapped(indexURL: string | undefined, bytes: number): Promise<CreateModule> {
+  if (!indexURL) throw new Error("a memory cap on the normal boot needs the URL of Pyodide's runtime (indexURL)");
+  const url = `${indexURL.endsWith("/") ? indexURL : `${indexURL}/`}pyodide.asm.mjs`;
+  const src = patchHeapMax(new TextDecoder().decode(await fetchBytes(url)));
+  const blob = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+  try {
+    return withHeapCap((await import(/* @vite-ignore */ blob)).default, bytes);
+  } finally {
+    URL.revokeObjectURL(blob);
   }
 }
 
@@ -225,8 +247,7 @@ export type PartSource = {
   brotliMode: string | undefined; // mount's `brotli`: "wasm" forces brotli-wasm
 };
 
-export const since = (t: number) => (performance.now() - t) / 1000; // seconds
-export const failedDownload = (message: string) => Object.assign(new Error(message), { name: "DownloadError" });
+export const secondsSince = (t: number) => (performance.now() - t) / 1000; // seconds
 
 // Reads `url`: a file: URL from disk (Node, the tests); otherwise from `cache` first, then the network. The worker
 // never writes the Cache: download() in client.ts keeps only a file with the byte count of the build's list (a host
@@ -261,12 +282,6 @@ export async function snapshotCache(built: number, refused: (e: any) => void): P
   }
 }
 
-// Browsers compile a .wasm as it arrives only with this Content-Type.
-export function asWasm(res: Response, url: string): Response {
-  if (!url.split("?")[0].endsWith(".wasm") || res.headers.get("Content-Type") === "application/wasm") return res;
-  return new Response(res.body, { status: res.status, headers: { "Content-Type": "application/wasm" } });
-}
-
 // Pyodide's loader has no option to be given the .wasm's bytes, so while the engine starts every GET in this worker
 // goes through here: it looks in `cache` first (a miss goes to the network and is not stored), and a fetch that fails,
 // or a .wasm that breaks off or is not instantiated, rejects `failed`, because Pyodide's loader only logs a failed .wasm
@@ -275,8 +290,8 @@ export function watchFetch({ cache }: { cache?: Cache } = {}): { failed: Promise
   const real = globalThis.fetch;
   const realInstantiate = WebAssembly.instantiateStreaming;
   let fail!: (error: Error) => void;
-  const failed = new Promise<never>((_, err) => {
-    fail = err;
+  const failed = new Promise<never>((_, reject) => {
+    fail = reject;
   });
   failed.catch(() => {});
   globalThis.fetch = async (input: any, init?: RequestInit) => {
@@ -316,19 +331,6 @@ export function watchFetch({ cache }: { cache?: Cache } = {}): { failed: Promise
   };
 }
 
-// The `?snapshot=0` boot's loader with the heap cap (snapshot.ts, HEAP_MAX). Used only when there is a cap.
-export async function importCapped(indexURL: string | undefined, bytes: number): Promise<CreateModule> {
-  if (!indexURL) throw new Error("a memory cap on the normal boot needs the URL of Pyodide's runtime (indexURL)");
-  const url = `${indexURL.endsWith("/") ? indexURL : `${indexURL}/`}pyodide.asm.mjs`;
-  const src = patchHeapMax(new TextDecoder().decode(await fetchBytes(url)));
-  const blob = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
-  try {
-    return withHeapCap((await import(/* @vite-ignore */ blob)).default, bytes);
-  } finally {
-    URL.revokeObjectURL(blob);
-  }
-}
-
 /** The `mount` op's Python: from the snapshot when mount's `snapshot` is given, else the normal boot. Writes where the time
  *  went into `startup` once Python is there.
  *  @returns Pyodide, and brotli-wasm (null on the normal boot), which the graphics part's unpack needs */
@@ -361,7 +363,7 @@ export async function startPython(
   } finally {
     fetches.restore();
   }
-  Object.assign(startup, { mode: "normal", runtimeS: since(tRuntime) });
+  Object.assign(startup, { mode: "normal", runtimeS: secondsSince(tRuntime) });
   return { py, brotli: null };
 }
 
@@ -408,13 +410,13 @@ export async function startEngine(
     py.globals.set("wheel_urls", py.toPy(names));
     await py.runPythonAsync(`import micropip; await micropip.install(list(wheel_urls))`);
   }
-  if (!snapshotStart) startup.packagesS = since(tPackages);
+  if (!snapshotStart) startup.packagesS = secondsSince(tPackages);
   stage("engine");
   const tEngine = performance.now();
   const browser: Browser = py.pyimport("dofile.browser");
   const about = JSON.parse(browser.start(ROOT));
   const buffer = interruptBuffer ?? null;
-  if (buffer) browser.keep_breaks(() => Atomics.store(buffer, 0, 2));
+  if (buffer) browser.keep_breaks(() => Atomics.store(buffer, 0, SIGINT));
   if (graphics?.sab) {
     lazyGraphics(browser, graphics, graphics.sab); // a lazy part: nothing else of it before `startup`
   } else if (graphics) {
@@ -423,6 +425,6 @@ export async function startEngine(
     browser.graphics_written(); // importlib's caches
     partWritten(graphics);
   }
-  startup.engineS = since(tEngine);
+  startup.engineS = secondsSince(tEngine);
   return { browser, about };
 }

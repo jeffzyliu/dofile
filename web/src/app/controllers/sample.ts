@@ -1,6 +1,7 @@
-// The sample project (docs/design/SPEC.md, section 3.12): analysis.do, helpers.do and data/wages.dta, synthetic data
-// made by web/sample/make_sample.py. Their bytes are in sample-files.ts (generated: `npm run sample`). Plain
-// TypeScript, tested in Node (test/sample.test.ts).
+// The sample project (docs/design/SPEC.md, section 3.12): its files' bytes are in sample-files.ts (generated:
+// `npm run sample`).
+
+import { fromBase64 } from "#app/lib/files/bytes.ts";
 
 import { showToast } from "#app/state/notices.ts";
 import { saved } from "#app/state/saved.ts";
@@ -13,8 +14,6 @@ import { store } from "./store.ts";
 
 const MARK = "dofile.sample";
 
-const fromBase64 = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-
 /** The first visit's write of the sample's files, in one turn with the list that finds the store empty: false, writing
  *  nothing, when it is not. */
 async function put(): Promise<boolean> {
@@ -25,12 +24,9 @@ async function put(): Promise<boolean> {
   });
 }
 
-/** The file the first visit opens. */
-export const SAMPLE_MAIN = "analysis.do";
-/** The sample's paths. */
+const SAMPLE_MAIN = "analysis.do";
 export const SAMPLE_PATHS: readonly string[] = SAMPLE.map((f) => f.path);
 
-/** The sample's files as bytes. */
 export const sampleFiles = (): { path: string; bytes: Uint8Array }[] =>
   SAMPLE.map((f) => ({
     path: f.path,

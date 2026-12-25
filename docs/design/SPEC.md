@@ -353,6 +353,9 @@ In the `use` and `import delimited` commands a `$` in the path is written `\$`, 
 quotes. A name the command cannot hold (a backquote, a control character, `"'`) gives no command: bar 2 says why in its
 place and Load or Import and Copy are off (`web/src/stata/quote.ts`).
 
+A file the store cannot read opens nothing: an error toast "Couldn't open wages.do: the file is gone." A store that
+does not answer in time opens nothing either: "Couldn't open wages.do. Try again."
+
 ### 3.12 Landing page, commands page, sample (P1, step 5)
 - Build `L` as drawn, desktop and phone. The banner and the do-file drawing are `aria-hidden`, with a hidden plain-text copy
   that holds no link. Each Copy button names what it copies; it shows a clipboard icon and "Copy", and for 2 s after a press
@@ -683,7 +686,7 @@ As built:
   build kept at an older address (the editor's move to another path or origin with an unchanged snapshot) would otherwise stay until the next
   snapshot. The list's own files are never deleted, so a resumed download keeps what it has.
   The machine's effect `start-download` calls `download()` before every start the visitor triggers; if it fails (other than by
-  "Stop download") the state is `failed` and no worker is made. There is no offline start. `startList()` fetches the list.
+  "Stop download") the state is `failed` and no worker is made. There is no offline start. `fetchStartFiles()` fetches the list.
   A restart is another path: the machine's `starting-list` state asks `build()` for the list, fetched fresh and checked, before
   it makes a worker (the Cache may have been evicted since the first start). The page's download size, `engineBytes`, is a
   constant of `web/src/app/state/engine.ts`, read from the page's meta tag at load.

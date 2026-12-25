@@ -78,7 +78,7 @@ const language = new Compartment(); // the file's language and its name, which c
 const wrapping = new Compartment(); // EditorView.lineWrapping while the "Wrap lines" preference is on, else nothing
 const viewing = new Compartment(); // the view's extensions (EditorSurface), once it is attached
 const wrapExt = () => (wrap.value ? EditorView.lineWrapping : []);
-const named = (path: string): Extension => [
+const languageExtensions = (path: string): Extension => [
   languageOf(path),
   EditorView.contentAttributes.of({ "data-editor": "", "aria-label": `Editor: ${baseName(path)}` }),
 ];
@@ -98,7 +98,7 @@ function stateFor(path: string, text: string) {
       lineMarksField,
       selectedLines,
       leaveFileDrops,
-      language.of(named(path)),
+      language.of(languageExtensions(path)),
       wrapping.of(untracked(wrapExt)),
     ],
   });
@@ -188,6 +188,20 @@ function followWrap() {
   });
 }
 
+/** What Editor.tsx hands attachView() when it mounts. */
+interface EditorSurface {
+  /** What needs the view (the key bindings, the listener that calls edited()); every document gets them. */
+  extensions: Extension;
+  /** Show `state` (null: the empty view) at `scroll`, a scrollSnapshot() of its text (null: the top). The state the
+   *  view shows already keeps its place. */
+  show(state: EditorState | null, scroll: StateEffect<unknown> | null): void;
+  /** Change the shown state; the view's listener then calls edited(). */
+  dispatch(spec: TransactionSpec): void;
+  /** Where the shown text is scrolled to, for show() (null: the top); while the editor's pane is hidden, where it was
+   *  last seen. */
+  scrollSnapshot(): StateEffect<unknown> | null;
+}
+
 /** Keep the documents' marks and wrapping in step with the runs and the preference. Returns the stop. */
 export function startDocuments(): () => void {
   const stops = [effect(followRuns), effect(followErrors), effect(followWrap)];
@@ -205,7 +219,7 @@ export const tabs: ReadonlySignal<EditorTab[]> = computed(() =>
     return { path: d.path.value, kind: c.kind, dirty: c.kind === "text" && c.dirty.value };
   }),
 );
-/** The active tab's path, or null with no tab open. */
+/** Null with no tab open. */
 export const activeTab: ReadonlySignal<string | null> = computed(() => active.value?.path.value ?? null);
 /** The selected lines of the shown text, 1-based and whole, or null with no selection. Run selection is enabled only
  *  with one. */
@@ -232,7 +246,6 @@ export function addDta(path: string): void {
   ];
 }
 
-/** Make the open tab `path` the active one. */
 export function activate(path: string): void {
   const d = find(path);
   if (d) active.value = d;
@@ -317,7 +330,7 @@ export function moved(from: string, to: string): string[] {
       d.path.value = now;
       paths.push(now);
       const part = textOfDoc(d);
-      if (part) updatePart(part, { effects: language.reconfigure(named(now)) });
+      if (part) updatePart(part, { effects: language.reconfigure(languageExtensions(now)) });
       // its banners follow it
       for (const b of banners.peek())
         if ((b.b === "run-changed" || b.b === "save-failed") && b.path === was) {
@@ -478,20 +491,6 @@ export async function save(path: string | undefined = activeTab.peek() ?? undefi
 }
 
 // ---- the view ----
-
-/** What Editor.tsx hands attachView() when it mounts. */
-export interface EditorSurface {
-  /** What needs the view (the key bindings, the listener that calls edited()); every document gets them. */
-  extensions: Extension;
-  /** Show `state` (null: the empty view) at `scroll`, a scrollSnapshot() of its text (null: the top). The state the
-   *  view shows already keeps its place. */
-  show(state: EditorState | null, scroll: StateEffect<unknown> | null): void;
-  /** Change the shown state; the view's listener then calls edited(). */
-  dispatch(spec: TransactionSpec): void;
-  /** Where the shown text is scrolled to, for show() (null: the top); while the editor's pane is hidden, where it was
-   *  last seen. */
-  scrollSnapshot(): StateEffect<unknown> | null;
-}
 
 /** The Editor mounted: every document, open now or later, gets the view's extensions, and the view shows the active
  *  text tab from now on. Returns the detach, for the Editor's unmount. */

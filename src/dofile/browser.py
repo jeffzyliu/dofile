@@ -1,10 +1,7 @@
 """Web demo: what the browser's Web Worker calls through Pyodide. One Engine per worker, in the working folder `root`.
 
-Every function takes and returns plain values; results come back as JSON text, so the worker needs one
-`JSON.parse` and no Python-to-JS conversion. The browser tab is the sandbox, so only commands that reach outside the
-page are denied; file names written for someone's computer are mapped into `root` (pathshim). The page's Break
-button sets Pyodide's interrupt buffer, which runs our SIGINT handler: the engine stops at the next safe point
-(PATCH-2), as in the MCP worker.
+Plain values in, JSON text out: the worker needs one `JSON.parse` and no Python-to-JS conversion. File names written
+for someone's computer are mapped into `root` (pathshim).
 """
 
 from __future__ import annotations
@@ -34,13 +31,14 @@ from .engine import (
 )
 
 DENIED = ("shell", "webuse")  # no programs and no network in a browser; file commands only touch the page's own files
-# The note under the error about a tempfile an earlier run deleted. A draft: step 4d's word list replaces it (OQ-10).
+# The note under the error about a tempfile an earlier run deleted.
 TEMPFILE_HINT = "a tempfile lasts one run: save it under a name to use it in a later run"
 
 # Memory kept in reserve (memory cap, docs/browser-engine.md): when the heap is full, even the interpreter's own error
 # handling and the next call's compile need a little room, and without it every later call fails ("lost sys.stderr"), so
 # the session cannot recover. A run that ends in "out of memory" frees this, and the next run takes it again if it can.
-BALLAST = 20_000_000
+BALLAST_BYTES = 20_000_000
+BROWSE_ROWS = 50
 
 _eng: Engine | None = None
 _root = "/work"  # start()'s
@@ -53,7 +51,7 @@ def _hold_ballast() -> None:
     global _ballast
     if _ballast is None:
         try:
-            _ballast = bytearray(BALLAST)
+            _ballast = bytearray(BALLAST_BYTES)
         except MemoryError:  # no room for it now: the run goes without, the next one tries again
             pass
 
@@ -172,9 +170,9 @@ def macros() -> str:
     return json.dumps(_eng.macros())
 
 
-def browse(vars: str | None = None, offset: int = 0, limit: int = 50) -> str:
+def browse(vars: str | None = None, offset: int = 0, limit: int = BROWSE_ROWS) -> str:
     """Observations offset+1 to offset+limit of `vars` (a varlist; None: all), each value as `list` prints it."""
-    return json.dumps(_eng.data_rows(vars, offset or 0, 50 if limit is None else limit))
+    return json.dumps(_eng.data_rows(vars, offset or 0, BROWSE_ROWS if limit is None else limit))
 
 
 def memory() -> str:
@@ -183,15 +181,13 @@ def memory() -> str:
 
 
 # ---- the lazy graphics part (web/src/engine/worker-graphics.ts, waitGraphics) ----
-# In a lazy snapshot, matplotlib and what only it needs are not in the heap: the page downloads them after the start and the
-# worker writes them into site-packages (without a SharedArrayBuffer the part is a start file, which boot writes before the
-# engine is ready, so nothing waits). With the page's download, only what needs them waits: a graph, in the graph store's
-# put (inside the graph command, so a Break while waiting is an ordinary Break, rc 1, and nothing is half stored); any
-# other import of matplotlib (graph export of a graph drawn earlier), through a finder; and a change to a workbook with
-# pictures (_keep_pictures). Every other run never waits: the part's other packages (PIL, dateutil, ...) are simply not
-# found until it is written, as an optional import expects.
+# In a lazy snapshot, matplotlib and what only it needs are written into site-packages after the start. Only what needs
+# them waits: a graph, in the graph store's put (inside the graph command, so a Break while waiting is an ordinary Break,
+# rc 1, and nothing is half stored); any other import of matplotlib, through a finder; and a change to a workbook with
+# pictures (_keep_pictures). The part's other packages (PIL, dateutil, ...) are simply not found until it is written, as
+# an optional import expects.
 GRAPHICS_WAIT = frozenset({"matplotlib", "mpl_toolkits", "pylab"})
-GRAPHICS_RC = 199  # as ODT-32's "not available" errors
+GRAPHICS_RC = 199  # the rc of a "not available" command
 
 
 class _LazyGraphics:
@@ -300,7 +296,7 @@ def graphics_written() -> None:
     importlib.invalidate_caches()
 
 
-def warm_graphics(start: int, count: int = 40) -> int:
+def warm_graphics(start: int, count: int) -> int:
     """Import the modules a first graph needs (the build's list, in its order), `count` at a time from `start`, so the first
     graph after the part landed costs what it did with matplotlib in the heap. Returns where to go on, or -1 when done."""
     global _warm

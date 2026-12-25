@@ -3,6 +3,12 @@
 
 // ---- what the state machine (machine.ts) and the page share ----
 
+/** The signal number the page and the worker write into the interrupt buffer. */
+export const SIGINT = 2;
+
+/** The rows the Data tab asks for at a time. */
+export const BROWSE_ROWS = 50;
+
 /** How long Break waits before the engine is reset: the one place the 5 s is written. */
 export const BREAK_GRACE_MS = 5000;
 
@@ -311,7 +317,7 @@ export interface SnapshotFiles {
   snapshot: SnapshotFile;
   bundle: SnapshotFile;
   /** A lazy snapshot only (docs/lazy-matplotlib.md): matplotlib and what only it needs, left out of the heap and the
-   *  bundle. Not a start file: the page fetches it after them. snapshot.ts, packGraphics, has its layout. */
+   *  bundle. Not a start file: the page fetches it after them. snapshot-build.ts, packGraphics, has its layout. */
   graphics?: SnapshotFile;
 }
 /** public/snapshot/manifest.json: what the snapshot was built from (scripts/build-id.ts, BuildInputs), its time and its

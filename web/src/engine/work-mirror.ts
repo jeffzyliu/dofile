@@ -4,16 +4,20 @@
 import type { FileInfo, PageError, SavedRun, StoreCause, StoreError } from "./types.ts";
 
 import type { AppliedRun, FileStore, RunChange, StoreCopy } from "./store.ts";
+import { HIDDEN, within } from "./store.ts";
 
-const HIDDEN = ".dofile";
 const QUOTA = "QuotaExceededError";
 
-const AHEAD_MS = 10;
-const WAIT_MS = 200;
+const AHEAD_MS = 10; // a file time this far past the clock still counts as a page write (beforeRun)
+const WAIT_MS = 200; // the longest beforeRun waits for the clock
 
 type Stored = Pick<FileInfo, "dir" | "size"> | null;
 
-const within = (path: string, top: string) => path === top || path.startsWith(`${top}/`);
+/** What the mirror uses of Pyodide's `py.PATH`. */
+interface MirrorPath {
+  normalize(path: string): string;
+  dirname(path: string): string;
+}
 
 export const ROOT = "/work";
 
@@ -31,11 +35,6 @@ export interface MirrorFS {
   utime(path: string, atime: number, mtime: number): void;
   cwd(): string;
   chdir(path: string): void;
-}
-/** What the mirror uses of Pyodide's `py.PATH`. */
-export interface MirrorPath {
-  normalize(path: string): string;
-  dirname(path: string): string;
 }
 /** What the worker uses of the file store: the page's FileStore, or in the Node tests a stand-in. */
 export type MirrorStore = Pick<FileStore, "takeAll" | "applyRun">;
@@ -91,7 +90,7 @@ export class WorkMirror {
   }
 
   /** The path in /work of `path`; throws for one outside it. */
-  inRoot(path: string): string {
+  pathInRoot(path: string): string {
     const full = this.#path.normalize(`${ROOT}/${path}`);
     if (full !== ROOT && !full.startsWith(`${ROOT}/`)) throw new Error(`not in the working folder: ${path}`);
     return full;

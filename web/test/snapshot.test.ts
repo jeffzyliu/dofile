@@ -10,18 +10,15 @@ import zlib from "node:zlib";
 import type { SnapshotPy } from "#engine/snapshot.ts";
 import {
   hasNativeBrotli,
-  isDeadWeight,
   isStorageRefusal,
-  packGraphics,
   unpack,
   unpackAsync,
   unpackNative,
   unpackSteps,
   unpackWasm,
   writeGraphics,
-  zeroFreeMemory,
-  zeroLibraryCopies,
 } from "#engine/snapshot.ts";
+import { isDeadWeight, packGraphics, zeroFreeMemory, zeroLibraryCopies } from "#engine/snapshot-build.ts";
 
 const brotli = createRequire(import.meta.url)("brotli-wasm");
 const compress = (data: Uint8Array, quality = 5) =>

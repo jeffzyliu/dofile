@@ -1,6 +1,5 @@
-// An upload into the store (docs/design/SPEC.md, sections 3.1 and 3.10) and its clash dialog: the clash being asked,
-// its words and its answer. "Restore the sample" is an upload (sample.ts). Plain TypeScript, so the Node tests run it.
-// Each write takes a turn (file-turns.ts); a replaced open file is reloaded in its tab (controllers/documents.ts).
+// An upload into the store (docs/design/SPEC.md, sections 3.1 and 3.10) and its clash dialog. Each write takes a turn
+// (file-turns.ts); a replaced open file is reloaded in its tab (documents.ts).
 import { effect } from "@preact/signals-core";
 
 import type { Dialog, FileInfo } from "#app/types.ts";
@@ -10,12 +9,12 @@ import { CONTROL } from "#stata/quote.ts";
 
 import { closeDialog, dialog, openDialog, showToast } from "#app/state/notices.ts";
 
-import type { Expect } from "#engine/store.ts";
+import type { Expectation } from "#engine/store.ts";
 import { isConflict } from "#engine/store.ts";
 
 import type { Seen } from "./documents.ts";
 import { isUnchanged, seenText } from "./documents.ts";
-import { followStored, openUnsaved, replaceStored } from "./file-follow.ts";
+import { followStored, isOpenUnsaved, replaceStored } from "./file-follow.ts";
 import type { Io, Turn } from "./file-turns.ts";
 import { fileTurn } from "./file-turns.ts";
 
@@ -26,17 +25,18 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 /** Resolves once no dialog is open (at once when none is). */
 const noDialog = () =>
-  new Promise<void>((ok) => {
+  new Promise<void>((resolve) => {
     const stop = effect(() => {
       if (dialog.value === null)
         queueMicrotask(() => {
           stop();
-          ok();
+          resolve();
         });
     });
   });
 
 const uploadQueue = new SequentialPromiseQueue();
+const MAX_TRIES_SINCE_ANSWER = 3;
 
 async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
   if (!items.length) return [];
@@ -48,7 +48,7 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
   function* writeItem(
     io: Io,
     item: Incoming,
-    expected?: Expect,
+    expected?: Expectation,
     isReplace = false,
     seen = seenText(item.path), // before the write: what is typed during it is kept
   ): Turn<boolean | FileInfo> {
@@ -56,9 +56,9 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
       if (CONTROL.test(item.path)) throw new Error("a name with a control character");
       yield* io.write(item.path, item.data, expected);
     } catch (e) {
-      if (isConflict(e) && e.now === null && expected !== "absent")
+      if (isConflict(e) && e.found === null && expected !== "absent")
         return yield* writeItem(io, item, undefined, isReplace, seen); // deleted since it was asked about: written unasked
-      if (isConflict(e) && e.now?.dir === false) return e.now;
+      if (isConflict(e) && e.found?.dir === false) return e.found;
       failedCount++;
       console.warn(`[dofile] upload ${item.path}: ${(e as Error)?.message ?? e}`);
       return false;
@@ -76,9 +76,9 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
     const storedByPath = new Map((yield* io.list()).map((f) => [f.path, f]));
     for (const item of itemByPath.values()) {
       if (storedByPath.get(item.path)?.dir === false && !CONTROL.test(item.path)) {
-        if (!openUnsaved(item.path) && (yield* holds(io, item))) alreadyStoredCount++;
+        if (!isOpenUnsaved(item.path) && (yield* holds(io, item))) alreadyStoredCount++;
         else clashes.push(item);
-      } else if (!storedByPath.has(item.path) && openUnsaved(item.path)) {
+      } else if (!storedByPath.has(item.path) && isOpenUnsaved(item.path)) {
         clashes.push(item); // its file is gone, but the tab's edits are asked about
       } else if (typeof (yield* writeItem(io, item, storedByPath.has(item.path) ? undefined : "absent")) === "object")
         clashes.push(item); // a run wrote it meanwhile
@@ -91,17 +91,17 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
   for (const [index, clash] of clashes.entries()) {
     let willReplace: boolean | null = answerForRest;
     // what a Replace writes over: the file as its dialog showed it, or as it was when "Do the same" decided it
-    let expectedStored: Expect | undefined = answerForRest
+    let expectedStored: Expectation | undefined = answerForRest
       ? (storedWhenRestDecided.get(clash.path) ?? "absent")
       : undefined;
     let changedWhileAsked = false; // asked again
     let askedAboutUnsaved = false; // asked with the unsaved words
     let seen: Seen | undefined; // the tab's text when that was answered
-    let triesSinceAnswer = 0; // writes tried since the last question: every retry asks first, so more than 3 is a bug
+    let triesSinceAnswer = 0; // writes tried since the last question: every retry asks first, so more than this is a bug
     for (;;) {
       // an open file with unsaved edits is asked before "Do the same" replaces it; keeping it (Esc, Keep mine for the
       // rest) needs no question
-      const hasUnsavedEdits = openUnsaved(clash.path);
+      const hasUnsavedEdits = isOpenUnsaved(clash.path);
       if (
         changedWhileAsked ||
         willReplace === null ||
@@ -146,14 +146,14 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
         }
       }
       if (!willReplace) break;
-      if (++triesSinceAnswer > 3) {
+      if (++triesSinceAnswer > MAX_TRIES_SINCE_ANSWER) {
         failedCount++;
         console.warn(`[dofile] upload ${clash.path}: tried again without an answer`);
         break;
       }
       const outcome = await fileTurn(function* (io) {
         // edited since: asked in the unsaved words
-        if (openUnsaved(clash.path) && !(askedAboutUnsaved && isUnchanged(clash.path, seen))) return "unsaved";
+        if (isOpenUnsaved(clash.path) && !(askedAboutUnsaved && isUnchanged(clash.path, seen))) return "unsaved";
         return yield* writeItem(io, clash, expectedStored, true);
       });
       if (outcome === "unsaved") {
@@ -214,6 +214,9 @@ function* holds(io: Io, { path, data }: Incoming): Turn<boolean> {
   }
 }
 
+/** Whose words: "upload" (the default) or "sample". */
+type WordsOf = keyof typeof WORDS;
+
 export interface Incoming {
   path: string; // where it goes in the store: a folder upload keeps its folders
   data: Uint8Array;
@@ -243,9 +246,6 @@ export const WORDS = {
   },
 };
 
-/** Whose words: "upload" (the default) or "sample". */
-export type WordsOf = keyof typeof WORDS;
-
 /** What the open clash dialog shows beyond the `dialog` value. */
 export interface ClashFacts {
   path: string;
@@ -272,21 +272,12 @@ export function answerClash(a: ClashAnswer) {
   give?.(a);
 }
 
-/** Upload `items` into the store. Files that clash with none are written first; then each clash is asked in its own
- *  dialog (Keep mine is the default). A clash whose stored bytes are the uploaded ones is neither asked nor written
- *  (it counts as uploaded), unless the file is open with unsaved edits. A clash over an open file with unsaved edits is
- *  asked even after "Do the same" with Replace. After Esc, or "Do the same" with Keep mine, the clashes left are kept
- *  with no question: keeping loses nothing. A clash waits while another dialog is open: it never replaces one. A Replace writes only over the file the dialog showed: one changed while it was open is asked again ("changed while you were deciding"), even after "Do the same" with Replace; one deleted meanwhile is written without asking. Each write takes a turn (controllers/file-turns.ts), with the list it was checked against.
- *  Replacing an open file reloads it in the editor; one that is no longer UTF-8 text closes its tab. Text typed there
- *  after the answer is kept (file-follow.ts). A free path whose tab is still open (its file deleted) is followed in the tab,
- *  or asked about like a clash when the tab has unsaved edits. Ends with the
- *  toast "3 files uploaded". A file the store refuses (a path where a folder is, the quota) or whose name holds a
- *  control character is counted, and its reason goes to the console. Uploads run one at a time, in the order of the
- *  calls: two quick drops of one path apply in drop order, whichever read ends first.
+/** Upload `items` into the store; the clash rules are SPEC sections 3.1 and 3.10. A free path whose tab is still open
+ *  (its file deleted) is followed in the tab, or asked about like a clash when the tab has unsaved edits. Uploads run one
+ *  at a time, in the order of the calls: two quick drops of one path apply in drop order, whichever read ends first.
  *  @param items - the items, or their read still under way (intake.ts), which the upload waits for in its place; a read
  *  that fails rejects the upload, and the uploads after it go on.
- *  @param words - "sample" (a restore, sample.ts) has the dialog and the toast say "Sample restored", "The sample is
- *  already here" (nothing to write, nothing asked), "Couldn't restore the sample".
+ *  @param words - "sample" for a restore (sample.ts): the dialog's and toast's words
  *  @returns the paths written */
 export async function upload(items: Incoming[] | Promise<Incoming[]>, words: WordsOf = "upload"): Promise<string[]> {
   const read = Promise.resolve(items);

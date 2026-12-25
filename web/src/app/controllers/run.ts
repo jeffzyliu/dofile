@@ -1,14 +1,10 @@
 // The run controller: what a run leaves in the state (docs/design/SPEC.md, sections 3.5 and 4). It does not read the
 // engine's state: a run goes to engine.run(), which answers at once whether it started or was refused (nothing is kept
 // to run later). What happens to a run and to the engine reaches this file through `handlers`.
-//
-// The log streams: chunks grow one text item. When the result comes, its `log` replaces that item's text, never adds to
-// it: the stream can stop short of the log with no marker (the log cap, the sandbox notes added after the run). A
-// result the machine made itself (rc 9998: a reset, or a run whose op failed in the worker) has no log of its own, so
-// what streamed in stays, with the reason as a note.
 
 import type { Graph, LastRun, LogItem, RunHead } from "#app/types.ts";
 import type { BrowseRows, ClientError, RunResult } from "#engine/types.ts";
+import { BROWSE_ROWS } from "#engine/types.ts";
 
 import { layout, showPhone } from "#app/state/layout.ts";
 import { say } from "#app/state/notices.ts";
@@ -43,8 +39,8 @@ function began(head: RunHead, theme: "light" | "dark") {
   W.log.value = [...W.log.value, ...add, { t: "text", text: "", runId, streaming: true, unsaved }];
   say("Run started");
   let done!: (result: RunResult) => void;
-  const promise = new Promise<RunResult>((ok) => {
-    done = ok;
+  const promise = new Promise<RunResult>((resolve) => {
+    done = resolve;
   });
   progress.current = { runId, head, theme, t0: performance.now(), streamed: "", promise, done };
 }
@@ -65,7 +61,7 @@ function ended(r: RunResult) {
   progress.current = null;
   const { runId } = run;
   const seconds = (performance.now() - run.t0) / 1000;
-  const own = engine.fromClient(r); // no log of its own
+  const own = engine.isMachineResult(r); // no log of its own
   const reset = own && r.kind !== "run-failed"; // the engine is gone (or another tab has it); run-failed keeps it
 
   // a rename during the run moved the log's run head (state/run.ts runMoved), not `run.head`
@@ -77,6 +73,9 @@ function ended(r: RunResult) {
   const end: LastRun = { ...head, rc: r.rc, line, seconds };
   if (r.skipped?.length) end.skipped = r.skipped;
   if (r.store_error) end.store_error = r.store_error;
+  // The result's log replaces what streamed, never adds to it: the stream can stop short of the log with no marker (the
+  // log cap, the sandbox notes added after the run). A result the machine made has no log of its own: what streamed in
+  // stays, with the reason as a note.
   setText(runId, own ? run.streamed : r.log, end);
   if (own && r.error) W.log.value = [...W.log.value, { t: "note", text: r.error }];
   addGraphs(r, runId, run.theme);
@@ -98,7 +97,7 @@ function ended(r: RunResult) {
             : `Run finished: error r(${r.rc})${line ? ` at line ${line}` : ""}`,
   );
   // the run's promise settles once the after-run work is over, even when some of it failed (its cause to the console)
-  Promise.allSettled([afterRun(r.files), reset ? null : refreshData()]).then((after) => {
+  void Promise.allSettled([afterRun(r.files), reset ? null : refreshData()]).then((after) => {
     for (const a of after)
       if (a.status === "rejected") console.warn(`[dofile] after the run: ${a.reason?.message ?? a.reason}`);
     run.done(r);
@@ -149,16 +148,16 @@ function addGraphs(r: RunResult, runId: number, theme: "light" | "dark") {
     command: r.graph_commands[i],
     line: r.graph_lines[i] ?? null,
   }));
-  W.log.value = [...W.log.value, ...added.map((g) => ({ t: "graph", n: g.n }) as LogItem)];
+  W.log.value = [...W.log.value, ...added.map((g): LogItem => ({ t: "graph", n: g.n }))];
   keepGraphs(added);
 }
 
-/** What the engine controller calls (connectRun). */
-export const handlers: engine.RunHandlers = { began, log: streamed, ended, engineReady, engineGone };
-
 /** What asking for a run gave, known at once. "started": `done` settles with its result, after the after-run reads.
  *  "refused": the engine was not ready; nothing happens, now or later, and `done` is null at once. */
-export type Requested = { how: "started"; done: Promise<RunResult> } | { how: "refused"; done: Promise<null> };
+type Requested = { how: "started"; done: Promise<RunResult> } | { how: "refused"; done: Promise<null> };
+
+/** What the engine controller calls (connectRun). */
+export const handlers: engine.RunHandlers = { began, log: streamed, ended, engineReady, engineGone };
 
 /** Ask the engine controller for a run. */
 export function requestRun(code: string, head: RunHead): Requested {
@@ -195,7 +194,7 @@ export async function refreshData() {
   try {
     const [data, rows, macros, memory] = await Promise.all([
       engine.call("describe"),
-      engine.call("browse", { limit: 50 }),
+      engine.call("browse", { limit: BROWSE_ROWS }),
       engine.call("macros"),
       engine.call("memory"),
     ]);
@@ -210,7 +209,7 @@ export async function refreshData() {
 
 /** "Show 50 more": append the next rows of the data to `rows`, unless a run or a new engine replaced `rows` meanwhile.
  *  @returns true when rows were added. */
-export async function moreRows(count = 50): Promise<boolean> {
+export async function moreRows(count = BROWSE_ROWS): Promise<boolean> {
   const from = W.rows.value;
   if (!from || "error" in from || from.more <= 0) return false;
   let next: BrowseRows;

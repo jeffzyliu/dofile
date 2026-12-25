@@ -1,29 +1,22 @@
-// The user's files: dofile's own store in IndexedDB, one record per file or folder (docs/design/SPEC.md, section 7).
-//   info:    path -> { path, dir, size, mtime }
-//   data:    path -> ArrayBuffer                    a file's bytes
-//   pending: key  -> { op, path, to? }              the journal: a page change that /work has not taken yet
-//
-// A page change writes its records and a `pending` row in one transaction, then calls `sync`, which tells the worker to
-// read the journal (applyRun with no changes). So /work takes the store's version of a path whichever message or copy
-// finds its row first, and the order in which syncs arrive does not matter.
+// The user's files: dofile's own store in IndexedDB (docs/design/SPEC.md, section 7: `info`, `data` and the `pending`
+// journal). A page change writes its records and a `pending` row in one transaction, then calls `sync`: the worker reads
+// the journal, so /work takes the store's version of a path, in whatever order the syncs and copies arrive.
 
 import type { FileChange, FileInfo, PendingRow } from "./types.ts";
 
 import { zipParts } from "./zip.ts";
 
-const HIDDEN = ".dofile"; // never listed, copied or zipped
 const ALL = ["info", "data", "pending"];
 
 const req = <T>(r: IDBRequest<T>) =>
-  new Promise<T>((ok, err) => {
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => err(r.error);
+  new Promise<T>((resolve, reject) => {
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
   });
 // "0" is the character after "/"
 const under = (path: string) => IDBKeyRange.bound(`${path}/`, `${path}0`, false, true);
 const exact = (data: Uint8Array): ArrayBuffer =>
   data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
-const within = (path: string, top: string) => path === top || path.startsWith(`${top}/`); // `path` is `top` or under it
 
 function parents(path: string): string[] {
   const out: string[] = [];
@@ -57,8 +50,8 @@ async function tree(t: IDBTransaction, path: string): Promise<[FileInfo[], [stri
 
 // `closed()` is called when the browser closes the database under us (another page upgrades or deletes it).
 function open(factory: IDBFactory | null | undefined, closed: () => void) {
-  return new Promise<IDBDatabase>((ok, err) => {
-    if (!factory) return err(new Error("this browser has no storage for files (IndexedDB)"));
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    if (!factory) return reject(new Error("this browser has no storage for files (IndexedDB)"));
     const r = factory.open(DB_NAME, 1);
     r.onupgradeneeded = () => {
       r.result.createObjectStore("info", { keyPath: "path" });
@@ -71,12 +64,27 @@ function open(factory: IDBFactory | null | undefined, closed: () => void) {
         closed();
       };
       r.result.onclose = closed;
-      ok(r.result);
+      resolve(r.result);
     };
-    r.onerror = () => err(r.error);
-    r.onblocked = () => err(new Error("the file storage is in use by an older page; close the other dofile tabs"));
+    r.onerror = () => reject(r.error);
+    r.onblocked = () => reject(new Error("the file storage is in use by an older page; close the other dofile tabs"));
   });
 }
+
+const DB_NAME = "dofile";
+
+/** Throws unless `path` is inside the working folder: relative, with "/", no "..", not in the hidden folder. */
+function checkPath(path: string): string {
+  const parts = typeof path === "string" ? path.split("/") : [""];
+  if (parts[0] === HIDDEN || parts.some((p) => p === "" || p === "." || p === ".."))
+    throw new Error(`not in the working folder: ${path}`);
+  return path;
+}
+
+/** The folder of dofile's own files in the working folder: never listed, copied or zipped. */
+export const HIDDEN = ".dofile";
+/** Whether `path` is `top` or under it. */
+export const within = (path: string, top: string) => path === top || path.startsWith(`${top}/`);
 
 /** What a run did to one path in /work, for applyRun. `data`: a file's bytes, unless removed. */
 export interface RunChange {
@@ -97,8 +105,6 @@ export interface AppliedRun {
   resync: { paths: string[]; infos: FileInfo[]; data: [string, ArrayBuffer][]; dirs: string[] };
 }
 
-export const DB_NAME = "dofile";
-
 /** The name of the error a change rejects with when the store does not hold what the caller expected: a name taken
  *  (`rename`'s `to`, `write` expecting "absent") or a file changed since it was read (`write` expecting its info). The
  *  page decides from the name, never from the text. */
@@ -106,26 +112,18 @@ export const CONFLICT = "StoreConflict";
 
 /** What `write` expects at its path: "absent" (no file or folder), or the file as it was read. Two writes of one path never
  *  share an mtime (`write` moves it on by 1 ms when the clock has not), so the size and mtime tell them apart. */
-export type Expect = "absent" | Pick<FileInfo, "size" | "mtime">;
+export type Expectation = "absent" | Pick<FileInfo, "size" | "mtime">;
 
 export class StoreConflict extends Error {
-  declare now: FileInfo | null; // what the store holds at the path
-  constructor(message: string, now: FileInfo | null) {
+  declare found: FileInfo | null; // what the store holds at the path
+  constructor(message: string, found: FileInfo | null) {
     super(message);
     this.name = CONFLICT;
-    this.now = now;
+    this.found = found;
   }
 }
 
 export const isConflict = (e: unknown): e is StoreConflict => (e as Error | null)?.name === CONFLICT;
-
-/** Throws unless `path` is inside the working folder: relative, with "/", no "..", not in the hidden folder. */
-export function cleanPath(path: string): string {
-  const parts = typeof path === "string" ? path.split("/") : [""];
-  if (parts[0] === HIDDEN || parts.some((p) => p === "" || p === "." || p === ".."))
-    throw new Error(`not in the working folder: ${path}`);
-  return path;
-}
 
 export class FileStore {
   declare factory: IDBFactory | null | undefined;
@@ -170,9 +168,9 @@ export class FileStore {
     });
     const mine: Promise<IDBDatabase> = this.opened;
     const t = (await mine).transaction(stores, mode);
-    const done = new Promise<void>((ok, err) => {
-      t.oncomplete = () => ok();
-      t.onabort = () => err(t.error ?? new Error("the transaction was aborted"));
+    const done = new Promise<void>((resolve, reject) => {
+      t.oncomplete = () => resolve();
+      t.onabort = () => reject(t.error ?? new Error("the transaction was aborted"));
     });
     done.catch(() => {});
     try {
@@ -218,7 +216,7 @@ export class FileStore {
   }
 
   async read(path: string): Promise<Uint8Array<ArrayBuffer>> {
-    cleanPath(path);
+    checkPath(path);
     const bytes: ArrayBuffer | undefined = await this.tx(["data"], "readonly", (t) =>
       req(t.objectStore("data").get(path)),
     );
@@ -228,8 +226,8 @@ export class FileStore {
 
   /** Rejects with a StoreConflict, writing nothing, when the path does not hold what `expect` says (checked in the
    *  write's transaction). */
-  async write(path: string, data: Uint8Array, expect?: Expect): Promise<FileInfo> {
-    cleanPath(path);
+  async write(path: string, data: Uint8Array, expect?: Expectation): Promise<FileInfo> {
+    checkPath(path);
     const bytes = exact(data); // only the view's bytes, not the whole buffer under it
     return this.change({ op: "write", path }, async (t) => {
       await makeParents(t, path);
@@ -256,21 +254,21 @@ export class FileStore {
 
   /** The record of `path`, a file or a folder; null when there is none. */
   async info(path: string): Promise<FileInfo | null> {
-    cleanPath(path);
+    checkPath(path);
     return (
       (await this.tx(["info"], "readonly", (t) => req<FileInfo | undefined>(t.objectStore("info").get(path)))) ?? null
     );
   }
 
   async mkdir(path: string): Promise<void> {
-    cleanPath(path);
+    checkPath(path);
     await this.change({ op: "mkdir", path }, (t) => makeParents(t, `${path}/`));
   }
 
   /** A file, or a folder with everything under it. */
   async rename(from: string, to: string): Promise<void> {
-    cleanPath(from);
-    cleanPath(to);
+    checkPath(from);
+    checkPath(to);
     if (to === from) return;
     if (to.startsWith(`${from}/`)) throw new Error(`cannot move ${from} into itself`);
     await this.change({ op: "rename", path: from, to }, async (t) => {
@@ -294,7 +292,7 @@ export class FileStore {
 
   /** A path that is not there is not an error. */
   async remove(path: string): Promise<void> {
-    cleanPath(path);
+    checkPath(path);
     await this.change({ op: "remove", path }, (t) => {
       for (const s of ["info", "data"]) {
         t.objectStore(s).delete(path);

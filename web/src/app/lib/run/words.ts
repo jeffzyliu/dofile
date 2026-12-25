@@ -1,5 +1,5 @@
 // The words of the run-head, the status bar, the phone's strip and the Break pill (SPEC 3.4 to 3.6 and 4). Text in
-// quotes in the spec is used as it is; where it gives none, the words here are drafts. No DOM, so Node tests it.
+// quotes in the spec is used as it is; where it gives none, the words here are drafts.
 import type { EngineState, LastRun, Memory, RunHead } from "#app/types.ts";
 
 /** "line 6" or "lines 6–7". */

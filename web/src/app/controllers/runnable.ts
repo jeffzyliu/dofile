@@ -1,6 +1,6 @@
-// The Run gate (docs/design/SPEC.md, section 3.4): Run is offered for .do and .ado tabs only. One rule decides it for the
-// toolbar's Run, Run selection, the phone's Run, the reset banner's "Run the file again" and Ctrl/Cmd+Enter; the engine's
-// own gate (takesRun) combines with it in canRunFile. A typed `do x.txt` is not gated: it keeps Stata's behaviour.
+// The Run gate (docs/design/SPEC.md, section 3.4): Run is offered for .do and .ado tabs only. One rule decides it for
+// every control; the engine's own gate (takesRun) combines with it in canRunFile. A typed `do x.txt` is not gated: it
+// keeps Stata's behaviour.
 
 import type { ReadonlySignal } from "@preact/signals-core";
 import { computed } from "@preact/signals-core";

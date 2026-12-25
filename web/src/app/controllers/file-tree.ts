@@ -1,5 +1,5 @@
-// The file tree's view state: what is folded, the row in the tab order, the current folder, and the focus request the rows
-// take (docs/web-page-flows.md, section 1). Plain TypeScript (no JSX), so the Node tests run it.
+// The file tree's view state: what is folded, the row in the tab order, the current folder, and the focus request the
+// rows take (docs/web-page-flows.md, section 1).
 import { computed, signal } from "@preact/signals-core";
 
 import { within } from "#app/lib/files/paths.ts";

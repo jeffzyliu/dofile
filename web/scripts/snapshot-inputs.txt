@@ -18,6 +18,7 @@ web/scripts/install-engine.ts
 web/scripts/build-id.ts
 web/scripts/lib/*.ts
 web/src/engine/snapshot.ts
+web/src/engine/snapshot-build.ts
 
 # check: the rest the snapshot job reads: the engine code its tests start, the tests that need a snapshot, the checks and
 # their corpus and Stata cases, and this job's own definition.

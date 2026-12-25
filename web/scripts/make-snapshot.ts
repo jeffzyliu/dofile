@@ -14,16 +14,15 @@ import zlib from "node:zlib";
 import { loadPyodide } from "pyodide";
 
 import type { BundleIndex, SnapshotPy } from "#engine/snapshot.ts";
+import { patchAsm, unpackWasm } from "#engine/snapshot.ts";
 import {
   bundle,
   makeOptions,
   makeSnapshot,
   packGraphics,
-  patchAsm,
-  unpackWasm,
   zeroFreeMemory,
   zeroLibraryCopies,
-} from "#engine/snapshot.ts";
+} from "#engine/snapshot-build.ts";
 
 import { inputs, knobs } from "./build-id.ts";
 import { installEngine } from "./install-engine.ts";
@@ -40,8 +39,8 @@ const stripDocs = settings.optimize === 2;
 // what the snapshot is built from, with their hashes: the manifest records it
 const record = inputs();
 // The lazy graphics part (docs/lazy-matplotlib.md): matplotlib and what only it needs stay out of the heap and the
-// bundle, in a third file that the page fetches after the start files. SNAPSHOT_NO_MPL=0 builds the old single
-// snapshot.
+// bundle, in a third file that the page fetches after the start files. SNAPSHOT_NO_MPL=0 builds one snapshot
+// with everything in it.
 const noMpl = settings.noMpl;
 const pyodideDir = new URL("node_modules/pyodide/", here);
 
@@ -233,7 +232,6 @@ import importlib.metadata as md, os, re, json, py_compile, sys
 norm = lambda n: re.sub(r"[-_.]+", "-", n).lower()
 # packaging too: matplotlib imports it, and with matplotlib mocked the core never installed it
 drop = ${JSON.stringify([...mplParts, "packaging"])}
-import os
 os.makedirs("/work", exist_ok=True)
 from dofile.engine import Engine
 r = Engine("/work").run("clear\\nset obs 60\\ngen x = _n\\ngen y = 3*x + mod(_n, 7)\\nscatter y x, title(t)\\nhistogram y\\ntwoway line y x\\ngraph bar y, over(x)\\ngraph export /work/g.png, replace", images=True)

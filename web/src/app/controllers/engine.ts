@@ -1,9 +1,6 @@
 // The engine controller: the one caller of the state machine (src/engine/machine.ts). It feeds the machine events,
 // performs the effects each step gives, and writes the `engine` signal from the machine's state. Which state follows
 // which event is the machine's table, not decided here.
-//
-// Events come in by two doors: dispatch() for an action or lost() (no ticket), and reply() for an answer to an effect
-// (the one place a ticket is put on an event). Both enqueue, then transition, then the signal, then perform.
 
 import type { EngineState, RunHead } from "#app/types.ts";
 import type { ClientError, ReadOps, RunResult, ViewOp } from "#engine/types.ts";
@@ -15,8 +12,9 @@ import type {
   AnyAnswer,
   Effect,
   Env,
-  Event,
+  FetchFailReason,
   Machine,
+  MachineEvent,
   PlainEvent,
   Reply,
   RowName,
@@ -47,9 +45,9 @@ interface RunHandlers {
   engineReady(): void;
   engineGone(): void;
 }
-type Lock = { take(o?: { steal?: boolean }): Promise<boolean> };
+type EngineLock = { take(o?: { steal?: boolean }): Promise<boolean> };
 /** An event that changed nothing: its type, the ticket it presented (when it has one), the state it found, and why. */
-type Drop = { type: Event["type"]; ticket?: number; row: RowName; why: "stale" | "not-valid" };
+type Drop = { type: MachineEvent["type"]; ticket?: number; row: RowName; why: "stale" | "not-valid" };
 
 /** Handles made by one effect and released by another; the next connectEngine releases them all. */
 type Handles = {
@@ -66,7 +64,7 @@ type Wiring = {
   perform: (effect: Effect) => void;
   handles: Handles;
   machine: Machine | null; // null until open()
-  queue: Event[]; // events raised while a step's effects are performed
+  queue: MachineEvent[]; // events raised while a step's effects are performed
   stepping: boolean; // a step is in progress: its effects are being performed
   dropped: Drop[]; // the last DROPS_KEPT
 };
@@ -90,7 +88,7 @@ function connectEngine({
   canInterrupt = typeof SharedArrayBuffer !== "undefined",
 }: {
   client: Reader & Lifecycle & Builds;
-  lock: Lock;
+  lock: EngineLock;
   snapshotStart: boolean;
   manual: boolean;
   graceMs?: number;
@@ -122,13 +120,11 @@ function connectEngine({
   };
 }
 
-/** The current wiring. */
 function connected(): Wiring {
   if (!wiring) throw new Error("the engine controller is not connected: call connectEngine() first");
   return wiring;
 }
 
-/** Give the controller what run.ts does for it. */
 function connectRun(handlers: RunHandlers) {
   Object.assign(runHandlers, handlers);
 }
@@ -173,14 +169,14 @@ const reply = <K extends Answered>(effect: TicketedEffect & { do: K }): Reply<K>
  *  effects, in order. */
 function enqueue(happening: PlainEvent | (AnyAnswer & { ticket: Ticket })): Step | null {
   if (!wiring?.machine) throw new Error("the engine controller is not open: call open() first");
-  const event: Event = { ...happening, at: Date.now() };
+  const event: MachineEvent = { ...happening, at: Date.now() };
   wiring.queue.push(event);
   return wiring.stepping ? null : drain(wiring, event);
 }
 
 /** Run the queue of `mine`: one step for each event, in order, until it is empty or another wiring has taken its place.
  *  Returns the step of `watched`. */
-function drain(mine: Wiring, watched: Event | null): Step | null {
+function drain(mine: Wiring, watched: MachineEvent | null): Step | null {
   let watchedStep: Step | null = null;
   mine.stepping = true;
   try {
@@ -202,7 +198,7 @@ function drain(mine: Wiring, watched: Event | null): Step | null {
  *  run() during the step, say): a state shown with its effects not performed would leave, on a reset, the old worker
  *  live. The subscriber's error still goes to whoever raised the event. A performer that throws is a bug in the wiring:
  *  the step's later effects are not performed, and the events queued behind it run with the next event. */
-function apply(mine: Wiring, step: Step, event: Event | null) {
+function apply(mine: Wiring, step: Step, event: MachineEvent | null) {
   const before = mine.machine;
   mine.machine = step.machine;
   if (event && step.outcome !== "taken") {
@@ -225,7 +221,8 @@ function apply(mine: Wiring, step: Step, event: Event | null) {
   }
 }
 
-/** The state as views see it: the same tag, without the tickets, with the visitor's words. */
+/** The state as views see it: the same tag, without the tickets, with the visitor's words. Each field is listed: a
+ *  spread of `state` would hand the ticket to the views at run time, where the types do not see it. */
 function view(state: State): EngineState {
   switch (state.s) {
     case "checking-lock":
@@ -257,16 +254,16 @@ function view(state: State): EngineState {
 }
 
 /** Whether a download or a list fetch failed because the site was updated: from the error's kind, never its text. */
-const updated = (e: ClientError): boolean => e?.kind === "updated";
+const isUpdated = (e: ClientError): boolean => e?.kind === "updated";
 /** Why a download or a list fetch failed, from the error's kind and reason. */
-const failReason = (e: ClientError): "download" | "updated" | "unknown" =>
-  updated(e) ? "updated" : e?.reason === "download" ? "download" : "unknown";
+const failReason = (e: ClientError): FetchFailReason =>
+  isUpdated(e) ? "updated" : e?.reason === "download" ? "download" : "unknown";
 
 const ENDINGS = new Set<ClientError["kind"] | undefined>(["reset", "stopped", "failed", "failed-twice"]);
 
 /** The effect performer: the only holder of the transport's Lifecycle and Builds, and the engine lock. It keeps its
  *  handles in its wiring's `handles`. */
-function performer(lifecycle: Lifecycle, builds: Builds, lock: Lock, handles: Handles): (effect: Effect) => void {
+function performer(lifecycle: Lifecycle, builds: Builds, lock: EngineLock, handles: Handles): (effect: Effect) => void {
   /** An AbortError (abort-download) raises nothing. */
   function startDownload(ticket: Ticket, say: Reply<"start-download">) {
     const stop = new AbortController();
@@ -308,7 +305,7 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: Lock, handles: Ha
     switch (effect.do) {
       case "take-lock": {
         const say = reply(effect);
-        lock.take({ steal: effect.steal }).then((owned) => say({ type: "lock-answered", owned }));
+        void lock.take({ steal: effect.steal }).then((owned) => say({ type: "lock-answered", owned }));
         return;
       }
       case "own-files":
@@ -317,7 +314,7 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: Lock, handles: Ha
         return block();
       case "check-cache": {
         const say = reply(effect);
-        builds.cached().then((cached) => say({ type: "cache-checked", cached }));
+        void builds.cached().then((cached) => say({ type: "cache-checked", cached }));
         return;
       }
       case "start-download":
@@ -339,7 +336,7 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: Lock, handles: Ha
         return;
       }
       case "forget-download":
-        builds.forgetDownload();
+        void builds.forgetDownload();
         return;
       case "start-worker":
         return lifecycle.start(effect.ticket, effect.build, reply(effect));
@@ -464,7 +461,7 @@ async function call<K extends ViewOp>(op: K, args?: ReadOps[K]["args"]): Promise
 
 /** Whether a result is the machine's own rc 9998, with no log of its own: a run cut (a reset, another tab) or, with
  *  kind "run-failed", a run whose op failed in the worker (the worker stays). */
-const fromClient = (r: RunResult) => r.rc === RC_RESET && "kind" in r;
+const isMachineResult = (r: RunResult) => r.rc === RC_RESET && "kind" in r;
 
 export type { Drop, RunHandlers };
 export {
@@ -475,7 +472,7 @@ export {
   connectRun,
   decline,
   drops,
-  fromClient,
+  isMachineResult,
   keepWaiting,
   lost,
   open,

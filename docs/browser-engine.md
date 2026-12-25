@@ -155,7 +155,7 @@ memory". The run ends with an ordinary error, the data stays, and the next comma
 
 - **How.** This Pyodide builds its memory inside `pyodide.asm.wasm` (480 pages to 4 GB), so `INITIAL_MEMORY`, `MAXIMUM_MEMORY`
   and `wasmMemory` cannot cap it. What can be capped is malloc's growth: the loader's `emscripten_resize_heap` refuses a request
-  over `getHeapMax()` and clamps its own over-growth to it. `snapshot.ts` (`HEAP_MAX`) patches the loader's text,
+  over `getHeapMax()` and clamps its own over-growth to it. `snapshot.ts` (`HEAP_MAX_PATCH`) patches the loader's text,
   `getHeapMax=()=>4294901760` becoming `getHeapMax=()=>Module["dofileHeapMax"]??4294901760`; the worker sets `dofileHeapMax`
   in the module's configuration before it starts the module (`withHeapCap`). The patch is in `patchAsm`, so the snapshot's
   loader has it (the build sets no cap: 4 GB) and a snapshot start reads the cap from the page. The normal boot
@@ -164,7 +164,7 @@ memory". The run ends with an ordinary error, the data stays, and the next comma
   restore's own `growMemory` bypasses the cap, so a cap below the restored heap (130 MB) does not stop the start but leaves no
   room to work. Rejected: a wrapper over `instantiateWasm` that replaces `emscripten_resize_heap` works but cannot stop
   Emscripten's own over-growth (up to 96 MB past the request), which a cap near 1 GB cannot spare.
-- **Which devices** (`engine/memcap.ts`, by device, never by layout width): 750 MB (`PHONE_CAP_MB`) when the user agent has
+- **Which devices** (`engine/memcap.ts`, by device, never by layout width): 750 MB (`PHONE_CAP_MIB`) when the user agent has
   iPhone, iPad or iPod, or says Macintosh with `navigator.maxTouchPoints > 1` (an iPad asking for the desktop site; every iOS
   browser is WebKit), or `navigator.userAgentData.mobile` is true, or `navigator.deviceMemory` is 4 or less. Anything else has
   no cap (the browser's own limit). `?memcap=<MB>` in the URL overrides it either way (0: no cap), to try a cap on a real phone
@@ -189,7 +189,7 @@ memory". The run ends with an ordinary error, the data stays, and the next comma
 - **Measured on an iPhone 13 (2026-11-13, by the maintainer, with `?memcap=` and 40 MB `generate double` steps):** cap 600:
   r(909) at 360 MB of data, and an occasional crash after other runs in the same tab (memory outside the engine's heap, or a
   leak: not looked into); cap 750 and 800: r(909) at 520 MB; cap 830: the tab crashed at 560 MB; cap 900: crashed near 560 MB.
-  So the phone default is 750 MB (`PHONE_CAP_MB`), below the 800 to 830 MB where the tab dies. Other phones not measured.
+  So the phone default is 750 MB (`PHONE_CAP_MIB`), below the 800 to 830 MB where the tab dies. Other phones not measured.
 - **Iceboxed (2026-11-13; `docs/icebox.md`, "Engine memory"): `set max_memory`** lowers the cap for the session (`set max_memory 500m`), never above
   the device's default, since raising it is how a visitor would crash the tab. The patch reads the cap at each grow, so it can
   probably change while the engine runs (not checked). Also later: why the cap-600 tab crashed after other runs (a leak, or memory

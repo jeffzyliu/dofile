@@ -1,5 +1,4 @@
-// Opening a file (docs/design/SPEC.md, section 3.11): every way to open one (the tree, the phone's file switcher, "Go
-// to line") goes through openFile. Plain TypeScript (no JSX), so the Node tests can run it.
+// Opening a file (docs/design/SPEC.md, section 3.11).
 
 import { baseName, extOf } from "#app/lib/files/tree.ts";
 
@@ -36,7 +35,8 @@ export function toBase64(bytes: Uint8Array): string {
 }
 
 /** Open `path` from the store as section 3.11 says. Resolves once it is shown; a file
- *  the store cannot read (deleted meanwhile) opens nothing: a toast says so, and the reason goes to the console. A file that is not
+ *  the store cannot read (deleted meanwhile) opens nothing: a toast says so, and the reason goes to the console; a
+ *  store that does not answer in time gets a toast of its own, not a rejection. A file that is not
  *  text, .dta or .png gets no tab but the not-text banner (one at a time: an earlier file's goes). */
 export async function openFile(path: string): Promise<void> {
   if (tabs.value.some((t) => t.path === path)) return show(path);
@@ -68,6 +68,11 @@ export async function openFile(path: string): Promise<void> {
     if (tabs.value.some((t) => t.path === path)) return show(path); // opened twice at once: the first one won
     addText(path, text);
     show(path);
+  }).catch((e) => {
+    // a store that does not answer rejects the whole turn (file-turns.ts)
+    if (e?.name !== "TurnTimeout") throw e;
+    console.warn(`[dofile] open ${path}: ${e.message}`);
+    showToast(`Couldn't open ${baseName(path)}. Try again.`, "error");
   });
 }
 

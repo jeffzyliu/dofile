@@ -1,16 +1,15 @@
-// The engine's Web Worker: Pyodide, the dofile wheel, and the user's files in /work (an in-memory folder kept by
-// work-mirror.ts; the files live in store.ts). Protocol: types.ts (Ops, ToWorker, FromWorker); the page's side is
-// client.ts. One op at a time; `boot` and `graphics` run outside the queue. A new op gets an entry in `table` (its type,
-// OpTable in worker-dispatch.ts, comes from Ops).
+// The engine's Web Worker: Pyodide, the dofile wheel, and the user's files in /work. One op at a time; `boot` and
+// `graphics` run outside the queue. A new op gets an entry in `table` (protocol: types.ts).
 
 import type { About, FileInfo, RunOptions, RunResult, SavedRun, Stage, Startup, ToWorker } from "./types.ts";
+import { BROWSE_ROWS } from "./types.ts";
 
 import type { SnapshotPy } from "./snapshot.ts";
 import { openStore } from "./store.ts";
 import type { MirrorStore } from "./work-mirror.ts";
 import { WorkMirror } from "./work-mirror.ts";
 import type { Browser } from "./worker-boot.ts";
-import { since, startEngine, startPython } from "./worker-boot.ts";
+import { secondsSince, startEngine, startPython } from "./worker-boot.ts";
 import type { OpTable } from "./worker-dispatch.ts";
 import { dispatcher, errorForPage as pageError } from "./worker-dispatch.ts";
 import { graphicsWorker } from "./worker-graphics.ts";
@@ -64,9 +63,9 @@ function sayOutOfStep() {
 // Starting is two steps so the page can show the user's files early. `mount` is an ordinary queued op, so every `sync`
 // posted after it waits for it. `boot` runs outside the queue, so `sync`, `files` and `read` are answered while it
 // loads; the ops that need the engine (run, describe, matrix) wait for it.
-let bootDone: { ok: () => void; err: (e: unknown) => void };
-const booted = new Promise<void>((ok, err) => {
-  bootDone = { ok, err };
+let bootDone: { resolve: () => void; reject: (e: unknown) => void };
+const booted = new Promise<void>((resolve, reject) => {
+  bootDone = { resolve, reject };
 });
 booted.catch(() => {}); // the error reaches the page through boot's own answer
 
@@ -106,7 +105,7 @@ const table: OpTable = {
       const tFiles = performance.now();
       stage("files");
       await mirror.copyStore(() => self.dofileStore ?? openStore());
-      startup.filesS = since(tFiles);
+      startup.filesS = secondsSince(tFiles);
       if (mirror.storeError) startup.storeError = mirror.storeError;
     },
   },
@@ -126,8 +125,8 @@ const table: OpTable = {
       return about;
     },
     answered(failed, error) {
-      if (failed) bootDone.err(error);
-      else bootDone.ok();
+      if (failed) bootDone.reject(error);
+      else bootDone.resolve();
     },
   },
   startup: {
@@ -179,7 +178,7 @@ const table: OpTable = {
     queued: true,
     async handle({ path }) {
       await booted;
-      mirror!.inRoot(path);
+      mirror!.pathInRoot(path);
       return JSON.parse(browser.describe_file(path));
     },
   },
@@ -202,7 +201,7 @@ const table: OpTable = {
     queued: true,
     async handle({ vars, offset, limit }) {
       await booted;
-      return JSON.parse(browser.browse(vars ?? undefined, offset ?? 0, limit ?? 50));
+      return JSON.parse(browser.browse(vars ?? undefined, offset ?? 0, limit ?? BROWSE_ROWS));
     },
   },
   // heap_bytes: the size of this worker's WebAssembly memory
@@ -223,7 +222,7 @@ const table: OpTable = {
   read: {
     queued: true,
     handle({ path }) {
-      return py.FS.readFile(mirror!.inRoot(path));
+      return py.FS.readFile(mirror!.pathInRoot(path));
     },
   },
   // no mirror (before mount, or after one that failed): no store either, so nothing to take
@@ -236,7 +235,7 @@ const table: OpTable = {
 };
 
 /** Pyodide's type takes only a TypedArray; undefined turns its reading of the buffer off (its docs). */
-function readInterrupts(buffer: Int32Array | null) {
+function setInterruptBuffer(buffer: Int32Array | null) {
   (py.setInterruptBuffer as (b: Int32Array | undefined) => void)(buffer ?? undefined);
 }
 
@@ -247,7 +246,7 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
     // Positional: a plain Pyodide call passes no keyword arguments; undefined (not null) is Python's None.
     // Python reads the buffer only during a run: a Break pressed while an op ahead of the run was answered waits there
     // for it (Python would take it as no run's and drop it), and the page clears it when it sends a run
-    readInterrupts(interrupt);
+    setInterruptBuffer(interrupt);
     let result: RunResult;
     try {
       let text: string;
@@ -256,7 +255,7 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
           self.postMessage({ id, log }),
         );
       } finally {
-        if (!pythonDied()) readInterrupts(null); // it would throw, in place of the error that ended Python
+        if (!pythonDied()) setInterruptBuffer(null); // it would throw, in place of the error that ended Python
       }
       result = JSON.parse(text);
     } catch (e) {

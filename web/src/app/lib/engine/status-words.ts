@@ -1,14 +1,17 @@
-// The logic and the words of the dialogs and banners that are plain text, with no view and no signal of their own (so
-// Node tests them: test/states.test.ts).
+// The logic and words of the dialogs and banners that are plain text.
 
 import type { CrashCause, EngineStateName, FailReason, ResetKind, RunHead, Stage } from "#app/types.ts";
 import { BREAK_GRACE_MS } from "#engine/types.ts";
 
 import { megabytes } from "#app/lib/files/bytes.ts";
+import { baseName } from "#app/lib/files/tree.ts";
+import { linesWords } from "#app/lib/run/words.ts";
 import type { Line } from "#engine/machine.ts";
 
-/** How long Break waits before the engine is reset (`BREAK_GRACE_MS` in engine/types.ts, the machine's `graceMs` by
- *  default). The page's words count from it ("In 4 s the engine is reset"); the machine decides, not these words. */
+type FailedAction = "browsers" | "try-again" | "reload" | "download-all";
+
+/** BREAK_GRACE_MS in seconds. The page's words count from it ("In 4 s the engine is reset"); the machine decides, not
+ *  these words. */
 export const GRACE_S = BREAK_GRACE_MS / 1000;
 /** The stopping banner's "Don't reset: wait for it" (S 9) and its focus come once the Break has been pending this
  *  long. */
@@ -115,10 +118,9 @@ export const rerunPath = (kind: ResetKind, run: RunHead | null): string | null =
 /** What the running banner (E?r) calls the run: "lines 14–15", "analysis.do", "a command". */
 export function runningWhat(run: RunHead): string {
   if (run.kind === "selection" && run.lines) {
-    const [a, b] = run.lines;
-    return a === b ? `line ${a}` : `lines ${a}–${b}`;
+    return linesWords(run.lines);
   }
-  if (run.kind === "file" && run.path) return run.path.split("/").pop() ?? run.path;
+  if (run.kind === "file" && run.path) return baseName(run.path);
   return "a command";
 }
 
@@ -129,7 +131,6 @@ export const FAILED_HEAD = "The engine didn't start.";
 export const FILES_SAFE = "Your files are safe: you can still edit and download them.";
 
 /** Which action each failed reason gets, in the order shown (S 6: "other reasons, other first action"). */
-export type FailedAction = "browsers" | "try-again" | "reload" | "download-all";
 export function failedActions(reason: FailReason): FailedAction[] {
   switch (reason) {
     case "no-wasm":

@@ -20,6 +20,7 @@ import type {
   Startup,
   Wheel,
 } from "./types.ts";
+import { SIGINT } from "./types.ts";
 
 import type { PartEvent, PartFacts, PartFetch } from "./lazy-part.ts";
 import {
@@ -37,7 +38,8 @@ import type { SeqRegion } from "./seqlock.ts";
 import { isStorageRefusal, openCache } from "./snapshot.ts";
 import type { FileStore } from "./store.ts";
 
-/** One file of the build's list of start files. */
+const SIGINT_REPEAT_MS = 100;
+
 type StartFile = StartFiles["files"][number];
 /** A lazy snapshot's graphics part: one per build for the page's life, so a restarted worker gets the same and it is
  *  never fetched twice. `region`: what the page writes and the worker reads (pending, landed or failed, the copy, the
@@ -60,7 +62,6 @@ function graphicsProgress(part: GraphicsPart): GraphicsProgress {
   if (now?.state === "failed") return { state: "failed", received: 0, total, error: now.reason };
   return { state: part.fetch?.downloading ? "fetching" : "pending", received: part.fetch?.received ?? 0, total };
 }
-/** A call waiting for the worker's answer. */
 type Pending = { resolve: (value: any) => void; reject: (error: ClientError) => void; onLog?: (text: string) => void };
 /** What a start learnt, once it is complete: what boot answered, where its time went (worker.ts, `startup`), and why
  *  the worker could not copy the files, if it could not. */
@@ -141,7 +142,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   declare fetch: typeof globalThis.fetch;
   declare caches: CacheStorage | null | undefined;
   declare wasm: object | null | undefined;
-  declare nextId: number;
+  declare lastId: number;
   #live: Live | null = null;
   #startFailed = false; // a start failed in this page: the worker may have deleted a damaged file from the Cache
   #graphics: GraphicsPart | null = null;
@@ -202,10 +203,9 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       caches,
       wasm,
     });
-    this.nextId = 0;
+    this.lastId = 0;
   }
 
-  /** The live worker, or null. */
   get worker(): Worker | null {
     return this.#live?.worker ?? null;
   }
@@ -226,7 +226,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
 
   /** The build's list of start files. `base` is the list's own URL, which the files' paths are relative to. A list that
    *  cannot be fetched or read (offline, a host's error page) rejects with kind "failed", reason "download". */
-  async startList(signal: AbortSignal | undefined = undefined): Promise<StartFiles & { base: string }> {
+  async fetchStartFiles(signal: AbortSignal | undefined = undefined): Promise<StartFiles & { base: string }> {
     if (typeof this.startFiles !== "string") return { base: globalThis.location?.href, ...this.startFiles! };
     try {
       const res = await this.fetch(this.startFiles, { cache: "no-cache", signal });
@@ -268,7 +268,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
    *  site has now. */
   async build(): Promise<Build | null> {
     if (!this.snapshotURL) return null;
-    return this.#buildOf(await this.startList());
+    return this.#buildOf(await this.fetchStartFiles());
   }
 
   /** Whether the Cache holds every file the list marks `download`, so the page can start without asking. False when it
@@ -276,7 +276,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   async cached(): Promise<boolean> {
     try {
       if (!this.snapshotURL || !this.caches) return false;
-      const list = await this.startList();
+      const list = await this.fetchStartFiles();
       const name = `dofile-snapshot-${list.built}`;
       if (!list.built || !(await this.caches.has(name))) return false; // has() first: open() would make an empty one
       const cache = await this.caches.open(name);
@@ -318,7 +318,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   } = {}): Promise<Downloaded> {
     if (!this.snapshotURL) return { cached: false, why: "the normal start loads from the CDN", build: null };
     if (signal?.aborted) throw aborted(signal);
-    const list = await this.startList(signal);
+    const list = await this.fetchStartFiles(signal);
     const build = this.#buildOf(list);
     if (!this.caches) return { cached: false, why: "there is no Cache API here (not a secure context?)", build };
     let cache: Cache;
@@ -406,13 +406,11 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   }
 
   // ---- a lazy snapshot's graphics part (docs/lazy-matplotlib.md) ----
-  // matplotlib is one more file (build.files.graphics). The page fetches it at the end of download(), because a worker
-  // busy in Python cannot advance a fetch of its own; without a SharedArrayBuffer it is a start file instead
-  // (download()), which the worker writes at boot. The worker reads it from a SharedArrayBuffer, so a graph blocked in
-  // Python sees it land. It is cached only beside start files that are cached already. A failed fetch is tried again
-  // when a graph finds it failed, and when the browser is back online. The region is the one record of pending, landed
-  // or failed, the copy and the reason; the page writes it only in #writePart, and the status bar's progress is read
-  // from it. The page keeps the rest (the fetch on its way, `fresh`, `damagedCopy`) on the part.
+  // The page fetches it (at the end of download()), because a worker busy in Python cannot advance a fetch of its own;
+  // the worker reads it from a SharedArrayBuffer, so a graph blocked in Python sees it land (without one it is a start
+  // file). It is cached only beside start files that are cached already. The region is the one record of pending, landed
+  // or failed, the copy and the reason: the page writes it only in #writePart. The fetch on its way, `fresh` and
+  // `damagedCopy` are the page's own, on the part.
 
   /** The part's progress, now and at each change. @returns the function that removes the listener */
   onGraphics(listener: (p: GraphicsProgress) => void): () => void {
@@ -739,7 +737,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     if (live?.ticket !== ticket || !live.interrupt) return;
     const buffer = live.interrupt;
     const run = live.run;
-    Atomics.store(buffer, 0, 2); // SIGINT
+    Atomics.store(buffer, 0, SIGINT);
     if (!run) return;
     // Pyodide reads the buffer, then writes 0, in two steps: a store between them is lost (in Node, 8 of 2350; WebKit's
     // Break test lost about 1 in 100). So it is written again until the run answers; then run()'s clear decides for the
@@ -747,8 +745,8 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     // is put back and cleared with the buffer (browser.py).
     const again = setInterval(() => {
       if (this.#live !== live || live.run !== run) clearInterval(again);
-      else Atomics.store(buffer, 0, 2);
-    }, 100);
+      else Atomics.store(buffer, 0, SIGINT);
+    }, SIGINT_REPEAT_MS);
   }
 
   // ---- Reader ----
@@ -769,9 +767,9 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   ): Promise<Ops[K]["result"]> {
     return new Promise((resolve, reject) => {
       if (live.ended) return reject(live.ended);
-      const id = ++this.nextId;
+      const id = ++this.lastId;
       live.pending.set(id, { resolve, reject, onLog });
-      live.worker.postMessage({ id, op, args }); // a ToWorker message
+      live.worker.postMessage({ id, op, args });
     });
   }
 }

@@ -1,16 +1,5 @@
 // The worker's side of a lazy snapshot's graphics part (docs/lazy-matplotlib.md): one record of what the worker knows
-// about the part, and what acts on it. worker.ts makes one (graphicsWorker) and calls it from its table's handlers; the
-// decisions are lazy-part.ts's pure functions (waitStep, nativeGate, idleStep).
-//
-// matplotlib is not in the heap but in one more file (files.graphics). With a SharedArrayBuffer the page fetches it
-// (client.ts), because a worker busy in Python cannot advance a fetch of its own, and hands it over in the buffer given
-// with boot (its layout: lazy-part.ts). A graph that finds it failed posts {graphics: "again", copy} and waits for the
-// page's next fetch. Without one (no cross-origin isolation) it is a start file instead: boot fetches, unpacks and writes
-// it (worker-boot.ts), and only its import is left for the idle steps.
-// Only a graph, or a change to a workbook with pictures (browser.py, _keep_pictures), waits for the part (waitGraphics). Nothing happens before `startup` is answered, so a return visit is no
-// slower. Then the browser's own decoder unpacks it off this thread (nativeSoon); the brotli-wasm unpack, the write and
-// the import of what a first graph needs run in one-task steps once the engine has been idle IDLE_MS (runIdleStep), so
-// a run sent meanwhile waits for one step at most.
+// about the part, and what acts on it; the decisions are lazy-part.ts's pure functions.
 
 import type { FromWorker, SnapshotFile } from "./types.ts";
 
@@ -21,12 +10,15 @@ import { waitSeq } from "./seqlock.ts";
 import type { SnapshotPy } from "./snapshot.ts";
 import { hasNativeBrotli, unpackNative, unpackSteps, writeGraphics } from "./snapshot.ts";
 import type { Browser, GraphicsArgs, PartSource } from "./worker-boot.ts";
-import { since } from "./worker-boot.ts";
+import { secondsSince } from "./worker-boot.ts";
 
 /** A read of the part threw: its bytes copied out of the region are a copy a phone may not allocate. */
 class ReadFailed extends Error {}
 
-const UNPACK_STEP = 256 << 10; // input bytes: ~1.1 MB out, ~0.12 s at the 9 MB/s brotli-wasm did on an iPhone
+// the warm-up imports the three heavy modules one a step (browser.py, warm_graphics), then WARM_BATCH a step
+const HEAVY_WARM_MODULES = 3;
+const WARM_BATCH = 20;
+const UNPACK_STEP_BYTES = 256 << 10; // input bytes: ~1.1 MB out, ~0.12 s at the 9 MB/s brotli-wasm did on an iPhone
 
 /** The unpack, one state. Each phase but none and warmed names the copy whose bytes it came from (boot's write, without
  *  a shared buffer: copy 0, the first fetch). */
@@ -40,7 +32,7 @@ type Unpack =
   | { phase: "warmed" };
 
 /** What the part's work reads but does not own: the worker's, as they are when it is called. */
-export type GraphicsEnv = {
+type GraphicsEnv = {
   py: () => SnapshotPy;
   browser: () => Browser;
   interrupt: () => Int32Array | null;
@@ -113,14 +105,14 @@ export function graphicsWorker(env: GraphicsEnv) {
     return why;
   }
 
-  // One step of the brotli-wasm unpack (UNPACK_STEP of input); the first is given the landed part. A waiting graph and
+  // One step of the brotli-wasm unpack (UNPACK_STEP_BYTES of input); the first is given the landed part. A waiting graph and
   // the idle steps share one unpack.
   function unpackStep(from?: LandedPart) {
     if (rec.unpack.phase !== "unpacking") {
       rec.unpack = {
         phase: "unpacking",
         copy: from!.copy,
-        steps: unpackSteps(rec.source.brotliWasm!, from!.bytes!, rec.part!.file, UNPACK_STEP),
+        steps: unpackSteps(rec.source.brotliWasm!, from!.bytes!, rec.part!.file, UNPACK_STEP_BYTES),
         t0: performance.now(),
         longest: 0,
       };
@@ -128,13 +120,13 @@ export function graphicsWorker(env: GraphicsEnv) {
     const u = rec.unpack;
     const t = performance.now();
     const r = u.steps.next();
-    u.longest = Math.max(u.longest, since(t));
+    u.longest = Math.max(u.longest, secondsSince(t));
     if (r.done) {
       rec.unpack = {
         phase: "unpacked",
         copy: u.copy,
         raw: r.value,
-        secs: since(u.t0),
+        secs: secondsSince(u.t0),
         decoder: "wasm",
         longest: u.longest,
       };
@@ -147,7 +139,7 @@ export function graphicsWorker(env: GraphicsEnv) {
     const n = writeGraphics(env.py(), d.raw);
     rec.unpack = { phase: "written", copy: d.copy };
     console.info(
-      `[dofile] graphics part: written ${where} (unpack (${d.decoder}) ${d.secs.toFixed(2)}s, longest step ${d.longest.toFixed(2)}s; write ${n} files ${since(tWrite).toFixed(2)}s)`,
+      `[dofile] graphics part: written ${where} (unpack (${d.decoder}) ${d.secs.toFixed(2)}s, longest step ${d.longest.toFixed(2)}s; write ${n} files ${secondsSince(tWrite).toFixed(2)}s)`,
     );
   }
 
@@ -247,7 +239,7 @@ export function graphicsWorker(env: GraphicsEnv) {
           // else a graph that came meanwhile unpacked the part itself (see nativeSoon), and may have found it damaged
           // secs: to the unpack's end; the write waits for IDLE_MS more
           if (still()) {
-            rec.unpack = { phase: "unpacked", copy, raw, secs: since(t0), decoder: "native", longest: 0 };
+            rec.unpack = { phase: "unpacked", copy, raw, secs: secondsSince(t0), decoder: "native", longest: 0 };
           }
         },
         (e) => {
@@ -309,24 +301,24 @@ export function graphicsWorker(env: GraphicsEnv) {
     idleSoon(0);
   }
 
-  // After the write, the import of what a first graph needs: the three heavy modules one at a time, then 20 a step
+  // After the write, the import of what a first graph needs
   function warmStep(t: number) {
     const u = rec.unpack as Extract<Unpack, { phase: "written" | "warming" }>;
     const w =
       u.phase === "warming" ? u : { phase: "warming" as const, copy: u.copy, at: 0, t0: performance.now(), longest: 0 };
     rec.unpack = w;
     try {
-      w.at = env.browser().warm_graphics(w.at, w.at < 3 ? 1 : 20);
+      w.at = env.browser().warm_graphics(w.at, w.at < HEAVY_WARM_MODULES ? 1 : WARM_BATCH);
     } catch (e) {
       // not damage: the files are written; a real import error shows in the graph that needs the module
       console.warn(`[dofile] graphics part: warm-up stopped (${env.errorOf(e).message})`);
       rec.unpack = { phase: "warmed" };
       return;
     }
-    w.longest = Math.max(w.longest, since(t));
+    w.longest = Math.max(w.longest, secondsSince(t));
     if (w.at < 0) {
       console.info(
-        `[dofile] graphics part: warmed (imported) in ${since(w.t0).toFixed(2)}s, longest step ${w.longest.toFixed(2)}s`,
+        `[dofile] graphics part: warmed (imported) in ${secondsSince(w.t0).toFixed(2)}s, longest step ${w.longest.toFixed(2)}s`,
       );
       rec.unpack = { phase: "warmed" };
     }
@@ -372,7 +364,7 @@ export function graphicsWorker(env: GraphicsEnv) {
     runEnded() {
       if (rec.run.writtenAt) {
         console.info(
-          `[dofile] graphics part: in the run, after the write: import and draw ${since(rec.run.writtenAt).toFixed(2)}s`,
+          `[dofile] graphics part: in the run, after the write: import and draw ${secondsSince(rec.run.writtenAt).toFixed(2)}s`,
         );
         rec.run.writtenAt = 0;
       }

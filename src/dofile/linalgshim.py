@@ -1,15 +1,5 @@
-"""Web demo only: make numpy's `inv`, `solve` and `cholesky` raise `LinAlgError` again in WebAssembly.
-
-In Pyodide (numpy 2.4.6) these three return NaN arrays instead of raising `LinAlgError` for a singular or not
-positive definite matrix, probably because numpy reports the failure through the floating-point "invalid" flag,
-which WebAssembly cannot set or read. `scipy.linalg` raises correctly. The engine relies on the exception in about
-100 places; the one that was found first is `ml.maximize` testing concavity with `cholesky(-H)`, which never saw a
-non-concave Hessian in the browser and crawled to its 16,000-iteration limit (docs/browser-engine.md, "Open investigation").
-
-`install()` runs each function on a matrix that must fail and wraps only the ones that do not raise, so it does
-nothing on CPython and switches itself off if numpy is fixed. The wrapper raises when the inputs are all finite and the
-result has one. The engine calls `np.linalg.X` through the module at call time (no `from numpy.linalg import`), so
-replacing the attribute reaches all of it; a test checks that this stays true.
+"""Web demo only: make numpy's `inv`, `solve` and `cholesky` raise `LinAlgError` again in WebAssembly, where they
+return NaN arrays (why, and what relies on the exception: docs/browser-engine.md, "Open investigation").
 """
 
 from __future__ import annotations
@@ -51,7 +41,10 @@ def _wrap(name: str, f):
 
 
 def install(force: bool = False) -> list[str]:
-    """Wrap the functions that do not raise. Returns their names. `force` wraps all three (for tests on CPython)."""
+    """Wrap the functions that do not raise for a matrix that must fail: nothing on CPython, and nothing once numpy is
+    fixed. The engine calls `np.linalg.X` through the module at call time (no `from numpy.linalg import`), so replacing
+    the attribute reaches all of it; a test checks that this stays true. Returns their names. `force` wraps all three
+    (for tests on CPython)."""
     done = []
     for name in _FUNCTIONS:
         if name in _installed:

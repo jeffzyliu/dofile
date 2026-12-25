@@ -1,6 +1,6 @@
 // The engine's state machine: transition(machine, event) gives the machine after the event and the effects the caller
 // must perform. Pure; its tables mirror SPEC section 5 (web/CLAUDE.md has the rules).
-// biome-ignore-all lint/style/useExportsLast: its order is SPEC section 5's, and each private helper sits beside the export it serves
+// biome-ignore-all lint/style/useExportsLast: its transition table is in SPEC section 5's order, and each private helper sits beside the export it serves
 
 import type {
   Build,
@@ -34,24 +34,34 @@ export interface Env {
   engineBytes: number | null; // the total shown before the first progress event
   manual: boolean; // ?test=manual: no start until start() is called
 }
-/** One member per row of the transition table. */
-export type State =
-  | { s: "checking-lock"; ticket: Ticket }
-  | { s: "checking-cache"; ticket: Ticket }
-  | { s: "none" }
-  | { s: "asking" }
+// Each member is written once, without its ticket: State adds it, and the views' EngineState (app/types.ts) leaves it out.
+
+/** The states that hold a ticket. */
+export type TicketedState =
+  | { s: "checking-lock" } // the page load: waiting for the engine lock
+  | { s: "checking-cache" } // then for the cache check
+  | { s: "downloading"; received: number; total: number; t0: number }
+  // a restart fetches the build's list; no worker yet
+  | { s: "starting-list"; stage: Stage; t0: number; done: Partial<Record<Stage, number>> }
+  // done: seconds per finished stage
+  | { s: "starting-worker"; stage: Stage; t0: number; done: Partial<Record<Stage, number>> }
+  | { s: "ready" }
+  | { s: "running"; run: RunHead; t0: number }
+  | { s: "breaking"; run: RunHead; t0: number; resetAt: number }
+  | { s: "waiting"; run: RunHead; t0: number }
+  | { s: "other-tab-taking" }; // a take-over is in progress
+/** The states with no request out. */
+export type RestingState =
+  | { s: "none" } // only with ?test=manual
+  | { s: "asking" } // the download prompt is open
   | { s: "declined" }
-  | { s: "downloading"; ticket: Ticket; received: number; total: number; t0: number }
-  | { s: "starting-list"; ticket: Ticket; stage: Stage; t0: number; done: Partial<Record<Stage, number>> }
-  | { s: "starting-worker"; ticket: Ticket; stage: Stage; t0: number; done: Partial<Record<Stage, number>> }
-  | { s: "ready"; ticket: Ticket }
-  | { s: "running"; ticket: Ticket; run: RunHead; t0: number }
-  | { s: "breaking"; ticket: Ticket; run: RunHead; t0: number; resetAt: number }
-  | { s: "waiting"; ticket: Ticket; run: RunHead; t0: number }
+  | { s: "other-tab-idle" };
+/** A start that failed. `detail` is the cause, for a developer: logged to the console, not shown. */
+export type FailedState =
   | { s: "failed"; reason: FailReason; detail: string }
-  | { s: "failed-twice"; reason: FailReason; detail: string }
-  | { s: "other-tab-idle" }
-  | { s: "other-tab-taking"; ticket: Ticket };
+  | { s: "failed-twice"; reason: FailReason; detail: string };
+/** One member per row of the transition table. */
+export type State = (TicketedState & { ticket: Ticket }) | RestingState | FailedState;
 
 export type RowName = State["s"];
 /** One member of State, by its tag. */
@@ -94,7 +104,7 @@ export function isIn<G extends GroupName, S extends { s: RowName }>(
 
 /** Whether the row of `s` has a cell for an event of this type: the event is valid there. A control that exists to send
  *  an event asks this, rather than spell the states that take it. */
-export const accepts = (s: RowName, type: Event["type"]): boolean => TABLE[s][type] !== undefined;
+export const accepts = (s: RowName, type: MachineEvent["type"]): boolean => TABLE[s][type] !== undefined;
 
 export interface Machine {
   readonly env: Env;
@@ -110,6 +120,9 @@ export interface Step {
 }
 
 // ---- Event ----
+
+/** Why a download or a fetch of the build's list failed. */
+export type FetchFailReason = Extract<FailReason, "download" | "updated" | "unknown">;
 
 type Happening =
   // the visitor's actions (no ticket)
@@ -129,9 +142,9 @@ type Happening =
   // the download and the build's list
   | { type: "download-progress"; ticket: Ticket; received: number; total: number }
   | { type: "download-done"; ticket: Ticket; build: Build | null }
-  | { type: "download-failed"; ticket: Ticket; reason: "download" | "updated" | "unknown"; detail: string }
+  | { type: "download-failed"; ticket: Ticket; reason: FetchFailReason; detail: string }
   | { type: "list-checked"; ticket: Ticket; build: Build | null }
-  | { type: "list-failed"; ticket: Ticket; reason: "download" | "updated" | "unknown"; detail: string }
+  | { type: "list-failed"; ticket: Ticket; reason: FetchFailReason; detail: string }
   // the worker
   | { type: "stage"; ticket: Ticket; stage: Stage }
   | { type: "started"; ticket: Ticket; storeFailed?: StoreCause } // storeFailed: the worker has no file store, and why
@@ -153,7 +166,7 @@ type Happening =
   | { type: "run-failed"; ticket: Ticket; message: string; saved?: SavedRun } // saved: of the run's files, all the same
   | { type: "break-timeout"; ticket: Ticket };
 /** at: Date.now(), stamped once, where the controller queues the event. */
-export type Event = Happening & { at: number };
+export type MachineEvent = Happening & { at: number };
 
 /** The events that present a ticket, and those that do not. */
 export type TicketedEvent = Extract<Happening, { ticket: Ticket }>;
@@ -289,7 +302,7 @@ export function initial(env: Env): Step {
 // ---- shorthands used by the table ----
 
 type In<R extends RowName> = Machine & { state: StateOf<R> };
-export type EventOf<T extends Event["type"]> = Extract<Event, { type: T }>;
+export type EventOf<T extends MachineEvent["type"]> = Extract<MachineEvent, { type: T }>;
 
 const step = (machine: Machine, effects: Effect[] = []): Step => ({ machine, effects, outcome: "taken" });
 const same = (machine: Machine, outcome: "stale" | "not-valid"): Step => ({ machine, effects: [], outcome });
@@ -445,9 +458,9 @@ const crashReason = (e: EventOf<"crashed">): string =>
 
 // ---- table ----
 
-type Cell<R extends RowName, T extends Event["type"]> = (m: In<R>, e: EventOf<T>) => Step;
+type Cell<R extends RowName, T extends MachineEvent["type"]> = (m: In<R>, e: EventOf<T>) => Step;
 /** An event with no cell in a row is not valid there. */
-type Row<R extends RowName> = { [T in Event["type"]]?: Cell<R, T> };
+type Row<R extends RowName> = { [T in MachineEvent["type"]]?: Cell<R, T> };
 
 const TABLE: { [R in RowName]: Row<R> } = {
   "checking-lock": {
@@ -611,8 +624,8 @@ const TABLE: { [R in RowName]: Row<R> } = {
 };
 
 /** An event that changes nothing says why in `outcome`: "stale" (its ticket is not the state's) or "not-valid". */
-export function transition(m: Machine, e: Event): Step {
+export function transition(m: Machine, e: MachineEvent): Step {
   if ("ticket" in e && e.ticket !== ticketOf(m.state)) return same(m, "stale");
-  const cell = TABLE[m.state.s][e.type] as Cell<RowName, Event["type"]> | undefined;
+  const cell = TABLE[m.state.s][e.type] as Cell<RowName, MachineEvent["type"]> | undefined;
   return cell ? cell(m, e) : same(m, "not-valid");
 }

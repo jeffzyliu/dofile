@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { KEYBOARD, SETTLE, useWiring, watchViewport } from "./wiring.ts";
+import { KEYBOARD_MIN_PX, SETTLE_MS, useWiring, watchViewport } from "./wiring.ts";
 
 useWiring();
 
@@ -30,7 +30,7 @@ test("the phone keyboard: watchViewport sets data-keyboard and --vv-height while
   assert.equal("keyboard" in root.dataset, false, "closed at the start");
   assert.equal(vars.size, 0);
 
-  move(844 - KEYBOARD + 10); // Safari's toolbars, not a keyboard
+  move(844 - KEYBOARD_MIN_PX + 10); // Safari's toolbars, not a keyboard
   assert.equal("keyboard" in root.dataset, false);
   move(508); // the keyboard opens
   assert.equal("keyboard" in root.dataset, true);
@@ -85,7 +85,7 @@ test("the phone keyboard where the browser shrinks the layout viewport: open whi
   };
 
   focused = true;
-  resize(800 - KEYBOARD + 10); // the toolbar hides or shows: not a keyboard
+  resize(800 - KEYBOARD_MIN_PX + 10); // the toolbar hides or shows: not a keyboard
   assert.equal("keyboard" in root.dataset, false);
   resize(450); // the keyboard opens with a field focused
   assert.equal("keyboard" in root.dataset, true);
@@ -100,7 +100,7 @@ test("the phone keyboard where the browser shrinks the layout viewport: open whi
   focused = true;
   resize(390, 800); // a rotation to landscape: a new width starts again from this height
   assert.equal("keyboard" in root.dataset, false);
-  resize(390 - KEYBOARD - 50, 800); // then the keyboard in landscape
+  resize(390 - KEYBOARD_MIN_PX - 50, 800); // then the keyboard in landscape
   assert.equal("keyboard" in root.dataset, true);
   stop();
 });
@@ -269,22 +269,22 @@ test("the phone keyboard: the editor's caret is revealed at once when the keyboa
   const p = keyboardPage();
   p.move(508); // the keyboard opens
   assert.equal(p.seen.reveals, 1, "at the first resize");
-  p.tick(SETTLE - 10);
+  p.tick(SETTLE_MS - 10);
   p.pan(120); // Safari's pan: scrolled back; the settle timer starts again
   assert.equal(p.seen.unpans, 1);
-  p.tick(SETTLE - 1);
+  p.tick(SETTLE_MS - 1);
   assert.equal(p.seen.reveals, 1, "not settled yet");
   p.tick(1);
   assert.equal(p.seen.reveals, 2, "settled");
   p.pan(0); // a later event while open reveals again once settled, but not at once: the keyboard was already open
   assert.equal(p.seen.reveals, 2);
-  p.tick(SETTLE);
+  p.tick(SETTLE_MS);
   assert.equal(p.seen.reveals, 3);
   p.move(844); // closed: a pending timer reveals nothing
   p.move(508);
   p.move(844);
   const before = p.seen.reveals;
-  p.tick(SETTLE);
+  p.tick(SETTLE_MS);
   assert.equal(p.seen.reveals, before, "no reveal after the keyboard closed");
   assert.equal(p.vars.size, 0);
   p.stop();
