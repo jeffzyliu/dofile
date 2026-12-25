@@ -338,7 +338,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - `ui/` imports nothing from `states/` or `files/` (types included).
   - A state module (`src/app/state/`) imports values only from the signals package, `app/paths.ts` and other state modules.
   - `machine.ts`: two casts, no top-level `let` or `var`; the cast to `Ticket` occurs once in `web/`.
-  - The transport names no state; `run.ts` subscribes to nothing.
+  - The transport names no state; `run.ts` imports no value of `state/engine.ts` and subscribes to nothing.
   - The pages' HTML and CSS: `src/site/` apart from the editor's.
   - No CSS reads `data-engine`; no `.tsx` spells a set of engine state names; every `:hover` rule is inside `@media (hover: hover)` (SPEC).
 - `cycles.test.ts`: no import cycle in `src/`, type-only imports included (the files that reach one another are named in

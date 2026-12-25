@@ -131,6 +131,7 @@ const LAYER = {
   entry: "src/main.tsx",
   machine: "src/engine/machine.ts", // the one pure file
   runController: "src/app/run.ts", // decides nothing about the engine's state
+  engineState: "src/app/state/engine.ts",
 };
 
 const SRC = files("src");
@@ -247,11 +248,13 @@ test("the transport knows no state name, and run.ts does not read the engine's s
   assert.ok(client.length > 0, "the walk found the transport");
   const names = /"(ready|running|breaking|waiting|starting-list|starting-worker|asking|declined|downloading)"/;
   for (const f of client) assert.equal(count(source(f), names), 0, `${f} names a state`);
-  assert.equal(
-    count(source(LAYER.runController, true), /S\.engine\b|\.subscribe\(/),
-    0,
-    "run.ts subscribes to nothing",
+  assert.ok(SRC.includes(LAYER.engineState), "the walk found the engine's state module");
+  assert.deepEqual(
+    importsOf(LAYER.runController).filter((i) => i.file === LAYER.engineState && !i.typeOnly),
+    [],
+    "run.ts imports no value of the engine's state",
   );
+  assert.equal(count(source(LAYER.runController, true), /\.subscribe\(/), 0, "run.ts subscribes to nothing");
 });
 
 test("no CSS reads data-engine, and no view spells a set of engine state names", () => {
