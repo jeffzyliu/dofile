@@ -23,6 +23,8 @@ export interface DispatchHooks {
   errorOf(e: unknown): PageError;
   /** Called right after each result is posted (not after an error). A throw is logged; the answer stands. */
   afterResult?(): void;
+  /** The same for each error answer. @param error - what the handler threw */
+  afterError?(error: unknown): void;
 }
 
 // Emscripten's file system errors carry only a number: errnoCodes (Pyodide's ERRNO_CODES) names it.
@@ -40,7 +42,7 @@ export function errorForPage(e: any, errnoCodes?: Record<string, number>): PageE
 type Loose = Omit<OpEntry<Op>, "handle"> & { handle: (args: unknown, id: number) => unknown };
 
 /** The worker's onmessage over `table`. An op with no entry is answered in the queue with an error. */
-export function dispatcher(table: OpTable, { post, errorOf, afterResult }: DispatchHooks) {
+export function dispatcher(table: OpTable, { post, errorOf, afterResult, afterError }: DispatchHooks) {
   let queue = Promise.resolve();
   const answer = async ({ id, op, args }: ToWorker, entry: Loose | undefined) => {
     let failed = false;
@@ -56,7 +58,7 @@ export function dispatcher(table: OpTable, { post, errorOf, afterResult }: Dispa
       post({ id, error: message, name, type }, []);
     }
     // A hook that throws never reaches the catch above (one answer per id) and never rejects the queue: it is reported.
-    for (const hook of [failed ? undefined : afterResult, () => entry?.answered?.(failed, error)]) {
+    for (const hook of [failed ? () => afterError?.(error) : afterResult, () => entry?.answered?.(failed, error)]) {
       try {
         hook?.();
       } catch (e) {

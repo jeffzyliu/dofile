@@ -826,6 +826,34 @@ test("a run's files are kept but /work cannot take the page's version afterwards
   eng.worker!.terminate();
 });
 
+test("a run whose op fails after it wrote a file: the file is kept, or is named and saved by the next run", {
+  timeout: 120_000,
+}, async (t) => {
+  const store = openStore({ indexedDB: new IDBFactory() });
+  const createWorker = () => nodeWorker({ store, failParse: "UNREADABLE" });
+  const eng = new EngineClient({ createWorker, wheel, extraWheels, store });
+  await startWorker(eng);
+  await assert.rejects(runOn(eng, `${writes("a.txt", "a")}\ndisplay "UNREADABLE"`), {
+    kind: "op",
+    name: "SyntaxError",
+    message: "unreadable result",
+  });
+  assert.equal(text(await store.read("a.txt")), "a");
+
+  const undo = refuseWrites(t);
+  await assert.rejects(runOn(eng, `${writes("b.txt", "b")}\ndisplay "UNREADABLE"`), {
+    name: "SyntaxError",
+    message: /^unreadable result; .*b\.txt \(the quota has been exceeded\)/,
+  });
+  undo();
+  const next = await runOn(eng, "display 1");
+  assert.deepEqual(
+    next.files!.map((f) => f.name),
+    ["b.txt"],
+  );
+  eng.worker!.terminate();
+});
+
 test("the page renames, then deletes, the folder a do-file has cd'd into: the engine stays, with its data", {
   timeout: 120_000,
 }, async () => {

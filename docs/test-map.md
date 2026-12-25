@@ -147,12 +147,12 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   refused, late and pending requests, no API.
 - `files.test.ts`: store and engine worker together: the journal, what a run changed, a worker that cannot open its
   store (the error's name kept; a newer database is reason `updated`), a `/work` that cannot take the page's version
-  after a run (`crashed`, cause `folder`).
+  after a run (`crashed`, cause `folder`), the files of a run whose op fails.
 - `work-mirror.test.ts`: the worker's `/work` mirror (`engine/work-mirror.ts`) on a fake file system and store: mount's
   copy and a store that cannot be opened or copied; `sync` of a write, remove, rename and mkdir; a run's created,
   deleted and renamed files, a same-size rewrite (time only) and an emptied file (size only), an untouched file not
   read; a refused write tried again until the page replaces it; a file over the quota that keeps no other file out, and
-  the run's deletions waiting for it; the current folder renamed or removed; a file where the store has a folder; a
+  the run's deletions waiting for it, and the same for a file that cannot be read; the current folder renamed or removed; a file where the store has a folder; a
   `/work` that cannot take the page's version (said once).
 - `worker-boot.test.ts`: the worker's start (`engine/worker-boot.ts`) without Pyodide: `fetchBytes` and `watchFetch`
   (the Cache first, a .wasm's type, a missing or failed fetch and a .wasm that breaks off a `DownloadError`, the real

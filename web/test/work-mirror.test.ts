@@ -370,6 +370,46 @@ test("a store that fails for another reason than the quota is asked once", async
   assert.equal(store.runs.length, 1);
 });
 
+test("a file that cannot be read keeps no other out: it is named, holds the run's deletions, and is saved by a later run", async () => {
+  const old = record("old.dta", "12345", 1);
+  const { mirror, store, fs, write } = await mirrorOf({ infos: [old.info], data: [old.data] });
+  const readFile = fs.readFile;
+  fs.readFile = (p) => {
+    if (p === "/work/out/huge.dta") throw new RangeError("Array buffer allocation failed");
+    return readFile(p);
+  };
+  let before = mirror.beforeRun();
+  fs.unlink("/work/old.dta");
+  fs.mkdirTree("/work/out");
+  write("out/huge.dta", "xxx");
+  write("small.csv", "1");
+  let result = await mirror.saveRun(before);
+  assert.deepEqual(
+    result.files.map((f) => f.name),
+    ["small.csv"],
+  );
+  const why = "out/huge.dta (Array buffer allocation failed); the files it deleted stay stored until these are kept";
+  assert.equal(result.store_error, why);
+
+  store.quota = 10;
+  before = mirror.beforeRun();
+  write("big.dta", "x".repeat(50));
+  result = await mirror.saveRun(before);
+  assert.match(result.store_error!, /^big\.dta, out\/huge\.dta \(Array buffer allocation failed; quota\)/);
+  assert.ok(!store.runs.flat().some((c) => c.status === "removed"));
+
+  store.quota = 100;
+  fs.readFile = readFile;
+  result = await mirror.saveRun(mirror.beforeRun());
+  assert.equal(result.store_error, undefined);
+  assert.deepEqual(changed(store.runs.at(-1)), [
+    "created big.dta",
+    "created out",
+    "created out/huge.dta",
+    "removed old.dta",
+  ]);
+});
+
 test("files saved apart: one under a folder the page removed meanwhile is skipped, not written again", async () => {
   const { mirror, store, fs, write, file } = await mirrorOf();
   store.quota = 10;

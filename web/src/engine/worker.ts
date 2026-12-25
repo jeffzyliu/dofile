@@ -3,7 +3,7 @@
 // client.ts. One op at a time; `boot` and `graphics` run outside the queue. A new op gets an entry in `table` (its type,
 // OpTable in worker-dispatch.ts, comes from Ops).
 
-import type { About, RunOptions, Stage, Startup, ToWorker } from "./types.ts";
+import type { About, FileInfo, RunOptions, RunResult, Stage, Startup, ToWorker } from "./types.ts";
 
 import { openStore } from "./store.ts";
 
@@ -32,6 +32,12 @@ let resultsRunId = 0; // the run that made the engine's results now: counted as 
 const stage = (id: Stage) => self.postMessage({ stage: id });
 
 const errorForPage = (e: unknown) => pageError(e, py?.ERRNO_CODES);
+
+/** /work fell out of step with the store in a run: said after its answer, so the page keeps its result. */
+function sayOutOfStep() {
+  const outOfStep = mirror?.takeOutOfStep();
+  if (outOfStep) self.postMessage({ folderError: outOfStep });
+}
 
 // Starting is two steps so the page can show the user's files early. `mount` is an ordinary queued op, so every `sync`
 // posted after it waits for it. `boot` runs outside the queue, so `sync`, `files` and `read` are answered while it
@@ -216,15 +222,20 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
     // Python reads the buffer only during a run: a Break pressed while an op ahead of the run was answered waits there
     // for it (Python would take it as no run's and drop it), and the page clears it when it sends a run
     readInterrupts(interrupt);
-    let text: string;
+    let result: RunResult;
     try {
-      text = browser.run(code, true, fresh_locals === true, plot_theme ?? undefined, (log) =>
-        self.postMessage({ id, log }),
-      );
-    } finally {
-      readInterrupts(null);
+      let text: string;
+      try {
+        text = browser.run(code, true, fresh_locals === true, plot_theme ?? undefined, (log) =>
+          self.postMessage({ id, log }),
+        );
+      } finally {
+        readInterrupts(null);
+      }
+      result = JSON.parse(text);
+    } catch (e) {
+      throw await saveFailedRun(before, e);
     }
-    const result = JSON.parse(text);
     const t1 = performance.now();
     Object.assign(result, await mirror!.saveRun(before));
     // The Python side gave engine and encode; save is writing the run's files to the store.
@@ -235,15 +246,27 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
   }
 }
 
+/** A run whose op failed: what it wrote is saved all the same.
+ *  @returns the error to answer with: `e`, which also names what could not be saved (the next run tries that again) */
+async function saveFailedRun(before: FileInfo[], e: unknown): Promise<unknown> {
+  let unsaved: string | undefined;
+  try {
+    unsaved = (await mirror!.saveRun(before)).store_error;
+  } catch (why) {
+    unsaved = errorForPage(why).message;
+  }
+  if (!unsaved) return e;
+  const { message, ...kind } = errorForPage(e);
+  return Object.assign(new Error(`${message}; the files it wrote couldn't be kept in this browser: ${unsaved}`), kind);
+}
+
 const dispatch = dispatcher(table, {
   post(message, transfer) {
     self.postMessage(message, transfer);
   },
   errorOf: errorForPage,
-  afterResult() {
-    const outOfStep = mirror?.takeOutOfStep();
-    if (outOfStep) self.postMessage({ folderError: outOfStep }); // after the run's answer, so the page keeps its result
-  },
+  afterResult: sayOutOfStep,
+  afterError: sayOutOfStep,
 });
 self.onmessage = ({ data }: MessageEvent<ToWorker>) => dispatch(data);
 
