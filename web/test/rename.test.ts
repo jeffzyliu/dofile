@@ -1,4 +1,4 @@
-// The inline rename and the draft rows (files/rename.ts) over fake-indexeddb: how a field starts, and how Enter, Esc and
+// The inline rename and the draft rows (controllers/file-rename.ts) over fake-indexeddb: how a field starts, and how Enter, Esc and
 // leaving it end, as the focus request and the tree's state show them.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
@@ -8,8 +8,8 @@ const { S } = await import("./state-all.ts");
 const { store } = await import("#app/controllers/store.ts");
 const { connectFiles, refresh } = await import("#app/controllers/files.ts");
 const D = await import("#app/controllers/documents.ts");
-const R = await import("#app/files/rename.ts");
-const TS = await import("#app/files/tree-state.ts");
+const R = await import("#app/controllers/file-rename.ts");
+const TS = await import("#app/controllers/file-tree.ts");
 const { cancel } = await import("#app/state/focus-targets.ts");
 
 const enc = (s: string) => new TextEncoder().encode(s);

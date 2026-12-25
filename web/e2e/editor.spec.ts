@@ -874,7 +874,7 @@ test("the Output tabs by keyboard: each key moves the focus to the tab it select
   await expect(tab("Results")).toBeFocused();
 });
 
-// "Clear log…" asks first (SPEC 3.5, 3.10; log/ClearLogDialog.tsx): the head's "Clear…" button, and on a phone the strip's
+// "Clear log…" asks first (SPEC 3.5, 3.10; views/dialogs/ClearLogDialog.tsx): the head's "Clear…" button, and on a phone the strip's
 // "Log ⋯" menu item.
 test("Clear log asks first: Cancel and Esc keep the log and the graphs, Clear log removes them and the head stays", async ({
   page,

@@ -36,7 +36,7 @@ The shared pieces (components, hooks) are a small library: a consumer learns one
 - **A component that draws its own element owns it.** It takes no ref and no element (`Dialog`, `Tablist`,
   `DismissibleBanner`). One that exposes its root takes the standard `ref` prop (`MenuButton`, `Banner`).
 - **A hook that acts on an element takes it as `get`**, an optional field of its options object:
-  `(own) => HTMLElement | null` (`Get<T>`, `ui/element.ts`), where `own` is the hook's own element, null before mount. It is
+  `(own) => HTMLElement | null` (`Get<T>`, `ui/dom/element.ts`), where `own` is the hook's own element, null before mount. It is
   read where the element is used (a layout effect, an event handler), never while rendering. Without `get` the hook acts
   on its own element. A hook never takes a ref or an element.
 - **A hook returns the ref to attach.** The consumer writes `const ref = useX<HTMLButtonElement>()` and `ref={ref}`, and
@@ -46,7 +46,7 @@ The shared pieces (components, hooks) are a small library: a consumer learns one
   what must be found later.
 - **Options are one object after what is acted on** (`useFocusTarget(name, { get, key, focus })`, `register(name, { get,
   key, focus })`, `closeMenu({ restoreFocus })`), never a list of positional flags or a boolean positional parameter.
-- **Imports:** a consumer reaches the focus hooks through `ui/focus-hooks.ts` and the plain focus functions
+- **Imports:** a consumer reaches the focus hooks through `ui/focus/hooks.ts` and the plain focus functions
   (`focusStable`, `ask`, `focusNow`) through `state/focus-targets.ts`. `ui/` imports nothing from `states/` or `files/`
   (`test/imports.test.ts`). A file that a Node test imports (`focus-targets.ts`) holds no hook.
 - Focus rules: `docs/web-page-flows.md`, section 1, and `docs/design/focus-targets.md`.

@@ -8,11 +8,10 @@ import * as Files from "#app/state/files.ts";
 
 import { selection } from "#app/controllers/documents.ts";
 import { breakRun, drops, reset, start } from "#app/controllers/engine.ts";
+import { focusWanted } from "#app/controllers/file-tree.ts";
 import { runCode } from "#app/controllers/run.ts";
 import { store } from "#app/controllers/store.ts";
 import type { EngineClient } from "#engine/client.ts";
-
-import { focusWanted } from "#app/files/tree-state.ts";
 
 import { hookState } from "./hook-state.ts";
 import { documentSeeds } from "./seeds.ts";

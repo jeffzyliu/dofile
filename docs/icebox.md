@@ -26,24 +26,24 @@ Each item was checked against the code on 2026-11-11 and is stated as the code b
 prototype, by the maintainer's decision of 2026-11-11; they belong with the plan's step 6 (accessibility on the real pages).
 
 To weigh first in the post-merge review:
-- **The row menu is out of reach without a keyboard or a pointer.** The file tree row's ⋯ (`files/TreeRow.tsx` `TreeRow`)
+- **The row menu is out of reach without a keyboard or a pointer.** The file tree row's ⋯ (`views/files/TreeRow.tsx` `TreeRow`)
   is `aria-hidden` and opens only on a click, so the row menu needs Shift+F10, the menu key or a right click. A touch
   screen-reader user may have no way to it. Left because a control inside a `treeitem` would be nested. 2026-11-11.
 
 The rest:
 - **The tree's rows say no position.** Its flat rows (`TreeRow`) have `aria-level` but no `aria-setsize` or
   `aria-posinset`, and the tree has no typeahead (a letter moves nowhere). 2026-11-11.
-- **Delete in the tree.** After a delete the focus goes to the open file's row, else the first row (`files/dialogs.tsx`
+- **Delete in the tree.** After a delete the focus goes to the open file's row, else the first row (`views/dialogs/FileDialogs.tsx`
   `focusTree` once the list is read again, the tree's `tabbable`), not the deleted row's neighbour; a row has no Delete key (only its menu). 2026-11-11.
 - **Rename in the tree.** The rename field sits inside the `treeitem` (`RenameField`); leaving it with a name that cannot be
   used cancels the rename and says nothing (its `onBlur`). Enter with such a name says why. 2026-11-11.
 - **Tree states.** Folders never have `aria-selected`, and an empty folder has `aria-expanded` (`TreeRow`). 2026-11-11.
-- **Menu keys.** `ui/Menu.tsx` has no typeahead; the arrows skip disabled items; a menu whose items were all disabled would
+- **Menu keys.** `ui/controls/Menu.tsx` has no typeahead; the arrows skip disabled items; a menu whose items were all disabled would
   take no focus, so Esc would not reach it (no current menu has all its items disabled); a key hint is part of the item's
   name ("Rename F2"), not `aria-keyshortcuts`. 2026-11-11.
 - **Tabs.** Up and Down also move in the horizontal `Tablist`; `tabpanelProps` sets no `tabindex`; the open-file tabs
-  (`files/EditorTabs.tsx`) have no `aria-controls`, and the editor is not a `tabpanel`. 2026-11-11.
-- **The full-size graph view** (`output/FullSize.tsx`) is a hand-made `role="dialog" aria-modal` with its own focus trap;
+  (`views/editor/EditorTabs.tsx`) have no `aria-controls`, and the editor is not a `tabpanel`. 2026-11-11.
+- **The full-size graph view** (`views/full-size/index.tsx`) is a hand-made `role="dialog" aria-modal` with its own focus trap;
   the rest of the page is not inert under it (a native `<dialog>` would make it so). 2026-11-11.
 - **The toolbar scrolls sideways at 700 to about 855 px with a 20 px default font size** (`docs/phase2-history.md`, step 4 C 22): its compact
   form starts below 56em, so a larger default font leaves a band where neither form fits. Rare, and nothing is lost (the
@@ -51,9 +51,9 @@ The rest:
 
 ## Code to join (no dependency)
 
-- **Two tablists:** `ui/Tablist.tsx` (the Output tabs, the unsplit Log pane, the phone's Views bar) and
-  `files/EditorTabs.tsx` (the open files, with Delete to close and the × in each tab). **Two focus traps of the page's
-  own:** `ui/Dialog.tsx` (through the native `<dialog>`'s `showModal()`) and `output/FullSize.tsx` (its own Tab handling).
+- **Two tablists:** `ui/controls/Tablist.tsx` (the Output tabs, the unsplit Log pane, the phone's Views bar) and
+  `views/editor/EditorTabs.tsx` (the open files, with Delete to close and the × in each tab). **Two focus traps of the page's
+  own:** `ui/controls/Dialog.tsx` (through the native `<dialog>`'s `showModal()`) and `views/full-size/index.tsx` (its own Tab handling).
   Joining each pair was estimated at 50 to 60 lines saved in all (the library sizing study). Left as not critical
   (the maintainer's decision of 2026-11-11). 2026-11-11.
 
@@ -69,7 +69,7 @@ estimated splits) are the study's, not checked again here.
   lines.
 - **The focus system may be replaced as a whole** in a later iteration of the app. Until then the bar for focus code is
   that it reads cleaner and holds fewer references to DOM elements (the maintainer, 2026-11-13, after the focus hooks of
-  `ui/focus-hooks.ts`, pull request #45).
+  `ui/focus/hooks.ts`, pull request #45).
 
 ## Infrastructure and CI (added 2026-11-12)
 
@@ -270,7 +270,7 @@ Paths in this section are from the repository root.
   row of the open file covers the overlay scroll bar instead of passing under it; seen on `main` before #118 too. No
   cause found; the candidate is `.files li`'s `position: relative` (for the tree's guide lines). The maintainer, during
   #118: "leave the work for later". 2026-11-23.
-- **CloseTabDialog closes the tab by the path it had when the dialog opened (survey finding A3).** `files/dialogs.tsx`
+- **CloseTabDialog closes the tab by the path it had when the dialog opened (survey finding A3).** `views/dialogs/FileDialogs.tsx`
   `CloseTabDialog`: Save awaits `saveTab(d.path)`, then calls `closeTab(d.path)`; a rename or move during the await
   would close by the old path. The dialog is modal, so no way to rename meanwhile was found (read, not tried); not
   checked: a run already going that moves the file (`runMoved`, #118). A fix (close by the tab's identity) has no

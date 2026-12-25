@@ -1,4 +1,4 @@
-/* The editor page's layout (docs/design/SPEC.md, section 2; app/App.tsx). Components are in ui.css; this file only
+/* The editor page's layout (docs/design/SPEC.md, section 2; app/views/App.tsx). Components are in ui.css; this file only
    places them. Widths: desktop B from 1200 px; 700 to 1199 px the same with the file list folded away; the phone under
    700 px. */
 
@@ -261,8 +261,8 @@ body {
   transform: translate(-50%, -100%);
 }
 
-/* no key chips or key hints on a phone (the shortcuts still work with a keyboard): a chip (ui/Icon.tsx Key) is
-   aria-hidden, its control's aria-keyshortcuts says the key; a menu's key hint (ui/Menu.tsx key-hint: "Rename F2") is
+/* no key chips or key hints on a phone (the shortcuts still work with a keyboard): a chip (ui/controls/Icon.tsx Key) is
+   aria-hidden, its control's aria-keyshortcuts says the key; a menu's key hint (ui/controls/Menu.tsx key-hint: "Rename F2") is
    only hidden from sight, so the item's name keeps it; a Results row's copy icon is always shown on touch
    (ResultsTab.tsx). The desktop's sizes do not change: the phone shows neither the toolbar nor its chips. */
 .app[data-layout="phone"] .key {
@@ -1050,7 +1050,7 @@ input.filter::placeholder {
   text-overflow: ellipsis;
   min-width: 0;
 }
-/* "Not affiliated with StataCorp" (editor/StatusBar.tsx): one line, never cut; from 1200 px only, since under it the
+/* "Not affiliated with StataCorp" (views/status-bar/index.tsx): one line, never cut; from 1200 px only, since under it the
    bar has no room beside the longest last run (the phone has no status bar) */
 .statusbar .affiliation {
   white-space: nowrap;

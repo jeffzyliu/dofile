@@ -44,19 +44,19 @@ rules, only who holds the handles.
 
 | Handle | Where | Who uses it |
 |---|---|---|
-| `editorCommands.focus` | `controllers/editor-commands.ts` (default: a `[data-editor]` query), replaced at mount by `editor/Editor.tsx` `focus`, which for a `.dta` tab queries `[role="tablist"][aria-label="Open files"]`'s selected tab and `.editor-pane .dta-view button` | `focusStable`, `EditorTabs` |
-| `focusStable` | `state/focus-targets.ts`: `editorCommands.focus()`, then the first shown `button[aria-label="More actions"]` | `ui/Dialog.tsx` hand-back, `useFocusOnLeave` (banners, `DismissibleBanner`), `DeclinedBanner` |
+| `editorCommands.focus` | `controllers/editor-commands.ts` (default: a `[data-editor]` query), replaced at mount by `views/editor/Editor.tsx` `focus`, which for a `.dta` tab queries `[role="tablist"][aria-label="Open files"]`'s selected tab and `.editor-pane .dta-view button` | `focusStable`, `EditorTabs` |
+| `focusStable` | `state/focus-targets.ts`: `editorCommands.focus()`, then the first shown `button[aria-label="More actions"]` | `ui/controls/Dialog.tsx` hand-back, `useFocusOnLeave` (banners, `DismissibleBanner`), `DeclinedBanner` |
 | `editorAsked` | `controllers/editor-commands.ts`: `{}` (focus) or `{ path, line }` (Go to line), taken by `Editor`'s layout effect | `engine.ts` (effect `close-dialog` with `focusEditor`), `goToLine` |
-| `focusWanted`, `focusRow`, `focusTree`, `rove`, `treeShown` | `files/tree-state.ts`, taken by `useRovingFocus` (`files/TreeRow.tsx`) and `FilesHead` (`files/FilesPane.tsx`) | `App.tsx` `foldFiles`, `files/dialogs.tsx` (Delete), `EditorTabs`, `endDraft`; the test hook's `focusWanted` key (`web/src/main.tsx`, read by `web/e2e/files.spec.ts`) |
-| `focusAfterClose`, `closeAsked`, `tabAsked` | `files/EditorTabs.tsx` | `files/dialogs.tsx` (close-tab), Delete on a tab |
-| `openFind`, `findAsked`, `findReturn` | `log/find.ts`, taken by `FindBar` (`log/LogView.tsx`) | `log/LogActions.tsx`: the Log head's Find (passes its button), `logMenuItems` (passes `null`) |
+| `focusWanted`, `focusRow`, `focusTree`, `rove`, `treeShown` | `controllers/file-tree.ts`, taken by `useRovingFocus` (`views/files/TreeRow.tsx`) and `FilesHead` (`views/files/index.tsx`) | `App.tsx` `foldFiles`, `views/dialogs/FileDialogs.tsx` (Delete), `EditorTabs`, `endDraft`; the test hook's `focusWanted` key (`web/src/main.tsx`, read by `web/e2e/files.spec.ts`) |
+| `focusAfterClose`, `closeAsked`, `tabAsked` | `views/editor/EditorTabs.tsx` | `views/dialogs/FileDialogs.tsx` (close-tab), Delete on a tab |
+| `openFind`, `findAsked`, `findReturn` | `controllers/log-find.ts`, taken by `FindBar` (`views/log/LogView.tsx`) | `views/log-actions/index.tsx`: the Log head's Find (passes its button), `logMenuItems` (passes `null`) |
 | `filesToggle`, `foldFiles`, `onFilesKey` | `App.tsx` (a module `let` holding the Files button) | the Files button, Esc in the folded list |
-| `fullOpener` | `output/view.ts` (now `state/output.ts`), set by `output/GraphTab.tsx`, read by `output/FullSize.tsx` | the full-size view's opener (Safari focuses no pressed button) |
-| `leaving` | `ui/Dialog.tsx` (module `let`) | a dialog that follows another (rule 4) |
-| the hooks and predicates | `ui/focus-hooks.ts` (`useFocusRequest`, `useFocusOnMount`, `useFocusOnLeave`, `useFocusTarget`: each takes `{ get?: Get<T> }` from `ui/element.ts` and returns the ref to attach); `state/focus-targets.ts` (`fromNothing`, `fromAnywhere`, `register`, `ask`, `focusNow`, `focusStable`) | every taker above; banners; `RenameField` |
+| `fullOpener` | `output/view.ts` (now `state/output.ts`), set by `views/output/GraphTab.tsx`, read by `views/full-size/index.tsx` | the full-size view's opener (Safari focuses no pressed button) |
+| `leaving` | `ui/controls/Dialog.tsx` (module `let`) | a dialog that follows another (rule 4) |
+| the hooks and predicates | `ui/focus/hooks.ts` (`useFocusRequest`, `useFocusOnMount`, `useFocusOnLeave`, `useFocusTarget`: each takes `{ get?: Get<T> }` from `ui/dom/element.ts` and returns the ref to attach); `state/focus-targets.ts` (`fromNothing`, `fromAnywhere`, `register`, `ask`, `focusNow`, `focusStable`) | every taker above; banners; `RenameField` |
 
-Not handles, and they stay: `log/CommandLine.tsx`'s `onTouchEnd` and the Run button's refocus, `controllers/clip.ts`
-`fallbackCopy`, `FindBar`'s close falling back to the log `<pre>`, `ui/Menu.tsx`'s `restore` and `MenuEntry`, and
+Not handles, and they stay: `views/log/CommandLine.tsx`'s `onTouchEnd` and the Run button's refocus, `controllers/clip.ts`
+`fallbackCopy`, `FindBar`'s close falling back to the log `<pre>`, `ui/controls/Menu.tsx`'s `restore` and `MenuEntry`, and
 `state/output.ts` `focusVar` (the Data tab's roving stop, not a request).
 
 ## 2. The targets
@@ -65,7 +65,7 @@ Not handles, and they stay: `log/CommandLine.tsx`'s `onTouchEnd` and the Run but
 |---|---|---|---|
 | `editor` | CodeMirror's content when a text tab is shown; the empty view when no tab is open; with a `.dta` tab active, the first shown of `open-file-tab` and `dta-load` | `Editor`, a getter, from mount to unmount | `focusStable`, `EditorTabs` after a close, the engine's `focusEditor` |
 | `open-file-tab` | the selected tab of "Open files" | the selected `FileTab` | `editor`'s getter |
-| `dta-load` | the first enabled button of a `.dta` tab's view (Load) | `output/DtaView.tsx` | `editor`'s getter |
+| `dta-load` | the first enabled button of a `.dta` tab's view (Load) | `views/dta/index.tsx` | `editor`'s getter |
 | `more-actions` | the "More actions" button that is shown | both `MenuButton`s of `App.tsx` (desktop, phone): one name, several entries, the first shown wins | `focusStable` |
 | `tree` (key: a path, or none for the row in the tab order) | a tree row; with no rows, `FilesHead`'s "File actions" | `TreeRow`; `FilesHead` while the list is empty | `focusRow`, `focusTree` |
 | `find-field` | Find's field | `FindBar` while Find is open | `openFind` |
@@ -83,14 +83,14 @@ becomes `focusNow("editor") || focusNow("more-actions")`, and `editorAsked` keep
   (rule 2), which is why `editorCommands.focus` had to focus synchronously.
 - `ask(name, { key?, from })` (new) sets the one waiting request (`focusRequest`, choice b); `cancel(name)` (new) ends
   it when it is for `name` (`rove` on another row, `startRename`).
-- `useFocusTarget(name, { get?, key?, focus? })` (new, `ui/focus-hooks.ts`) does both halves in the component that draws the
+- `useFocusTarget(name, { get?, key?, focus? })` (new, `ui/focus/hooks.ts`) does both halves in the component that draws the
   target: it registers in a layout effect, and in a layout effect of the render that follows `ask` it takes a matching
   request on `useFocusRequest`'s terms: the request ends there, taken or not, and the focus moves only when `from`
   allows (rule 7, unchanged, with the same `from` per target). `useFocusRequest` stays as the half that takes, used by
   `useFocusTarget`; its `get` is the optional getter of the shared contract (`web/STYLE.md`, "UI helpers"): it receives the hook's own
   element, and without it the hook acts on that element. Every one of these hooks returns the ref to attach, and
   `useFocusRequest`, `useFocusOnMount` and `useFocusOnLeave` take `{ get? }` the same way (`useFocusRequest` also
-  `{ asked, end, from? }`). `useFocusOnLeave` is in `ui/focus-hooks.ts` and `focusStable` in `state/focus-targets.ts`, so
+  `{ asked, end, from? }`). `useFocusOnLeave` is in `ui/focus/hooks.ts` and `focusStable` in `state/focus-targets.ts`, so
   `ui/` imports nothing from `states/`. `useModalTrap` (section 5) takes `{ first, onEscape?, onKey?, get? }` and returns its root's ref.
 - The test hook keeps its `focusWanted` key, as a computed: the waiting request when it is for `tree`, else `null`
   (same values, so no e2e read changes; plan rule 9 applies only if S6 changes what it means).
@@ -108,7 +108,7 @@ becomes `focusNow("editor") || focusNow("more-actions")`, and `editorAsked` keep
   lost, not late. The one request that waits is the tree's for a row not drawn yet: `focusRow(to)` after a rename or
   a draft until the list is read again, or a row still being renamed. It lands only on a focus at `<body>` or in the
   tree (its `from`), and `rove` and `startRename` cancel it. Delete asks only after the list is read again
-  (`files/dialogs.tsx` `DeleteDialog`). A request ends when taken (moved or not), replaced, or cancelled; it has no
+  (`views/dialogs/FileDialogs.tsx` `DeleteDialog`). A request ends when taken (moved or not), replaced, or cancelled; it has no
   time limit. The roving hook's own requests (`Tablist`'s `asked`, `tabAsked`) stay out of `focusRequest`.
 - Openers are not targets. The trap gives the focus back to its opener if it is still in the page, else `focusStable`;
   Find falls back to the log; a menu's `restore` that has gone moves nothing (as today).
@@ -116,7 +116,7 @@ becomes `focusNow("editor") || focusNow("more-actions")`, and `editorAsked` keep
 
 ## 5. The modal trap
 
-`useModalTrap` (new, `ui/`) does what `ui/Dialog.tsx` and `output/FullSize.tsx` each do today. It takes the opener:
+`useModalTrap` (new, `ui/`) does what `ui/controls/Dialog.tsx` and `views/full-size/index.tsx` each do today. It takes the opener:
 the opener the caller passes, if it is still in the page (`FullSize`: `fullOpener`, since Safari focuses no pressed
 button); else the focused element, not `<body>`; else `leaving` (`Dialog`). It blurs the opener before `showModal()`
 (a native `<dialog>` only, as today). It focuses the first target the caller names: `FullSize` its root (so a Space
@@ -130,18 +130,18 @@ not Close (`web/e2e/output.spec.ts` checks only that the focus is inside it): S6
 
 ## 6. The roving-key hook
 
-One pure function, `rove(key, at, count, { axis, wrap })` (new, `ui/keys.ts`): the next place, or `null` for a key it
+One pure function, `rove(key, at, count, { axis, wrap })` (new, `ui/focus/keys.ts`): the next place, or `null` for a key it
 leaves alone (any key with Alt, Ctrl or Cmd: Alt+Left is Back). The hook on top that keeps the moved-to item's
 request and lets the item take it from its render was not built: `Tablist` (`asked`) and `EditorTabs` (`tabAsked`) each
 keep that request with `useFocusRequest`. Each widget keeps its own extra keys.
 
 | Widget | Arrows | Ends | Kept by the widget |
 |---|---|---|---|
-| `ui/Tablist.tsx` | both axes | wrap | |
-| `files/EditorTabs.tsx` | Left, Right | wrap | Delete closes |
-| `files/TreeRow.tsx` `TreeRow` | Up, Down | stop | Left and Right fold or go to the parent; Enter, Space |
-| `ui/Menu.tsx` | Up, Down, over enabled items only | wrap | Esc, Tab, `keepOpen` |
-| `output/VarTable.tsx` | Up, Down | stop | focuses at once, no request; gains the guard (choice d) |
+| `ui/controls/Tablist.tsx` | both axes | wrap | |
+| `views/editor/EditorTabs.tsx` | Left, Right | wrap | Delete closes |
+| `views/files/TreeRow.tsx` `TreeRow` | Up, Down | stop | Left and Right fold or go to the parent; Enter, Space |
+| `ui/controls/Menu.tsx` | Up, Down, over enabled items only | wrap | Esc, Tab, `keepOpen` |
+| `ui/controls/VarTable.tsx` | Up, Down | stop | focuses at once, no request; gains the guard (choice d) |
 
 ## 7. Tests
 
@@ -163,8 +163,8 @@ obeys `from`; `focusStable`'s order and never `<body>`; the `editor` getter for 
 
 ## 8. What S3 and S5 must keep, so this note stays true
 
-**S3** (`FilesPane.tsx` split, `files/rename.ts`): `focusWanted` keeps its name and shape (`{ path, anywhere? }`) and
-stays exported for the hook (S0 puts it in `files/tree-state.ts` with `focusRow`, `focusTree` and `rove`);
+**S3** (`FilesPane.tsx` split, `controllers/file-rename.ts`): `focusWanted` keeps its name and shape (`{ path, anywhere? }`) and
+stays exported for the hook (S0 puts it in `controllers/file-tree.ts` with `focusRow`, `focusTree` and `rove`);
 `focusTree(anywhere)` and `treeShown()` stay exported. Each request is still taken in the render of the component
 that draws its target (`useRovingFocus` in `TreeRow`, `FilesHead`'s request on its "File actions" `MenuButton` ref),
 with today's `from` rules. `RenameField` keeps `useFocusOnMount`, and `startRename` and `startDraft` stay synchronous
@@ -175,5 +175,5 @@ with today's `from` rules. `RenameField` keeps `useFocusOnMount`, and `startRena
 arguments; the `MenuButton` labels "More actions", "Log actions" and "File actions" (`focusStable` and the e2e find
 them by name until S6); `foldFiles`'s moves stay synchronous in the handler, and `filesToggle` stays one element held
 next to them, wherever they move; the command line's `onTouchEnd` and the Run button's refocus stay in the field's
-component. No new focus move by label or class query, and none from a timer. `editor/StatusBar.tsx` and `PhoneStrip`
+component. No new focus move by label or class query, and none from a timer. `views/status-bar/index.tsx` and `PhoneStrip`
 move no focus today (by grep), so the status model has no target to keep.

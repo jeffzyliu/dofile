@@ -214,13 +214,13 @@ or {
   // disabled, so it keeps the focus) in the run controls, the command line and the log; and the phone's Break pill,
   // which takes the Run button's place.
   `<button $props>$_</button>` as $m where {
-    $filename <: r".*/src/app/(?:editor|log)/.*",
+    $filename <: r".*/src/app/views/(?:toolbar|editor|log)/.*",
     $props <: or {
       contains `aria-disabled={$_}`,
       contains `class={$c}` where $c <: r".*pill.*"
     },
     $props <: not contains `onKeyDown={ignoreHeldEnter}`,
-    register_diagnostic(span=$m, message="a Run or Break pill button (aria-disabled, or .pill) in editor/ or log/ ignores a held Enter: onKeyDown={ignoreHeldEnter}")
+    register_diagnostic(span=$m, message="a Run or Break pill button (aria-disabled, or .pill) in views/toolbar, editor or log ignores a held Enter: onKeyDown={ignoreHeldEnter}")
   },
   // A function, method or arrow whose return type is written Promise<...> is async. Syntactic only: an inferred
   // return type is not seen. A text test on the node finds the keyword, with or without class modifiers before it.

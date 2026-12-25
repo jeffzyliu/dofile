@@ -31,7 +31,12 @@
         "noNonNullAssertion": "off",
         "noDescendingSpecificity": "off",
         "useSingleVarDeclarator": "error",
-        "useImportType": { "level": "error", "options": { "style": "separatedType" } }
+        "useImportType": {
+          "level": "error",
+          "options": {
+            "style": "separatedType"
+          }
+        }
       },
       "suspicious": {
         "noExplicitAny": "off",
@@ -64,7 +69,7 @@
               ":BLANK_LINE:",
               ["#app/ui/**"],
               ":BLANK_LINE:",
-              ["#app/editor/**", "#app/files/**", "#app/log/**", "#app/output/**", "#app/states/**"],
+              ["#views/**", "#app/views/**"],
               ":BLANK_LINE:",
               ":ALIAS:",
               ":BLANK_LINE:",
@@ -78,7 +83,7 @@
   "plugins": ["./biome/architecture.grit"],
   "overrides": [
     {
-      "includes": ["src/app/**/*.tsx"],
+      "includes": ["src/app/*.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -88,14 +93,16 @@
                 "patterns": [
                   {
                     "group": [
-                      "#engine/client*",
-                      "#engine/worker*",
-                      "#engine/machine*",
-                      "**/main",
-                      "**/main.tsx",
-                      "#site/**"
+                      "**/*.tsx",
+                      "#site/**",
+                      "#views/**",
+                      "#app/state/**",
+                      "#app/controllers/**",
+                      "#app/ui/**",
+                      "#app/views/**",
+                      "#app/dev/**"
                     ],
-                    "message": "A view reads signals and calls the controllers; it never reaches the transport, the machine or main.tsx, nor src/site/"
+                    "message": "types.ts and env.ts sit below every layer: they import none (nor a .tsx, nor src/site/)"
                   }
                 ]
               }
@@ -105,7 +112,7 @@
       }
     },
     {
-      "includes": ["src/main.tsx"],
+      "includes": ["src/app/lib/**"],
       "linter": {
         "rules": {
           "style": {
@@ -114,8 +121,17 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["#site/**", "#engine/machine*"],
-                    "message": "The editor imports nothing of src/site/; main.tsx never imports the machine: the controller does"
+                    "group": [
+                      "**/*.tsx",
+                      "#site/**",
+                      "#views/**",
+                      "#app/state/**",
+                      "#app/controllers/**",
+                      "#app/ui/**",
+                      "#app/views/**",
+                      "#app/dev/**"
+                    ],
+                    "message": "lib/ is code with no state: it imports only lib/, the types, #engine/ and #stata/"
                   }
                 ]
               }
@@ -125,7 +141,7 @@
       }
     },
     {
-      "includes": ["src/app/**/*.ts"],
+      "includes": ["src/app/state/**"],
       "linter": {
         "rules": {
           "style": {
@@ -134,8 +150,36 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/*.tsx", "#site/**"],
-                    "message": "A .ts file never imports a .tsx; the editor imports nothing of src/site/"
+                    "group": [
+                      "**/*.tsx",
+                      "#site/**",
+                      "#views/**",
+                      "#app/controllers/**",
+                      "#app/ui/**",
+                      "#app/views/**",
+                      "#app/dev/**"
+                    ],
+                    "message": "state/ imports nothing from the layers above it: controllers/, ui/, views/, dev/"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/app/controllers/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/*.tsx", "#site/**", "#views/**", "#app/ui/**", "#app/views/**", "#app/dev/**"],
+                    "message": "controllers/ imports nothing from the layers above it: ui/, views/, dev/. A .ts file never imports a .tsx"
                   }
                 ]
               }
@@ -154,8 +198,15 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/*.tsx", "#site/**", "#app/states/**", "#app/files/**", "#app/controllers/file-*"],
-                    "message": "ui/ imports nothing from states/, files/ or the file controllers: they import ui/. A .ts file never imports a .tsx; the editor imports nothing of src/site/"
+                    "group": [
+                      "**/*.tsx",
+                      "#site/**",
+                      "#views/**",
+                      "#app/views/**",
+                      "#app/dev/**",
+                      "#app/controllers/file-*"
+                    ],
+                    "message": "ui/ imports nothing from views/, dev/ or the file controllers: the shared pieces sit below the views. A .ts file never imports a .tsx"
                   }
                 ]
               }
@@ -181,11 +232,100 @@
                       "**/main",
                       "**/main.tsx",
                       "#site/**",
-                      "#app/states/**",
-                      "#app/files/**",
+                      "#views/**",
+                      "#app/views/**",
+                      "#app/dev/**",
                       "#app/controllers/file-*"
                     ],
-                    "message": "ui/ imports nothing from states/, files/ or the file controllers: they import ui/. A view never reaches the transport, the machine or main.tsx, nor src/site/"
+                    "message": "ui/ imports nothing from views/, dev/ or the file controllers: the shared pieces sit below the views. It never reaches the transport, the machine or main.tsx, nor src/site/"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/app/views/**/*.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/*.tsx", "#site/**", "#views/**", "#app/views/**", "#app/dev/**"],
+                    "message": "A view's .ts file never imports a .tsx, another view or dev/: what two views need moves down a layer"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/app/views/**/*.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "#engine/client*",
+                      "#engine/worker*",
+                      "#engine/machine*",
+                      "**/main",
+                      "**/main.tsx",
+                      "#site/**",
+                      "#app/dev/**"
+                    ],
+                    "message": "A view reads signals and calls the controllers; it never reaches the transport, the machine, main.tsx, dev/ or src/site/, and takes another view only by its entry (#views/...)"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/app/dev/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/*.tsx", "#site/**", "#views/**", "#app/views/**", "#app/ui/**"],
+                    "message": "dev/ never imports a view, ui/ or src/site/"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/main.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["#site/**", "#engine/machine*"],
+                    "message": "The editor imports nothing of src/site/; main.tsx never imports the machine: the controller does"
                   }
                 ]
               }

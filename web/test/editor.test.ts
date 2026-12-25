@@ -1,5 +1,5 @@
 // The editor's and the log's logic with no DOM: the .log tokenizer (lib/log/classify.ts), where a code line is echoed
-// (log/align.ts), pasted lines (log/paste.ts), .csv columns (lib/editor/csv.ts), what a run does to an open tab
+// (views/log/align.ts), pasted lines (views/log/paste.ts), .csv columns (lib/editor/csv.ts), what a run does to an open tab
 // (lib/editor/ran-over.ts), and the run-head, status bar and Break pill words (lib/run/words.ts).
 
 import assert from "node:assert/strict";
@@ -34,14 +34,15 @@ import {
   ticking,
 } from "#app/lib/run/words.ts";
 
-import type { RoveAxis } from "#app/ui/keys.ts";
-import { ignoreHeldEnter, isHeldEnter, roveKey } from "#app/ui/keys.ts";
+import { matches } from "#app/controllers/log-find.ts";
 
-import { isRunKey, isSaveKey } from "#app/editor/keys.ts";
-import { commandEnd, echoed, echoLines, inBlocks, nestedTarget, unsavedTarget } from "#app/log/align.ts";
-import { matches } from "#app/log/find.ts";
-import type { RunOne } from "#app/log/paste.ts";
-import { inTurnWords, opensBlock, pastedLines, runInTurn } from "#app/log/paste.ts";
+import type { RoveAxis } from "#app/ui/focus/keys.ts";
+import { ignoreHeldEnter, isHeldEnter, roveKey } from "#app/ui/focus/keys.ts";
+
+import { isRunKey, isSaveKey } from "#app/views/editor/keys.ts";
+import { commandEnd, echoed, echoLines, inBlocks, nestedTarget, unsavedTarget } from "#app/views/log/align.ts";
+import type { RunOne } from "#app/views/log/paste.ts";
+import { inTurnWords, opensBlock, pastedLines, runInTurn } from "#app/views/log/paste.ts";
 
 // a log as the engine writes it (the engine's own text: hints on, as browser.py runs it)
 const LOG = `. clear
@@ -918,7 +919,7 @@ test("a file's form (lib/editor/ran-over.ts): its line break, the more common on
   assert.deepEqual(savedForm({ br: "\r\n", bom: true }, "t.csv"), { br: "\r\n", bom: true });
 });
 
-test("Save's key (editor/keys.ts): Ctrl or Cmd with S on any layout, the key that types s or, typing no Latin letter, the key in S's place; never with Alt (AltGr) or Shift", () => {
+test("Save's key (views/editor/keys.ts): Ctrl or Cmd with S on any layout, the key that types s or, typing no Latin letter, the key in S's place; never with Alt (AltGr) or Shift", () => {
   const press = (key: string, code: string, mods: { ctrl?: boolean; meta?: boolean; alt?: boolean; shift?: boolean }) =>
     isSaveKey({
       key,
@@ -951,7 +952,7 @@ test("Save's key (editor/keys.ts): Ctrl or Cmd with S on any layout, the key tha
   assert.equal(press("d", "KeyD", { ctrl: true }), false);
 });
 
-test("a dialog's held-Enter rule (ui/keys.ts isHeldEnter): only a repeat of Enter, with or without modifiers; the first press, and a held Space, Tab or Escape, are left alone", () => {
+test("a dialog's held-Enter rule (ui/focus/keys.ts isHeldEnter): only a repeat of Enter, with or without modifiers; the first press, and a held Space, Tab or Escape, are left alone", () => {
   assert.equal(isHeldEnter({ key: "Enter", repeat: true }), true);
   const withCtrl = { key: "Enter", repeat: true, ctrlKey: true, metaKey: false };
   assert.equal(isHeldEnter(withCtrl), true, "Ctrl/Cmd+Enter held: the key that opened the prompt");
@@ -960,7 +961,7 @@ test("a dialog's held-Enter rule (ui/keys.ts isHeldEnter): only a repeat of Ente
     assert.equal(isHeldEnter({ key, repeat: true }), false, key);
 });
 
-test("the Run buttons' held-Enter rule (ui/keys.ts ignoreHeldEnter): a repeat of Enter is cancelled, so the click that goes with it does not happen; the first press and the other keys are not", () => {
+test("the Run buttons' held-Enter rule (ui/focus/keys.ts ignoreHeldEnter): a repeat of Enter is cancelled, so the click that goes with it does not happen; the first press and the other keys are not", () => {
   const press = (key: string, repeat: boolean) => {
     let cancelled = false;
     ignoreHeldEnter({ key, repeat, preventDefault: () => (cancelled = true) });
@@ -1000,7 +1001,7 @@ test("which key press is Run (keys.ts isRunKey): Ctrl or Cmd with Enter, no Alt,
   assert.equal(isRunKey(press({ ctrlKey: true, key: "s", code: "KeyS" })), false);
 });
 
-test("the roving-key rule (ui/keys.ts roveKey), the rows of axis and wrap a widget can ask for (both axes, one axis; wrap, stop), Alt, Ctrl and Cmd, keys not its own, no places", () => {
+test("the roving-key rule (ui/focus/keys.ts roveKey), the rows of axis and wrap a widget can ask for (both axes, one axis; wrap, stop), Alt, Ctrl and Cmd, keys not its own, no places", () => {
   const press = (key: string, o: object = {}) => ({ key, altKey: false, ctrlKey: false, metaKey: false, ...o });
   const rows: { axis: RoveAxis; wrap: boolean; moves: [string, number | null][] }[] = [
     // from the middle of three places (at 1), from the first (at 0) and from the last (at 2)
