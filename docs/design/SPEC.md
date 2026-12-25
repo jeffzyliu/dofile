@@ -1041,8 +1041,8 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   removing the types. The controllers are `.ts` files that import no `.tsx`, tested in `web/test/app-*.test.ts`.
 - **The wiring.** `web/src/main.tsx` is the only module that constructs or connects anything (a source-text test checks it):
   the transport (`EngineClient`, with its worker factory), the tab lock, and `connectFiles(store)`, `connectRun(handlers)` and
-  `connectEngine({client, lock, snapshot, manual})`, each once, in that order, then `open()`. A state module starts no effect,
-  timer or listener when it is imported: `main.tsx` calls `startTheme()` and `startClock()`. Views never reach the
+  `connectEngine({client, lock, snapshot, manual})`, each once, in that order, then `open()`. No module starts an effect,
+  timer or listener when it is imported: `main.tsx` calls `startTheme()`, `startClock()` and `startDocuments()`. Views never reach the
   transport or the machine (an import-graph test checks it).
 - **Who writes a signal.** A signal with one owner is a `ReadonlySignal`, so a view that assigns one fails `npm run check`:
   `engine`; `memory`, `log`, `lastRun`, `history`, `results`, `macros`, `data`, `rows`, `graphs`; `files`, `fresh`,
@@ -1051,14 +1051,15 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   (`pickVar`). A controller that owns one
   writes through a writer object (`engineWriter`, `runWriter`, `filesWriter` in `state/engine.ts`, `state/run.ts`, `state/files.ts`), which only its owner imports (a
   Biome rule checks it); a state module that owns one writes it in its own functions. The others stay writable by views: `split`,
-  `outputTab`, `wrap`, and the Output tabs' own in `state/output.ts` (`web/test/signals.types.ts` lists them all). (`isolated` is set once at load.)
+  `outputTab`, `wrap`, the Output tabs' own in `state/output.ts`, and those a view and a controller share, exported by the controller (Find's, the file tree's, the rename
+  field's, `filesOpen`, `editorAsked`) (`web/test/signals.types.ts` lists them all). (`isolated` is set once at load.)
 - **The open tabs** are not in `state/`: `controllers/documents.ts` keeps one record per tab (its path and its document,
   or nothing for a .dta tab) and exports `tabs: ReadonlySignal<OpenTab[]>`, `activeTab: ReadonlySignal<string | null>`
   and `selection` (the shown text tab's whole selected lines), all computed from the records; a tab's `dirty` is its
   text against the store's, stored nowhere. Tabs change only through its functions (`addText`, `addDta`, `activate`,
   `close`, `askClose`, `closeUnder`, `moved`, `retype`, `reload`, `ranOver`, `update`); it needs no view, and the
-  editor's view attaches to it when it mounts (`attachView`). The test hook's `state` has `tabs` and `activeTab` beside
-  the signals of the state modules.
+  editor's view attaches to it when it mounts (`attachView`). The test hook's `state` has `tabs`, `activeTab` and the
+  controllers' writable signals beside the signals of the state modules.
 - **`ABOUT`** (`web/src/app/env.ts`) is compiled in: `dofile` (the version), `engine_commit` and `stata_version`. It is there
   from the first paint, with or without an engine; there is no `about` signal. `web/test/engine.test.ts` compares it with what
   `boot` answers.

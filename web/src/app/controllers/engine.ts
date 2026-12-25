@@ -57,22 +57,22 @@ type Handles = {
   download: { n: Ticket; stop: AbortController } | null; // start-download, abort-download
   offGraphics: (() => void) | null; // the transport's graphics subscription
 };
-/** What one connectEngine was given, its performer and that performer's handles. A reply captures the wiring that
- *  performed its effect and does nothing once it has been replaced: every machine counts its tickets from 1, so a ticket
- *  says which request, not which machine. */
+/** What one connectEngine was given, its performer and that performer's handles, and its machine at work. A reply
+ *  captures the wiring that performed its effect and does nothing once it has been replaced: every machine counts its
+ *  tickets from 1, so a ticket says which request, not which machine. */
 type Wiring = {
   env: Env;
   reader: Reader; // the transport's read ops: `call`
   perform: (effect: Effect) => void;
   handles: Handles;
+  machine: Machine | null; // null until open()
+  queue: Event[]; // events raised while a step's effects are performed
+  stepping: boolean; // a step is in progress: its effects are being performed
+  dropped: Drop[]; // the last DROPS_KEPT
 };
 let wiring: Wiring | null = null; // null until connectEngine
-let machine: Machine | null = null; // null until open()
-let queue: Event[] = []; // events raised while a step's effects are performed
-let stepping = false; // a step is in progress: its effects are being performed
-let dropped: Drop[] = []; // the last DROPS_KEPT
 const DROPS_KEPT = 200;
-let runs: RunHandlers = { began() {}, log() {}, ended() {}, engineReady() {}, engineGone() {} };
+const runs: RunHandlers = { began() {}, log() {}, ended() {}, engineReady() {}, engineGone() {} }; // connectRun fills it
 
 /** Wire the controller to the page's transport and tab lock. A second call replaces the wiring: the machine, the queue,
  *  the handles and the drop record are cleared, and nothing of the earlier wiring can act any more. open() then starts
@@ -115,10 +115,11 @@ function connectEngine({
     reader: client,
     perform: performer(client, client, lock, handles),
     handles,
+    machine: null,
+    queue: [],
+    stepping: false,
+    dropped: [],
   };
-  machine = null;
-  queue = [];
-  dropped = [];
 }
 
 /** The current wiring. */
@@ -129,27 +130,27 @@ function connected(): Wiring {
 
 /** Give the controller what run.ts does for it. */
 function connectRun(handlers: RunHandlers) {
-  runs = handlers;
+  Object.assign(runs, handlers);
 }
 
 /** The events that changed nothing since connectEngine, oldest first (the last 200): a stale answer, or an event that
  *  is not valid in the state it found. */
-const drops = (): Drop[] => [...dropped];
+const drops = (): Drop[] => [...(wiring?.dropped ?? [])];
 
 // ---- events in, effects out ----
 
 /** The page load: the machine starts, and asks for the tab lock. Once for each wiring. */
 function open(): void {
-  const { env } = connected();
-  if (machine) throw new Error("open() was called twice on one wiring");
-  const first = initial(env);
-  stepping = true;
+  const mine = connected();
+  if (mine.machine) throw new Error("open() was called twice on one wiring");
+  const first = initial(mine.env);
+  mine.stepping = true;
   try {
-    apply(first, null);
+    apply(mine, first, null);
   } finally {
-    stepping = false;
+    mine.stepping = false;
   }
-  drain(null);
+  drain(mine, null);
 }
 
 /** An event without a ticket. Returns its step when it ran at once, or null when it had to wait for a step in
@@ -171,26 +172,29 @@ const reply = <K extends Answered>(effect: TicketedEffect & { do: K }): Reply<K>
 /** Queue an event, stamped with the time. It runs now unless a step is in progress: then it runs after that step's
  *  effects, in order. */
 function enqueue(happening: PlainEvent | (AnyAnswer & { n: Ticket })): Step | null {
-  if (!machine) throw new Error("the engine controller is not open: call open() first");
+  if (!wiring?.machine) throw new Error("the engine controller is not open: call open() first");
   const event: Event = { ...happening, at: Date.now() };
-  queue.push(event);
-  return stepping ? null : drain(event);
+  wiring.queue.push(event);
+  return wiring.stepping ? null : drain(wiring, event);
 }
 
-/** Run the queue: one step for each event, in order. Returns the step of `watched`. */
-function drain(watched: Event | null): Step | null {
-  let mine: Step | null = null;
-  stepping = true;
+/** Run the queue of `mine`: one step for each event, in order, until it is empty or another wiring has taken its place.
+ *  Returns the step of `watched`. */
+function drain(mine: Wiring, watched: Event | null): Step | null {
+  let watchedStep: Step | null = null;
+  mine.stepping = true;
   try {
-    for (let event = queue.shift(); event && machine; event = queue.shift()) {
-      const step = transition(machine, event);
-      if (event === watched) mine = step;
-      apply(step, event);
+    while (mine === wiring && mine.machine) {
+      const event = mine.queue.shift();
+      if (!event) break;
+      const step = transition(mine.machine, event);
+      if (event === watched) watchedStep = step;
+      apply(mine, step, event);
     }
   } finally {
-    stepping = false;
+    mine.stepping = false;
   }
-  return mine;
+  return watchedStep;
 }
 
 /** One step: the machine, then the `engine` signal, then the effects, in order. An event that changed nothing is
@@ -198,23 +202,26 @@ function drain(watched: Event | null): Step | null {
  *  run() during the step, say): a state shown with its effects not performed would leave, on a reset, the old worker
  *  live. The subscriber's error still goes to whoever raised the event. A performer that throws is a bug in the wiring:
  *  the step's later effects are not performed, and the events queued behind it run with the next event. */
-function apply(step: Step, event: Event | null) {
-  const before = machine;
-  machine = step.machine;
+function apply(mine: Wiring, step: Step, event: Event | null) {
+  const before = mine.machine;
+  mine.machine = step.machine;
   if (event && step.outcome !== "taken") {
-    dropped.push({
+    mine.dropped.push({
       type: event.type,
       ...("n" in event ? { n: event.n } : {}),
       row: step.machine.state.s,
       why: step.outcome,
     });
-    if (dropped.length > DROPS_KEPT) dropped.shift();
+    if (mine.dropped.length > DROPS_KEPT) mine.dropped.shift();
     return;
   }
   try {
     if (step.machine.state !== before?.state) engineWriter.engine.value = view(step.machine.state);
   } finally {
-    for (const effect of step.effects) connected().perform(effect);
+    for (const effect of step.effects) {
+      if (mine !== wiring) break; // an effect replaced the wiring: nothing of this one acts any more
+      mine.perform(effect);
+    }
   }
 }
 
@@ -442,7 +449,7 @@ function keepWaiting(): void {
  *  later.
  *  @throws when a step is in progress (from a handler given to connectRun), before anything is queued. */
 function run(code: string, head: RunHead): boolean {
-  if (stepping)
+  if (wiring?.stepping)
     throw new Error(
       "run() was called while a step of the engine's state machine is in progress: call it after the step, for example when the run's promise has resolved",
     );

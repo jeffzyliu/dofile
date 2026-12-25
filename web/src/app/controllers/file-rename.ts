@@ -26,9 +26,10 @@ import { currentDir, focusRow, focusTree, rovingPath, unfold } from "./file-tree
 import { refresh } from "./files.ts";
 import { store } from "./store.ts";
 
-let lastFieldId = 0;
-
-let isEnding = false; // an endRename is in progress (Enter, then the blur as the field goes)
+const progress = {
+  lastFieldId: 0,
+  isEnding: false, // an endRename is in progress (Enter, then the blur as the field goes)
+};
 
 /** Keep the field `field` open with `problem` under it, unless it has gone. */
 function keepOpen(field: Renaming, problem: string) {
@@ -54,7 +55,7 @@ async function endDraft(field: Renaming, name: string | null, leaving: boolean) 
   let problem = askedName === undefined ? null : newPathProblem(askedName, dir, files.value);
   if (problem && !leaving) return keepOpen(field, problem);
   if (leaving && rovingPath.value === field.path) rovingPath.value = field.from; // the draft's path is not a row
-  isEnding = true;
+  progress.isEnding = true;
   let newPath: string;
   try {
     try {
@@ -74,7 +75,7 @@ async function endDraft(field: Renaming, name: string | null, leaving: boolean) 
     }
     return;
   } finally {
-    isEnding = false;
+    progress.isEnding = false;
   }
   if (problem)
     showToast(`${problem} Made ${baseName(newPath)} instead.`); // the reason line is gone with the field
@@ -96,7 +97,7 @@ export interface Renaming {
 export const renaming = signal<Renaming | null>(null);
 
 export function startRename(path: string, draft?: Renaming["draft"]) {
-  renaming.value = { id: ++lastFieldId, path, problem: null, draft, from: rovingPath.value };
+  renaming.value = { id: ++progress.lastFieldId, path, problem: null, draft, from: rovingPath.value };
   rovingPath.value = path;
   cancel("tree"); // the field takes the focus: a waiting request ends
 }
@@ -124,7 +125,7 @@ export function startDraft(kind: keyof typeof NEW_NAMES, dir: string) {
  *  `leaving`: the field was left, not Enter pressed. A draft is written here, whatever the name (endDraft). */
 export async function endRename(name: string | null, leaving = false) {
   const field = renaming.value;
-  if (!field || isEnding) return;
+  if (!field || progress.isEnding) return;
   if (field.draft) return endDraft(field, name, leaving);
   const dir = parentOf(field.path);
   const newPath = name === null ? field.path : joinPath(dir, name);
@@ -136,14 +137,14 @@ export async function endRename(name: string | null, leaving = false) {
       field.path,
     );
     if (problem) return keepOpen(field, problem);
-    isEnding = true;
+    progress.isEnding = true;
     try {
       await renameEntry(field.path, newPath);
     } catch (e) {
       // the list was not current: the store says why
       return keepOpen(field, isConflict(e) ? `${name} already exists here.` : NAME_NOT_ALLOWED);
     } finally {
-      isEnding = false;
+      progress.isEnding = false;
     }
     currentDir.value = movedPath(currentDir.value, field.path, newPath); // the current folder, or one above it, was renamed
   }

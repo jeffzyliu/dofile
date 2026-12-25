@@ -31,6 +31,7 @@ const { S } = await import("./state-all.ts");
 const { store } = await import("#app/controllers/store.ts");
 const { afterRun, connectFiles, keep, own, refresh } = await import("#app/controllers/files.ts");
 const D = await import("#app/controllers/documents.ts");
+D.startDocuments();
 const { openFile } = await import("#app/controllers/file-open.ts");
 const Up = await import("#app/controllers/file-upload.ts");
 const { answerClash, clashNow } = Up;

@@ -52,22 +52,24 @@ function* op<T>(name: string, run: () => Promise<T>): Turn<T> {
 }
 
 type Target = Pick<FileStore, "list" | "info" | "read" | "write" | "mkdir" | "rename" | "remove">;
-let target: Target = store;
+const turns: {
+  store: Target;
+  inBody: { nested: boolean } | null; // the turn whose body is running now (synchronously)
+} = { store, inBody: null };
 
 // the method is looked up at each call, so a test that replaces one is seen
 const io: Io = {
-  list: () => op("list", () => target.list()),
-  read: (path) => op(`read ${path}`, () => target.read(path)),
-  write: (path, data, expect) => op(`write ${path}`, () => target.write(path, data, expect)),
-  info: (path) => op(`info ${path}`, () => target.info(path)),
-  mkdir: (path) => op(`mkdir ${path}`, () => target.mkdir(path)),
-  rename: (from, to) => op(`rename ${from}`, () => target.rename(from, to)),
-  remove: (path) => op(`remove ${path}`, () => target.remove(path)),
-  issue: (path, data) => op(`issue ${path}`, async () => ({ answer: target.write(path, data) })),
+  list: () => op("list", () => turns.store.list()),
+  read: (path) => op(`read ${path}`, () => turns.store.read(path)),
+  write: (path, data, expect) => op(`write ${path}`, () => turns.store.write(path, data, expect)),
+  info: (path) => op(`info ${path}`, () => turns.store.info(path)),
+  mkdir: (path) => op(`mkdir ${path}`, () => turns.store.mkdir(path)),
+  rename: (from, to) => op(`rename ${from}`, () => turns.store.rename(from, to)),
+  remove: (path) => op(`remove ${path}`, () => turns.store.remove(path)),
+  issue: (path, data) => op(`issue ${path}`, async () => ({ answer: turns.store.write(path, data) })),
 };
 
 const turnQueue = new SequentialPromiseQueue();
-let inBody: { nested: boolean } | null = null; // the turn whose body is running now (synchronously)
 
 class TurnTimeout extends Error {
   override name = "TurnTimeout";
@@ -93,11 +95,11 @@ async function perform<T>(body: (io: Io) => Turn<T>): Promise<T> {
   const it = body(io);
   /** Resume the body; while its code runs, fileTurn refuses to start a turn. */
   const resume = (move: () => IteratorResult<Op, T>) => {
-    inBody = self;
+    turns.inBody = self;
     try {
       return move();
     } finally {
-      inBody = null;
+      turns.inBody = null;
     }
   };
   const end = (e: Error) => {
@@ -151,14 +153,14 @@ export interface Io {
 /** The store the turns call: the page's (app/controllers/store.ts) until files.ts is connected to one (connectFiles: main.tsx
  *  gives it the page's, a controller test its stand-in). */
 export function turnsOn(s: Target): void {
-  target = s;
+  turns.store = s;
 }
 
 /** Run `body` once the turns started before it have ended (a rejection ends one too). Resolves as `body` returns, or
  *  rejects with what it throws, a store error it does not catch, or a TurnTimeout. */
 export async function fileTurn<T>(body: (io: Io) => Turn<T>): Promise<T> {
-  if (inBody) {
-    inBody.nested = true;
+  if (turns.inBody) {
+    turns.inBody.nested = true;
     throw new Error("a turn cannot start inside another turn");
   }
   return turnQueue.enqueue(() => perform(body));

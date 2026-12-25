@@ -49,8 +49,8 @@ or {
     $source <: r".*engine/(?:client|worker).*",
     register_diagnostic(span=$m, message="src/app/ takes only types from the transport (import type)")
   },
-  // Only main.tsx makes the transport and the Worker, connects the controllers, takes the tab lock, starts the state
-  // modules' effects and calls open().
+  // Only main.tsx makes the transport and the Worker, connects the controllers, takes the tab lock, starts the page's
+  // effects and calls open().
   or {
     `new EngineClient($_)`,
     `new Worker($_)`,
@@ -59,12 +59,13 @@ or {
     `connectRun($_)`,
     `tabLock($_)`,
     `startClock()`,
+    `startDocuments()`,
     `startTheme()`,
     `open()`
   } as $m where {
     $filename <: r".*/src/.*",
     $filename <: not r".*/src/main\.tsx$",
-    register_diagnostic(span=$m, message="only src/main.tsx constructs the transport and the Worker, connects the controllers, takes the tab lock, starts the state modules' effects and calls open()")
+    register_diagnostic(span=$m, message="only src/main.tsx constructs the transport and the Worker, connects the controllers, takes the tab lock, starts the page's effects and calls open()")
   },
   // The store is opened once on each thread: in the page's store.ts and on the Worker's side (worker*.ts).
   `openStore($_)` as $m where {
@@ -112,7 +113,7 @@ or {
     register_diagnostic(span=$m, message="filesWriter is named only by state/files.ts and controllers/files.ts")
   },
   // The controller's queue has one way in: enqueue(), called from dispatch() and reply() only; nothing else puts an
-  // event into the queue or empties it, but connectEngine().
+  // event into the queue, and nothing replaces it: connectEngine() makes a new one with each wiring.
   `enqueue($_)` as $m where {
     $filename <: r".*/src/app/controllers/engine\.ts$",
     $m <: not within JsFunctionDeclaration(id=`dispatch`),
@@ -120,10 +121,13 @@ or {
     register_diagnostic(span=$m, message="enqueue() is called only in dispatch() and reply()")
   },
   or {
-    `queue.push($_)`,
-    `queue.unshift($_)`,
-    `queue.splice($_)`,
-    `queue[$_] = $_`
+    `$_.queue.push($_)`,
+    `$_.queue.unshift($_)`,
+    `$_.queue.splice($_)`,
+    `$_?.queue.push($_)`,
+    `$_?.queue.unshift($_)`,
+    `$_?.queue.splice($_)`,
+    `$_.queue[$_] = $_`
   } as $m where {
     $filename <: r".*/src/app/controllers/engine\.ts$",
     $m <: not within JsFunctionDeclaration(id=`enqueue`),
@@ -145,10 +149,9 @@ or {
     $v <: not `view($_)`,
     register_diagnostic(span=$m, message="the engine signal is written with view(state), the machine's state")
   },
-  `queue = $_` as $m where {
+  `$_.queue = $_` as $m where {
     $filename <: r".*/src/app/controllers/engine\.ts$",
-    $m <: not within JsFunctionDeclaration(id=`connectEngine`),
-    register_diagnostic(span=$m, message="the queue is emptied only in connectEngine()")
+    register_diagnostic(span=$m, message="the queue is never replaced: connectEngine() makes a new one with each wiring")
   },
   // The Worker is posted to in one place: EngineClient's #send.
   `$_.postMessage($_)` as $m where {

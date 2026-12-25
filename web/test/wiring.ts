@@ -65,6 +65,7 @@ Object.defineProperty(globalThis, "localStorage", {
 export const { S } = await import("./state-all.ts");
 /** The open tabs and their documents. */
 export const D = await import("#app/controllers/documents.ts");
+D.startDocuments();
 export const engine = await import("#app/controllers/engine.ts");
 export const { runCode, runCommand, clearLog, canClearLog, moreRows, handlers } = await import(
   "#app/controllers/run.ts"

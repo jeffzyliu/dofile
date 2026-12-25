@@ -435,8 +435,8 @@ becomes ready.
 | A hint's `help x` link (`views/log/LogParts.tsx`) | `runCommand(text)` | in `ready` it runs; during a run or a start the machine refuses it with the command line's toast (`refusedRunWords`). Off with no engine |
 | Load (`views/dta/index.tsx`), Import (`views/editor/FileBar.tsx`) | `runCommand(text)` | enabled in `ready`; off with no engine (`aria-disabled`, a toast); `disabled` in the other states |
 
-The error mark's hooks are signal effects in `views/editor/Editor.tsx`: `followRuns` on `engine`, `followErrors` on
-`lastRun`. Both run inside a step.
+The error mark's hooks are signal effects in `controllers/documents.ts` (`startDocuments()`): `followRuns` on `engine`,
+`followErrors` on `lastRun`. Both run inside a step.
 
 ### One command's fate
 
@@ -464,7 +464,7 @@ sequenceDiagram
   CL->>R: Enter, runCommand(text)
   R->>E: run(code, head)
   E->>T: transition, ready to running, effect send-run
-  E->>V: engine = running, signal effects run now (Editor followRuns)
+  E->>V: engine = running, signal effects run now (documents.ts followRuns)
   E->>R: began, a text item (streaming) into the log
   E->>C: run, posted now
   E-->>R: started
