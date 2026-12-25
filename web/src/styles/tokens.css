@@ -111,14 +111,12 @@
   --shadow-menu: 0 8px 24px rgb(0 0 0 / 0.16);
   --shadow-dialog: 0 10px 30px rgb(0 0 0 / 0.18);
   --scrim: rgb(0 0 0 / 0.32); /* black in both themes (ink is light in dark mode) */
-  /* motion (DS-8): reduced motion turns the animations that use them off (ui.css) */
-  --dur-fast: 0.16s; /* the toast coming in */
-  --dur: 0.25s;
-  /* stacking (DS-8): menu under toast under dialog. Native dialogs and popovers sit in the browser's top layer above all
-     of these; the scale orders what is not there (a menu where the popover API is missing, the toast). */
+  /* motion (DS-8): reduced motion turns the animations that use it off (ui.css) */
+  --dur-fast: 0.16s; /* the toast coming in, the graphs ring */
+  /* stacking (DS-8): menu under toast. Native dialogs and popovers sit in the browser's top layer above both of these;
+     the scale orders what is not there (a menu where the popover API is missing, the toast). */
   --z-menu: 10;
   --z-toast: 20;
-  --z-dialog: 30;
 
   /* light */
   --bg: #f7f7f5; /* page */

@@ -556,10 +556,6 @@ button {
     background: var(--border);
   }
 }
-.files .file-ico {
-  color: var(--muted);
-  font-size: 13px;
-}
 .files .size {
   margin-left: auto;
   color: var(--muted);
@@ -1022,9 +1018,6 @@ button {
 .t .num {
   text-align: right;
 }
-.t tr.hl td {
-  background: var(--accent-soft);
-}
 .t tr.picked td {
   background: var(--accent-soft);
 }
@@ -1395,20 +1388,6 @@ dialog.dialog.sheet {
   height: 14px;
   margin: 0;
   accent-color: var(--accent);
-}
-.check .box {
-  width: 14px;
-  height: 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-}
-.check .box.on {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-  display: grid;
-  place-items: center;
-  font-size: 11px;
 }
 .check {
   color: var(--ink);
