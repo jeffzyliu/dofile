@@ -525,6 +525,20 @@ Chromium build. Two known gaps: the failed-engine banners are seeded with `FAILE
 a change of those words shows in neither the baseline nor the compare (the app computes them only in a real failed
 start; seeding the kind alone needs an app change); Firefox and desktop WebKit are not shot.
 
+### Phone check (iOS simulator, `web/phone/`, outside `npm run e2e` and CI)
+
+`npm run phone` checks what Playwright's iPhone profile only emulates: iOS Safari, its on-screen keyboard, a finger's tap.
+`check.ts` holds the cases, each a list of numeric or exact-text checks:
+- The start: 393 px wide, cross-origin isolated, the strip's words at each step.
+- The toast 8 px above the command line (Log) or the tab bar (Editor, Files, Data, Results), and with the keyboard open
+  above the command line or the visible area's end, which is above the keyboard's top on the screen.
+- The strip's words and fit after an error, after a good run and in a run; Go to line after the file was renamed.
+- Copy of a closed matrix refused when a run lands meanwhile, then working.
+
+It waits for conditions, not for times, and fails a tap that did not land on its target. The toast of the placement cases
+is shown through the test hook, and so are the runs of the matrix case; the other steps are taps and typing. Limits: one
+iPhone model, on the newest iOS runtime installed; a simulator is not a phone (its speed, memory and network are the Mac's).
+
 ## Conformance corpus: value and limits
 
 **Why it is worth keeping**

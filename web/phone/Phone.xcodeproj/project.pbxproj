@@ -1,0 +1,15 @@
+// !$*UTF8*$!
+// Written by hand: one UI-test target, no app, whatever is in driver/, no signing (a simulator needs none).
+{ archiveVersion = 1; classes = {}; objectVersion = 77; objects = {
+A1 = {isa = PBXProject; buildConfigurationList = A2; mainGroup = A3; productRefGroup = A4; targets = (A5); };
+A2 = {isa = XCConfigurationList; buildConfigurations = (B1); defaultConfigurationName = Debug; };
+A3 = {isa = PBXGroup; children = (A6, A4); sourceTree = "<group>"; };
+A4 = {isa = PBXGroup; children = (A7); name = Products; sourceTree = "<group>"; };
+A5 = {isa = PBXNativeTarget; buildConfigurationList = A8; buildPhases = (A9); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (A6); name = driver; productName = driver; productReference = A7; productType = "com.apple.product-type.bundle.ui-testing"; };
+A6 = {isa = PBXFileSystemSynchronizedRootGroup; path = driver; sourceTree = "<group>"; };
+A7 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = driver.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+A8 = {isa = XCConfigurationList; buildConfigurations = (B2); defaultConfigurationName = Debug; };
+A9 = {isa = PBXSourcesBuildPhase; files = (); };
+B1 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 18.0; }; };
+B2 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { PRODUCT_NAME = driver; PRODUCT_BUNDLE_IDENTIFIER = dev.dofile.phonecheck; GENERATE_INFOPLIST_FILE = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; CODE_SIGNING_ALLOWED = NO; }; };
+}; rootObject = A1; }

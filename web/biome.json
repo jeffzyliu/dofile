@@ -9,6 +9,7 @@
       "!test-results",
       "!.dofile",
       "!.shots",
+      "!.phone",
       "!playwright-report",
       "!src/stata/commands.json",
       "!src/app/sample-files.ts",

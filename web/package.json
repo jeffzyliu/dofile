@@ -30,6 +30,7 @@
     "test-counts": "node scripts/test-counts.ts",
     "shots:baseline": "node scripts/shots.ts baseline",
     "shots": "node scripts/shots.ts compare",
+    "phone": "node phone/check.ts",
     "e2e:prepare": "npm run stage && npm run snapshot:make && DOFILE_URLS=local npm run build:vite",
     "e2e": "npm run e2e:prepare && playwright test",
     "cf:dev": "npm run stage && npm run snapshot:make && DOFILE_SITE_URL=${DOFILE_SITE_URL:-http://localhost:8787/} DOFILE_EDITOR_URL=${DOFILE_EDITOR_URL:-http://localhost:8788/} npm run build:vite && (wrangler dev --ip 0.0.0.0 --port 8787 & wrangler dev --config wrangler.app.jsonc --ip 0.0.0.0 --port 8788 --persist-to .wrangler/state-app & wait)",

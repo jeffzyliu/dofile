@@ -21,6 +21,7 @@
     "test",
     "e2e",
     "screenshots",
+    "phone",
     "scripts",
     "tools",
     "playwright.config.ts",
