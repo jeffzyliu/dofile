@@ -42,7 +42,7 @@ export const sitePagesDev = (editorURL: (host: string) => string): Plugin => ({
   name: "site-pages-dev",
   apply: "serve",
   configureServer(server) {
-    server.middlewares.use(slash("/", "/commands/"));
+    server.middlewares.use(slash("/commands/"));
     server.middlewares.use(async (req, res, next) => {
       const path = new URL(req.url ?? "/", "http://x").pathname;
       if (Object.keys(SITE_FILES).some((p) => path === `/${p}`)) {

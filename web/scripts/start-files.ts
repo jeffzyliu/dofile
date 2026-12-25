@@ -35,7 +35,7 @@ type PartialStartFiles = Omit<StartFiles, "built" | "buildId" | "snapshot"> & {
 };
 export function listStartFiles(
   dir: string,
-  { stamp = undefined, manifest = readManifest() }: { stamp?: string; manifest?: SnapshotManifest | null } = {},
+  { stamp, manifest = readManifest() }: { stamp?: string; manifest?: SnapshotManifest | null } = {},
 ): PartialStartFiles {
   const files: PartialStartFiles["files"] = [];
   const add = (path: string, download: boolean) => {

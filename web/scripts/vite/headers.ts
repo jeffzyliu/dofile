@@ -12,7 +12,7 @@ export const isolate: Connect.NextHandleFunction = (_req, res, next) => {
 
 // A folder's other addresses go to the folder, the query kept, as the host does (Cloudflare's html_handling
 // "auto-trailing-slash", seen in `wrangler dev`): /commands, /commands.html and /commands/index.html to /commands/;
-// /index.html to /. `folders`: the origin's folders, each with a slash at each end ("/commands/"; "/" is the root).
+// /index.html to /. `folders`: the origin's folders below the root, each with a slash at each end ("/commands/").
 export const slash =
   (...folders: string[]): Connect.NextHandleFunction =>
   (req, res, next) => {
@@ -21,7 +21,6 @@ export const slash =
     const to = p.endsWith("/index.html")
       ? p.slice(0, -"index.html".length)
       : folders
-          .filter((f) => f !== "/")
           .map((f) => f.slice(0, -1))
           .find((f) => p === f || p === `${f}.html`)
           ?.concat("/");

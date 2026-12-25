@@ -1,6 +1,6 @@
 // Installs the dofile wheel and the extra wheels of web/wheels/ into a Pyodide, as the page's worker does. No pandas,
 // as in the page: `export sasxport` is not available there.
-//   await installEngine(py, { dist, pandas, mock })   // dist: folder holding the dofile wheel (default web/.wheel);
+//   await installEngine(py, { pandas, mock })   // the dofile wheel is the one in web/.wheel;
 //   pandas: also load it (only for checking `export sasxport`: check-snapshot.ts --pandas);
 //   mock: names micropip treats as installed, so neither they nor their libraries are loaded (a lazy snapshot's build)
 import { readFileSync } from "node:fs";
@@ -9,18 +9,15 @@ import type { PyodideAPI } from "pyodide";
 
 import { extraWheelsDir, wheelDir, wheels } from "./lib/wheels.ts";
 
-export async function installEngine(
-  py: PyodideAPI,
-  { dist = wheelDir, pandas = false, mock = [] as string[] } = {},
-): Promise<string> {
+export async function installEngine(py: PyodideAPI, { pandas = false, mock = [] as string[] } = {}): Promise<string> {
   await py.loadPackage(pandas ? ["micropip", "pandas"] : "micropip", { messageCallback: () => {} });
   const names: string[] = [];
   const put = (dir: string, name: string) => {
     py.FS.writeFile(`/tmp/${name}`, readFileSync(`${dir}/${name}`));
     names.push(name);
   };
-  const { dofile: wheel, extras } = wheels(dist);
-  put(dist, wheel);
+  const { dofile: wheel, extras } = wheels();
+  put(wheelDir, wheel);
   for (const f of extras) put(extraWheelsDir, f);
   await py.runPythonAsync(
     `import micropip
