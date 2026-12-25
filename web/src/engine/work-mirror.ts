@@ -33,6 +33,8 @@ export interface MirrorPath {
 export type MirrorStore = Pick<FileStore, "takeAll" | "applyRun">;
 export type SavedRun = { files: FileChange[]; skipped: string[]; store_error?: string };
 
+type Stored = Pick<FileInfo, "dir" | "size"> | null;
+
 const within = (path: string, top: string) => path === top || path.startsWith(`${top}/`);
 
 export class WorkMirror {
@@ -42,8 +44,9 @@ export class WorkMirror {
   #store: MirrorStore | null = null;
   #storeError: StoreError | null = null;
   #outOfStep: string | null = null;
-  // path -> { status, dir }: what a run did to /work that the store refused to take. The next run tries it again.
-  #unsaved = new Map<string, { status: FileChange["status"]; dir: boolean }>();
+  // What the store has (null: nothing) at each path where a run changed /work and the store refused to take it. The next
+  // run tries it again.
+  #unsaved = new Map<string, Stored>();
 
   /** @param errorOf - turns a thrown value into the error the page is told (the worker's errorForPage). */
   constructor(fs: MirrorFS, path: MirrorPath, errorOf: (e: unknown) => PageError) {
@@ -139,6 +142,10 @@ export class WorkMirror {
    */
   async saveRun(before: FileInfo[]): Promise<SavedRun> {
     const was = new Map(before.map((f) => [f.path, f]));
+    const stored = (path: string): Stored => {
+      const owed = this.#unsaved.get(path);
+      return owed !== undefined ? owed : (was.get(path) ?? null);
+    };
     const now = new Set<string>();
     const changes: RunChange[] = [];
     const unread: RunChange[] = [];
@@ -146,30 +153,19 @@ export class WorkMirror {
     for (const f of this.walk()) {
       now.add(f.path);
       const old = was.get(f.path);
-      const failed = this.#unsaved.get(f.path);
-      const what = failed
-        ? failed.status === "created"
-          ? "created"
-          : "modified"
-        : !old
-          ? "created"
-          : old.dir !== f.dir || (!f.dir && (old.size !== f.size || old.mtime !== f.mtime))
-            ? "modified"
-            : null;
-      if (!what) continue;
+      const touched = !old || old.dir !== f.dir || (!f.dir && (old.size !== f.size || old.mtime !== f.mtime));
+      if (!touched && !this.#unsaved.has(f.path)) continue;
+      const status = stored(f.path) ? "modified" : "created";
       try {
-        changes.push({ ...f, status: what, data: f.dir ? undefined : this.#fs.readFile(`${ROOT}/${f.path}`) });
+        changes.push({ ...f, status, data: f.dir ? undefined : this.#fs.readFile(`${ROOT}/${f.path}`) });
       } catch (e) {
-        unread.push({ ...f, status: what }); // no memory for its copy, say
+        unread.push({ ...f, status }); // no memory for its copy, say
         readError = e;
       }
     }
-    for (const f of before)
-      if (!now.has(f.path) && !this.#unsaved.has(f.path)) changes.push({ ...f, status: "removed" });
-    for (const [path, failed] of this.#unsaved) {
-      // gone now; if the store never had it, there is nothing to delete
-      if (!now.has(path) && failed.status !== "created")
-        changes.push({ path, dir: failed.dir, size: 0, mtime: 0, status: "removed" });
+    for (const path of new Set([...was.keys(), ...this.#unsaved.keys()])) {
+      const has = stored(path); // null: the store never had it, so there is nothing to delete
+      if (has && !now.has(path)) changes.push({ path, dir: has.dir, size: 0, mtime: 0, status: "removed" });
     }
     if (!changes.length && !unread.length) return { files: [], skipped: [] };
     if (!this.#store) return { files: [], skipped: [], store_error: this.#storeError!.message };
@@ -178,13 +174,10 @@ export class WorkMirror {
       if (unread.length) throw readError;
       saved = await this.#store.applyRun(changes);
     } catch (e) {
-      const owed = this.#unsaved;
-      this.#unsaved = new Map([...changes, ...unread].map((c) => [c.path, { status: c.status, dir: c.dir }]));
+      this.#unsaved = new Map([...changes, ...unread].map((c) => [c.path, stored(c.path)]));
       const refusal = this.#errorOf(e);
       if (!unread.length && refusal.name !== QUOTA) return { files: [], skipped: [], store_error: refusal.message };
-      // what the store has of an owed file is not known: none of it, at worst
-      const stored = (path: string) => (owed.has(path) ? 0 : (was.get(path)?.size ?? 0));
-      return this.#saveApart(changes, unread, stored, refusal);
+      return this.#saveApart(changes, unread, refusal);
     }
     this.#unsaved = new Map();
     this.#takeAfterRun(saved);
@@ -197,15 +190,9 @@ export class WorkMirror {
    * deletion, a folder where a file was or a file where a folder was) waits until all the other files are saved: it may
    * be the only stored copy of what a refused one was to replace. The same when files could not be read (`unread`, which
    * count as refused), but then the store has not been asked yet.
-   * @param stored - the bytes the store has of a file, as far as /work tells.
    * @param refusal - why the store refused them together, or why the `unread` could not be read.
    */
-  async #saveApart(
-    changes: RunChange[],
-    unread: RunChange[],
-    stored: (path: string) => number,
-    refusal: PageError,
-  ): Promise<SavedRun> {
+  async #saveApart(changes: RunChange[], unread: RunChange[], refusal: PageError): Promise<SavedRun> {
     const saved: SavedRun = { files: [], skipped: [] };
     let why = unread.length ? null : refusal; // the store's last refusal
     const removed = changes.filter((c) => c.status === "removed");
@@ -215,7 +202,7 @@ export class WorkMirror {
     const waits = (c: RunChange) => c.status === "removed" || swapped.some((s) => within(c.path, s.path));
     const free = changes.filter((c) => !waits(c));
     const folders = free.filter((c) => c.dir);
-    const growth = (c: RunChange) => c.size - stored(c.path);
+    const growth = (c: RunChange) => c.size - (this.#unsaved.get(c.path)?.size ?? 0);
     const files = free.filter((c) => c.data).sort((a, b) => growth(a) - growth(b));
     const save = async (batch: RunChange[]) => {
       // an earlier batch took the journal: what the page replaced meanwhile is not owed any more

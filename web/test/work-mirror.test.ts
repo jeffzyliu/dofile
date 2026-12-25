@@ -1,11 +1,15 @@
 // The worker's /work mirror (src/engine/work-mirror.ts) on an in-memory file system and a fake store; files.test.ts runs
-// it in the real worker over IndexedDB.
+// it in the real worker over IndexedDB. The last tests here use the real store with a quota on all it holds.
 
 import assert from "node:assert/strict";
 import { posix } from "node:path";
 import { test } from "node:test";
+import "fake-indexeddb/auto";
+
+import { IDBFactory } from "fake-indexeddb";
 
 import type { AppliedRun, RunChange, StoreCopy } from "../src/engine/store.ts";
+import { openStore } from "../src/engine/store.ts";
 import type { MirrorFS, MirrorStore } from "../src/engine/work-mirror.ts";
 import { WorkMirror } from "../src/engine/work-mirror.ts";
 
@@ -489,4 +493,72 @@ test("inRoot refuses a path outside /work", async () => {
   const { mirror } = await mirrorOf();
   assert.equal(mirror.inRoot("a/../b.dta"), "/work/b.dta");
   assert.throws(() => mirror.inRoot("../etc/x"), /not in the working folder/);
+});
+
+// ---- over the real store ----
+
+/** A mirror over the real store, which holds `files` and, as a browser's, at most `quota` bytes (now.quota changes it).
+ *  `run` is one run of a do-file; `now.beforeSave` is called before each of its transactions (the page's edits meanwhile). */
+async function overStore(quota: number, files: Record<string, number> = {}) {
+  const store = openStore({ indexedDB: new IDBFactory() });
+  const now = { quota, beforeSave: async (_nth: number) => {} };
+  const { tx, applyRun } = store;
+  store.tx = (stores, mode, fn) =>
+    tx.call(store, stores, mode, async (t) => {
+      const out = await fn(t);
+      if (mode === "readwrite") {
+        const used = await new Promise<number>((ok) => {
+          const r = t.objectStore("info").getAll();
+          r.onsuccess = () => ok(r.result.reduce((n: number, i: { size: number }) => n + i.size, 0));
+        });
+        if (used > now.quota) throw Object.assign(new Error("quota"), { name: "QuotaExceededError" });
+      }
+      return out;
+    }) as ReturnType<typeof tx<any>>;
+  for (const [path, size] of Object.entries(files)) await store.write(path, new Uint8Array(size));
+  store.attach(() => {}); // from here a page change is journalled; the tests call mirror.sync() themselves
+
+  const { fs, nodes } = memfs();
+  const errorOf = (e: unknown) => ({ message: (e as Error).message, name: (e as Error).name });
+  const mirror = new WorkMirror(fs, posix, errorOf);
+  await mirror.copyStore(() => store);
+
+  let nth = 0;
+  store.applyRun = async (...args) => {
+    await now.beforeSave(++nth);
+    return applyRun.apply(store, args);
+  };
+  const remove = (path: string) => {
+    const full = `/work/${path}`;
+    for (const p of [...nodes.keys()]) if (p === full || p.startsWith(`${full}/`)) nodes.delete(p);
+  };
+  const write = (path: string, size: number, fill = 0) => {
+    fs.mkdirTree(posix.dirname(`/work/${path}`));
+    fs.writeFile(`/work/${path}`, new Uint8Array(size).fill(fill));
+  };
+  const run = async (code: () => void) => {
+    nth = 0;
+    const before = mirror.beforeRun();
+    code();
+    return mirror.saveRun(before);
+  };
+  // path -> bytes, or "dir"
+  const kept = async () =>
+    Object.fromEntries((await store.list()).map((i) => [i.path, i.dir ? "dir" : i.size])) as Record<string, unknown>;
+  const inWork = () => Object.fromEntries(mirror.walk().map((i) => [i.path, i.dir ? "dir" : i.size]));
+  return { store, now, mirror, fs, nodes, write, remove, run, kept, inWork, errorOf };
+}
+
+test("a file refused twice still counts the bytes the store has of it: it shrinks first and makes room", async () => {
+  const { write, run, kept } = await overStore(100, { big: 90 });
+  await run(() => {
+    write("big", 150);
+    write("huge", 200);
+  });
+  const result = await run(() => {
+    write("big", 60);
+    write("new", 20);
+  });
+  assert.equal(result.store_error, "huge (quota)");
+  assert.deepEqual(await kept(), { big: 60, new: 20 });
 });
