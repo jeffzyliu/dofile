@@ -25,7 +25,7 @@ test("only main.tsx's flagged dynamic import reaches the test hook module", () =
   const main = code(read("main.tsx"));
   assert.match(
     main,
-    /if \(testMode !== null\) \(await import\("\.\/app\/test-hook\.ts"\)\)\.installTestHook\(client\)/,
+    /if \(testMode !== null\) \(await import\("#app\/test-hook\.ts"\)\)\.installTestHook\(client\)/,
   );
   assert.equal(main.match(/test-hook/g)?.length, 1, "main.tsx names it once, in the flagged dynamic import");
   // the tab seeds and the hook's state join are used by the hook alone

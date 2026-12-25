@@ -5,9 +5,9 @@
 
 import { useId } from "preact/hooks";
 
-import { macros, results } from "../state/run.ts";
+import { macros, results } from "#app/state/run.ts";
 
-import { Icon } from "../ui/Icon";
+import { Icon } from "#app/ui/Icon.tsx";
 
 import { copyText } from "./clip.ts";
 import type { ResultGroup, ResultRow, ResultSection } from "./format.ts";

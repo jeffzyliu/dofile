@@ -9,10 +9,10 @@ import { dirname } from "node:path";
 
 import type { Locator, Page } from "@playwright/test";
 
-import { FAILED, FAILED_TWICE } from "../src/app/states/words.ts";
+import { FAILED, FAILED_TWICE } from "#app/states/words.ts";
 
-import { expect, isPhone, ready, settle, startEngine, test, unblocked } from "../e2e/fixtures";
-import type { PhoneTab } from "../e2e/seed";
+import { expect, isPhone, ready, settle, startEngine, test, unblocked } from "../e2e/fixtures.ts";
+import type { PhoneTab } from "../e2e/seed.ts";
 import {
   addBanner,
   openDialog,
@@ -23,7 +23,7 @@ import {
   showGraphFull,
   showPhoneTab,
   showTabs,
-} from "../e2e/seed";
+} from "../e2e/seed.ts";
 
 // light, so "system" cannot differ between machines; no motion
 test.use({ colorScheme: "light", reducedMotion: "reduce" });

@@ -9,8 +9,8 @@ import { AxeBuilder } from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
 import { LOCAL_EDITOR_URL, LOCAL_SITE_URL as SITE } from "../scripts/urls.ts";
-import { expect, isPhone, test } from "./fixtures";
-import { showEngine } from "./seed";
+import { expect, isPhone, test } from "./fixtures.ts";
+import { showEngine } from "./seed.ts";
 
 /** The editor's address, and the page's address without its query and hash: origin and path. */
 const EDITOR = LOCAL_EDITOR_URL;

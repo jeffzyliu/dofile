@@ -7,17 +7,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import type { EngineState, NothingHidden, SameTags } from "../src/app/types.ts";
-import type {
-  Build,
-  CrashCause,
-  CutKind,
-  FailReason,
-  ResetKind,
-  RunHead,
-  RunResult,
-  Stage,
-} from "../src/engine/types.ts";
+import type { EngineState, NothingHidden, SameTags } from "#app/types.ts";
+import type { Build, CrashCause, CutKind, FailReason, ResetKind, RunHead, RunResult, Stage } from "#engine/types.ts";
 
 import type {
   Answered,
@@ -38,18 +29,8 @@ import type {
   Step,
   Ticket,
   TicketedEffect,
-} from "../src/engine/machine.ts";
-import {
-  accepts,
-  cutResult,
-  GROUPS,
-  initial,
-  isIn,
-  lost,
-  RC_RESET,
-  ticketOf,
-  transition,
-} from "../src/engine/machine.ts";
+} from "#engine/machine.ts";
+import { accepts, cutResult, GROUPS, initial, isIn, lost, RC_RESET, ticketOf, transition } from "#engine/machine.ts";
 
 type EventType = Event["type"];
 /** What a test feeds: a visitor's event or `lock-lost`, or an answer without its ticket. */

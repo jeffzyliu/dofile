@@ -4,10 +4,10 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
-import type { Op, ToWorker } from "../src/engine/types.ts";
+import type { Op, ToWorker } from "#engine/types.ts";
 
-import type { DispatchHooks, OpEntry, OpTable } from "../src/engine/worker-dispatch.ts";
-import { dispatcher, errorForPage } from "../src/engine/worker-dispatch.ts";
+import type { DispatchHooks, OpEntry, OpTable } from "#engine/worker-dispatch.ts";
+import { dispatcher, errorForPage } from "#engine/worker-dispatch.ts";
 
 const OPS: Op[] = [
   "mount",

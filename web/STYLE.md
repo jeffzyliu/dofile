@@ -79,7 +79,7 @@ discriminant tags `s`, `d`, `b`, `t`, `do` (SPEC, tests, the e2e hook); wire nam
 Before a rename, grep `biome/architecture.grit` and `test/imports.test.ts`: they match identifiers by name.
 Renames happen inside the restructure that owns the file, and never in the same commit as a spacing change.
 
-Imports: a type import is its own `import type` line, apart from the value import of the same module (Biome `useImportType`, `separatedType`). Imports sort general to specific in blank-line groups (`biome.json`, `assist`): `node:`/`bun:`, packages, then the app's own: types, pure helpers (`paths`, `stata/`, `machine`), `state/`, controllers (`engine/`, `engine.ts`, `run.ts`, `store.ts`, `files.ts`, `start.ts`), `ui/`, feature folders, other siblings; a bare `import "x.css"` stays where it is.
+Imports: code in another folder is imported by its root (`#app/`, `#engine/`, `#stata/`, `#site/`: `package.json`, `imports`), code in the same folder as `./x.ts`, always with the extension (`.tsx` too); a stylesheet's path is relative. A type import is its own `import type` line, apart from the value import of the same module (Biome `useImportType`, `separatedType`). Imports sort general to specific in blank-line groups (`biome.json`, `assist`): `node:`/`bun:`, packages, then the app's own: types, pure helpers (`paths`, `stata/`, `machine`), `state/`, controllers (`engine/`, `engine.ts`, `run.ts`, `store.ts`, `files.ts`, `start.ts`), `ui/`, feature folders, the rest of `#app/`, the same folder's; a bare `import "x.css"` stays where it is.
 
 ### Glossary
 

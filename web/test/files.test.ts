@@ -8,13 +8,13 @@ import "fake-indexeddb/auto";
 
 import { IDBFactory } from "fake-indexeddb";
 
-import type { BrowseRows, ClientError, DataSummary, FileInfo } from "../src/engine/types.ts";
+import type { BrowseRows, ClientError, DataSummary, FileInfo } from "#engine/types.ts";
 
-import type { Answer } from "../src/engine/machine.ts";
+import type { Answer } from "#engine/machine.ts";
 
-import { EngineClient } from "../src/engine/client.ts";
-import type { FileStore } from "../src/engine/store.ts";
-import { openStore } from "../src/engine/store.ts";
+import { EngineClient } from "#engine/client.ts";
+import type { FileStore } from "#engine/store.ts";
+import { openStore } from "#engine/store.ts";
 
 import {
   bytes,

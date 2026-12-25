@@ -7,9 +7,9 @@ import { join } from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { bannerOf, expect, isPhone, putFiles, settle, storedText, test, toastOf } from "./fixtures"; // storage kept by default (fixtures.ts)
-import type { DofileHook } from "./hook";
-import { markDirty, openDialog } from "./seed";
+import { bannerOf, expect, isPhone, putFiles, settle, storedText, test, toastOf } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+import type { DofileHook } from "./hook.ts";
+import { markDirty, openDialog } from "./seed.ts";
 
 /** Open the page with no engine and write `files` (text, or bytes as an array of numbers) into the store. */
 async function setUp(page: Page, files: Record<string, string | number[]>) {

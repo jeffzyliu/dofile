@@ -2,9 +2,9 @@
 // status bar): draws the parts of status.ts's short form. Its children go at its right end.
 import type { ComponentChildren } from "preact";
 
-import { editorCommands } from "../editor/commands.ts";
-import { GraphsLoading, statusNow } from "../editor/StatusBar";
-import type { StatusPart } from "../editor/status.ts";
+import { editorCommands } from "#app/editor/commands.ts";
+import { GraphsLoading, statusNow } from "#app/editor/StatusBar.tsx";
+import type { StatusPart } from "#app/editor/status.ts";
 
 function StripPart({ p }: { p: StatusPart }) {
   switch (p.t) {

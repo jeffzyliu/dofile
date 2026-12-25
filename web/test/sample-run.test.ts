@@ -9,10 +9,11 @@ import { fileURLToPath } from "node:url";
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 
-import { EngineClient } from "../src/engine/client.ts";
-import { openStore } from "../src/engine/store.ts";
+import { EngineClient } from "#engine/client.ts";
+import { openStore } from "#engine/store.ts";
 
-import { SAMPLE } from "../src/app/sample-files.ts";
+import { SAMPLE } from "#app/sample-files.ts";
+
 import { endWorkers, extraWheels, runOn, startWorker, nodeWorker as storeWorker, wheel } from "./harness.ts";
 
 after(endWorkers);

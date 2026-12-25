@@ -5,15 +5,15 @@
 
 import { useEffect, useRef, useState } from "preact/hooks";
 
-import { say as announce } from "../state/notices.ts";
-import { closeFullSize, graphFull, graphIndex, graphs, selectGraphAt } from "../state/run.ts";
+import { say as announce } from "#app/state/notices.ts";
+import { closeFullSize, graphFull, graphIndex, graphs, selectGraphAt } from "#app/state/run.ts";
 
-import { Key } from "../ui/Icon";
-import { useModalTrap } from "../ui/modal-trap.ts";
+import { Key } from "#app/ui/Icon.tsx";
+import { useModalTrap } from "#app/ui/modal-trap.ts";
 
 import { canCopyImage, copyImage, exportPng } from "./clip.ts";
 import { graphAlt, graphTitle } from "./format.ts";
-import { GraphCard, Thumbs } from "./GraphTab";
+import { GraphCard, Thumbs } from "./GraphTab.tsx";
 
 function Viewer() {
   const [said, say] = useState("");

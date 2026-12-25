@@ -4,16 +4,17 @@
 
 import { useEffect, useRef } from "preact/hooks";
 
-import type { BrowseRows, DataSummary } from "../types.ts";
+import type { BrowseRows, DataSummary } from "#app/types.ts";
 
-import { banners, say } from "../state/notices.ts";
-import { data, memory, rows } from "../state/run.ts";
+import { banners, say } from "#app/state/notices.ts";
+import { data, memory, rows } from "#app/state/run.ts";
 
-import { moreRows } from "../run.ts";
+import { moreRows } from "#app/run.ts";
 
-import { binarySize } from "../bytes.ts";
+import { binarySize } from "#app/bytes.ts";
+
 import { count, cutCell } from "./format.ts";
-import { VarTable } from "./VarTable";
+import { VarTable } from "./VarTable.tsx";
 import { filterText, focusVar, loadingRows, openCells, pickedVar, pickVar } from "./view.ts";
 
 const EMPTY = "Load a .dta from the file list, or run ";

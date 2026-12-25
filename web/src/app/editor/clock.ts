@@ -3,12 +3,12 @@
 // its own (states/clock.ts).
 import { effect, signal } from "@preact/signals-core";
 
-import { BREAK_GRACE_MS } from "../../engine/types.ts";
-import type { EngineStateOf } from "../types.ts";
+import type { EngineStateOf } from "#app/types.ts";
+import { BREAK_GRACE_MS } from "#engine/types.ts";
 
-import { engine } from "../state/engine.ts";
+import { engine } from "#app/state/engine.ts";
 
-import { engineLoading, runOn } from "../states/predicates.ts";
+import { engineLoading, runOn } from "#app/states/predicates.ts";
 
 export const now = signal(Date.now());
 

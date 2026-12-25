@@ -5,25 +5,26 @@
 
 import { useEffect } from "preact/hooks";
 
-import { fileCommand } from "../../stata/quote.ts";
+import { fileCommand } from "#stata/quote.ts";
 
-import { engine } from "../state/engine.ts";
-import { files } from "../state/files.ts";
-import { showToast } from "../state/notices.ts";
+import { engine } from "#app/state/engine.ts";
+import { files } from "#app/state/files.ts";
+import { showToast } from "#app/state/notices.ts";
 
-import { runCommand } from "../run.ts";
+import { runCommand } from "#app/run.ts";
 
-import { CommandBar } from "../ui/CommandBar";
-import { useFocusTarget } from "../ui/focus-hooks.ts";
-import { Icon } from "../ui/Icon";
+import { CommandBar } from "#app/ui/CommandBar.tsx";
+import { useFocusTarget } from "#app/ui/focus-hooks.ts";
+import { Icon } from "#app/ui/Icon.tsx";
 
-import { baseName } from "../files/tree.ts";
-import { workerReachable } from "../states/predicates.ts";
+import { baseName } from "#app/files/tree.ts";
+import { workerReachable } from "#app/states/predicates.ts";
 
-import { formatSize } from "../bytes.ts";
+import { formatSize } from "#app/bytes.ts";
+
 import { readDta } from "./dta.ts";
 import { count } from "./format.ts";
-import { VarTable } from "./VarTable";
+import { VarTable } from "./VarTable.tsx";
 import { dtaInfo } from "./view.ts";
 
 const NOTE = " the data in memory is untouched until you press Load.";

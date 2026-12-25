@@ -14,9 +14,9 @@ import type {
   RunHead,
   Stage,
   StoreCause,
-} from "../engine/types.ts";
+} from "#engine/types.ts";
 
-import type { Equal, Expect, State, Ticket } from "../engine/machine.ts";
+import type { Equal, Expect, State, Ticket } from "#engine/machine.ts";
 
 // Defined in engine/types.ts: the state machine uses them, and engine/ never imports app/.
 export type {

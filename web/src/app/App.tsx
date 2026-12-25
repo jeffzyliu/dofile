@@ -5,40 +5,50 @@ import type { ComponentChildren } from "preact";
 
 import type { OutputTab, PhoneTab } from "./types.ts";
 
-import { engine } from "./state/engine.ts";
-import { files, hasFiles } from "./state/files.ts";
-import { isPhone, layout, outputTab, phoneTab, setSplit, showPhone, split, toggleWrap, wrap } from "./state/layout.ts";
+import { engine } from "#app/state/engine.ts";
+import { files, hasFiles } from "#app/state/files.ts";
+import {
+  isPhone,
+  layout,
+  outputTab,
+  phoneTab,
+  setSplit,
+  showPhone,
+  split,
+  toggleWrap,
+  wrap,
+} from "#app/state/layout.ts";
 
 import { downloadAll } from "./files.ts";
 
-import { useFocusTarget } from "./ui/focus-hooks.ts";
-import { Icon } from "./ui/Icon";
-import { LiveRegion, ToastHost } from "./ui/Live";
-import type { MenuItem } from "./ui/Menu";
-import { MenuButton, MenuHost } from "./ui/Menu";
-import { Tablist, tabpanelProps } from "./ui/Tablist";
+import { useFocusTarget } from "#app/ui/focus-hooks.ts";
+import { Icon } from "#app/ui/Icon.tsx";
+import { LiveRegion, ToastHost } from "#app/ui/Live.tsx";
+import type { MenuItem } from "#app/ui/Menu.tsx";
+import { MenuButton, MenuHost } from "#app/ui/Menu.tsx";
+import { Tablist, tabpanelProps } from "#app/ui/Tablist.tsx";
 
-import { activeTab, tabs } from "./editor/documents.ts";
-import { Editor } from "./editor/Editor";
-import { PhoneRun, RunControls } from "./editor/RunControls";
-import { StatusBar } from "./editor/StatusBar";
-import { EditorTabs, FileSwitcher } from "./files/EditorTabs";
-import { FileBar } from "./files/FileBar";
-import { FilesBody, FilesHead, fileMenuItems, NewFileButton } from "./files/FilesPane";
-import { filesOpen, foldFiles, onFilesKey } from "./files/fold.ts";
-import { CommandLine } from "./log/CommandLine";
-import { LogActions, logMenuItems } from "./log/LogActions";
-import { LogView } from "./log/LogView";
-import { PhoneStrip } from "./log/PhoneStrip";
-import { DtaView } from "./output/DtaView";
-import { FullSize } from "./output/FullSize";
-import { DataTab, GraphTab, ResultsTab } from "./output/tabs";
-import { takesReset } from "./states/predicates.ts";
-import { askReset } from "./states/ResetDialog";
+import { activeTab, tabs } from "#app/editor/documents.ts";
+import { Editor } from "#app/editor/Editor.tsx";
+import { PhoneRun, RunControls } from "#app/editor/RunControls.tsx";
+import { StatusBar } from "#app/editor/StatusBar.tsx";
+import { EditorTabs, FileSwitcher } from "#app/files/EditorTabs.tsx";
+import { FileBar } from "#app/files/FileBar.tsx";
+import { FilesBody, FilesHead, fileMenuItems, NewFileButton } from "#app/files/FilesPane.tsx";
+import { filesOpen, foldFiles, onFilesKey } from "#app/files/fold.ts";
+import { CommandLine } from "#app/log/CommandLine.tsx";
+import { LogActions, logMenuItems } from "#app/log/LogActions.tsx";
+import { LogView } from "#app/log/LogView.tsx";
+import { PhoneStrip } from "#app/log/PhoneStrip.tsx";
+import { DtaView } from "#app/output/DtaView.tsx";
+import { FullSize } from "#app/output/FullSize.tsx";
+import { DataTab, GraphTab, ResultsTab } from "#app/output/tabs.tsx";
+import { takesReset } from "#app/states/predicates.ts";
+import { askReset } from "#app/states/ResetDialog.tsx";
 
-import { BannerSlot } from "./banners";
-import { DialogHost } from "./dialogs";
-import { ABOUT, COMMANDS_URL, LANDING_URL } from "./env";
+import { BannerSlot } from "./banners.tsx";
+import { DialogHost } from "./dialogs.tsx";
+import { ABOUT, COMMANDS_URL, LANDING_URL } from "./env.ts";
 import { cycleTheme, THEME_ARIA, THEME_LABEL, theme } from "./theme.ts";
 
 /** Wrap lines leaves the menu open, so the visitor sees it flip. */

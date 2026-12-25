@@ -2,16 +2,16 @@
 // Download is the editor's text, saved or not, in the file's line break. Both banners hand the focus on when they go
 // with the focus in them (DismissibleBanner).
 
-import type { BannerOf } from "../types.ts";
+import type { BannerOf } from "#app/types.ts";
 
-import { dismiss } from "../state/notices.ts";
+import { dismiss } from "#app/state/notices.ts";
 
-import { reloadFromStore } from "../files.ts";
+import { reloadFromStore } from "#app/files.ts";
 
-import { DismissibleBanner } from "../ui/DismissibleBanner";
+import { DismissibleBanner } from "#app/ui/DismissibleBanner.tsx";
 
-import { saveAs } from "../files/save.ts";
-import { baseName } from "../files/tree.ts";
+import { saveAs } from "#app/files/save.ts";
+import { baseName } from "#app/files/tree.ts";
 
 import { savedIsText, textOf } from "./documents.ts";
 

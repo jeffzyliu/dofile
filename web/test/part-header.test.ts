@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { PartRead } from "../src/engine/lazy-part.ts";
+import type { PartRead } from "#engine/lazy-part.ts";
 import {
   failPart,
   HDR_COPY,
@@ -18,7 +18,7 @@ import {
   partRegion,
   readPart,
   retryPart,
-} from "../src/engine/lazy-part.ts";
+} from "#engine/lazy-part.ts";
 
 const make = (room: number) => {
   const sab = new SharedArrayBuffer(PART_HEADER + room);

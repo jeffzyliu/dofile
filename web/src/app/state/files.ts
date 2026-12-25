@@ -3,7 +3,7 @@
 import type { ReadonlySignal } from "@preact/signals-core";
 import { computed, signal } from "@preact/signals-core";
 
-import type { FileInfo } from "../types.ts";
+import type { FileInfo } from "#app/types.ts";
 
 export const filesWriter = {
   files: signal<FileInfo[]>([]),

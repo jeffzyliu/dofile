@@ -19,9 +19,9 @@ import {
   test,
   toastOf,
   toolbarOf,
-} from "./fixtures"; // storage kept by default (fixtures.ts)
-import type { Banner, EngineSeed, PhoneTab } from "./seed";
-import { addBanner, clearToast, closeDialog, dismissBanner, seedLog, showEngine, showPhoneTab } from "./seed";
+} from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+import type { Banner, EngineSeed, PhoneTab } from "./seed.ts";
+import { addBanner, clearToast, closeDialog, dismissBanner, seedLog, showEngine, showPhoneTab } from "./seed.ts";
 
 /** The focus is in the editor: on `[data-editor]` or inside it (4b's CodeMirror focuses its `.cm-content`). */
 const inEditor = (page: Page) => page.evaluate(() => Boolean(document.activeElement?.closest("[data-editor]")));

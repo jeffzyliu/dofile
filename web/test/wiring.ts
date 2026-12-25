@@ -12,7 +12,7 @@ import { afterEach, beforeEach } from "node:test";
 
 import type { ReadonlySignal, Signal } from "@preact/signals-core";
 
-import type { Banner, EngineState, EngineStateName, LastRun, LogItem, RunHead } from "../src/app/types.ts";
+import type { Banner, EngineState, EngineStateName, LastRun, LogItem, RunHead } from "#app/types.ts";
 import type {
   Build,
   CrashCause,
@@ -24,11 +24,11 @@ import type {
   ResetKind,
   RunResult,
   StoreCause,
-} from "../src/engine/types.ts";
+} from "#engine/types.ts";
 
-import type { Ending, Reply } from "../src/engine/machine.ts";
+import type { Ending, Reply } from "#engine/machine.ts";
 
-import type { Builds, Lifecycle, Reader } from "../src/engine/client.ts";
+import type { Builds, Lifecycle, Reader } from "#engine/client.ts";
 
 import { sleep } from "./harness.ts";
 
@@ -64,16 +64,16 @@ Object.defineProperty(globalThis, "localStorage", {
 
 export const { S } = await import("./state-all.ts");
 /** The open tabs and their documents. */
-export const D = await import("../src/app/editor/documents.ts");
-export const engine = await import("../src/app/engine.ts");
-export const { runCode, runCommand, clearLog, canClearLog, moreRows, handlers } = await import("../src/app/run.ts");
-export const { addFileGraph, MAX_GRAPHS } = await import("../src/app/graphs.ts");
-export const { keep, connectFiles, afterRun, downloadAll } = await import("../src/app/files.ts");
-export const { startEngine } = await import("../src/app/start.ts");
-export const { cycleTheme, applyTheme } = await import("../src/app/theme.ts");
-export const { setSplit, toggleWrap } = await import("../src/app/state/layout.ts");
-export const { decodeText } = await import("../src/app/files/open.ts");
-export const { watchViewport, KEYBOARD, SETTLE } = await import("../src/app/viewport.ts");
+export const D = await import("#app/editor/documents.ts");
+export const engine = await import("#app/engine.ts");
+export const { runCode, runCommand, clearLog, canClearLog, moreRows, handlers } = await import("#app/run.ts");
+export const { addFileGraph, MAX_GRAPHS } = await import("#app/graphs.ts");
+export const { keep, connectFiles, afterRun, downloadAll } = await import("#app/files.ts");
+export const { startEngine } = await import("#app/start.ts");
+export const { cycleTheme, applyTheme } = await import("#app/theme.ts");
+export const { setSplit, toggleWrap } = await import("#app/state/layout.ts");
+export const { decodeText } = await import("#app/files/open.ts");
+export const { watchViewport, KEYBOARD, SETTLE } = await import("#app/viewport.ts");
 
 /** The engine's state, which must be `name`: that member of EngineState, with its own fields. */
 export function state<N extends EngineStateName>(name: N): Extract<EngineState, { s: N }> {

@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
 const { S } = await import("./state-all.ts");
-const D = await import("../src/app/editor/documents.ts");
-const G = await import("../src/app/editor/runnable.ts");
+const D = await import("#app/editor/documents.ts");
+const G = await import("#app/editor/runnable.ts");
 
 beforeEach(() => {
   for (const t of D.tabs.value) D.close(t.path);

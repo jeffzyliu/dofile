@@ -7,19 +7,19 @@ import { EditorView, keymap } from "@codemirror/view";
 import { signal } from "@preact/signals-core";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 
-import type { RunHead } from "../types.ts";
+import type { RunHead } from "#app/types.ts";
 
-import { engine } from "../state/engine.ts";
-import { dialog, showToast } from "../state/notices.ts";
+import { engine } from "#app/state/engine.ts";
+import { dialog, showToast } from "#app/state/notices.ts";
 
-import { requestRun } from "../run.ts";
-import { startEngine } from "../start.ts";
+import { requestRun } from "#app/run.ts";
+import { startEngine } from "#app/start.ts";
 
-import { useFocusTarget } from "../ui/focus-hooks.ts";
-import { shownElement } from "../ui/focus-targets.ts";
-import { openMenuState } from "../ui/Menu.tsx";
+import { useFocusTarget } from "#app/ui/focus-hooks.ts";
+import { shownElement } from "#app/ui/focus-targets.ts";
+import { openMenuState } from "#app/ui/Menu.tsx";
 
-import { openFile } from "../files/open.ts";
+import { openFile } from "#app/files/open.ts";
 
 import { wholeLines } from "./cm.ts";
 import { codeOf, editorAsked, editorCommands } from "./commands.ts";

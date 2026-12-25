@@ -1,9 +1,9 @@
 // One run's text as the parts the log draws: its lines by kind, then what goes after them (graph links, notes, Go to
 // line, the end notes). LogParts.tsx draws them.
 
-import type { Graph, LogItem, RunHead } from "../types.ts";
+import type { Graph, LogItem, RunHead } from "#app/types.ts";
 
-import { jumpLine } from "../editor/words.ts";
+import { jumpLine } from "#app/editor/words.ts";
 
 import { commandEnd, echoed, echoLines, nestedTarget, unsavedTarget } from "./align.ts";
 import type { GrowingText, LineKind } from "./classify.ts";

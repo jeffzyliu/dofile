@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Plugin } from "vite";
 
-import commandData from "../../src/stata/commands.json" with { type: "json" };
+import commandData from "#stata/commands.json" with { type: "json" };
 import { outDirOf } from "./paths.ts";
 
 import type { BuildInputs } from "../build-id.ts";

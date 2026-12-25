@@ -7,16 +7,16 @@ import { beforeEach, test } from "node:test";
 import "fake-indexeddb/auto";
 import { effect } from "@preact/signals-core";
 
-import type { ClashAnswer } from "../src/app/files/upload.ts";
+import type { ClashAnswer } from "#app/files/upload.ts";
 
 const { S } = await import("./state-all.ts");
-const { store } = await import("../src/app/store.ts");
-const { connectFiles, refresh, afterRun, reloadFromStore } = await import("../src/app/files.ts");
-const D = await import("../src/app/editor/documents.ts");
-const { openFile } = await import("../src/app/files/open.ts");
-const Ops = await import("../src/app/files/ops.ts");
-const Up = await import("../src/app/files/upload.ts");
-const { fileTurn } = await import("../src/app/files/turns.ts");
+const { store } = await import("#app/store.ts");
+const { connectFiles, refresh, afterRun, reloadFromStore } = await import("#app/files.ts");
+const D = await import("#app/editor/documents.ts");
+const { openFile } = await import("#app/files/open.ts");
+const Ops = await import("#app/files/ops.ts");
+const Up = await import("#app/files/upload.ts");
+const { fileTurn } = await import("#app/files/turns.ts");
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const dec = (b: Uint8Array) => new TextDecoder().decode(b);

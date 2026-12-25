@@ -16,7 +16,7 @@ import { loadPyodide } from "pyodide";
 
 import { repo } from "./lib/paths.ts";
 
-import type { SnapshotPy } from "../src/engine/snapshot.ts";
+import type { SnapshotPy } from "#engine/snapshot.ts";
 
 import { installEngine } from "./install-engine.ts";
 import { arg, hasFlag } from "./lib/args.ts";

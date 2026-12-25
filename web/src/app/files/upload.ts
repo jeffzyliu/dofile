@@ -3,16 +3,16 @@
 // Each write takes a turn (turns.ts); a replaced open file is reloaded in its tab (editor/documents.ts).
 import { effect } from "@preact/signals-core";
 
-import type { Dialog, FileInfo } from "../types.ts";
+import type { Dialog, FileInfo } from "#app/types.ts";
 
-import { CONTROL } from "../../stata/quote.ts";
+import { CONTROL } from "#stata/quote.ts";
 
-import { closeDialog, dialog, openDialog, showToast } from "../state/notices.ts";
+import { closeDialog, dialog, openDialog, showToast } from "#app/state/notices.ts";
 
-import type { Expect } from "../../engine/store.ts";
-import { isConflict } from "../../engine/store.ts";
+import type { Expect } from "#engine/store.ts";
+import { isConflict } from "#engine/store.ts";
 
-import { close, reload, tabs } from "../editor/documents.ts";
+import { close, reload, tabs } from "#app/editor/documents.ts";
 
 import { decodeText } from "./open.ts";
 import { SequentialPromiseQueue } from "./sequential-promise-queue.ts";

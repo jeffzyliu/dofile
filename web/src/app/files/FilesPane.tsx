@@ -1,18 +1,19 @@
 // The file panel (docs/design/SPEC.md, section 3.1): the head menu and the body (tree, dropzone). Files change through the
 // store (ops.ts, upload.ts), never the worker.
-import { files, hasFiles } from "../state/files.ts";
-import { openDialog } from "../state/notices.ts";
+import { files, hasFiles } from "#app/state/files.ts";
+import { openDialog } from "#app/state/notices.ts";
 
-import { downloadAll } from "../files.ts";
+import { downloadAll } from "#app/files.ts";
 
-import { useFocusTarget } from "../ui/focus-hooks.ts";
-import { Icon } from "../ui/Icon";
-import type { MenuItem } from "../ui/Menu";
-import { MenuButton } from "../ui/Menu";
+import { useFocusTarget } from "#app/ui/focus-hooks.ts";
+import { Icon } from "#app/ui/Icon.tsx";
+import type { MenuItem } from "#app/ui/Menu.tsx";
+import { MenuButton } from "#app/ui/Menu.tsx";
 
-import { activeTab } from "../editor/documents.ts";
+import { activeTab } from "#app/editor/documents.ts";
 
-import { restoreSample } from "../sample.ts";
+import { restoreSample } from "#app/sample.ts";
+
 import { send, useDrop } from "./drop.ts";
 import { fromFileList } from "./intake.ts";
 import { renaming, startDraft } from "./rename.ts";

@@ -6,7 +6,7 @@ import type { ReadonlySignal } from "@preact/signals-core";
 
 import type { EngineState, EngineStateName } from "./types.ts";
 
-import { engine as engineState } from "./state/engine.ts";
+import { engine as engineState } from "#app/state/engine.ts";
 
 /** Whether the lock is wanted in each engine state: while the engine works for the visitor, not while it is idle,
  *  absent, failed, or waiting for an answer. A Record, so a state added to the machine needs an answer here. */

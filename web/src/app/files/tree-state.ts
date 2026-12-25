@@ -2,12 +2,12 @@
 // take (docs/web-page-flows.md, section 1). Plain TypeScript (no JSX), so the Node tests run it.
 import { computed, signal } from "@preact/signals-core";
 
-import { within } from "../paths.ts";
+import { within } from "#app/paths.ts";
 
-import { files } from "../state/files.ts";
+import { files } from "#app/state/files.ts";
 
-import type { From } from "../ui/focus-targets.ts";
-import { ask, cancel, focusRequest, fromAnywhere, fromNothing, shownElement } from "../ui/focus-targets.ts";
+import type { From } from "#app/ui/focus-targets.ts";
+import { ask, cancel, focusRequest, fromAnywhere, fromNothing, shownElement } from "#app/ui/focus-targets.ts";
 
 import { folderOrAbove, parentOf } from "./tree.ts";
 

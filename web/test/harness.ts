@@ -5,12 +5,12 @@ import { fileURLToPath } from "node:url";
 import type { Transferable as NodeTransferable } from "node:worker_threads";
 import { MessageChannel, Worker } from "node:worker_threads";
 
-import type { Build, Op, PendingRow, RunOptions, RunResult } from "../src/engine/types.ts";
+import type { Build, Op, PendingRow, RunOptions, RunResult } from "#engine/types.ts";
 
-import type { Answer } from "../src/engine/machine.ts";
+import type { Answer } from "#engine/machine.ts";
 
-import type { Lifecycle } from "../src/engine/client.ts";
-import type { FileStore } from "../src/engine/store.ts";
+import type { Lifecycle } from "#engine/client.ts";
+import type { FileStore } from "#engine/store.ts";
 
 import { extraWheelsDir, wheels } from "../scripts/lib/wheels.ts";
 

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { PartEvent, PartFacts, PartRead, PartStep, PartWork, UnpackPhase } from "../src/engine/lazy-part.ts";
+import type { PartEvent, PartFacts, PartRead, PartStep, PartWork, UnpackPhase } from "#engine/lazy-part.ts";
 import {
   failPart,
   IDLE_MS,
@@ -17,9 +17,9 @@ import {
   retryPart,
   useNative,
   waitStep,
-} from "../src/engine/lazy-part.ts";
-import type { SeqRead, SeqReader } from "../src/engine/seqlock.ts";
-import { readSeq } from "../src/engine/seqlock.ts";
+} from "#engine/lazy-part.ts";
+import type { SeqRead, SeqReader } from "#engine/seqlock.ts";
+import { readSeq } from "#engine/seqlock.ts";
 
 const idle = { interrupted: false, unpacked: false, unpacking: false, askedOn: null, damage: null };
 const offline = partReason("offline");

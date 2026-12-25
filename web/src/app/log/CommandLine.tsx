@@ -2,21 +2,21 @@
 import { signal } from "@preact/signals-core";
 import { useRef } from "preact/hooks";
 
-import { isTypedInput, straightenInserted } from "../../stata/straighten.ts";
+import { isTypedInput, straightenInserted } from "#stata/straighten.ts";
 
-import { engine } from "../state/engine.ts";
-import { isPhone } from "../state/layout.ts";
-import { showToast } from "../state/notices.ts";
-import { history } from "../state/run.ts";
+import { engine } from "#app/state/engine.ts";
+import { isPhone } from "#app/state/layout.ts";
+import { showToast } from "#app/state/notices.ts";
+import { history } from "#app/state/run.ts";
 
-import { runCommand } from "../run.ts";
-import { startEngine, startHint, startOffer } from "../start.ts";
+import { runCommand } from "#app/run.ts";
+import { startEngine, startHint, startOffer } from "#app/start.ts";
 
-import { Icon } from "../ui/Icon";
-import { ignoreHeldEnter } from "../ui/keys.ts";
+import { Icon } from "#app/ui/Icon.tsx";
+import { ignoreHeldEnter } from "#app/ui/keys.ts";
 
-import { refusedRunWords } from "../editor/words.ts";
-import { takesRun } from "../states/predicates.ts";
+import { refusedRunWords } from "#app/editor/words.ts";
+import { takesRun } from "#app/states/predicates.ts";
 
 import { inTurnWords, runInTurn } from "./paste.ts";
 import { pastePlan, putBack, runOne } from "./pasterun.ts";

@@ -11,13 +11,13 @@ import { pathToFileURL } from "node:url";
 
 import type { BrotliWasmType } from "brotli-wasm";
 
-import type { MountArgs, Stage, Startup } from "../src/engine/types.ts";
+import type { MountArgs, Stage, Startup } from "#engine/types.ts";
 
-import type { SnapshotPy } from "../src/engine/snapshot.ts";
-import { isStorageRefusal } from "../src/engine/snapshot.ts";
-import { ROOT } from "../src/engine/work-mirror.ts";
-import type { Browser } from "../src/engine/worker-boot.ts";
-import { fetchBytes, snapshotCache, startEngine, startPython, watchFetch } from "../src/engine/worker-boot.ts";
+import type { SnapshotPy } from "#engine/snapshot.ts";
+import { isStorageRefusal } from "#engine/snapshot.ts";
+import { ROOT } from "#engine/work-mirror.ts";
+import type { Browser } from "#engine/worker-boot.ts";
+import { fetchBytes, snapshotCache, startEngine, startPython, watchFetch } from "#engine/worker-boot.ts";
 
 const realFetch = globalThis.fetch;
 const realCaches = Object.getOwnPropertyDescriptor(globalThis, "caches");

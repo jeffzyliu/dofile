@@ -56,15 +56,17 @@
               ":BLANK_LINE:",
               ["**/types.ts"],
               ":BLANK_LINE:",
-              ["**/paths.ts", "**/stata/**", "**/engine/machine.ts"],
+              ["**/paths.ts", "#stata/**", "#engine/machine.ts"],
               ":BLANK_LINE:",
-              ["**/state/**"],
+              ["#app/state/**"],
               ":BLANK_LINE:",
-              ["**/engine/**", "**/engine.ts", "**/run.ts", "**/store.ts", "**/files.ts", "**/start.ts"],
+              ["#engine/**", "**/engine.ts", "**/run.ts", "**/store.ts", "**/files.ts", "**/start.ts"],
               ":BLANK_LINE:",
-              ["**/ui/**"],
+              ["#app/ui/**"],
               ":BLANK_LINE:",
-              ["**/editor/**", "**/files/**", "**/log/**", "**/output/**", "**/states/**"],
+              ["#app/editor/**", "#app/files/**", "#app/log/**", "#app/output/**", "#app/states/**"],
+              ":BLANK_LINE:",
+              ":ALIAS:",
               ":BLANK_LINE:",
               ":PATH:"
             ]
@@ -86,12 +88,12 @@
                 "patterns": [
                   {
                     "group": [
-                      "**/engine/client*",
-                      "**/engine/worker*",
-                      "**/engine/machine*",
+                      "#engine/client*",
+                      "#engine/worker*",
+                      "#engine/machine*",
                       "**/main",
                       "**/main.tsx",
-                      "**/site/**"
+                      "#site/**"
                     ],
                     "message": "A view reads signals and calls the controllers; it never reaches the transport, the machine or main.tsx, nor src/site/"
                   }
@@ -112,7 +114,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/site/**", "**/engine/machine*"],
+                    "group": ["#site/**", "#engine/machine*"],
                     "message": "The editor imports nothing of src/site/; main.tsx never imports the machine: the controller does"
                   }
                 ]
@@ -132,7 +134,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/*.tsx", "**/site/**"],
+                    "group": ["**/*.tsx", "#site/**"],
                     "message": "A .ts file never imports a .tsx; the editor imports nothing of src/site/"
                   }
                 ]
@@ -152,7 +154,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/*.tsx", "**/site/**", "**/states/**", "**/files/**"],
+                    "group": ["**/*.tsx", "#site/**", "#app/states/**", "#app/files/**"],
                     "message": "ui/ imports nothing from states/ or files/: they import ui/. A .ts file never imports a .tsx; the editor imports nothing of src/site/"
                   }
                 ]
@@ -173,14 +175,14 @@
                 "patterns": [
                   {
                     "group": [
-                      "**/engine/client*",
-                      "**/engine/worker*",
-                      "**/engine/machine*",
+                      "#engine/client*",
+                      "#engine/worker*",
+                      "#engine/machine*",
                       "**/main",
                       "**/main.tsx",
-                      "**/site/**",
-                      "**/states/**",
-                      "**/files/**"
+                      "#site/**",
+                      "#app/states/**",
+                      "#app/files/**"
                     ],
                     "message": "ui/ imports nothing from states/ or files/: they import ui/. A view never reaches the transport, the machine or main.tsx, nor src/site/"
                   }
@@ -201,7 +203,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/*.tsx", "**/app/**", "**/site/**"],
+                    "group": ["**/*.tsx", "#app/**", "#site/**"],
                     "message": "engine/ never imports app/ (nor a .tsx, nor src/site/)"
                   }
                 ]
@@ -221,7 +223,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/*.tsx", "**/site/**"],
+                    "group": ["**/*.tsx", "#site/**"],
                     "message": "A .ts file never imports a .tsx; the editor imports nothing of src/site/"
                   }
                 ]
@@ -272,7 +274,16 @@
       }
     },
     {
-      "includes": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts", "tools/**/*.ts"],
+      "includes": [
+        "src/**/*.ts",
+        "src/**/*.tsx",
+        "test/**/*.ts",
+        "e2e/**/*.ts",
+        "screenshots/**/*.ts",
+        "phone/**/*.ts",
+        "scripts/**/*.ts",
+        "tools/**/*.ts"
+      ],
       "linter": {
         "rules": {
           "correctness": {

@@ -4,10 +4,12 @@
 // in biome.json and biome/architecture.grit; the writable signals are checked by test/signals.types.ts.
 
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+
+import { ROOTS, resolveImport } from "./resolve-import.ts";
 
 const web = fileURLToPath(new URL("..", import.meta.url));
 const SKIP = new Set(["node_modules", "dist", "public", "test-results", "playwright-report", "wheels", ".vite"]);
@@ -108,15 +110,8 @@ function importsOf(path: string): Import[] {
   const text = source(path);
   const out: Import[] = [];
   const add = (spec: string, typeOnly: boolean) => {
-    let file: string | null = null;
-    if (spec.startsWith(".")) {
-      const base = resolve(web, dirname(path), spec);
-      // a view may leave the extension out
-      const found = [base, `${base}.ts`, `${base}.tsx`].find((p) => existsSync(p) && statSync(p).isFile());
-      assert.ok(found, `${path}: cannot resolve ${spec}`);
-      file = relative(web, found);
-    }
-    out.push({ from: spec, file, typeOnly });
+    const found = resolveImport(join(web, path), spec);
+    out.push({ from: spec, file: found && relative(web, found), typeOnly });
   };
   for (const m of text.matchAll(/^\s*(import|export)\s+(type\s+)?(?:[^;'"]*?\sfrom\s+)?["']([^"']+)["']/gm))
     add(m[3], Boolean(m[2]));
@@ -173,6 +168,24 @@ test("the import graph: no view reaches the transport or the worker through valu
     [...reach(LAYER.entry)].some((f) => LAYER.transport.test(f)),
     "main.tsx is where the transport comes in",
   );
+});
+
+// The Biome rules on who imports whom (biome.json) match the written path by its root, so a relative path into another
+// folder would pass them unseen.
+test("an import of another folder's code names its root (#app/, #engine/, ...); only the same folder's is relative", () => {
+  const strays = (list: string[]) =>
+    list.flatMap((f) =>
+      importsOf(f)
+        .filter((i) => i.file !== null && dirname(i.file) !== dirname(f) && !i.from.startsWith("#"))
+        .filter((i) => [...ROOTS.values()].some((root) => !relative(root, join(web, i.file!)).startsWith("..")))
+        .map((i) => `${f} imports ${i.from}`),
+    );
+  const all = [...SRC, ...["test", "e2e", "scripts", "screenshots", "phone", "tools"].flatMap((d) => files(d))];
+  assert.ok(
+    all.flatMap(importsOf).filter((i) => i.from.startsWith("#")).length > 300,
+    "the scan found the roots in use",
+  );
+  assert.deepEqual(strays(all), []);
 });
 
 test("the landing and commands pages (src/site/) load only their own scripts and styles, and the editor's HTML loads nothing of theirs", () => {

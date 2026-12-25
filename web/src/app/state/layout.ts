@@ -3,7 +3,7 @@
 import type { ReadonlySignal } from "@preact/signals-core";
 import { computed, signal } from "@preact/signals-core";
 
-import type { Layout, OutputTab, PhoneTab } from "../types.ts";
+import type { Layout, OutputTab, PhoneTab } from "#app/types.ts";
 
 import { saved } from "./saved.ts";
 

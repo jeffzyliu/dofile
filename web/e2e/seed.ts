@@ -3,7 +3,7 @@
 import type { Page } from "@playwright/test";
 import type { Signal } from "@preact/signals";
 
-import type { DofileHook } from "./hook";
+import type { DofileHook } from "./hook.ts";
 
 type State = DofileHook["state"];
 type Writable<K extends keyof State> = State[K] extends { value: infer T } ? Signal<T> : never;
