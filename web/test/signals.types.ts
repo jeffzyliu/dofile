@@ -12,4 +12,15 @@ type Writable<T> = Same<OnlyValue<T>, { -readonly [K in keyof OnlyValue<T>]: Onl
 type Flags = { [K in keyof S]: "value" extends keyof S[K] ? Writable<S[K]> : false };
 type WritableSignals = { [K in keyof Flags]: Flags[K] extends true ? K : never }[keyof Flags];
 
-export type OnlyTheViewsOwnSignalsAreWritable = Expect<Same<WritableSignals, "split" | "outputTab" | "wrap">>;
+type LayoutSignals = "split" | "outputTab" | "wrap";
+type OutputSignals =
+  | "filterText"
+  | "focusVar"
+  | "openCells"
+  | "loadingRows"
+  | "folds"
+  | "copiedRow"
+  | "openMatrices"
+  | "dtaInfo";
+
+export type OnlyTheViewsOwnSignalsAreWritable = Expect<Same<WritableSignals, LayoutSignals | OutputSignals>>;

@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import "./wiring.ts";
 
 const { hookState } = await import("#app/dev/hook-state.ts");
+const state = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "app", "state");
 const e2e = join(dirname(fileURLToPath(import.meta.url)), "..", "e2e");
 
 // Two specs name a local engine state `state` and read its `s` and `message`.
@@ -26,4 +27,20 @@ test("hookState() has every name the e2e specs use as state.<name>", () => {
     [...used].filter((n) => !has.includes(n)),
     [],
   );
+});
+
+test("hookState() has every signal a state module exports, so resetState() resets it", async () => {
+  const S: Record<string, unknown> = hookState();
+  const missing: string[] = [];
+  let found = 0;
+  for (const f of readdirSync(state)) {
+    const exported: Record<string, unknown> = await import(`#app/state/${f}`);
+    for (const [name, value] of Object.entries(exported)) {
+      if (value === null || typeof value !== "object" || !("peek" in value)) continue;
+      found++;
+      if (S[name] !== value) missing.push(`${f}: ${name}`);
+    }
+  }
+  assert.ok(found > 40, "the scan found the state modules' signals");
+  assert.deepEqual(missing, []);
 });

@@ -403,3 +403,10 @@ test("a state module imports values only from the signals package, lib/, engine/
   );
   assert.deepEqual(stray, []);
 });
+
+test("a state or lib/ module has no variable at the top level, and starts no effect, timer or listener when it is imported", () => {
+  const all = [...files("src/app/state"), ...files("src/app/lib")];
+  assert.ok(all.length > 20, "the scan found both layers");
+  assert.deepEqual(having(all, /^(export\s+)?(let|var)\s/m), {});
+  assert.deepEqual(having(all, /^(effect|setTimeout|setInterval)\(|^\S*\.addEventListener\b/m), {});
+});

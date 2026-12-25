@@ -6,8 +6,9 @@ import "./styles/app.css";
 import { effect } from "@preact/signals";
 import { render } from "preact";
 
+import { startClock } from "#app/state/clock.ts";
 import * as Layout from "#app/state/layout.ts";
-import { applyTheme } from "#app/state/theme.ts";
+import { startTheme } from "#app/state/theme.ts";
 
 import { tabs } from "#app/controllers/documents.ts";
 import { connectEngine, connectRun, lost, open } from "#app/controllers/engine.ts";
@@ -42,7 +43,8 @@ const client = new EngineClient({
 });
 console.info(capLine(memcap));
 
-applyTheme();
+startTheme();
+startClock();
 const narrow = matchMedia("(max-width: 699.98px)");
 const fit = () => {
   Layout.setLayout(narrow.matches ? "phone" : "desktop");
