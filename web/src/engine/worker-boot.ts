@@ -290,8 +290,8 @@ export function watchFetch({ cache }: { cache?: Cache } = {}): { failed: Promise
   const real = globalThis.fetch;
   const realInstantiate = WebAssembly.instantiateStreaming;
   let fail!: (error: Error) => void;
-  const failed = new Promise<never>((_, err) => {
-    fail = err;
+  const failed = new Promise<never>((_, reject) => {
+    fail = reject;
   });
   failed.catch(() => {});
   globalThis.fetch = async (input: any, init?: RequestInit) => {

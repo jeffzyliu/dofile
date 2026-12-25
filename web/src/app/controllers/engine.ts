@@ -310,7 +310,7 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: EngineLock, handl
     switch (effect.do) {
       case "take-lock": {
         const say = reply(effect);
-        lock.take({ steal: effect.steal }).then((owned) => say({ type: "lock-answered", owned }));
+        void lock.take({ steal: effect.steal }).then((owned) => say({ type: "lock-answered", owned }));
         return;
       }
       case "own-files":
@@ -319,7 +319,7 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: EngineLock, handl
         return block();
       case "check-cache": {
         const say = reply(effect);
-        builds.cached().then((cached) => say({ type: "cache-checked", cached }));
+        void builds.cached().then((cached) => say({ type: "cache-checked", cached }));
         return;
       }
       case "start-download":
@@ -341,7 +341,7 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: EngineLock, handl
         return;
       }
       case "forget-download":
-        builds.forgetDownload();
+        void builds.forgetDownload();
         return;
       case "start-worker":
         return lifecycle.start(effect.ticket, effect.build, reply(effect));

@@ -26,12 +26,12 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 /** Resolves once no dialog is open (at once when none is). */
 const noDialog = () =>
-  new Promise<void>((ok) => {
+  new Promise<void>((resolve) => {
     const stop = effect(() => {
       if (dialog.value === null)
         queueMicrotask(() => {
           stop();
-          ok();
+          resolve();
         });
     });
   });

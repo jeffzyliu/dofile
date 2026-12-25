@@ -73,7 +73,7 @@ export function connectFiles(
   turnsOn(s);
   s.onChange = (row) => {
     changed(row);
-    refresh();
+    void refresh();
   };
 }
 
@@ -83,14 +83,14 @@ export function own() {
   const mine = connection;
   if (!mine) return;
   mine.store.blocked = false;
-  keep(mine.storage);
-  refresh();
+  void keep(mine.storage);
+  void refresh();
   for (const t of tabs.value) void followOpen(t.path, "other-tab");
 
   // Writing the sample is not a change of the visitor's, so it does not bring the storage banner before they have done
   // anything. seedSample never rejects.
   mine.seeding = new Set(SAMPLE_PATHS);
-  seedSample().finally(() => {
+  void seedSample().finally(() => {
     mine.seeding = new Set();
   });
 }

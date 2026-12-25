@@ -65,9 +65,9 @@ function sayOutOfStep() {
 // Starting is two steps so the page can show the user's files early. `mount` is an ordinary queued op, so every `sync`
 // posted after it waits for it. `boot` runs outside the queue, so `sync`, `files` and `read` are answered while it
 // loads; the ops that need the engine (run, describe, matrix) wait for it.
-let bootDone: { ok: () => void; err: (e: unknown) => void };
-const booted = new Promise<void>((ok, err) => {
-  bootDone = { ok, err };
+let bootDone: { resolve: () => void; reject: (e: unknown) => void };
+const booted = new Promise<void>((resolve, reject) => {
+  bootDone = { resolve, reject };
 });
 booted.catch(() => {}); // the error reaches the page through boot's own answer
 
@@ -127,8 +127,8 @@ const table: OpTable = {
       return about;
     },
     answered(failed, error) {
-      if (failed) bootDone.err(error);
-      else bootDone.ok();
+      if (failed) bootDone.reject(error);
+      else bootDone.resolve();
     },
   },
   startup: {

@@ -44,8 +44,8 @@ function began(head: RunHead, theme: "light" | "dark") {
   W.log.value = [...W.log.value, ...add, { t: "text", text: "", runId, streaming: true, unsaved }];
   say("Run started");
   let done!: (result: RunResult) => void;
-  const promise = new Promise<RunResult>((ok) => {
-    done = ok;
+  const promise = new Promise<RunResult>((resolve) => {
+    done = resolve;
   });
   progress.current = { runId, head, theme, t0: performance.now(), streamed: "", promise, done };
 }
@@ -99,7 +99,7 @@ function ended(r: RunResult) {
             : `Run finished: error r(${r.rc})${line ? ` at line ${line}` : ""}`,
   );
   // the run's promise settles once the after-run work is over, even when some of it failed (its cause to the console)
-  Promise.allSettled([afterRun(r.files), reset ? null : refreshData()]).then((after) => {
+  void Promise.allSettled([afterRun(r.files), reset ? null : refreshData()]).then((after) => {
     for (const a of after)
       if (a.status === "rejected") console.warn(`[dofile] after the run: ${a.reason?.message ?? a.reason}`);
     run.done(r);

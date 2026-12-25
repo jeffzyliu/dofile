@@ -14,9 +14,9 @@ import { zipParts } from "./zip.ts";
 const ALL = ["info", "data", "pending"];
 
 const req = <T>(r: IDBRequest<T>) =>
-  new Promise<T>((ok, err) => {
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => err(r.error);
+  new Promise<T>((resolve, reject) => {
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
   });
 // "0" is the character after "/"
 const under = (path: string) => IDBKeyRange.bound(`${path}/`, `${path}0`, false, true);
@@ -55,8 +55,8 @@ async function tree(t: IDBTransaction, path: string): Promise<[FileInfo[], [stri
 
 // `closed()` is called when the browser closes the database under us (another page upgrades or deletes it).
 function open(factory: IDBFactory | null | undefined, closed: () => void) {
-  return new Promise<IDBDatabase>((ok, err) => {
-    if (!factory) return err(new Error("this browser has no storage for files (IndexedDB)"));
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    if (!factory) return reject(new Error("this browser has no storage for files (IndexedDB)"));
     const r = factory.open(DB_NAME, 1);
     r.onupgradeneeded = () => {
       r.result.createObjectStore("info", { keyPath: "path" });
@@ -69,10 +69,10 @@ function open(factory: IDBFactory | null | undefined, closed: () => void) {
         closed();
       };
       r.result.onclose = closed;
-      ok(r.result);
+      resolve(r.result);
     };
-    r.onerror = () => err(r.error);
-    r.onblocked = () => err(new Error("the file storage is in use by an older page; close the other dofile tabs"));
+    r.onerror = () => reject(r.error);
+    r.onblocked = () => reject(new Error("the file storage is in use by an older page; close the other dofile tabs"));
   });
 }
 
@@ -173,9 +173,9 @@ export class FileStore {
     });
     const mine: Promise<IDBDatabase> = this.opened;
     const t = (await mine).transaction(stores, mode);
-    const done = new Promise<void>((ok, err) => {
-      t.oncomplete = () => ok();
-      t.onabort = () => err(t.error ?? new Error("the transaction was aborted"));
+    const done = new Promise<void>((resolve, reject) => {
+      t.oncomplete = () => resolve();
+      t.onabort = () => reject(t.error ?? new Error("the transaction was aborted"));
     });
     done.catch(() => {});
     try {

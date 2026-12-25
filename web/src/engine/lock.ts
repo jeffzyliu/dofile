@@ -22,19 +22,19 @@ export function engineLock({
   onLost?: (e: unknown) => void;
 } = {}) {
   const take = ({ steal = false } = {}) =>
-    new Promise<boolean>((ok) => {
-      if (!locks) return ok(true);
+    new Promise<boolean>((resolve) => {
+      if (!locks) return resolve(true);
       let held = false;
       const refused = (e: any) => {
         console.warn(`[dofile] no engine lock: ${e?.message ?? e}`);
-        ok(true);
+        resolve(true);
       };
       try {
         locks
           .request(name, steal ? { steal: true } : { ifAvailable: true }, (lock) => {
-            if (!lock) return ok(false);
+            if (!lock) return resolve(false);
             held = true;
-            ok(true);
+            resolve(true);
             return new Promise(() => {}); // never released by this tab
           })
           .catch((e) => (held ? onLost(e) : refused(e))); // a stolen lock rejects the holder's request with AbortError
