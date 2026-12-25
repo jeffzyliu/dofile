@@ -1,7 +1,7 @@
 // The build's identity. buildId() makes the id on both sides: the page (vite.config.ts compiles in the id of the files
 // it is built from) and the list (start-files.json carries the id of what the snapshot was built from). The client
 // compares them (checkBuild). One stamp per `vite build` is given to both.
-// staged() is the same for the files scripts/stage.ts copies into public/ (stage.json). Both records are compared with
+// stageStaleness() is the same for the files scripts/stage.ts copies into public/ (stage.json). Both records are compared with
 // inputs(), and each message names its fix.
 // `node scripts/build-id.ts [--warn]` exits 0 when public/snapshot/ is of this checkout's wheels and Pyodide, else 1
 // with the reason (SNAPSHOT_QUALITY and the other SNAPSHOT_ settings, when set, must be what the snapshot was built with;
@@ -153,7 +153,7 @@ export interface StageRecord extends BuildInputs {
 
 /** Why the files in `dir` (public/) are not the staging of `current`, with what to run; null: they are. Reads only. Every
  *  file the record names must exist with the recorded size, so a deleted or cut-short file is told too. */
-export function staged(current: BuildInputs, dir: string = publicDir): string | null {
+export function stageStaleness(current: BuildInputs, dir: string = publicDir): string | null {
   const fix = "Run `npm run stage` in web/";
   let record: Partial<StageRecord>;
   try {

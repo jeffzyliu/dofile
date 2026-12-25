@@ -7,7 +7,7 @@ import type { UserConfig } from "vite";
 import { defineConfig, searchForWorkspaceRoot } from "vite";
 
 import type { BuildInputs } from "./scripts/build-id.ts";
-import { about, buildId, inputs as readInputs, staged } from "./scripts/build-id.ts";
+import { about, buildId, inputs as readInputs, stageStaleness } from "./scripts/build-id.ts";
 import { SITE_FILES } from "./scripts/site-pages.ts";
 import {
   DEV_EDITOR_PORT,
@@ -98,7 +98,7 @@ const site = (): UserConfig => ({
 const out = editorOut(editorDefault);
 const editor = (dev: boolean): UserConfig => {
   const now = inputs();
-  const unstaged = staged(now);
+  const unstaged = stageStaleness(now);
   if (unstaged) throw new Error(unstaged);
   const extraWheels = Object.keys(now.extraWheels);
   return {

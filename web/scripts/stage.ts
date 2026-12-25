@@ -2,7 +2,7 @@
 // (the newest in .wheel/), the extra wheels (wheels/) and Pyodide's runtime (RUNTIME_FILES, copied from the npm package: the
 // snapshot start takes them from the page's own origin; ?snapshot=0, the normal boot, keeps the CDN, which also has the
 // packages). `npm run stage` builds the wheel first. This is the only writer of these files: vite.config.ts only reads
-// them (staged(), build-id.ts), and the snapshot is public/snapshot/, which make-snapshot.ts owns and this never touches.
+// them (stageStaleness(), build-id.ts), and the snapshot is public/snapshot/, which make-snapshot.ts owns and this never touches.
 // `node scripts/stage.ts` alone stages the wheel already in .wheel/. A .ts file because test/stage.test.ts imports it.
 import { copyFileSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
