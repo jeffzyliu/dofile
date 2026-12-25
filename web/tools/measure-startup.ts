@@ -131,7 +131,7 @@ const server = createServer((req, res) => {
   served.bytes += payload.length;
   res.end(payload);
 });
-await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 // listening on a port: an address object, not a pipe name
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
@@ -179,7 +179,7 @@ const GRAPH = "clear\nset obs 10\ngen x = _n\nscatter x x";
 const CODES: Record<string, string> = { display: "display 1", graph: GRAPH };
 // a run through the test hook: resolves with when its result came back and when an image of it showed in the page
 const runAndTime = (code: string) =>
-  new Promise<Timed>((done) => {
+  new Promise<Timed>((resolve) => {
     const imageLimitMs = 30_000; // declared here: the function is sent to the page as text
     const shown = () =>
       [...document.querySelectorAll("img")].filter(
@@ -191,10 +191,10 @@ const runAndTime = (code: string) =>
       const resultAt = performance.now();
       const n = r?.images?.length ?? 0;
       const out = { t0, resultAt, rc: r?.rc, images: n, newGraphs: r?.new_graphs ?? 0 };
-      if (!n) return done(out);
+      if (!n) return resolve(out);
       const poll = () => {
-        if (shown() > before) done({ ...out, imageAt: performance.now() });
-        else if (performance.now() - resultAt > imageLimitMs) done(out);
+        if (shown() > before) resolve({ ...out, imageAt: performance.now() });
+        else if (performance.now() - resultAt > imageLimitMs) resolve(out);
         else requestAnimationFrame(poll);
       };
       poll();
@@ -317,7 +317,7 @@ async function visit(
     const t = Date.now();
     while (!partNotes.slice(from).some((n) => n.startsWith(`graphics part: ${what}`))) {
       if (Date.now() - t > limitMs) throw new Error(`no "graphics part: ${what}" line in ${limitMs / 1000} s`);
-      await new Promise((ok) => setTimeout(ok, 20));
+      await new Promise((resolve) => setTimeout(resolve, 20));
     }
   };
   const url = `${base}/?test${mode === "snapshot" ? "" : "&snapshot=0"}`; // the snapshot is the page's default; ?test: its state, for a failure's message
@@ -334,7 +334,7 @@ async function visit(
     const t = Date.now();
     await partLine("written", coldParts); // the import's idle steps follow
     const writtenAtMs = Date.now() - t;
-    await new Promise((ok) => setTimeout(ok, importDelayMs));
+    await new Promise((resolve) => setTimeout(resolve, importDelayMs));
     const warmedBeforeSubmit = partNotes.slice(coldParts).some((n) => n.startsWith("graphics part: warmed"));
     const x = await page.evaluate((code) => window.__runAndTime(code), CODES[during]);
     await partLine("warmed", coldParts, WARMED_NOTES_LIMIT_MS).catch(() => {}); // only for its notes

@@ -60,6 +60,6 @@ if (import.meta.main) {
       process.exit(1);
     }
     console.log(`not yet (${found.join("; ")}); again in ${RETRY_MS / 1000} s`);
-    await new Promise((r) => setTimeout(r, RETRY_MS));
+    await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
   }
 }
