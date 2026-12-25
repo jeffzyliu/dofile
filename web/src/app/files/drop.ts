@@ -1,12 +1,12 @@
 // A drop of files on the page, and the one way an upload starts from a drop or a picked file.
 import { useEffect } from "preact/hooks";
 
-import { dialog } from "../state/notices.ts";
+import { dialog } from "#app/state/notices.ts";
 
-import { store } from "../store.ts";
+import { store } from "#app/store.ts";
 
-import type { Get } from "../ui/element.ts";
-import { useElement } from "../ui/element.ts";
+import type { Get } from "#app/ui/element.ts";
+import { useElement } from "#app/ui/element.ts";
 
 import { entriesOf, fromDrop } from "./intake.ts";
 import { fail } from "./ops.ts";

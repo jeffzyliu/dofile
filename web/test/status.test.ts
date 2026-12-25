@@ -3,10 +3,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { EngineState, LastRun, RunHead } from "../src/app/types.ts";
+import type { EngineState, LastRun, RunHead } from "#app/types.ts";
 
-import type { StatusForm, StatusInput, StatusPart } from "../src/app/editor/status.ts";
-import { statusParts } from "../src/app/editor/status.ts";
+import type { StatusForm, StatusInput, StatusPart } from "#app/editor/status.ts";
+import { statusParts } from "#app/editor/status.ts";
 
 const NOW = 100_000;
 const AGO = NOW - 3400;

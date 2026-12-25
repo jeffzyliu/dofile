@@ -7,20 +7,20 @@ import { beforeEach, test } from "node:test";
 import "fake-indexeddb/auto";
 import { effect } from "@preact/signals-core";
 
-import type { ClashAnswer, ClashFacts, Incoming } from "../src/app/files/upload.ts";
+import type { ClashAnswer, ClashFacts, Incoming } from "#app/files/upload.ts";
 
 const { S } = await import("./state-all.ts");
-const { store } = await import("../src/app/store.ts");
-const { connectFiles, refresh } = await import("../src/app/files.ts");
-const D = await import("../src/app/editor/documents.ts");
-const { openFile, toBase64 } = await import("../src/app/files/open.ts");
-const Ops = await import("../src/app/files/ops.ts");
-const Up = await import("../src/app/files/upload.ts");
-const { fileTurn } = await import("../src/app/files/turns.ts");
-const T = await import("../src/app/files/tree.ts");
-const P = await import("../src/app/paths.ts");
-const { formatSize } = await import("../src/app/bytes.ts");
-const { fileCommand } = await import("../src/stata/quote.ts");
+const { store } = await import("#app/store.ts");
+const { connectFiles, refresh } = await import("#app/files.ts");
+const D = await import("#app/editor/documents.ts");
+const { openFile, toBase64 } = await import("#app/files/open.ts");
+const Ops = await import("#app/files/ops.ts");
+const Up = await import("#app/files/upload.ts");
+const { fileTurn } = await import("#app/files/turns.ts");
+const T = await import("#app/files/tree.ts");
+const P = await import("#app/paths.ts");
+const { formatSize } = await import("#app/bytes.ts");
+const { fileCommand } = await import("#stata/quote.ts");
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -268,7 +268,7 @@ test("rename: an open file, and a folder with open files under it: the tabs foll
 
 test("rename: the last run and the log's run heads follow the file (Go to line opens the renamed file); a file that cannot be read gives a toast", async () => {
   await reset({ "a.do": "1", "data/x.do": "2" });
-  const run = (path: string): import("../src/app/types.ts").LastRun => ({
+  const run = (path: string): import("#app/types.ts").LastRun => ({
     kind: "file",
     path,
     fresh_locals: true,

@@ -5,10 +5,10 @@
 import type { ReadonlySignal } from "@preact/signals-core";
 import { computed } from "@preact/signals-core";
 
-import type { EngineState } from "../types.ts";
+import type { EngineState } from "#app/types.ts";
 
-import { extOf } from "../files/tree.ts";
-import { takesRun } from "../states/predicates.ts";
+import { extOf } from "#app/files/tree.ts";
+import { takesRun } from "#app/states/predicates.ts";
 
 import { activeTab } from "./documents.ts";
 

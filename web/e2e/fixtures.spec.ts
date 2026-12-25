@@ -5,7 +5,7 @@
 import type { Page } from "@playwright/test";
 import { errors } from "@playwright/test";
 
-import { expect, retryFirstGoto, test } from "./fixtures";
+import { expect, retryFirstGoto, test } from "./fixtures.ts";
 
 /** A page at `url()` whose goto calls take the next of `outcomes` (an Error to throw, or "ok"); `calls` counts them. */
 function fakePage(url: string, outcomes: (Error | "ok")[]) {

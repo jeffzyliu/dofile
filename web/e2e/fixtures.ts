@@ -1,7 +1,7 @@
 // The e2e tests' shared `test`: Playwright's, with storage kept by default. In a Playwright browser
 // navigator.storage.persisted() is false, so every page would add the storage banner as soon as the files change. Here
 // every page of the test's context answers true to persisted() and persist(), unless the test turns it off:
-//   import { test, expect } from "./fixtures";
+//   import { test, expect } from "./fixtures.ts";
 //   test.use({ persisted: false });   // in a file or a describe: the browser's own answers
 // A context the test makes itself (launchPersistentContext, browser.newContext) is not covered: call keepFiles(context).
 // Every page goto is retried once when a fresh page's first navigation stalls (retryFirstGoto, below). A page the test

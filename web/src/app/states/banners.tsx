@@ -2,28 +2,29 @@
 // ui/Live.tsx's <Banner>. The engine-state banners above the editor have no role="alert": the machine's `say` says each
 // once, since a banner in the editor slot is display:none on a phone's other views, where an alert is never announced.
 // Focus: docs/web-page-flows.md, section 1.
-import type { BannerOf, EngineStateOf } from "../types.ts";
+import type { BannerOf, EngineStateOf } from "#app/types.ts";
 
-import { engine, engineBytes, isolated } from "../state/engine.ts";
-import { hasFiles } from "../state/files.ts";
-import { dismiss } from "../state/notices.ts";
+import { engine, engineBytes, isolated } from "#app/state/engine.ts";
+import { hasFiles } from "#app/state/files.ts";
+import { dismiss } from "#app/state/notices.ts";
 
-import * as eng from "../engine.ts";
-import { downloadAll } from "../files.ts";
+import * as eng from "#app/engine.ts";
+import { downloadAll } from "#app/files.ts";
 
-import { DismissibleBanner } from "../ui/DismissibleBanner";
-import { useFocusOnLeave, useFocusOnMount } from "../ui/focus-hooks.ts";
-import { focusStable } from "../ui/focus-targets.ts";
-import { Banner } from "../ui/Live";
+import { DismissibleBanner } from "#app/ui/DismissibleBanner.tsx";
+import { useFocusOnLeave, useFocusOnMount } from "#app/ui/focus-hooks.ts";
+import { focusStable } from "#app/ui/focus-targets.ts";
+import { Banner } from "#app/ui/Live.tsx";
 
-import { breakPending, resetsIn, since } from "../editor/clock.ts";
-import { editorCommands } from "../editor/commands.ts";
-import { tabs } from "../editor/documents.ts";
-import { canRunFile } from "../editor/runnable.ts";
-import { ticking } from "../editor/words.ts";
+import { breakPending, resetsIn, since } from "#app/editor/clock.ts";
+import { editorCommands } from "#app/editor/commands.ts";
+import { tabs } from "#app/editor/documents.ts";
+import { canRunFile } from "#app/editor/runnable.ts";
+import { ticking } from "#app/editor/words.ts";
 
-import { megabytes } from "../bytes.ts";
-import { LANDING_URL } from "../env";
+import { megabytes } from "#app/bytes.ts";
+import { LANDING_URL } from "#app/env.ts";
+
 import {
   FAILED_HEAD,
   FILES_SAFE,

@@ -1,13 +1,13 @@
 // The Clear log dialog (docs/design/SPEC.md, sections 3.5 and 3.10). It may be open during a run: clearLog() keeps the
 // streaming run's text item.
 
-import type { DialogOf } from "../types.ts";
+import type { DialogOf } from "#app/types.ts";
 
-import { closeDialog } from "../state/notices.ts";
+import { closeDialog } from "#app/state/notices.ts";
 
-import { clearLog } from "../run.ts";
+import { clearLog } from "#app/run.ts";
 
-import { Dialog } from "../ui/Dialog";
+import { Dialog } from "#app/ui/Dialog.tsx";
 
 const close = () => {
   closeDialog();

@@ -4,7 +4,7 @@
 
 import { signal } from "@preact/signals-core";
 
-import { focusNow, shownElement } from "../ui/focus-targets.ts";
+import { focusNow, shownElement } from "#app/ui/focus-targets.ts";
 
 import { focusTree } from "./tree-state.ts";
 

@@ -1,12 +1,12 @@
 // The bar over a file that has a command (Import, Load) and its Copy button; the off rule is start.ts barButton.
-import type { fileCommand } from "../../stata/quote.ts";
+import type { fileCommand } from "#stata/quote.ts";
 
-import { engine } from "../state/engine.ts";
-import { showToast } from "../state/notices.ts";
+import { engine } from "#app/state/engine.ts";
+import { showToast } from "#app/state/notices.ts";
 
-import { barOf, startFirst } from "../start.ts";
+import { barOf, startFirst } from "#app/start.ts";
 
-import { copyText } from "../output/clip.ts";
+import { copyText } from "#app/output/clip.ts";
 
 type Props = {
   made: ReturnType<typeof fileCommand>;

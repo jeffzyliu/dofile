@@ -12,7 +12,7 @@
 import type { ChangeSet, Text } from "@codemirror/state";
 import { MapMode } from "@codemirror/state";
 
-import type { LastRun, RunHead } from "../types.ts";
+import type { LastRun, RunHead } from "#app/types.ts";
 
 /** What to do to the marks: clear none, one file's or all, then set one (the file's path and the run's line). */
 export interface MarkChange {

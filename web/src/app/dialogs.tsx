@@ -5,12 +5,12 @@ import type { ComponentType } from "preact";
 
 import type { DialogName, DialogOf } from "./types.ts";
 
-import { dialog } from "./state/notices.ts";
+import { dialog } from "#app/state/notices.ts";
 
-import { ClashDialog, CloseTabDialog, DeleteAllDialog, DeleteDialog } from "./files/dialogs";
-import { ClearLogDialog } from "./log/ClearLogDialog";
-import { DownloadDialog, OtherTabDialog } from "./states/DownloadDialog";
-import { ResetDialog } from "./states/ResetDialog";
+import { ClashDialog, CloseTabDialog, DeleteAllDialog, DeleteDialog } from "#app/files/dialogs.tsx";
+import { ClearLogDialog } from "#app/log/ClearLogDialog.tsx";
+import { DownloadDialog, OtherTabDialog } from "#app/states/DownloadDialog.tsx";
+import { ResetDialog } from "#app/states/ResetDialog.tsx";
 
 const VIEWS: { [K in DialogName]: ComponentType<{ dialog: DialogOf<K> }> } = {
   download: DownloadDialog,

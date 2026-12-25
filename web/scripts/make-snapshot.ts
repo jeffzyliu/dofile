@@ -13,7 +13,7 @@ import zlib from "node:zlib";
 
 import { loadPyodide } from "pyodide";
 
-import type { BundleIndex, SnapshotPy } from "../src/engine/snapshot.ts";
+import type { BundleIndex, SnapshotPy } from "#engine/snapshot.ts";
 import {
   bundle,
   inflate,
@@ -23,7 +23,7 @@ import {
   patchAsm,
   zeroFreeMemory,
   zeroLibraryCopies,
-} from "../src/engine/snapshot.ts";
+} from "#engine/snapshot.ts";
 
 import { inputs, knobs } from "./build-id.ts";
 import { installEngine } from "./install-engine.ts";

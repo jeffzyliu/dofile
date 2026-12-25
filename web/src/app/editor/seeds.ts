@@ -1,6 +1,6 @@
 // What an e2e test sets up in the tabs (e2e/seed.ts calls these through the test hook), made with the documents' own
 // functions: a tab always has a document, and an unsaved one has an edit.
-import type { OpenTab } from "../types.ts";
+import type { OpenTab } from "#app/types.ts";
 
 import { activate, activeTab, addDta, addText, close, stateOf, tabs, update } from "./documents.ts";
 

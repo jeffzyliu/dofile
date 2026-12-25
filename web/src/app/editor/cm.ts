@@ -9,11 +9,11 @@ import type { DecorationSet, ViewUpdate } from "@codemirror/view";
 import { Decoration, EditorView, GutterMarker, gutterLineClass, ViewPlugin } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 
-import { stata } from "../../stata/language.ts";
-import { isTypedInput, straighten } from "../../stata/straighten.ts";
+import { stata } from "#stata/language.ts";
+import { isTypedInput, straighten } from "#stata/straighten.ts";
 
-import { extOf } from "../files/tree.ts";
-import { classify } from "../log/classify.ts";
+import { extOf } from "#app/files/tree.ts";
+import { classify } from "#app/log/classify.ts";
 
 import { CSV_COLORS, csvFields } from "./csv.ts";
 import { lineDeleted } from "./errormark.ts";

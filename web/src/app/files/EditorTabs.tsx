@@ -3,18 +3,18 @@
 import { signal } from "@preact/signals";
 import { useRef } from "preact/hooks";
 
-import type { OpenTab } from "../types.ts";
+import type { OpenTab } from "#app/types.ts";
 
-import { showPhone } from "../state/layout.ts";
+import { showPhone } from "#app/state/layout.ts";
 
-import { useFocusRequest, useFocusTarget } from "../ui/focus-hooks.ts";
-import { fromNothing } from "../ui/focus-targets.ts";
-import { Icon } from "../ui/Icon";
-import { roveKey } from "../ui/keys.ts";
-import type { MenuItem } from "../ui/Menu";
-import { closeMenu, openMenu, openMenuState } from "../ui/Menu";
+import { useFocusRequest, useFocusTarget } from "#app/ui/focus-hooks.ts";
+import { fromNothing } from "#app/ui/focus-targets.ts";
+import { Icon } from "#app/ui/Icon.tsx";
+import { roveKey } from "#app/ui/keys.ts";
+import type { MenuItem } from "#app/ui/Menu.tsx";
+import { closeMenu, openMenu, openMenuState } from "#app/ui/Menu.tsx";
 
-import { activate, activeTab, askClose, save, tabs } from "../editor/documents.ts";
+import { activate, activeTab, askClose, save, tabs } from "#app/editor/documents.ts";
 
 import { focusAfterClose } from "./close-focus.ts";
 import { baseName, tabLabels } from "./tree.ts";

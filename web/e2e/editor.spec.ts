@@ -19,8 +19,8 @@ import {
   test,
   toastOf,
   toolbarOf,
-} from "./fixtures"; // storage kept by default (fixtures.ts)
-import type { LastRun } from "./seed";
+} from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+import type { LastRun } from "./seed.ts";
 import {
   activateTab,
   addBanner,
@@ -33,7 +33,7 @@ import {
   showEngine,
   showTheme,
   showUnsplitOutput,
-} from "./seed";
+} from "./seed.ts";
 
 const views = (page: Page) => page.getByRole("tablist", { name: "Views" });
 const view = (page: Page, name: string) => views(page).getByRole("tab", { name }).click();

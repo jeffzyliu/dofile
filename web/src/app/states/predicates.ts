@@ -1,9 +1,9 @@
 // Which engine states mean what, for the views. A view asks one of these, never a set of state names. Each of the first
 // seven is the group of the same name in GROUPS (engine/machine.ts), which says what it means, and narrows the state.
 
-import type { EngineState } from "../types.ts";
+import type { EngineState } from "#app/types.ts";
 
-import { accepts, isIn } from "../../engine/machine.ts";
+import { accepts, isIn } from "#engine/machine.ts";
 
 export const engineUp = (st: EngineState) => isIn("engineUp", st);
 export const runOn = (st: EngineState) => isIn("runOn", st);

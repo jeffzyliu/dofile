@@ -9,7 +9,7 @@ import { EditorView } from "@codemirror/view";
 import { effect } from "@preact/signals-core";
 
 const { S } = await import("./state-all.ts");
-const D = await import("../src/app/editor/documents.ts");
+const D = await import("#app/editor/documents.ts");
 
 const type = (path: string, at: number, insert: string) => D.update(path, { changes: { from: at, insert } });
 

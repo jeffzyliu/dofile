@@ -3,9 +3,9 @@
 // load that failed); anything the visitor must act on, or choose between, is a banner or a dialog.
 import type { ComponentChildren, Ref } from "preact";
 
-import { announce, holdToast, toast, toastError } from "../state/notices.ts";
+import { announce, holdToast, toast, toastError } from "#app/state/notices.ts";
 
-import { Icon } from "./Icon";
+import { Icon } from "./Icon.tsx";
 
 export const LiveRegion = () => (
   <div class="visually-hidden" role="status" aria-live="polite">

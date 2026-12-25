@@ -3,18 +3,19 @@
 // answers Cancel: Esc's meaning (for a clash, "keep yours for every clash left").
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 
-import type { DialogOf } from "../types.ts";
+import type { DialogOf } from "#app/types.ts";
 
-import { files } from "../state/files.ts";
-import { closeDialog } from "../state/notices.ts";
+import { files } from "#app/state/files.ts";
+import { closeDialog } from "#app/state/notices.ts";
 
-import { refresh } from "../files.ts";
+import { refresh } from "#app/files.ts";
 
-import { Dialog } from "../ui/Dialog";
+import { Dialog } from "#app/ui/Dialog.tsx";
 
-import { close as closeTab, save as saveTab, tabs } from "../editor/documents.ts";
+import { close as closeTab, save as saveTab, tabs } from "#app/editor/documents.ts";
 
-import { formatSize } from "../bytes.ts";
+import { formatSize } from "#app/bytes.ts";
+
 import { focusAfterClose } from "./close-focus.ts";
 import { deleteAll, deleteEntries } from "./ops.ts";
 import { baseName, shortDate } from "./tree.ts";

@@ -1,8 +1,8 @@
 // The Files pane's banner for a file the editor cannot open (docs/design/SPEC.md, section 3.11). open.ts adds it.
 
-import type { BannerOf } from "../types.ts";
+import type { BannerOf } from "#app/types.ts";
 
-import { DismissibleBanner } from "../ui/DismissibleBanner";
+import { DismissibleBanner } from "#app/ui/DismissibleBanner.tsx";
 
 import { downloadEntry } from "./ops.ts";
 import { baseName } from "./tree.ts";

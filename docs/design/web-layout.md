@@ -546,10 +546,10 @@ Pull requests into `audit/3-close`, in series, each reviewed in a fresh context.
 
 | # | Pull request | Holds |
 |---|---|---|
-| 1 | Named roots | `package.json` `"imports"` (`#app/*`, `#views/*`, `#engine/*`, `#stata/*`, `#site/*`); every import that leaves its folder uses them; the Biome patterns follow |
+| 1 | Named roots | `package.json` `"imports"` (`#app/*`, `#engine/*`, `#stata/*`, `#site/*`); every import that leaves its folder uses them, and spells its extension; the Biome patterns follow |
 | 2 | `lib/` and `state/` | the files of both layers at their final path and name |
 | 3 | `controllers/` and `dev/` | the same |
-| 4 | `ui/` and `views/` | the same, with the view folders of (c) addendum 2 and `cardTheme` moved to `lib/`; then `useFilenamingConvention` and one import rule per layer, as errors |
+| 4 | `ui/` and `views/` | the same, with the view folders of (c) addendum 2 (and their root, `#views/*`) and `cardTheme` moved to `lib/`; then `useFilenamingConvention` and one import rule per layer, as errors |
 | 5 | Exports last | `useExportsLast` as an error, with the marked exceptions of (a)'s addendum |
 | 6 | State modules | shapes W and A of (b), no loose top-level `let`, effects started from `main.tsx`, and the guard test that every writable signal is in `S` |
 | 7 | The glossary | `web/STYLE.md`'s words applied across `web/` and SPEC section 6 |

@@ -1,6 +1,6 @@
 // Reads a .dta file's variables for the .dta tab (DtaView.tsx) and keeps the answer in view.ts `dtaInfo`.
 
-import { call } from "../engine.ts";
+import { call } from "#app/engine.ts";
 
 import { dtaInfo } from "./view.ts";
 

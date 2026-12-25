@@ -4,9 +4,9 @@
 
 import type { ComponentChildren } from "preact";
 
-import type { Graph } from "../types.ts";
+import type { Graph } from "#app/types.ts";
 
-import { graphIndex, graphs, selectGraph, showFullSize } from "../state/run.ts";
+import { graphIndex, graphs, selectGraph, showFullSize } from "#app/state/run.ts";
 
 import { exportPng } from "./clip.ts";
 import { graphAlt, graphSubject, graphTitle } from "./format.ts";

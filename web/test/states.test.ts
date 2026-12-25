@@ -3,9 +3,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { EngineState, FailReason, RunHead } from "../src/app/types.ts";
+import type { EngineState, FailReason, RunHead } from "#app/types.ts";
 
-import { noteFor } from "../src/app/log/notes.ts";
+import { noteFor } from "#app/log/notes.ts";
 import {
   breakAsked,
   engineLoading,
@@ -16,7 +16,7 @@ import {
   takesReset,
   takesRun,
   workerReachable,
-} from "../src/app/states/predicates.ts";
+} from "#app/states/predicates.ts";
 import {
   failedActions,
   ofTotal,
@@ -27,7 +27,7 @@ import {
   runningWhat,
   secs,
   twiceWords,
-} from "../src/app/states/words.ts";
+} from "#app/states/words.ts";
 
 test("Reset resets at once only when the engine is ready and nothing has run on it; anything else asks", () => {
   assert.equal(resetAsks("ready", 0), false, "a new engine, or one just reset");

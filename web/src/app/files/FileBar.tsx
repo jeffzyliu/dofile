@@ -2,17 +2,17 @@
 // files (a .dta tab's bars are output/DtaView.tsx's).
 import { useEffect, useState } from "preact/hooks";
 
-import { fileCommand } from "../../stata/quote.ts";
+import { fileCommand } from "#stata/quote.ts";
 
-import { files, fresh } from "../state/files.ts";
+import { files, fresh } from "#app/state/files.ts";
 
-import { runCommand } from "../run.ts";
-import { store } from "../store.ts";
+import { runCommand } from "#app/run.ts";
+import { store } from "#app/store.ts";
 
-import { CommandBar } from "../ui/CommandBar";
-import { Icon } from "../ui/Icon";
+import { CommandBar } from "#app/ui/CommandBar.tsx";
+import { Icon } from "#app/ui/Icon.tsx";
 
-import { activeTab, tabs } from "../editor/documents.ts";
+import { activeTab, tabs } from "#app/editor/documents.ts";
 
 import { decodeText } from "./open.ts";
 import { downloadEntry } from "./ops.ts";

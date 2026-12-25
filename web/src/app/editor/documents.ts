@@ -8,18 +8,18 @@ import type { ReadonlySignal, Signal } from "@preact/signals-core";
 import { batch, computed, effect, signal, untracked } from "@preact/signals-core";
 import { minimalSetup } from "codemirror";
 
-import type { OpenTab, RunHead } from "../types.ts";
+import type { OpenTab, RunHead } from "#app/types.ts";
 
-import { movedPath, within } from "../paths.ts";
+import { movedPath, within } from "#app/paths.ts";
 
-import { engine } from "../state/engine.ts";
-import { wrap } from "../state/layout.ts";
-import { addBanner, banners, dismiss, openDialog, say, showToast } from "../state/notices.ts";
-import { lastRun } from "../state/run.ts";
+import { engine } from "#app/state/engine.ts";
+import { wrap } from "#app/state/layout.ts";
+import { addBanner, banners, dismiss, openDialog, say, showToast } from "#app/state/notices.ts";
+import { lastRun } from "#app/state/run.ts";
 
-import { baseName } from "../files/tree.ts";
-import { fileTurn } from "../files/turns.ts";
-import { runOn } from "../states/predicates.ts";
+import { baseName } from "#app/files/tree.ts";
+import { fileTurn } from "#app/files/turns.ts";
+import { runOn } from "#app/states/predicates.ts";
 
 import {
   languageOf,

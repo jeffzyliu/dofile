@@ -7,17 +7,17 @@
 // result the machine made itself (rc 9998: a reset, or a run whose op failed in the worker) has no log of its own, so
 // what streamed in stays, with the reason as a note.
 
-import type { BrowseRows, ClientError, RunResult } from "../engine/types.ts";
+import type { BrowseRows, ClientError, RunResult } from "#engine/types.ts";
 import type { Graph, LastRun, LogItem, RunHead } from "./types.ts";
 
-import { layout, showPhone } from "./state/layout.ts";
-import { say } from "./state/notices.ts";
-import { runWriter as W } from "./state/run.ts";
+import { layout, showPhone } from "#app/state/layout.ts";
+import { say } from "#app/state/notices.ts";
+import { runWriter as W } from "#app/state/run.ts";
 
 import * as engine from "./engine.ts";
 import { afterRun } from "./files.ts";
 
-import { tabs } from "./editor/documents.ts";
+import { tabs } from "#app/editor/documents.ts";
 
 import { clearGraphs, keepGraphs, nextGraphNumber } from "./graphs.ts";
 

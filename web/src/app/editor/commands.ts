@@ -6,7 +6,7 @@
 // (`const { runFile } = editorCommands`): the copy would keep the no-op.
 import { signal } from "@preact/signals-core";
 
-import type { RunHead } from "../types.ts";
+import type { RunHead } from "#app/types.ts";
 
 /** The code each run of the editor sent, by its head (the object run.ts keeps in the run-head item). The log needs the
  *  lines that were sent to put each graph's link after the echo of its line (log/align.ts). */

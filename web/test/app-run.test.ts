@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
-import type { RunHead } from "../src/app/types.ts";
-import type { Results } from "../src/engine/types.ts";
+import type { RunHead } from "#app/types.ts";
+import type { Results } from "#engine/types.ts";
 
 import { sleep } from "./harness.ts";
 import type { Later } from "./wiring.ts";
@@ -442,7 +442,7 @@ test("J5: a run's promise settles even when the after-run work throws (an open t
 test("a read after a run swallows only no-engine and reset; any other failure is reported to the console", async () => {
   await readyEngine();
   const warn = mock.method(console, "warn", () => {});
-  const { refreshData } = await import("../src/app/run.ts");
+  const { refreshData } = await import("#app/run.ts");
   const refuse = (kind: string) =>
     (client.query = (() => Promise.reject(failure("it said no", { kind }))) as typeof client.query);
   for (const kind of ["no-engine", "reset"]) {

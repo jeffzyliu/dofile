@@ -4,7 +4,7 @@
 // `?sample` (every other spec starts from an empty store). One test runs the sample in the real engine.
 import type { Page } from "@playwright/test";
 
-import { expect, isPhone, settle, startEngine, storedText, test, toastOf, unblocked } from "./fixtures";
+import { expect, isPhone, settle, startEngine, storedText, test, toastOf, unblocked } from "./fixtures.ts";
 
 /** The files in the store (not folders), by path. */
 const stored = (page: Page) =>

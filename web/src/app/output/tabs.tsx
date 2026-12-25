@@ -1,3 +1,3 @@
-export { DataTab } from "./DataTab";
-export { GraphTab } from "./GraphTab";
-export { ResultsTab } from "./ResultsTab";
+export { DataTab } from "./DataTab.tsx";
+export { GraphTab } from "./GraphTab.tsx";
+export { ResultsTab } from "./ResultsTab.tsx";

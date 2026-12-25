@@ -5,15 +5,15 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 
-import type { TargetName } from "../src/app/ui/focus-targets.ts";
+import type { TargetName } from "#app/ui/focus-targets.ts";
 
-import { filesOpen } from "../src/app/files/fold.ts";
+import { filesOpen } from "#app/files/fold.ts";
 
-const D = await import("../src/app/editor/documents.ts");
-const { focusAfterClose } = await import("../src/app/files/close-focus.ts");
-const TS = await import("../src/app/files/tree-state.ts");
-const { findOpen, openFind } = await import("../src/app/log/find.ts");
-const { cancel, focusRequest, register, takeRequest } = await import("../src/app/ui/focus-targets.ts");
+const D = await import("#app/editor/documents.ts");
+const { focusAfterClose } = await import("#app/files/close-focus.ts");
+const TS = await import("#app/files/tree-state.ts");
+const { findOpen, openFind } = await import("#app/log/find.ts");
+const { cancel, focusRequest, register, takeRequest } = await import("#app/ui/focus-targets.ts");
 
 const doc = { activeElement: null as unknown, body: {} as { ownerDocument?: unknown } };
 doc.body.ownerDocument = doc;

@@ -5,8 +5,8 @@
 // Events come in by two doors: dispatch() for an action or lost() (no ticket), and reply() for an answer to an effect
 // (the one place a ticket is put on an event). Both enqueue, then transition, then the signal, then perform.
 
-import type { ClientError, ReadOps, RunResult, ViewOp } from "../engine/types.ts";
-import { BREAK_GRACE_MS } from "../engine/types.ts";
+import type { ClientError, ReadOps, RunResult, ViewOp } from "#engine/types.ts";
+import { BREAK_GRACE_MS } from "#engine/types.ts";
 import type { EngineState, RunHead } from "./types.ts";
 
 import type {
@@ -23,18 +23,18 @@ import type {
   Step,
   Ticket,
   TicketedEffect,
-} from "../engine/machine.ts";
-import { initial, RC_RESET, transition } from "../engine/machine.ts";
+} from "#engine/machine.ts";
+import { initial, RC_RESET, transition } from "#engine/machine.ts";
 
-import { engineBytes, engineWriter, graphicsWriter } from "./state/engine.ts";
-import * as Notices from "./state/notices.ts";
+import { engineBytes, engineWriter, graphicsWriter } from "#app/state/engine.ts";
+import * as Notices from "#app/state/notices.ts";
 
-import type { Builds, Lifecycle, Reader } from "../engine/client.ts";
+import type { Builds, Lifecycle, Reader } from "#engine/client.ts";
 import { block, own } from "./files.ts";
 
-import { ask as askFocus, fromAnywhere } from "./ui/focus-targets.ts";
+import { ask as askFocus, fromAnywhere } from "#app/ui/focus-targets.ts";
 
-import { FAILED, FAILED_TWICE, SAY, stageNow } from "./states/words.ts";
+import { FAILED, FAILED_TWICE, SAY, stageNow } from "#app/states/words.ts";
 
 import { resolvedTheme } from "./theme.ts";
 

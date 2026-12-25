@@ -5,10 +5,10 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "fake-indexeddb/auto";
 
-const { store } = await import("../src/app/store.ts");
-const { connectFiles, refresh } = await import("../src/app/files.ts");
-const Ops = await import("../src/app/files/ops.ts");
-const { fileTurn } = await import("../src/app/files/turns.ts");
+const { store } = await import("#app/store.ts");
+const { connectFiles, refresh } = await import("#app/files.ts");
+const Ops = await import("#app/files/ops.ts");
+const { fileTurn } = await import("#app/files/turns.ts");
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const dec = (b: Uint8Array) => new TextDecoder().decode(b);

@@ -3,15 +3,15 @@
 // reset while the dialog is open (it failed, another tab took it), the dialog closes itself.
 import { useEffect } from "preact/hooks";
 
-import type { DialogOf } from "../types.ts";
+import type { DialogOf } from "#app/types.ts";
 
-import { engine } from "../state/engine.ts";
-import { closeDialog, openDialog } from "../state/notices.ts";
-import { engineRuns } from "../state/run.ts";
+import { engine } from "#app/state/engine.ts";
+import { closeDialog, openDialog } from "#app/state/notices.ts";
+import { engineRuns } from "#app/state/run.ts";
 
-import * as eng from "../engine.ts";
+import * as eng from "#app/engine.ts";
 
-import { Dialog } from "../ui/Dialog";
+import { Dialog } from "#app/ui/Dialog.tsx";
 
 import { engineUp } from "./predicates.ts";
 import { resetAsks } from "./words.ts";

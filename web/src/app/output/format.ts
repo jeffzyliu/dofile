@@ -1,8 +1,8 @@
 // The Output tabs' logic, with no DOM (docs/design/SPEC.md, sections 3.7 to 3.9, 3.11), so Node tests it
 // (test/output.test.ts).
 
-import type { Macros, Matrix, Results, Value } from "../../engine/types.ts";
-import type { Graph } from "../types.ts";
+import type { Graph } from "#app/types.ts";
+import type { Macros, Matrix, Results, Value } from "#engine/types.ts";
 
 // ---- numbers ----
 

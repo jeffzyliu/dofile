@@ -8,17 +8,17 @@
 // turns it off ("Start engine" pressed by keyboard after a failed start becomes "Starting…"). A press then says why in
 // a toast, except while a run is on, where a second Enter must stay silent.
 
-import { engine, isolated } from "../state/engine.ts";
-import { showPhone } from "../state/layout.ts";
-import { showToast } from "../state/notices.ts";
+import { engine, isolated } from "#app/state/engine.ts";
+import { showPhone } from "#app/state/layout.ts";
+import { showToast } from "#app/state/notices.ts";
 
-import * as eng from "../engine.ts";
-import { startEngine, startOffer } from "../start.ts";
+import * as eng from "#app/engine.ts";
+import { startEngine, startOffer } from "#app/start.ts";
 
-import { Icon, Key, Labels, modShortcut } from "../ui/Icon";
-import { ignoreHeldEnter } from "../ui/keys.ts";
+import { Icon, Key, Labels, modShortcut } from "#app/ui/Icon.tsx";
+import { ignoreHeldEnter } from "#app/ui/keys.ts";
 
-import { engineStarting, otherTab, runOn, takesRun } from "../states/predicates.ts";
+import { engineStarting, otherTab, runOn, takesRun } from "#app/states/predicates.ts";
 
 import { since } from "./clock.ts";
 import { editorCommands } from "./commands.ts";

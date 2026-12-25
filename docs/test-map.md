@@ -346,6 +346,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
 - `imports.test.ts`: the architecture rules that Biome (`biome.json`, `biome/architecture.grit`) and the compiler cannot hold,
   checked on source text and the import graph (the path rules are in `biome.json` and the plugin; see `web/CLAUDE.md`).
   - No view reaches the transport through value imports (transitive).
+  - Another folder's code is imported by its named root (`#app/`, `#engine/`, ...), in the whole of `web/`.
   - `ui/` imports nothing from `states/` or `files/` (types included).
   - A state module (`src/app/state/`) imports values only from the signals package, `app/paths.ts` and other state modules.
   - `machine.ts`: two casts, no top-level `let` or `var`; the cast to `Ticket` occurs once in `web/`.
@@ -354,6 +355,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - No CSS reads `data-engine`; no `.tsx` spells a set of engine state names; every `:hover` rule is inside `@media (hover: hover)` (SPEC).
 - `cycles.test.ts`: no import cycle in `src/`, type-only imports included (the files that reach one another are named in
   the failure); a cycle finder on a small graph.
+- `resolve-import.ts` (a helper): the file an import leads to, by relative path or named root; `imports`, `cycles` and
+  `snapshot-inputs.test.ts` read the import graph through it.
 - `test-hook.test.ts`: only `main.tsx`'s flagged dynamic import reaches `app/test-hook.ts` (the seeds and `hook-state.ts` are imported by it alone), and nothing else writes `data-engine` or `window.__dofile`. The built page is checked in `start-and-lock.spec.ts`.
 - `hook-state.test.ts`: `hookState()` (`src/app/hook-state.ts`, which `app/test-hook.ts` gives the e2e hook and `state-all.ts` gives the tests as `S`) has every name the specs read as `state.<name>`.
 - `signals.types.ts` (not run: `npm run check` compiles it): the writable signals the state modules export (`state/*.ts`, `theme.ts`, `pickedVar` in `output/view.ts`) are the views' own.

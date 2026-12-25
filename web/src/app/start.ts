@@ -5,12 +5,12 @@
 
 import type { EngineState } from "./types.ts";
 
-import { engine as engineState } from "./state/engine.ts";
+import { engine as engineState } from "#app/state/engine.ts";
 
 import * as engine from "./engine.ts";
 
-import { takesRun } from "./states/predicates.ts";
-import { failedActions } from "./states/words.ts";
+import { takesRun } from "#app/states/predicates.ts";
+import { failedActions } from "#app/states/words.ts";
 
 /** What "Start engine" does in a state with no engine:
  *   "prompt"     the download prompt opens (`none`, `declined`; `asking`: it is open already, and is shown again);

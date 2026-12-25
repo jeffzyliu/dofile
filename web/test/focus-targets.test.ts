@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import type { TargetName } from "../src/app/ui/focus-targets.ts";
+import type { TargetName } from "#app/ui/focus-targets.ts";
 import {
   ask,
   cancel,
@@ -20,7 +20,7 @@ import {
   shownElement,
   TARGET_NAMES,
   takeRequest,
-} from "../src/app/ui/focus-targets.ts";
+} from "#app/ui/focus-targets.ts";
 
 interface Fake {
   isConnected: boolean;

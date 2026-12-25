@@ -5,17 +5,18 @@
 // The take-over button is aria-disabled (and `.off`) while `other-tab-taking` (a few ms): the machine ignores a second
 // press.
 
-import type { DialogOf, Stage } from "../types.ts";
+import type { DialogOf, Stage } from "#app/types.ts";
 
-import { engine, engineBytes, graphicsPart } from "../state/engine.ts";
-import { closeDialog } from "../state/notices.ts";
+import { engine, engineBytes, graphicsPart } from "#app/state/engine.ts";
+import { closeDialog } from "#app/state/notices.ts";
 
-import * as eng from "../engine.ts";
+import * as eng from "#app/engine.ts";
 
-import { Dialog } from "../ui/Dialog";
+import { Dialog } from "#app/ui/Dialog.tsx";
 
-import { megabytes } from "../bytes.ts";
-import { LANDING_URL, snapshotStart } from "../env";
+import { megabytes } from "#app/bytes.ts";
+import { LANDING_URL, snapshotStart } from "#app/env.ts";
+
 import { useNow } from "./clock.ts";
 import { engineLoading, engineStarting } from "./predicates.ts";
 import { ofTotal, secs, stageNow, stagesOf } from "./words.ts";

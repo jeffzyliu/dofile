@@ -2,7 +2,7 @@
 
 import type { Graph } from "./types.ts";
 
-import { selectGraph, runWriter as W } from "./state/run.ts";
+import { selectGraph, runWriter as W } from "#app/state/run.ts";
 
 import { resolvedTheme } from "./theme.ts";
 

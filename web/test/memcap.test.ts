@@ -7,9 +7,9 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import type { DeviceFacts } from "../src/engine/memcap.ts";
-import { capLine, chooseCap, factsOf, PHONE_CAP_MB } from "../src/engine/memcap.ts";
-import { patchAsm, patchHeapMax } from "../src/engine/snapshot.ts";
+import type { DeviceFacts } from "#engine/memcap.ts";
+import { capLine, chooseCap, factsOf, PHONE_CAP_MB } from "#engine/memcap.ts";
+import { patchAsm, patchHeapMax } from "#engine/snapshot.ts";
 
 const IPHONE =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";

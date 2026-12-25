@@ -5,18 +5,19 @@ import type { RefObject } from "preact";
 import { Fragment } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 
-import type { RunHead } from "../types.ts";
+import type { RunHead } from "#app/types.ts";
 
-import { isPhone, wrap } from "../state/layout.ts";
-import { graphs, log } from "../state/run.ts";
+import { isPhone, wrap } from "#app/state/layout.ts";
+import { graphs, log } from "#app/state/run.ts";
 
-import { useFocusTarget } from "../ui/focus-hooks.ts";
-import { isMac } from "../ui/Icon";
+import { useFocusTarget } from "#app/ui/focus-hooks.ts";
+import { isMac } from "#app/ui/Icon.tsx";
 
-import { codeOf } from "../editor/commands.ts";
-import { runheadWords } from "../editor/words.ts";
+import { codeOf } from "#app/editor/commands.ts";
+import { runheadWords } from "#app/editor/words.ts";
 
-import { ABOUT } from "../env";
+import { ABOUT } from "#app/env.ts";
+
 import { findAt, findOpen, findReturn, findText } from "./find.ts";
 import { useFollowEnd } from "./follow.ts";
 import type { Marker } from "./LogParts.tsx";

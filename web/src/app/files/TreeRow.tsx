@@ -2,18 +2,19 @@
 // docs/web-page-flows.md; the rename and the draft rows end in rename.ts.
 import { useLayoutEffect } from "preact/hooks";
 
-import { fresh } from "../state/files.ts";
-import { openDialog } from "../state/notices.ts";
+import { fresh } from "#app/state/files.ts";
+import { openDialog } from "#app/state/notices.ts";
 
-import { useFocusOnMount, useFocusTarget } from "../ui/focus-hooks.ts";
-import { Icon } from "../ui/Icon";
-import { roveKey } from "../ui/keys.ts";
-import type { MenuItem } from "../ui/Menu";
-import { closeMenu, openMenu, openMenuState } from "../ui/Menu";
+import { useFocusOnMount, useFocusTarget } from "#app/ui/focus-hooks.ts";
+import { Icon } from "#app/ui/Icon.tsx";
+import { roveKey } from "#app/ui/keys.ts";
+import type { MenuItem } from "#app/ui/Menu.tsx";
+import { closeMenu, openMenu, openMenuState } from "#app/ui/Menu.tsx";
 
-import { activeTab, tabs } from "../editor/documents.ts";
+import { activeTab, tabs } from "#app/editor/documents.ts";
 
-import { formatSize } from "../bytes.ts";
+import { formatSize } from "#app/bytes.ts";
+
 import { openFile } from "./open.ts";
 import { downloadEntry } from "./ops.ts";
 import type { Renaming } from "./rename.ts";

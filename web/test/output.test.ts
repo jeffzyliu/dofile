@@ -4,8 +4,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { Graph } from "../src/app/types.ts";
-import type { Macros, Results } from "../src/engine/types.ts";
+import type { Graph } from "#app/types.ts";
+import type { Macros, Results } from "#engine/types.ts";
 
 import {
   CELL_MAX,
@@ -20,9 +20,9 @@ import {
   sections,
   shown,
   sizeLabel,
-} from "../src/app/output/format.ts";
+} from "#app/output/format.ts";
 
-import { binarySize as bytes } from "../src/app/bytes.ts";
+import { binarySize as bytes } from "#app/bytes.ts";
 
 test("a value shows 8 significant digits, with no trailing zeros and no leading zero", () => {
   assert.equal(shown(500), "500");

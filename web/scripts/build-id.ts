@@ -11,7 +11,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { About, SnapshotManifest } from "../src/engine/types.ts";
+import type { About, SnapshotManifest } from "#engine/types.ts";
 
 import { extraWheelsDir, wheels } from "./lib/wheels.ts";
 

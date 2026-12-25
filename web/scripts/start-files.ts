@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 
-import type { SnapshotManifest, StartFiles } from "../src/engine/types.ts";
+import type { SnapshotManifest, StartFiles } from "#engine/types.ts";
 
 import type { BuildInputs } from "./build-id.ts";
 import { buildId, readManifest, staleness } from "./build-id.ts";

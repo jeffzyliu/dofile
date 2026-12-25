@@ -18,8 +18,8 @@ import {
   storedText,
   test,
   toolbarOf,
-} from "./fixtures"; // storage kept by default (fixtures.ts)
-import { activateTab, markDirty, showPhoneTab } from "./seed";
+} from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+import { activateTab, markDirty, showPhoneTab } from "./seed.ts";
 
 type StartFiles = {
   built: number;

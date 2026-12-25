@@ -10,7 +10,9 @@ import { join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import data from "../src/stata/commands.json" with { type: "json" };
+import data from "#stata/commands.json" with { type: "json" };
+
+import { countText, filterNames } from "#site/filter.ts";
 
 import { bigFiles, LIMIT, NEAR } from "../scripts/check-sizes.ts";
 import {
@@ -35,7 +37,6 @@ import {
   PRODUCTION_SITE_URL,
   SITE_OUT,
 } from "../scripts/urls.ts";
-import { countText, filterNames } from "../src/site/filter.ts";
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 const web = (p: string) => readFileSync(fileURLToPath(new URL(`../${p}`, import.meta.url)), "utf8");
@@ -125,7 +126,7 @@ async function withGlobals(globals: Record<string, unknown>, body: () => Promise
 
 test("the editor's address for the landing and commands pages is the build's site address (env.ts)", async () => {
   // a query makes a second instance of the module: it reads the globals when it loads
-  const loadEnv = async (query: string): Promise<typeof import("../src/app/env.ts")> =>
+  const loadEnv = async (query: string): Promise<typeof import("#app/env.ts")> =>
     import(new URL(`../src/app/env.ts?${query}`, import.meta.url).href);
   const page = (url: string) => ({ __ABOUT__: {}, __DEV_SITE_PORT__: 5174, location: new URL(url) });
   await withGlobals({ ...page("http://localhost:5173/"), __SITE_URL__: "https://site.test/" }, async () => {
@@ -412,8 +413,8 @@ test("the filter's count names the commands of the total and, when there are any
 });
 
 test("the theme button of the landing and commands pages has the editor's words, order and key", async () => {
-  const app = await import("../src/app/theme.ts");
-  const site = await import("../src/site/theme.ts");
+  const app = await import("#app/theme.ts");
+  const site = await import("#site/theme.ts");
   assert.deepEqual(site.WORD, app.THEME_LABEL);
   assert.deepEqual(site.ARIA, app.THEME_ARIA);
   assert.deepEqual(site.NEXT, app.THEME_NEXT);

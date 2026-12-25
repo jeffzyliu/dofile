@@ -6,11 +6,11 @@ import type { ComponentType } from "preact";
 
 import type { Banner, BannerName, BannerOf, Place } from "./types.ts";
 
-import { isPhone } from "./state/layout.ts";
-import { banners } from "./state/notices.ts";
+import { isPhone } from "#app/state/layout.ts";
+import { banners } from "#app/state/notices.ts";
 
-import { RunChangedBanner, SaveFailedBanner } from "./editor/banners";
-import { NotTextBanner } from "./files/banners";
+import { RunChangedBanner, SaveFailedBanner } from "#app/editor/banners.tsx";
+import { NotTextBanner } from "#app/files/banners.tsx";
 import {
   DownloadFailedBanner,
   EditorStateBanners,
@@ -18,7 +18,7 @@ import {
   ResetBanner,
   StorageBanner,
   StoreFailedBanner,
-} from "./states/banners";
+} from "#app/states/banners.tsx";
 
 const VIEWS: { [K in BannerName]: { place: Place; phone?: "every"; view: ComponentType<{ banner: BannerOf<K> }> } } = {
   reset: { place: "log", view: ResetBanner },

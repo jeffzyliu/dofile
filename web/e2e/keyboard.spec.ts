@@ -4,8 +4,8 @@
 // Safari does is for the real iPhone. Every profile runs them at a phone's size (the phone layout is under 700 px).
 import type { Page } from "@playwright/test";
 
-import { expect, settled, test, unblocked } from "./fixtures"; // storage kept by default (fixtures.ts)
-import { seedGraphs, showPhoneTab } from "./seed";
+import { expect, settled, test, unblocked } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+import { seedGraphs, showPhoneTab } from "./seed.ts";
 
 const PHONE = { width: 390, height: 844 };
 /** The editor page at a phone's size with the test hook and no engine, `query` added to the URL. */

@@ -1,9 +1,9 @@
 // The variables table of the Data tab and of a .dta's tab; the name buttons, the marked row and the arrow keys only when
 // `pick` is given.
 
-import type { DataSummary } from "../types.ts";
+import type { DataSummary } from "#app/types.ts";
 
-import { roveKey } from "../ui/keys.ts";
+import { roveKey } from "#app/ui/keys.ts";
 
 type Variable = Pick<
   Exclude<DataSummary, { error: string }>["variables"][number],

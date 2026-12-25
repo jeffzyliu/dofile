@@ -3,17 +3,17 @@
 // Without the flag none of it is loaded, so none of it runs (test/test-hook.test.ts).
 import { effect } from "@preact/signals";
 
-import * as Engine from "./state/engine.ts";
-import * as Files from "./state/files.ts";
+import * as Engine from "#app/state/engine.ts";
+import * as Files from "#app/state/files.ts";
 
-import type { EngineClient } from "../engine/client.ts";
+import type { EngineClient } from "#engine/client.ts";
 import { breakRun, drops, reset, start } from "./engine.ts";
 import { runCode } from "./run.ts";
 import { store } from "./store.ts";
 
-import { selection } from "./editor/documents.ts";
-import { documentSeeds } from "./editor/seeds.ts";
-import { focusWanted } from "./files/tree-state.ts";
+import { selection } from "#app/editor/documents.ts";
+import { documentSeeds } from "#app/editor/seeds.ts";
+import { focusWanted } from "#app/files/tree-state.ts";
 
 import { hookState } from "./hook-state.ts";
 

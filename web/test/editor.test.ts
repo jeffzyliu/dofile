@@ -7,14 +7,14 @@ import { test } from "node:test";
 
 import { ChangeSet, Text } from "@codemirror/state";
 
-import type { LastRun, RunHead } from "../src/app/types.ts";
+import type { LastRun, RunHead } from "#app/types.ts";
 
-import type { RoveAxis } from "../src/app/ui/keys.ts";
-import { ignoreHeldEnter, isHeldEnter, roveKey } from "../src/app/ui/keys.ts";
+import type { RoveAxis } from "#app/ui/keys.ts";
+import { ignoreHeldEnter, isHeldEnter, roveKey } from "#app/ui/keys.ts";
 
-import { CSV_COLORS, csvFields } from "../src/app/editor/csv.ts";
-import { lineDeleted, onLastRun, onRunStart } from "../src/app/editor/errormark.ts";
-import { isRunKey, isSaveKey } from "../src/app/editor/keys.ts";
+import { CSV_COLORS, csvFields } from "#app/editor/csv.ts";
+import { lineDeleted, onLastRun, onRunStart } from "#app/editor/errormark.ts";
+import { isRunKey, isSaveKey } from "#app/editor/keys.ts";
 import {
   dropsBom,
   editorText,
@@ -24,7 +24,7 @@ import {
   lineBreakOf,
   PLAIN,
   savedForm,
-} from "../src/app/editor/ranover.ts";
+} from "#app/editor/ranover.ts";
 import {
   jumpLine,
   lastRunWords,
@@ -35,12 +35,12 @@ import {
   runheadWords,
   seconds,
   ticking,
-} from "../src/app/editor/words.ts";
-import { commandEnd, echoed, echoLines, inBlocks, nestedTarget, unsavedTarget } from "../src/app/log/align.ts";
-import { classify, hintParts, plainLog, runError } from "../src/app/log/classify.ts";
-import { matches } from "../src/app/log/find.ts";
-import type { RunOne } from "../src/app/log/paste.ts";
-import { inTurnWords, opensBlock, pastedLines, runInTurn } from "../src/app/log/paste.ts";
+} from "#app/editor/words.ts";
+import { commandEnd, echoed, echoLines, inBlocks, nestedTarget, unsavedTarget } from "#app/log/align.ts";
+import { classify, hintParts, plainLog, runError } from "#app/log/classify.ts";
+import { matches } from "#app/log/find.ts";
+import type { RunOne } from "#app/log/paste.ts";
+import { inTurnWords, opensBlock, pastedLines, runInTurn } from "#app/log/paste.ts";
 
 // a log as the engine writes it (the engine's own text: hints on, as browser.py runs it)
 const LOG = `. clear

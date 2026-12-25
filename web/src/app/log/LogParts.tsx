@@ -3,23 +3,23 @@
 import type { ComponentChildren, VNode } from "preact";
 import { Fragment } from "preact";
 
-import type { Graph } from "../types.ts";
+import type { Graph } from "#app/types.ts";
 
-import { engine } from "../state/engine.ts";
-import { isPhone, outputTab } from "../state/layout.ts";
-import { showToast } from "../state/notices.ts";
-import { graphs, selectGraph, showFullSize } from "../state/run.ts";
+import { engine } from "#app/state/engine.ts";
+import { isPhone, outputTab } from "#app/state/layout.ts";
+import { showToast } from "#app/state/notices.ts";
+import { graphs, selectGraph, showFullSize } from "#app/state/run.ts";
 
-import { runCommand } from "../run.ts";
-import { startFirst, startOffer } from "../start.ts";
+import { runCommand } from "#app/run.ts";
+import { startFirst, startOffer } from "#app/start.ts";
 
-import { Icon } from "../ui/Icon";
-import { ignoreHeldEnter } from "../ui/keys.ts";
+import { Icon } from "#app/ui/Icon.tsx";
+import { ignoreHeldEnter } from "#app/ui/keys.ts";
 
-import { editorCommands } from "../editor/commands.ts";
-import { refusedRunWords } from "../editor/words.ts";
-import { graphOpenName } from "../output/format.ts";
-import { cardTheme } from "../output/GraphTab";
+import { editorCommands } from "#app/editor/commands.ts";
+import { refusedRunWords } from "#app/editor/words.ts";
+import { graphOpenName } from "#app/output/format.ts";
+import { cardTheme } from "#app/output/GraphTab.tsx";
 
 import { hintParts } from "./classify.ts";
 import { matches } from "./find.ts";

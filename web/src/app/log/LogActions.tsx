@@ -2,16 +2,16 @@
 // button (.log-more); ui.css shows one by a container query on the head's width (the unsplit head only), so the tabs
 // are never clipped. The phone hides the Log head, so the same logMenuItems() are the "Log ⋯" button in its strip.
 
-import { openDialog } from "../state/notices.ts";
-import { log } from "../state/run.ts";
+import { openDialog } from "#app/state/notices.ts";
+import { log } from "#app/state/run.ts";
 
-import { canClearLog } from "../run.ts";
+import { canClearLog } from "#app/run.ts";
 
-import { Icon } from "../ui/Icon";
-import type { MenuItem } from "../ui/Menu";
-import { MenuButton } from "../ui/Menu";
+import { Icon } from "#app/ui/Icon.tsx";
+import type { MenuItem } from "#app/ui/Menu.tsx";
+import { MenuButton } from "#app/ui/Menu.tsx";
 
-import { saveAs } from "../files/save.ts";
+import { saveAs } from "#app/files/save.ts";
 
 import { plainLog } from "./classify.ts";
 import { openFind } from "./find.ts";
