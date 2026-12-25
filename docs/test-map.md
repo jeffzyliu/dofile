@@ -277,7 +277,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - `?memcap=<MB>` wins both ways, 0 is none, a bad value is ignored and said.
   - The loader patch applies to `pyodide.asm.mjs` once and throws on other text.
 - `run-parts.test.ts`: what the log draws after a run's lines (`log/run-parts.ts`, no DOM): graph links, the unsaved-do
-  note in each layout's words, a phone's hint block and wide-table hint, Go to line, the end notes.
+  note in each layout's words, a phone's hint block and wide-table hint, Go to line, the end notes; a text drawn chunk by
+  chunk has the parts it has drawn at once, and a chunk's work is counted (patterns tried, parts made).
 - `layout.test.ts`: the layout's actions (`state/layout.ts`, no DOM): Wrap lines flips the signal and keeps "1" in localStorage
   only while on; Split and Unsplit keep the choice and leave the Output tab the pane can show (Unsplit: the Log; Split:
   Graph instead of the Log tab, Data and Results as they were).
@@ -402,7 +403,8 @@ Specs:
   - Tokens by file type; a file dropped on the editor is uploaded; 16 px on a phone.
   - A tab's place in its text when shown again: after another tab, and on a phone after another view or a tab switched
     while the Editor view was hidden.
-  - The log: formatting, Go to line, the run-head, Download log, Find, Clear log; the unsplit Output tabs by keyboard.
+  - The log: formatting, Go to line, the run-head, Download log, Find, Clear log; the lines a chunk draws, counted; the unsplit
+    Output tabs by keyboard.
   - The error line: kept across a tab switch, its clear rules, back when its file is closed and opened with the same
     text.
   - Notes at a run's end (OQ-10: not for a `capture noisily` error, none for the tempfile); a Break note with no line.

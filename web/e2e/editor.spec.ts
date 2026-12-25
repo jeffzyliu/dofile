@@ -801,6 +801,44 @@ test("Find in the log: every match counted and numbered in the log's order, Ente
   await expect(opener).toBeFocused();
 });
 
+test("a chunk of a long run draws its own lines alone: the lines before it and a finished run are not drawn again, and a selection stays", async ({
+  page,
+}) => {
+  await page.goto("?test=manual");
+  await page.waitForFunction(() => "__dofile" in window);
+  if (isPhone(page)) await view(page, "Log");
+  const lines = (count: number) => Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n");
+  const finished = { t: "text" as const, run: 1, text: `${lines(3000)}\n` };
+  const streaming = (text: string) => [finished, { t: "text" as const, run: 2, text, streaming: true }];
+  await seedLog(page, streaming(lines(3000)));
+  const opener = page.getByRole("button", { name: isPhone(page) ? "Log actions" : "Find", exact: true });
+  await opener.click();
+  if (isPhone(page)) await page.getByRole("menuitem", { name: "Find" }).click();
+  await page.getByRole("searchbox", { name: "Find in the log" }).fill("line 2999");
+  await expect(page.locator(".findbar .count")).toHaveText("1 of 2");
+
+  // Find lowers each line it searches as the line is drawn, so the calls count the lines drawn
+  await page.evaluate(() => {
+    const w = window as unknown as { lowered: number };
+    w.lowered = 0;
+    const lower = String.prototype.toLowerCase;
+    String.prototype.toLowerCase = function (this: string) {
+      if (/^line \d+$/.test(this)) w.lowered++;
+      return lower.call(this);
+    };
+    const pre = document.querySelector("pre.log")!;
+    const last = [...pre.querySelectorAll("span:not(:has(span))")].at(-1)!;
+    getSelection()!.selectAllChildren(last);
+  });
+  await seedLog(page, streaming(`${lines(3000)}\nline 3001\nline 2999\n`));
+  await expect(page.locator(".findbar .count")).toHaveText("1 of 3");
+  const drawn = await page.evaluate(() => (window as unknown as { lowered: number }).lowered);
+  expect(drawn, "lines drawn for a chunk of two").toBeLessThan(500);
+  expect(await page.evaluate(() => getSelection()!.toString())).toBe("line 3000");
+  const numbers = await page.locator("pre.log mark").evaluateAll((ms) => ms.map((m) => m.getAttribute("data-find")));
+  expect(numbers).toEqual(["0", "1", "2"]);
+});
+
 test("the Output tabs by keyboard: each key moves the focus to the tab it selects; with Find open, the Log tab drawn again leaves the focus on the tab, not in Find's field", async ({
   page,
 }) => {

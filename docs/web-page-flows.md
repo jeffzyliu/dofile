@@ -893,9 +893,14 @@ matching `end of do-file` is passed over. A `do` echoed inside that file raises 
 - **OQ-10's note.** When the run ended with rc above 1, `log/notes.ts` `noteFor(end.rc, runError(lines))` picks
   the note, which goes at the run's end, after "Go to line" when that is there (Break's note is rc 1's, so never with
   it).
-- **Caches.** `linesByItem` (each item's `classify`) and `echoesByItem` (each item's echoes, kept with the code they were
-  computed for) are `WeakMap`s keyed by the text item. `run.ts` replaces an item on every change (`setText` maps to a
-  new object), so a streamed chunk is classified again, and an ended run is aligned once.
+- **Caches.** A chunk costs what it changed. `runTexts` is a `WeakMap` keyed by the text item: its lines, its echoes
+  (kept with the code they were computed for) and its parts, in blocks of about 100 lines. `run.ts` replaces an item on
+  every change (`setText` maps to a new object); the streaming run's next item takes over its record, `classify.ts`
+  `growText` reads on from the last line, and a block with the same lines, next line and marks stays the same array.
+  `LogParts.tsx` `drawBlock` gives Preact the same vnode for a block that is the same array with the same Find marks, and
+  `.log .lines` gives each block but the last a box, so the browser lays out only the blocks that changed. The echo walk
+  still reads the whole log: it is skipped for a run with no graph and no unsaved nested `do`, and runs at each chunk of
+  a run with such a `do`.
 
 ### Late rather than wrong
 
@@ -948,7 +953,7 @@ later identical line, and a graph's link then goes in the wrong place (`docs/pha
 
 ### If you change this
 
-- **Mutating a log text item** in place, instead of replacing it, leaves the `WeakMap` caches with old answers.
+- **Mutating a log text item** in place, instead of replacing it, leaves the `WeakMap` caches with old answers; so does mutating a block of parts.
 - **`graph_lines` are lines of the code sent.** For a selection, that is the selected slice, which is also what
   `codeOf` holds. `error_line` is offset to the file's line in `run.ts`; `graph_lines` must not be.
 - **`codeOf` is keyed by the `RunHead` object.** A head that is copied anywhere between `Editor.tsx` `start` and the

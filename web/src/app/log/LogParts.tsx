@@ -1,6 +1,7 @@
 // What the log draws from its parts (run-parts.ts) and its other items: Find's marks, graph links, `help x` links, Go to
 // line.
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, VNode } from "preact";
+import { Fragment } from "preact";
 
 import type { Graph } from "../types.ts";
 
@@ -124,11 +125,65 @@ const hintLine = (text: string, m: Marker) =>
     ),
   );
 
-/** The parts of one run's text, drawn in order: a plain function that LogView calls, not a component, so every match of
- *  Find is numbered while LogView renders and counted before FindBar uses the count (a child component would render
- *  after LogView had read it). */
-export function drawRunParts(parts: readonly RunPart[], m: Marker): ComponentChildren {
-  return parts.map((p) => drawPart(p, m));
+/** A block of parts as it was last drawn. Preact leaves alone what is under a component's vnode (a Fragment's too, not an
+ *  element's) that it is given again. */
+interface DrawnBlock {
+  vnode: VNode;
+  isLast: boolean;
+  query: string; // "" when it has no match
+  first: number; // its first match's number
+  count: number;
+  on: number; // the current match, when it is one of its own, else -1
+}
+const drawnBlocks = new WeakMap<readonly RunPart[], DrawnBlock>();
+
+/** The blocks of one run's parts (run-parts.ts), drawn in order: a plain function that LogView calls, not a component,
+ *  so every match of Find is numbered while LogView renders and counted before FindBar uses the count (a child component
+ *  would render after LogView had read it). */
+export const drawRunParts = (blocks: readonly (readonly RunPart[])[], m: Marker): ComponentChildren =>
+  blocks.map((parts, i) => drawBlock(parts, i, i === blocks.length - 1, m));
+
+function drawBlock(parts: readonly RunPart[], key: number, isLast: boolean, m: Marker): VNode {
+  const query = m.query && searchedText(parts).includes(m.query.toLowerCase()) ? m.query : "";
+  const first = m.n;
+  const onIn = (count: number) => (m.at >= first && m.at < first + count ? m.at : -1);
+
+  const old = drawnBlocks.get(parts);
+  if (
+    old?.isLast === isLast &&
+    old.query === query &&
+    (!old.count || (old.first === first && old.on === onIn(old.count)))
+  ) {
+    m.n += old.count;
+    return old.vnode;
+  }
+
+  const marker = { ...m, query };
+  // The browser lays out a run of inline content as one: 100,000 lines took 100 ms a chunk. A box for each block (app.css)
+  // keeps the others' layout; the last has none, so what follows a text with no final line break stays on its line.
+  const vnode = (
+    <Fragment key={key}>
+      <span class={isLast ? undefined : "lines"}>{parts.map((p) => drawPart(p, marker))}</span>
+    </Fragment>
+  );
+  m.n = marker.n;
+  const count = m.n - first;
+  drawnBlocks.set(parts, { vnode, isLast, query, first, count, on: onIn(count) });
+  return vnode;
+}
+
+const searchedTexts = new WeakMap<readonly RunPart[], string>();
+/** What Find searches in a block, in lower case: a query that is not in it has no match there. */
+function searchedText(parts: readonly RunPart[]): string {
+  let known = searchedTexts.get(parts);
+  if (known === undefined) {
+    known = parts
+      .map((p) => (p.t === "line" ? p.text : p.t === "explain" ? p.pieces.map((x) => x.text).join("\n") : ""))
+      .join("\n")
+      .toLowerCase();
+    searchedTexts.set(parts, known);
+  }
+  return known;
 }
 
 function drawPart(p: RunPart, m: Marker): ComponentChildren {

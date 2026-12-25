@@ -39,7 +39,7 @@ const shapeOf = (p: RunPart): string => {
       return `stopped:${p.text}${p.jump ? ` jump ${p.jump.line}` : ""}`;
   }
 };
-const shape = (parts: RunPart[]) => parts.map(shapeOf);
+const shape = (blocks: RunPart[][]) => blocks.flat().map(shapeOf);
 
 test("a run's lines are parts in order, each followed by its line break; the text's own last break draws nothing", () => {
   assert.deepEqual(shape(runParts(text(". display 1\n1\n"), desktop)), ["echo:. display 1", "\\n", "out:1", "\\n"]);
@@ -167,4 +167,70 @@ test("the end notes: Break, the note under an error, files not kept, files the b
   ]);
   const two = shape(runParts(text("ok\n", { end: ended(0, { skipped: ["a", "b"] }) }), desktop));
   assert.match(two.at(-1) ?? "", /^endnote:Not kept: a, b\. Their folder/);
+});
+
+/** Every kind of line, and lines whose kind depends on the ones around them. */
+const LINES = [
+  ". display 1",
+  "  2.   scatter y x",
+  "> more",
+  "",
+  "1",
+  "r(111);",
+  "command foo is unrecognized",
+  "  → It is not",
+  "    a command.",
+  "    Learn more: help foo",
+  "x".repeat(60),
+  "end of do-file",
+  ". do clean.do",
+  "name: x",
+  "--Break--",
+];
+
+test("a run's text drawn chunk by chunk has the parts it has when drawn at once, wherever the chunks are cut", () => {
+  let seed = 3;
+  const random = (below: number) => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return (seed >> 8) % below;
+  };
+  const whole = `${Array.from({ length: 900 }, () => LINES[random(LINES.length)]).join("\n")}\n`;
+  const unsaved = ["clean.do"];
+
+  for (const input of [desktop, phone]) {
+    for (let at = 0; at < whole.length; ) {
+      at = Math.min(whole.length, at + 1 + random(300));
+      const grown = runParts(text(whole.slice(0, at), { streaming: true, unsaved }), input);
+      const atOnce = runParts(text(whole.slice(0, at), { run: 2, unsaved }), input);
+      assert.deepEqual(grown.flat(), atOnce.flat(), `${input.phone ? "phone" : "desktop"}, cut at ${at}`);
+    }
+    const last = { unsaved, end: ended(199) };
+    const graphs = [graph(1, 1), { ...graph(1, 1), run: 2 } as Graph];
+    assert.deepEqual(
+      shape(runParts(text(whole, last), { ...input, graphs })),
+      shape(runParts(text(whole, { ...last, run: 2 }), { ...input, graphs })),
+    );
+  }
+});
+
+test("a chunk costs what it changed: the lines before it are not classified again and keep their parts; a finished run keeps them all", (t) => {
+  const long = Array.from({ length: 20_000 }, (_, i) => (i % 50 ? `line ${i}` : `. display ${i}`)).join("\n");
+  const before = new Set(runParts(text(long, { streaming: true }), desktop).flat());
+  const tests = t.mock.method(RegExp.prototype, "test");
+  const after = runParts(text(`${long}\nand\nmore\n`, { streaming: true }), desktop).flat();
+  const matched = tests.mock.callCount();
+  tests.mock.restore();
+  assert.equal(after.length, 2 * 20_002);
+  const made = after.filter((p) => !before.has(p)).length;
+  assert.ok(made < 1000, `${made} parts made for a chunk of two lines`);
+  assert.ok(matched < 1000, `${matched} patterns tried for a chunk of two lines`);
+
+  const finished = text(long, { run: 5, end: ended(0) });
+  const drawn = runParts(finished, { ...desktop, graphs: [] });
+  const others = [{ ...graph(1, 1), run: 6 } as Graph];
+  assert.equal(
+    runParts(finished, { ...desktop, graphs: others }),
+    drawn,
+    "the same parts while only other runs change",
+  );
 });
