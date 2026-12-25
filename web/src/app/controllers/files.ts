@@ -5,16 +5,17 @@
 import type { FileChange, FileInfo, PendingRow } from "#engine/types.ts";
 
 import { saveAs } from "#app/lib/files/save-as.ts";
+import { baseName } from "#app/lib/files/tree.ts";
 
 import { persisted, filesWriter as W } from "#app/state/files.ts";
 import * as Notices from "#app/state/notices.ts";
 
 import { keepFiles } from "#engine/tab.ts";
 
-import { ranOver, tabs } from "./documents.ts";
-import { decodeText } from "./file-open.ts";
+import { seenText, tabs } from "./documents.ts";
+import type { Writer } from "./file-follow.ts";
+import { followStored, replaceStored } from "./file-follow.ts";
 import { fileTurn, turnsOn } from "./file-turns.ts";
-import { reloadTab } from "./file-upload.ts";
 import { SAMPLE_PATHS, seedSample } from "./sample.ts";
 
 type Store = {
@@ -98,18 +99,18 @@ export function keep(manager: Storage = globalThis.navigator?.storage) {
 }
 
 /** After a run: `fresh` is what it created or changed, and the list is read again. An open text tab whose file the run
- *  rewrote follows it (documents.ts ranOver): with no unsaved edits it shows the run's version, if that is text;
+ *  rewrote follows it (file-follow.ts): with no unsaved edits it shows the run's version, if that is text;
  *  otherwise it keeps its text and the banner run-changed says so. A file the run deleted keeps its tab (a Save writes
  *  it again). */
 export function afterRun(changes: FileChange[] | undefined) {
   const rewritten = (changes ?? []).filter((c) => c.status !== "removed");
   W.fresh.value = new Set(rewritten.map((c) => c.name));
   if (changes?.length) changed();
-  return Promise.all([refresh(), ...rewritten.map((c) => followOpen(c.name, "run"))]);
+  return Promise.all([refresh(), ...rewritten.map((c) => followOpen(c.name, undefined))]);
 }
 
 // the read and what the tab does with it share a turn, so a Save or a rename cannot land between them
-async function followOpen(path: string, writer: "run" | "other-tab") {
+async function followOpen(path: string, by: Writer) {
   const textTab = () => tabs.value.some((t) => t.path === path && t.kind === "text");
   if (!textTab() || !store) return;
   await fileTurn(function* (io) {
@@ -121,25 +122,28 @@ async function followOpen(path: string, writer: "run" | "other-tab") {
       return; // the store cannot give it now (or the other tab deleted it): nothing is known of a new version
     }
     if (!textTab()) return; // closed meanwhile
-    // a Save pressed after a take-over and before this read was pressed without knowing of the other tab's version
-    const did = ranOver(path, decodeText(bytes, true), { cancelsSave: writer === "other-tab" });
-    if (did !== "kept") return;
-    Notices.addBanner(writer === "run" ? { b: "run-changed", path } : { b: "run-changed", path, by: writer });
+    followStored(path, bytes, by);
   });
 }
 
-/** The text tab `path` shows the store's copy of the file. A copy that cannot be read or is not text changes nothing. */
-export async function reloadFromStore(path: string): Promise<void> {
-  if (!store) return;
-  await fileTurn(function* (io) {
-    let bytes: Uint8Array;
-    try {
-      bytes = yield* io.read(path);
-    } catch {
-      return; // the store cannot give it now
-    }
-    reloadTab(path, bytes, "keep");
-  });
+/** The run-changed banner's Reload: the text tab `path` shows the store's copy of the file, written by `by`, and its edits
+ *  go, as the visitor just asked. What they type before that copy is read stays, and so does a tab whose copy cannot be
+ *  read (a toast says so) or is not text. True when the banner has nothing more to say; false when the tab kept its
+ *  text. */
+export async function reloadFromStore(path: string, by: Writer): Promise<boolean> {
+  const seen = seenText(path); // now, not when the turn comes
+  if (!store || !seen) return true;
+  try {
+    return await fileTurn(function* (io) {
+      return replaceStored(path, yield* io.read(path), seen, { by, notText: "keep" });
+    });
+  } catch (e) {
+    // the store refused the read, or did not answer it in time
+    if (!seenText(path)) return true; // closed or renamed meanwhile
+    console.warn(`[dofile] reload ${path}: ${(e as Error)?.message ?? e}`);
+    Notices.showToast(`Couldn't reload ${baseName(path)}: the file can't be read.`, "error");
+    return false;
+  }
 }
 
 /** "Download all (.zip)": made in the page from the store, with or without an engine. Never rejects.

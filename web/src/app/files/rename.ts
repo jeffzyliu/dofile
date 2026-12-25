@@ -17,6 +17,7 @@ import { files } from "#app/state/files.ts";
 import { cancel } from "#app/state/focus-targets.ts";
 import { say, showToast } from "#app/state/notices.ts";
 
+import { tabs } from "#app/controllers/documents.ts";
 import { openFile } from "#app/controllers/file-open.ts";
 import { createEntry, fail, NEW_NAMES, renameEntry } from "#app/controllers/file-ops.ts";
 import { refresh } from "#app/controllers/files.ts";
@@ -54,7 +55,7 @@ export function startDraft(kind: keyof typeof NEW_NAMES, dir: string) {
     freeName(
       dir,
       NEW_NAMES[kind],
-      files.value.map((f) => f.path),
+      [...files.value, ...tabs.value].map((f) => f.path), // as createEntry counts them
     ),
     kind,
   );

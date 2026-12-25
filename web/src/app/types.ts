@@ -139,7 +139,7 @@ export type DialogOf<K extends DialogName> = Extract<NonNullable<Dialog>, { d: K
  *  once per visit, when persisted() is false and the files change. `store-failed`: the engine's worker has no file
  *  store, so it started with an empty folder; `cause` says where its copy failed (StoreCause). `run-changed`: a run rewrote an open file that has
  *  unsaved edits (a save or a reload of that file removes it), or with `by` another browser tab did, before this one took
- *  over. */
+ *  over, or an upload or "Restore the sample" did while the visitor typed. */
 export type Banner =
   | { b: "reset"; reason: string; kind: ResetKind; cause: CrashCause | null; run: RunHead | null }
   | { b: "storage" }
@@ -147,7 +147,7 @@ export type Banner =
   | { b: "download-failed" }
   | { b: "not-text"; path: string }
   | { b: "save-failed"; path: string; message: string }
-  | { b: "run-changed"; path: string; by?: "other-tab" };
+  | { b: "run-changed"; path: string; by?: "other-tab" | "upload" | "sample" };
 export type BannerName = Banner["b"];
 /** The value of the banner `K`, as its view gets it. */
 export type BannerOf<K extends BannerName> = Extract<Banner, { b: K }>;
