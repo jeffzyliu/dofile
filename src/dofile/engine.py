@@ -504,27 +504,26 @@ class Engine:
         self.session.output.add_listener(self._tee)
         self._reported: StataError | None = None  # the last error printed
         self._said = ""  # and, when it has no message, the error text the code had printed before it
-        self._cause: StataError | None = None  # the last error printed with a message: `exit _rc` may pass it on
+        self._cause: tuple[int, str] | None = None  # the last error printed, (rc, message): `exit _rc` may pass it on
         report_error, set_rc = self.session.report_error, self.session.set_rc
-        printed = False  # the error whose code is set next was printed
+        self._printed = False  # the error whose code is set next was printed
 
         def report(e, **k):
-            nonlocal printed
-            if _one_line(e.message):
+            if message := _one_line(translate_error(e.message)):
                 self._said = ""
                 if not _from_stata(e.message):
-                    self._cause = e
+                    self._cause = (e.rc, message)
             elif self._reported is None or e.__context__ is not self._reported:  # else `do` passes up what it printed
-                self._said = _one_line(self._tee.said)
-            self._reported, printed = e, True
+                self._said = _one_line(self._tee.said) or self._passed_on(e.rc)
+                self._cause = (e.rc, self._said) if self._said else None
+            self._reported, self._printed = e, True
             report_error(e, **k)
             self._tee.forget()  # the engine's message, not the code's
 
         def set_code(rc):
-            nonlocal printed
-            if rc and not printed and self._cause and self._cause.rc == rc:
+            if rc and not self._printed and self._cause and self._cause[0] == rc:
                 self._cause = None  # `capture` hid another error with the same code: _rc is that one's
-            printed = False
+            self._printed = False
             set_rc(rc)
 
         self.session.report_error, self.session.set_rc = report, set_code
@@ -570,7 +569,13 @@ class Engine:
             # a block or a program only if the last send is STREAM_BEFORE_COMMAND old, so a tight loop sends rarely.
             top = len(self._frames) == 1 and s.do_depth == self._depth
             self._tee.tick(0 if top else STREAM_BEFORE_COMMAND)
-            return execute(raw)
+            self._printed = False
+            try:
+                return execute(raw)
+            except StataError as e:
+                if s.output.quiet_depth and e.message and not _from_stata(e.message):
+                    self._cause = None  # Mata's stata(cmd, 1) hides it; when nothing does, it is reported next
+                raise
 
         interp.run_lines, interp._run_one, interp.run_program, interp.execute = (
             lines_hook,
@@ -619,14 +624,21 @@ class Engine:
         e, exited, said = self._reported, False, self._said
         while e is not None:
             if isinstance(e, StataError) and (message := _one_line(translate_error(e.message))):
-                return (_from_stata(e.message) and self._passed_on(rc)) or message
+                if _from_stata(e.message) and self._cause and self._cause[0] == rc:
+                    return self._cause[1]
+                return message
             exited = exited or isinstance(e, ExitRequest)
             e = e.__context__ if isinstance(e.__context__, (StataError, ExitRequest)) else None
-        return said or self._passed_on(rc) or f"{'exit' if exited else 'error'} {rc}"
+        return said or f"{'exit' if exited else 'error'} {rc}"
 
     def _passed_on(self, rc: int) -> str:
-        """The message of the error whose code `rc` the code passes on, or ""."""
-        return _one_line(translate_error(self._cause.message)) if self._cause and self._cause.rc == rc else ""
+        """The message of the error whose code `rc` the failing `exit` or `error` passes on (`exit _rc`), or "". One
+        with a number written out (`exit 198`) is an error of its own."""
+        frames = [f for f in self._failure[1] if f] if self._failure else []
+        if not (frames and self._cause and self._cause[0] == rc):
+            return ""
+        code = _EXIT_CODE.search(frames[-1][0].text)
+        return self._cause[1] if code and not code[1].isdigit() else ""
 
     def _graph_command(self) -> tuple[str, int | None]:
         """The command of this call's code that is drawing a graph, and its first line: the innermost one being run,
@@ -781,6 +793,7 @@ class Engine:
                 pass
 
             _drawing = True
+            brk.check()  # one that came during those imports
             # n counts the call's graphs, as the user would
             for n, (g, cmd) in enumerate(store.drawn, store.count - len(store.drawn) + 1):
                 png, why = _draw(g, n, theme)
@@ -959,7 +972,12 @@ def _one_line(message: str) -> str:
     """A message's lines as one, without the rule that closes a Mata block. Spaces inside a line stay: a file name can
     have two."""
     lines = (ln.strip() for ln in message.splitlines())
-    return " ".join(ln for ln in lines if ln.strip("-") or 0 < len(ln) < 20)
+    message = " ".join(ln for ln in lines if ln.strip("-") or 0 < len(ln) < 20)
+    return "" if _SKIPPED.fullmatch(message) else message  # after exit() in Mata, that note is all there is
+
+
+_SKIPPED = re.compile(r"\(\d+ lines? skipped\)")
+_EXIT_CODE = re.compile(r"\b(?:exit|error)\s+([^\s,]+)")
 
 
 def _from_stata(message: str) -> bool:

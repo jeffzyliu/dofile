@@ -768,6 +768,8 @@ def test_error_command_names_the_failing_command(eng):
 
 def test_error_fields_come_from_the_error_not_from_what_the_code_printed(eng, tmp_path):
     program = "capture program drop p\nprogram p\n{}\nend\np"
+    own = 'capture program drop own\nprogram own\ndisplay as error "own msg"\nexit 198\nend\n'
+    STATA_FAILED = "stata():   111  Stata returned error <istmt>:     -  function returned error"
     (tmp_path / "inner.do").write_text('display "all good"\nexit 5\n')
     (tmp_path / "own.do").write_text(program.format('display as error "not " "allowed"\nexit 198'))
     for code, error, command in (
@@ -804,6 +806,18 @@ def test_error_fields_come_from_the_error_not_from_what_the_code_printed(eng, tm
         ),
         ("capture noisily regress nosuch\nexit _rc", "variable nosuch not found", "exit _rc"),
         ('mata: stata("regress nosuch")', "variable nosuch not found", 'mata: stata("regress nosuch")'),
+        (
+            'capture noisily regress nosuch\nmata: stata("regress other", 1)',
+            STATA_FAILED,
+            'mata: stata("regress other", 1)',
+        ),
+        ('mata: rc = _stata("regress nosuch")\ncapture regress other\nexit _rc', "exit 111", "exit _rc"),
+        # an error with the same code that was dealt with is not the cause
+        (program.format("capture noisily regress y x, bad\ndisplay 1\nexit 198"), "exit 198", "p"),
+        ("capture noisily regress y x, bad\ndisplay 1\nexit 198", "exit 198", "exit 198"),
+        (own + "capture noisily regress y x, bad\ncapture noisily own\nexit _rc", "own msg", "exit _rc"),
+        (own + 'mata: stata("own")', "own msg", 'mata: stata("own")'),
+        ('mata:\nerrprintf("bad\\n")\nexit(198)\nx = 1\nend', "bad", "mata:"),
         # spaces in a name are the user's
         ('use "a  b.dta"', "file a  b.dta not found", 'use "a b.dta"'),
         # as run: no comments, no delimiter

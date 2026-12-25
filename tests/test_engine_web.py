@@ -353,6 +353,19 @@ def test_a_break_waits_for_an_import_to_end(eng, monkeypatch, tmp_path):
     assert (r.rc, r.error, r.graph_commands) == (RC_BREAK, engine_mod.BREAK, ["scatter y x"]), r.log
 
 
+def test_a_break_during_the_first_import_draws_nothing(eng, monkeypatch):
+    class Finder:
+        def find_spec(self, name, path=None, target=None):
+            if name == "matplotlib.figure":
+                request_break()
+
+    monkeypatch.delitem(sys.modules, "matplotlib.figure", raising=False)
+    monkeypatch.setattr(sys, "meta_path", [Finder(), *sys.meta_path])
+    monkeypatch.setattr(engine_mod, "_png", lambda g, theme=None: pytest.fail("drawn"))
+    r = eng.run("scatter y x", images=True)
+    assert (r.rc, r.images) == (RC_BREAK, [])
+
+
 def test_a_break_taken_by_the_commands_draws_no_graphs(eng, monkeypatch):
     """The Break is used up, so nothing would stop a long drawing, and the worker would kill the session."""
     monkeypatch.setattr(engine_mod, "_png", lambda g, theme=None: pytest.fail("drawn"))
