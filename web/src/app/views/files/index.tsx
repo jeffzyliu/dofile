@@ -77,7 +77,7 @@ function FilesBody() {
           class="files-link"
           disabled={!hasFiles.value}
           onClick={() => {
-            downloadAll();
+            void downloadAll();
           }}
         >
           Download all (.zip)

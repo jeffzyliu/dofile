@@ -45,7 +45,7 @@ const DownloadAllButton = () => (
     class="btn"
     disabled={!hasFiles.value}
     onClick={() => {
-      downloadAll();
+      void downloadAll();
     }}
   >
     Download all (.zip)
@@ -298,7 +298,7 @@ export function DownloadFailedBanner({ banner }: { banner: BannerOf<"download-fa
           type="button"
           class="btn"
           onClick={() => {
-            downloadAll();
+            void downloadAll();
           }}
         >
           Try again

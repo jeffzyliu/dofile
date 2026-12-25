@@ -38,7 +38,7 @@ async function whenEnds(before: unknown, done: Promise<RunResult>): Promise<numb
       const r = lastRun.value;
       if (r && r !== before) end(r.rc);
     });
-    done.then((r) => end(r.kind === "stopped" ? "taken" : r.rc));
+    void done.then((r) => end(r.kind === "stopped" ? "taken" : r.rc));
   });
 }
 

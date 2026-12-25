@@ -76,7 +76,7 @@ function MatrixGrid({ entry, name }: { entry: OpenMatrix; name: string }) {
                     title={full(v)}
                     onClick={(e) => {
                       if (endsSelection(e, e.currentTarget.closest("table") as Element)) return;
-                      copyText(full(v), `Copied ${name}[${r}, ${cols[j]}]`);
+                      void copyText(full(v), `Copied ${name}[${r}, ${cols[j]}]`);
                     }}
                   >
                     {shortValue(v)}
@@ -107,12 +107,12 @@ function Row({ row }: { row: ResultRow }) {
   const long = isMatrix ? size : full(row.value);
   const toggle = () => {
     if (open) closeMatrix(row.matrix as string);
-    else readMatrix(row.matrix as string);
+    else void readMatrix(row.matrix as string);
   };
   const copyKey = (e: KeyboardEvent) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") {
       e.preventDefault();
-      copyRow(row);
+      void copyRow(row);
     }
   };
   const isCopied =
@@ -173,7 +173,7 @@ function Row({ row }: { row: ResultRow }) {
             onKeyDown={isMatrix ? undefined : copyKey}
             onClick={(e) => {
               e.stopPropagation(); // a matrix row's click would toggle
-              copyRow(row);
+              void copyRow(row);
             }}
           >
             <Icon name={isCopied ? "check" : "copy"} />

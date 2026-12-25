@@ -151,7 +151,7 @@ function onKey(e: KeyboardEvent) {
   if (!isSaveKey(e)) return;
   e.preventDefault();
   if (e.repeat || dialog.value) return;
-  save();
+  void save();
 }
 
 const TEXT_LESS_INPUTS = new Set(["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"]);
@@ -188,7 +188,7 @@ function mount(host: HTMLElement, view: RefObject<EditorView | null>) {
   editorCommands.runFile = (path) => runFile(false, path);
   editorCommands.runSelection = () => runSelection();
   editorCommands.goToLine = (line, path) => {
-    goToLine(line, path);
+    void goToLine(line, path);
   };
   // Where the shown text was last seen. A scroller under a hidden pane (a phone on another view) reads scrollTop 0 and
   // ignores a new one, though the browser keeps its place, so a snapshot taken then is taken from here.

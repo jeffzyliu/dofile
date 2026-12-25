@@ -59,7 +59,7 @@ export function FileBar() {
           type="button"
           class="head-link"
           onClick={() => {
-            downloadEntry(path);
+            void downloadEntry(path);
           }}
         >
           Download

@@ -50,7 +50,7 @@ export function CommandBar({ made, row, code, button, verb, copyLabel, what, run
         aria-label={copyLabel}
         disabled={command === null}
         onClick={() => {
-          if (command !== null) copyText(command);
+          if (command !== null) void copyText(command);
         }}
       >
         Copy

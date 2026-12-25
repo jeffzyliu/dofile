@@ -40,7 +40,7 @@ function rowItems(row: Row): MenuItem[] {
   const download = (label: string): MenuItem => ({
     label,
     onSelect: () => {
-      downloadEntry(row.path);
+      void downloadEntry(row.path);
     },
   });
   if (row.dir)
@@ -57,7 +57,7 @@ function rowItems(row: Row): MenuItem[] {
     {
       label: "Open",
       onSelect: () => {
-        openFile(row.path);
+        void openFile(row.path);
       },
     },
     rename,
@@ -92,10 +92,10 @@ function RenameField({ field, row }: { field: Renaming; row: Row }) {
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
-            endRename(e.currentTarget.value);
+            void endRename(e.currentTarget.value);
           } else if (e.key === "Escape") {
             e.preventDefault(); // the Files pane folds the list on an Esc nobody used
-            endRename(null);
+            void endRename(null);
           }
         }}
         onBlur={(e) => leaveField(field, e.currentTarget.value)}
@@ -139,7 +139,7 @@ export function TreeRow({
       currentDir.value = row.path;
       toggle(row.path, true);
     } else {
-      openFile(row.path);
+      void openFile(row.path);
       currentDir.value = parentOf(row.path);
     }
   };

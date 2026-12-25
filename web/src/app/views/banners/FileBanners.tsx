@@ -18,7 +18,7 @@ export function NotTextBanner({ banner }: { banner: BannerOf<"not-text"> }) {
           type="button"
           class="btn"
           onClick={() => {
-            downloadEntry(banner.path);
+            void downloadEntry(banner.path);
           }}
         >
           Download
