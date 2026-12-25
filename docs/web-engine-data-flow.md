@@ -116,7 +116,7 @@ What each file owns and talks to: section 2.2.
 
 | Layer | File | Owns | Talks to |
 |---|---|---|---|
-| Wiring | `main.tsx` | nothing durable; builds the one transport and tab lock, connects the controllers (`connectFiles`, `connectRun`, `connectEngine`) and calls `open()`. Nothing else constructs or connects | everything, once, at load |
+| Wiring | `main.tsx` | nothing durable; builds the one transport and tab lock, connects the controllers (`connectFiles`, `connectRun`, `connectEngine`), starts the page's effects (`startTheme()`, `startClock()`) and calls `open()`. Nothing else constructs or connects | everything, once, at load |
 | Views | `app/**/*.tsx` | nothing durable | controllers, `state/`, `store` |
 | State | `app/state/` | all signals | nobody |
 | Run controller | `app/controllers/run.ts`: runs code, stores what a run leaves; reads no engine state | `log`, `lastRun`, `results`, `macros`, `data`, `rows`, `memory`, `graphs`, `history` | engine controller (`run`, `call`), `files.ts` |

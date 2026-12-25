@@ -404,9 +404,13 @@ test("a state module imports values only from the signals package, lib/, engine/
   assert.deepEqual(stray, []);
 });
 
+// a call at the start of a line, or one whose result a top-level name keeps
+const STARTS =
+  /^(?:(?:export\s+)?const\s[^=\n]+=\s*)?(?:(?:globalThis|window)\.)?(?:effect|setTimeout|setInterval|addEventListener)\(|^\S*\.addEventListener\b/m;
+
 test("a state or lib/ module has no variable at the top level, and starts no effect, timer or listener when it is imported", () => {
   const all = [...files("src/app/state"), ...files("src/app/lib")];
   assert.ok(all.length > 20, "the scan found both layers");
   assert.deepEqual(having(all, /^(export\s+)?(let|var)\s/m), {});
-  assert.deepEqual(having(all, /^(effect|setTimeout|setInterval)\(|^\S*\.addEventListener\b/m), {});
+  assert.deepEqual(having(all, STARTS), {});
 });

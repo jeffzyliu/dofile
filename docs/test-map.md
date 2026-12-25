@@ -143,6 +143,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
     the after-run work throws.
 - `app-files.test.ts`: the files controller (`app/controllers/files.ts`): the storage banner, a run that rewrites an open file
   (`ranOver`, the run-changed banner), a take-over's reread of the open tabs, Download all, `persisted`.
+- `app-theme.test.ts`: the theme follows the system's until `startTheme()`'s stop, and a chosen one does not.
 - `app-clock.test.ts`: the clock of the run, Break and start timers (`app/state/clock.ts`): ticking only while a run or a load is on, and `startClock()`'s stop.
 - `app-theme-tabs.test.ts`: the theme button and `startTheme`; strict UTF-8 (`decodeText`).
 - `app-dta.test.ts`: `readDta` (`app/controllers/dta.ts`): one describe_file per .dta file and version, even when its tab is mounted again

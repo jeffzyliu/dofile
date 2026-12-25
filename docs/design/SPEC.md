@@ -1003,7 +1003,7 @@ type Banner = { b: "reset"; reason: string; kind: "break" | "crash" | "user"; ca
 
 // A signal with one owner is a ReadonlySignal (step 3.5 C): a view that assigns one fails `npm run check`.
 export const engine: ReadonlySignal<EngineState>;        // the engine controller, from the state machine's state; starts as checking-lock
-export const isolated: Signal<boolean>;          // set once at load from crossOriginIsolated
+export const isolated: ReadonlySignal<boolean>;          // set once at load from crossOriginIsolated
 export const engineBytes: number | null;         // the download size, from the page's meta tag written at build (OQ-12)
 export const memory: ReadonlySignal<Memory | null>;      // run controller, after the start and after each run
 export const files: ReadonlySignal<FileInfo[]>;          // file service, after every store change and every run
@@ -1021,11 +1021,11 @@ export const macros: ReadonlySignal<Macros | null>;      // run controller, afte
 export const data: ReadonlySignal<DataSummary | null>;   // run controller, after each run; null when the engine is gone
 export const rows: ReadonlySignal<BrowseRows | null>;    // run controller alone: after each run (null as data), and
                                                  // moreRows() for the Data tab's "Show 50 more"
-export const pickedVar: Signal<string | null>;   // the Data tab
+export const pickedVar: ReadonlySignal<string | null>;   // the Data tab
 export const graphs: ReadonlySignal<Graph[]>;            // run controller: a run's, and addFileGraph() for a .png; "Clear log" empties
 export const graphIndex: ReadonlySignal<number>; // the shown graph's place in `graphs` (computed from the picked `n`; the last when none or gone); selectGraph(n), selectGraphAt(place)
 export const graphFull: ReadonlySignal<boolean>; // the full-size view is open: showFullSize() (4c's Open full size, 4b's inline tap), closeFullSize()
-export const theme: Signal<"system" | "light" | "dark">;   // the theme button
+export const theme: ReadonlySignal<"system" | "light" | "dark">;   // the theme button
 export const wrap: Signal<boolean>;              // "Wrap lines" in the ⋯ menus (state/layout.ts toggleWrap); views read it; kept in localStorage
 export const toast: ReadonlySignal<string | null>;       // anyone, through showToast(text, kind?); it clears itself (toastMs: 4 to 10 s)
 export const toastError: ReadonlySignal<boolean>;        // the toast reports an error (warning icon), not a confirmation
