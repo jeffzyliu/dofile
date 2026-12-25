@@ -20,6 +20,7 @@ import type {
   Startup,
   Wheel,
 } from "./types.ts";
+import { SIGINT } from "./types.ts";
 
 import type { PartEvent, PartFacts, PartFetch } from "./lazy-part.ts";
 import {
@@ -36,6 +37,8 @@ import type { Ending, Reply } from "./machine.ts";
 import type { SeqRegion } from "./seqlock.ts";
 import { isStorageRefusal, openCache } from "./snapshot.ts";
 import type { FileStore } from "./store.ts";
+
+const SIGINT_REPEAT_MS = 100;
 
 /** One file of the build's list of start files. */
 type StartFile = StartFiles["files"][number];
@@ -739,7 +742,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     if (live?.ticket !== ticket || !live.interrupt) return;
     const buffer = live.interrupt;
     const run = live.run;
-    Atomics.store(buffer, 0, 2); // SIGINT
+    Atomics.store(buffer, 0, SIGINT);
     if (!run) return;
     // Pyodide reads the buffer, then writes 0, in two steps: a store between them is lost (in Node, 8 of 2350; WebKit's
     // Break test lost about 1 in 100). So it is written again until the run answers; then run()'s clear decides for the
@@ -747,8 +750,8 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     // is put back and cleared with the buffer (browser.py).
     const again = setInterval(() => {
       if (this.#live !== live || live.run !== run) clearInterval(again);
-      else Atomics.store(buffer, 0, 2);
-    }, 100);
+      else Atomics.store(buffer, 0, SIGINT);
+    }, SIGINT_REPEAT_MS);
   }
 
   // ---- Reader ----

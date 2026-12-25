@@ -41,6 +41,7 @@ TEMPFILE_HINT = "a tempfile lasts one run: save it under a name to use it in a l
 # handling and the next call's compile need a little room, and without it every later call fails ("lost sys.stderr"), so
 # the session cannot recover. A run that ends in "out of memory" frees this, and the next run takes it again if it can.
 BALLAST_BYTES = 20_000_000
+BROWSE_ROWS = 50
 
 _eng: Engine | None = None
 _root = "/work"  # start()'s
@@ -172,9 +173,9 @@ def macros() -> str:
     return json.dumps(_eng.macros())
 
 
-def browse(vars: str | None = None, offset: int = 0, limit: int = 50) -> str:
+def browse(vars: str | None = None, offset: int = 0, limit: int = BROWSE_ROWS) -> str:
     """Observations offset+1 to offset+limit of `vars` (a varlist; None: all), each value as `list` prints it."""
-    return json.dumps(_eng.data_rows(vars, offset or 0, 50 if limit is None else limit))
+    return json.dumps(_eng.data_rows(vars, offset or 0, BROWSE_ROWS if limit is None else limit))
 
 
 def memory() -> str:
@@ -300,7 +301,7 @@ def graphics_written() -> None:
     importlib.invalidate_caches()
 
 
-def warm_graphics(start: int, count: int = 40) -> int:
+def warm_graphics(start: int, count: int) -> int:
     """Import the modules a first graph needs (the build's list, in its order), `count` at a time from `start`, so the first
     graph after the part landed costs what it did with matplotlib in the heap. Returns where to go on, or -1 when done."""
     global _warm

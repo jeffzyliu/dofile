@@ -12,7 +12,8 @@ const toastIsError = signal(false);
 const announced = signal("");
 const openedDialog = signal<Dialog>(null);
 
-const saying: string[] = []; // what say() was given in this 50 ms window
+const SAY_WINDOW_MS = 50;
+const saying: string[] = []; // what say() was given in this window
 const toastTimer: { id?: ReturnType<typeof setTimeout> } = {};
 
 const sameBanner = (a: Banner, b: Banner) =>
@@ -49,7 +50,7 @@ export function say(text: string) {
   // a screen reader hears a change of the region's text; the empty step makes a repeat a change
   setTimeout(() => {
     announced.value = saying.splice(0).join(". ");
-  }, 50);
+  }, SAY_WINDOW_MS);
 }
 /** How long a toast stays: 60 ms a character (a reading time), at least 4 s (an error 6 s), at most 10 s. */
 export const TOAST_MIN_MS = 4000,

@@ -3,6 +3,12 @@
 
 // ---- what the state machine (machine.ts) and the page share ----
 
+/** The signal number the page and the worker write into the interrupt buffer. */
+export const SIGINT = 2;
+
+/** The rows the Data tab asks for at a time. */
+export const BROWSE_ROWS = 50;
+
 /** How long Break waits before the engine is reset: the one place the 5 s is written. */
 export const BREAK_GRACE_MS = 5000;
 

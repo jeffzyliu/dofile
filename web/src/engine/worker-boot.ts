@@ -5,6 +5,7 @@ import type { BrotliWasmType } from "brotli-wasm";
 import { loadPyodide } from "pyodide";
 
 import type { About, BootArgs, MountArgs, SnapshotFile, SnapshotFiles, Stage, Startup } from "./types.ts";
+import { SIGINT } from "./types.ts";
 
 import { MIB } from "./memcap.ts";
 import type { CreateModule, SnapshotPy } from "./snapshot.ts";
@@ -415,7 +416,7 @@ export async function startEngine(
   const browser: Browser = py.pyimport("dofile.browser");
   const about = JSON.parse(browser.start(ROOT));
   const buffer = interruptBuffer ?? null;
-  if (buffer) browser.keep_breaks(() => Atomics.store(buffer, 0, 2));
+  if (buffer) browser.keep_breaks(() => Atomics.store(buffer, 0, SIGINT));
   if (graphics?.sab) {
     lazyGraphics(browser, graphics, graphics.sab); // a lazy part: nothing else of it before `startup`
   } else if (graphics) {

@@ -37,6 +37,7 @@ const noDialog = () =>
   });
 
 const uploadQueue = new SequentialPromiseQueue();
+const MAX_TRIES_SINCE_ANSWER = 3;
 
 async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
   if (!items.length) return [];
@@ -97,7 +98,7 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
     let changedWhileAsked = false; // asked again
     let askedAboutUnsaved = false; // asked with the unsaved words
     let seen: Seen | undefined; // the tab's text when that was answered
-    let triesSinceAnswer = 0; // writes tried since the last question: every retry asks first, so more than 3 is a bug
+    let triesSinceAnswer = 0; // writes tried since the last question: every retry asks first, so more than this is a bug
     for (;;) {
       // an open file with unsaved edits is asked before "Do the same" replaces it; keeping it (Esc, Keep mine for the
       // rest) needs no question
@@ -146,7 +147,7 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
         }
       }
       if (!willReplace) break;
-      if (++triesSinceAnswer > 3) {
+      if (++triesSinceAnswer > MAX_TRIES_SINCE_ANSWER) {
         failedCount++;
         console.warn(`[dofile] upload ${clash.path}: tried again without an answer`);
         break;

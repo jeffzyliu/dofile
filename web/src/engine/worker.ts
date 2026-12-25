@@ -4,6 +4,7 @@
 // OpTable in worker-dispatch.ts, comes from Ops).
 
 import type { About, FileInfo, RunOptions, RunResult, SavedRun, Stage, Startup, ToWorker } from "./types.ts";
+import { BROWSE_ROWS } from "./types.ts";
 
 import type { SnapshotPy } from "./snapshot.ts";
 import { openStore } from "./store.ts";
@@ -202,7 +203,7 @@ const table: OpTable = {
     queued: true,
     async handle({ vars, offset, limit }) {
       await booted;
-      return JSON.parse(browser.browse(vars ?? undefined, offset ?? 0, limit ?? 50));
+      return JSON.parse(browser.browse(vars ?? undefined, offset ?? 0, limit ?? BROWSE_ROWS));
     },
   },
   // heap_bytes: the size of this worker's WebAssembly memory

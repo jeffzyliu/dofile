@@ -11,6 +11,8 @@ import { engineLoading, runOn } from "#app/lib/engine/predicates.ts";
 
 import { engine } from "./engine.ts";
 
+const TICK_MS = 100; // how often a running timer is redrawn
+
 const time = signal(Date.now());
 
 export const now: ReadonlySignal<number> = time;
@@ -30,7 +32,7 @@ export function startClock(): () => void {
     else if (timer === undefined)
       timer = setInterval(() => {
         time.value = Date.now();
-      }, 100);
+      }, TICK_MS);
   });
 
   return () => {

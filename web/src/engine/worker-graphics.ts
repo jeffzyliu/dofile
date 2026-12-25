@@ -26,6 +26,9 @@ import { secondsSince } from "./worker-boot.ts";
 /** A read of the part threw: its bytes copied out of the region are a copy a phone may not allocate. */
 class ReadFailed extends Error {}
 
+// the warm-up imports the three heavy modules one a step (browser.py, warm_graphics), then WARM_BATCH a step
+const HEAVY_WARM_MODULES = 3;
+const WARM_BATCH = 20;
 const UNPACK_STEP_BYTES = 256 << 10; // input bytes: ~1.1 MB out, ~0.12 s at the 9 MB/s brotli-wasm did on an iPhone
 
 /** The unpack, one state. Each phase but none and warmed names the copy whose bytes it came from (boot's write, without
@@ -309,14 +312,14 @@ export function graphicsWorker(env: GraphicsEnv) {
     idleSoon(0);
   }
 
-  // After the write, the import of what a first graph needs: the three heavy modules one at a time, then 20 a step
+  // After the write, the import of what a first graph needs
   function warmStep(t: number) {
     const u = rec.unpack as Extract<Unpack, { phase: "written" | "warming" }>;
     const w =
       u.phase === "warming" ? u : { phase: "warming" as const, copy: u.copy, at: 0, t0: performance.now(), longest: 0 };
     rec.unpack = w;
     try {
-      w.at = env.browser().warm_graphics(w.at, w.at < 3 ? 1 : 20);
+      w.at = env.browser().warm_graphics(w.at, w.at < HEAVY_WARM_MODULES ? 1 : WARM_BATCH);
     } catch (e) {
       // not damage: the files are written; a real import error shows in the graph that needs the module
       console.warn(`[dofile] graphics part: warm-up stopped (${env.errorOf(e).message})`);

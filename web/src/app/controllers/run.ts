@@ -9,6 +9,7 @@
 
 import type { Graph, LastRun, LogItem, RunHead } from "#app/types.ts";
 import type { BrowseRows, ClientError, RunResult } from "#engine/types.ts";
+import { BROWSE_ROWS } from "#engine/types.ts";
 
 import { layout, showPhone } from "#app/state/layout.ts";
 import { say } from "#app/state/notices.ts";
@@ -149,7 +150,7 @@ function addGraphs(r: RunResult, runId: number, theme: "light" | "dark") {
     command: r.graph_commands[i],
     line: r.graph_lines[i] ?? null,
   }));
-  W.log.value = [...W.log.value, ...added.map((g) => ({ t: "graph", n: g.n }) as LogItem)];
+  W.log.value = [...W.log.value, ...added.map((g): LogItem => ({ t: "graph", n: g.n }))];
   keepGraphs(added);
 }
 
@@ -195,7 +196,7 @@ export async function refreshData() {
   try {
     const [data, rows, macros, memory] = await Promise.all([
       engine.call("describe"),
-      engine.call("browse", { limit: 50 }),
+      engine.call("browse", { limit: BROWSE_ROWS }),
       engine.call("macros"),
       engine.call("memory"),
     ]);
@@ -210,7 +211,7 @@ export async function refreshData() {
 
 /** "Show 50 more": append the next rows of the data to `rows`, unless a run or a new engine replaced `rows` meanwhile.
  *  @returns true when rows were added. */
-export async function moreRows(count = 50): Promise<boolean> {
+export async function moreRows(count = BROWSE_ROWS): Promise<boolean> {
   const from = W.rows.value;
   if (!from || "error" in from || from.more <= 0) return false;
   let next: BrowseRows;
