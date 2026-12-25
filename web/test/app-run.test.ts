@@ -113,6 +113,28 @@ test("a run whose op failed in the worker (run-failed) is not a reset: rc 9998 w
   assert.doesNotMatch(await heard(), /reset/);
 });
 
+test("a run whose op failed but whose files were kept is followed as any run: the tabs, the banner, the fresh marks, what was not kept", async () => {
+  await readyEngine();
+  D.addText("clean.txt", "old");
+  D.addText("edited.txt", "old");
+  D.update("edited.txt", { changes: { from: 0, insert: "mine " } });
+  for (const path of ["clean.txt", "edited.txt"]) store.texts.set(path, "the run's");
+  const done = runCode("x", FILE);
+  const saved = {
+    files: ["clean.txt", "edited.txt"].map((name) => ({ name, status: "modified", bytes: 9 })),
+    skipped: ["d/lost.txt"],
+    store_error: "big.dta (no room)",
+  };
+  client.run1.done.no(failure("no memory for the result", { kind: "op", name: "PythonError", saved }));
+  const r = (await done)!;
+  assert.deepEqual([r.rc, r.kind, r.error], [9998, "run-failed", "no memory for the result"]);
+  assert.deepEqual(["clean.txt", "edited.txt"].map(D.textOf), ["the run's", "mine old"]);
+  assert.deepEqual(banners(), [{ b: "run-changed", path: "edited.txt" }]);
+  assert.deepEqual([...S.fresh.value], ["clean.txt", "edited.txt"]);
+  const { skipped, store_error } = S.lastRun.value!;
+  assert.deepEqual({ skipped, store_error }, { skipped: saved.skipped, store_error: saved.store_error });
+});
+
 test("a run's graphs keep the theme the run was sent, not the one at its end", async () => {
   await readyEngine();
   S.setTheme("light");

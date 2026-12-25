@@ -1,7 +1,7 @@
 // The worker's dispatch: the table of op handlers (worker.ts fills it; its type, from Ops, makes a missing or mistyped
 // handler fail tsc) and dispatcher(), the onmessage built from it. It posts nothing itself: worker.ts hands it `post`.
 
-import type { FromWorker, Op, Ops, PageError, ToWorker } from "./types.ts";
+import type { FromWorker, Op, Ops, PageError, SavedRun, ToWorker } from "./types.ts";
 
 /** How the worker answers one op. */
 export interface OpEntry<K extends Op> {
@@ -62,7 +62,9 @@ export function dispatcher(table: OpTable, { post, errorOf, afterResult, afterEr
     } catch (e) {
       failed = true;
       error = e;
-      const say = ({ message, name, type }: PageError) => post({ id, error: message, name, type }, []);
+      const saved = (e as { saved?: SavedRun } | null)?.saved; // on what `run` throws (worker.ts, saveFailedRun)
+      const say = ({ message, name, type }: PageError) =>
+        post({ id, error: message, name, type, ...(saved && { saved }) }, []);
       try {
         say(errorOf(e));
       } catch {

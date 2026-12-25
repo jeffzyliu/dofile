@@ -3,7 +3,7 @@
 // client.ts. One op at a time; `boot` and `graphics` run outside the queue. A new op gets an entry in `table` (its type,
 // OpTable in worker-dispatch.ts, comes from Ops).
 
-import type { About, FileInfo, RunOptions, RunResult, Stage, Startup, ToWorker } from "./types.ts";
+import type { About, FileInfo, RunOptions, RunResult, SavedRun, Stage, Startup, ToWorker } from "./types.ts";
 
 import { openStore } from "./store.ts";
 
@@ -274,17 +274,15 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
 }
 
 /** A run whose op failed: what it wrote is saved all the same.
- *  @returns the error to answer with: `e`, which also names what could not be saved (the next run tries that again) */
+ *  @returns the error to answer with: `e`, with what was saved as its `saved` */
 async function saveFailedRun(before: FileInfo[], e: unknown): Promise<unknown> {
-  let unsaved: string | undefined;
+  let saved: SavedRun;
   try {
-    unsaved = (await mirror!.saveRun(before)).store_error;
+    saved = await mirror!.saveRun(before);
   } catch (why) {
-    unsaved = errorForPage(why).message;
+    saved = { files: [], skipped: [], store_error: errorForPage(why).message };
   }
-  if (!unsaved) return e;
-  const { message, ...kind } = errorForPage(e);
-  return Object.assign(new Error(`${message}; the files it wrote couldn't be kept in this browser: ${unsaved}`), kind);
+  return Object.assign(e instanceof Object ? e : new Error(String(e)), { saved });
 }
 
 const dispatch = dispatcher(table, {

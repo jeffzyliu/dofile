@@ -62,7 +62,7 @@ export type ViewOp = Exclude<keyof ReadOps, "files" | "read">;
 export type ToWorker = { [K in Op]: { id: number; op: K; args: Ops[K]["args"] } }[Op];
 export type FromWorker =
   | { id: number; result: Ops[Op]["result"] }
-  | { id: number; error: string; name: string; type?: string }
+  | { id: number; error: string; name: string; type?: string; saved?: SavedRun } // saved: only a `run`
   | { id: number; log: string } // a chunk of a running run's log
   | { stage: Stage } // a start-up stage began
   // /work could not take the page's version after a run (the store has the run's files): it is out of step with the
@@ -167,6 +167,9 @@ export interface FileChange {
   bytes: number;
 }
 
+/** What the after-run save did: RunResult's fields. A `run` op that fails says it with its error. */
+export type SavedRun = { files: FileChange[]; skipped: string[]; store_error?: string };
+
 export type ResetKind = "break" | "crash" | "user";
 /** What crashed the engine: the worker's error; the browser closed the file store; /work out of step with the store. */
 export type CrashCause = "error" | "storage" | "folder";
@@ -252,6 +255,7 @@ export interface ClientError extends Error {
   reason?: "download" | "unknown"; // "failed", from download() and build() only
   reset?: ResetKind; // "reset"
   type?: string; // "op": the Python exception class, when the worker's error is a PythonError
+  saved?: SavedRun; // "op" of a `run`: what was saved of its files all the same
 }
 
 export interface Progress {

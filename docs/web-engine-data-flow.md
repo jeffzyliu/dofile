@@ -142,7 +142,7 @@ The page posts `{ id, op, args }`. The worker posts back one of these shapes (`F
 | Message | Meaning |
 |---|---|
 | `{ id, result }` | the answer; the call resolves |
-| `{ id, error, name, type? }` | the op threw (`type`: a `PythonError`'s exception class); the call rejects with kind `op` (a failed `run` is ended by the machine with rc 9998, kind `run-failed`; the worker stays, unless Python died: section 2.7, "Crash") |
+| `{ id, error, name, type?, saved? }` | the op threw (`type`: a `PythonError`'s exception class; `saved`: what was kept of a failed run's files); the call rejects with kind `op` (a failed `run` is ended by the machine with rc 9998, kind `run-failed`; the worker stays, unless Python died: section 2.7, "Crash") |
 | `{ id, log }` | a chunk of a running run's log; the call stays pending |
 | `{ stage }` | a start-up stage id (`download`, `unpack`, `python`, `files`, `packages`, `engine`), with no id |
 | `{ uncaught: { message, name, type? } }` | an error thrown outside any op: the worker crashed. The worker says it because the page's `ErrorEvent` has no name and `error` null |
@@ -351,7 +351,7 @@ After every run (`applyRun(changes)`) it writes the run's changes and takes the 
    `store_error` (what the store refused, by name: when it refuses the changes together, they are saved one file at a
    time, the smallest first, and the run's deletions wait until all are kept; a file that cannot be read is left out and
    named in the same way; the worker remembers these paths in `unsaved` and tries again after the next run). A run whose
-   op fails has its files saved too, and its error names what was not. If
+   op fails has its files saved too; the three fields go with its error (`saved`) into the machine's rc 9998 result. If
   `/work` then cannot take `resync`, the run's files are kept and its result says nothing of it; the worker posts
   `{folderError}` right after the run's answer, and the transport says `crashed` with cause `folder`.
 

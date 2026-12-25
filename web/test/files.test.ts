@@ -8,7 +8,7 @@ import "fake-indexeddb/auto";
 
 import { IDBFactory } from "fake-indexeddb";
 
-import type { BrowseRows, DataSummary, FileInfo } from "../src/engine/types.ts";
+import type { BrowseRows, ClientError, DataSummary, FileInfo } from "../src/engine/types.ts";
 
 import type { Answer } from "../src/engine/machine.ts";
 
@@ -837,13 +837,15 @@ test("a run whose op fails after it wrote a file: the file is kept, or is named 
     kind: "op",
     name: "SyntaxError",
     message: "unreadable result",
+    saved: { files: [{ name: "a.txt", status: "created", bytes: 1 }], skipped: [] },
   });
   assert.equal(text(await store.read("a.txt")), "a");
 
   const undo = refuseWrites(t);
-  await assert.rejects(runOn(eng, `${writes("b.txt", "b")}\ndisplay "UNREADABLE"`), {
-    name: "SyntaxError",
-    message: /^unreadable result; .*b\.txt \(the quota has been exceeded\)/,
+  await assert.rejects(runOn(eng, `${writes("b.txt", "b")}\ndisplay "UNREADABLE"`), (e: ClientError) => {
+    assert.equal(e.message, "unreadable result");
+    assert.deepEqual(e.saved, { files: [], skipped: [], store_error: "b.txt (the quota has been exceeded)" });
+    return true;
   });
   undo();
   const next = await runOn(eng, "display 1");

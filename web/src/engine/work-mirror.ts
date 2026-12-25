@@ -1,7 +1,7 @@
 // The worker's copy of the files in /work, an in-memory folder: filled from the store at mount, given the page's changes
 // through the journal (`sync`), and a run's changes written back to the store. Contract: SPEC section 7.
 
-import type { FileChange, FileInfo, PageError, StoreCause, StoreError } from "./types.ts";
+import type { FileInfo, PageError, SavedRun, StoreCause, StoreError } from "./types.ts";
 
 import type { AppliedRun, FileStore, RunChange, StoreCopy } from "./store.ts";
 
@@ -31,7 +31,6 @@ export interface MirrorPath {
 }
 /** What the worker uses of the file store: the page's FileStore, or in the Node tests a stand-in. */
 export type MirrorStore = Pick<FileStore, "takeAll" | "applyRun">;
-export type SavedRun = { files: FileChange[]; skipped: string[]; store_error?: string };
 
 const AHEAD_MS = 10;
 

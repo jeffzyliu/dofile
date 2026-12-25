@@ -871,6 +871,12 @@ const CELLS = {
       feed: { type: "run-failed", message: "no memory for the result" },
       want: wantEnd(CUT("no memory for the result", "run-failed")),
     },
+    {
+      name: "with what was saved of its files",
+      from: row(r),
+      feed: { type: "run-failed", message: "x", saved: { files: [], skipped: ["d/a"], store_error: "b (no room)" } },
+      want: wantEnd({ ...CUT("x", "run-failed"), files: [], skipped: ["d/a"], store_error: "b (no room)" }),
+    },
   ],
   "RESET(break)": (r) => [
     {
