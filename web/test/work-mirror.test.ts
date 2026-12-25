@@ -609,3 +609,11 @@ test("a refused file in the place of a stored folder the page writes in goes, an
   await next.copyStore(() => store);
   assert.equal(next.storeError, null, "the next start can copy it");
 });
+
+test("a folder the page's write made is in /work too when the file has gone again before the worker heard", async () => {
+  const { store, mirror, inWork } = await overStore(100);
+  await store.write("out/n", new Uint8Array(3));
+  await store.remove("out/n");
+  await mirror.sync();
+  assert.deepEqual(inWork(), { out: "dir" });
+});

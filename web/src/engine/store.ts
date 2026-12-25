@@ -414,7 +414,9 @@ export class FileStore {
         resync.infos.push(...infos);
         resync.data.push(...files);
       }
-      for (const p of made) if ((await req(info.get(p)))?.dir) resync.dirs.push(p);
+      // a write or rename makes the folders above it, and they stay when what it made has gone since
+      const kept = deep.flatMap(parents).filter((p) => !resync.infos.some((i) => within(i.path, p)));
+      for (const p of new Set([...made, ...kept])) if ((await req(info.get(p)))?.dir) resync.dirs.push(p);
       return { files: written, skipped, resync };
     });
   }
