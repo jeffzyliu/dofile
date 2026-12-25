@@ -44,12 +44,12 @@ export async function fromDrop(entries: (Entry | File)[]): Promise<Incoming[]> {
   const walk = async (e: Entry, dir: string): Promise<void> => {
     const path = joinPath(dir, e.name);
     if (e.isFile && e.file) {
-      const f = await new Promise<File>((ok, no) => e.file!(ok, no));
+      const f = await new Promise<File>((resolve, reject) => e.file!(resolve, reject));
       out.push({ path, data: new Uint8Array(await f.arrayBuffer()) });
     } else if (e.isDirectory && e.createReader) {
       const reader = e.createReader();
       for (;;) {
-        const batch = await new Promise<Entry[]>((ok, no) => reader.readEntries(ok, no)); // at most 100 at a time
+        const batch = await new Promise<Entry[]>((resolve, reject) => reader.readEntries(resolve, reject)); // at most 100 at a time
         if (!batch.length) break;
         for (const child of batch) await walk(child, path);
       }

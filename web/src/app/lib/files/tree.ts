@@ -103,7 +103,7 @@ export function nameProblem(name: string, dir: string, taken: Iterable<string>, 
  *  before it must not be a file. `files`: the store's list. */
 export function newPathProblem(name: string, dir: string, files: readonly FileInfo[]): string | null {
   const parts = name.split("/");
-  let at = dir;
+  let folder = dir;
   for (const [i, part] of parts.entries()) {
     const last = i === parts.length - 1;
     const problem =
@@ -111,10 +111,10 @@ export function newPathProblem(name: string, dir: string, files: readonly FileIn
         ? "A name can't go up a folder (..)."
         : part === "."
           ? "A name can't be a dot (.)."
-          : nameProblem(part, at, last ? files.map((f) => f.path) : []);
+          : nameProblem(part, folder, last ? files.map((f) => f.path) : []);
     if (problem) return problem;
-    at = joinPath(at, part);
-    if (!last && files.some((f) => f.path === at && !f.dir)) return `${part} is a file, not a folder.`;
+    folder = joinPath(folder, part);
+    if (!last && files.some((f) => f.path === folder && !f.dir)) return `${part} is a file, not a folder.`;
   }
   return null;
 }
@@ -131,7 +131,7 @@ export function tabLabels(paths: string[]): string[] {
 }
 
 /** The text of a .csv or .tsv's first bar: how many rows (lines that are not empty), with thousands separators. */
-export function rowCount(text: string): string {
+export function rowCountText(text: string): string {
   const n = text.split(/\r\n|\n|\r/).filter((l) => l.trim() !== "").length;
   return `${count(n)} ${n === 1 ? "row" : "rows"}`;
 }

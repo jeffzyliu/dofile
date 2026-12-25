@@ -127,8 +127,11 @@ export function TreeRow({
   // field open is not a target, since the field has the focus
   const li = useFocusTarget<HTMLLIElement>("tree", { key: row.path, get: (own) => (field ? null : own) });
   useFocusTarget("tree", { get: () => (tabbable && !field ? li.current : null) });
-  const showMenu = (el: HTMLElement, at?: { x: number; y: number }, anchor: HTMLElement | null = at ? null : el) =>
-    openMenu({ label: menuLabel(row), items: () => rowItems(row), anchor, at, restore: el });
+  const showMenu = (
+    el: HTMLElement,
+    point?: { x: number; y: number },
+    anchor: HTMLElement | null = point ? null : el,
+  ) => openMenu({ label: menuLabel(row), items: () => rowItems(row), anchor, point, restore: el });
   // a folder is made current and unfolded, never folded (its caret and Left fold it); a file opens, and its folder is
   // current
   const activate = () => {

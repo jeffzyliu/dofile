@@ -56,10 +56,10 @@ const keys = [
 const emptyState = EditorState.create({ doc: "", extensions: [EditorState.readOnly.of(true)] });
 
 /** `path` when it is an open text tab. */
-const openText = (path: string | null): string | null => (path && stateOf(path) ? path : null);
+const openTextPath = (path: string | null): string | null => (path && stateOf(path) ? path : null);
 
 /** The active tab's path when it is a text tab. */
-const activeText = (): string | null => openText(activeTab.value);
+const activeTextPath = (): string | null => openTextPath(activeTab.value);
 
 /** Send a run. A `keyed` run (Ctrl/Cmd+Enter) has no disabled button to show that Run is off, so one the engine does
  *  not take (requestRun: refused) says why in a toast. */
@@ -70,10 +70,10 @@ function start(code: string, head: RunHead, keyed: boolean) {
   if (words) showToast(words, "error");
 }
 
-/** Run a whole file: `at` (the reset banner's "Run the file again" names the file whose run it cut), or the active
+/** Run a whole file: `ofPath` (the reset banner's "Run the file again" names the file whose run it cut), or the active
  *  tab. */
-function runFile(keyed = false, at?: string) {
-  const path = at === undefined ? activeText() : openText(at);
+function runFile(keyed = false, ofPath?: string) {
+  const path = ofPath === undefined ? activeTextPath() : openTextPath(ofPath);
   if (!path) {
     showToast("No file is open to run", "error");
     return;
@@ -82,7 +82,7 @@ function runFile(keyed = false, at?: string) {
 }
 
 function runSelection(keyed = false) {
-  const path = activeText();
+  const path = activeTextPath();
   const st = path ? stateOf(path) : undefined;
   const lines = st ? wholeLines(st) : null;
   if (!path || !st || !lines) return;
@@ -192,11 +192,11 @@ function mount(host: HTMLElement, view: RefObject<EditorView | null>) {
   };
   // Where the shown text was last seen. A scroller under a hidden pane (a phone on another view) reads scrollTop 0 and
   // ignores a new one, though the browser keeps its place, so a snapshot taken then is taken from here.
-  let seen: StateEffect<unknown> | null = null;
+  let lastScroll: StateEffect<unknown> | null = null;
   const TOP = v.scrollSnapshot(); // a new view is at the top: line 1 with no offset, and no sideways scroll
-  const laidOut = () => v.scrollDOM.getClientRects().length > 0;
+  const isLaidOut = () => v.scrollDOM.getClientRects().length > 0;
   const onScroll = () => {
-    if (laidOut()) seen = v.scrollSnapshot();
+    if (isLaidOut()) lastScroll = v.scrollSnapshot();
   };
   v.scrollDOM.addEventListener("scroll", onScroll);
   const detach = attachView({
@@ -207,12 +207,12 @@ function mount(host: HTMLElement, view: RefObject<EditorView | null>) {
       if (fresh) v.setState(next);
       showing.value = state !== null;
       if (!fresh || !state) return;
-      seen = scroll;
+      lastScroll = scroll;
       // CodeMirror applies it at its next measure in which the view has a height: once a hidden pane is shown
       v.dispatch({ effects: scroll ?? TOP });
     },
     dispatch: (spec) => v.dispatch(spec),
-    scrollSnapshot: () => (laidOut() ? v.scrollSnapshot() : seen),
+    scrollSnapshot: () => (isLaidOut() ? v.scrollSnapshot() : lastScroll),
   });
   addEventListener("keydown", onKey);
   return () => {

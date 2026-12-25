@@ -19,39 +19,39 @@ import {
   graphTitle,
   matrixTsv,
   sections,
-  shown,
+  shortValue,
   sizeLabel,
 } from "#app/lib/output/format.ts";
 
 test("a value shows 8 significant digits, with no trailing zeros and no leading zero", () => {
-  assert.equal(shown(500), "500");
-  assert.equal(shown(172.07152221761643), "172.07152");
-  assert.equal(shown(0.40913736123), ".40913736");
-  assert.equal(shown(-0.5), "-.5");
-  assert.equal(shown(3046.98519), "3046.9852");
-  assert.equal(shown(-1253.17740001), "-1253.1774");
-  assert.equal(shown(2.5), "2.5");
-  assert.equal(shown(0), "0");
-  assert.equal(shown(12345678), "12345678");
-  assert.equal(shown(0.00001234), ".00001234");
+  assert.equal(shortValue(500), "500");
+  assert.equal(shortValue(172.07152221761643), "172.07152");
+  assert.equal(shortValue(0.40913736123), ".40913736");
+  assert.equal(shortValue(-0.5), "-.5");
+  assert.equal(shortValue(3046.98519), "3046.9852");
+  assert.equal(shortValue(-1253.17740001), "-1253.1774");
+  assert.equal(shortValue(2.5), "2.5");
+  assert.equal(shortValue(0), "0");
+  assert.equal(shortValue(12345678), "12345678");
+  assert.equal(shortValue(0.00001234), ".00001234");
 });
 
 test("a very large or very small value goes to exponent form, as %g would", () => {
-  assert.equal(shown(123456789), "1.2345679e+08");
-  assert.equal(shown(1e8), "1e+08");
-  assert.equal(shown(99999999.6), "1e+08", "rounding up to 1e8 is exponent form too");
-  assert.equal(shown(0.000001234), "1.234e-06");
-  assert.equal(shown(-2.5e-10), "-2.5e-10");
-  assert.equal(shown(1.5e100), "1.5e+100");
+  assert.equal(shortValue(123456789), "1.2345679e+08");
+  assert.equal(shortValue(1e8), "1e+08");
+  assert.equal(shortValue(99999999.6), "1e+08", "rounding up to 1e8 is exponent form too");
+  assert.equal(shortValue(0.000001234), "1.234e-06");
+  assert.equal(shortValue(-2.5e-10), "-2.5e-10");
+  assert.equal(shortValue(1.5e100), "1.5e+100");
 });
 
 test("a missing value is a dot, and the extended missings stay as the engine sent them", () => {
-  assert.equal(shown(null), ".");
-  assert.equal(shown(".a"), ".a");
-  assert.equal(shown(Infinity), ".");
+  assert.equal(shortValue(null), ".");
+  assert.equal(shortValue(".a"), ".a");
+  assert.equal(shortValue(Infinity), ".");
   assert.equal(full(null), ".");
   assert.equal(full(".z"), ".z");
-  assert.equal(shown("age educ"), "age educ", "a macro's text stays");
+  assert.equal(shortValue("age educ"), "age educ", "a macro's text stays");
 });
 
 test("the full form keeps every digit the engine sent, and drops only the leading zero", () => {

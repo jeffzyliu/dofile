@@ -5,7 +5,7 @@ import { findOpen } from "#app/controllers/log-find.ts";
 /** Keep the end of the log in view unless the visitor has scrolled up. The scroll box is the `get`'s element (`pre`'s
  *  parent, which App renders); Find scrolls to its match itself, so the hook stands off while Find is open. */
 export function useFollowEnd({ get }: { get: () => HTMLElement | null }) {
-  const stick = useRef(true); // following the end
+  const isFollowing = useRef(true); // following the end
 
   useLayoutEffect(() => {
     const box = get();
@@ -17,11 +17,11 @@ export function useFollowEnd({ get }: { get: () => HTMLElement | null }) {
     // is delivered, so such an event can read "up, and not at the end" with no visitor in it (a paste runs lines in
     // turn: a banner goes and comes back for each). Such a scroll leaves the flag as it is; the next render puts the
     // end in view.
-    let last = box.scrollTop;
-    let input = -1e9;
+    let lastTop = box.scrollTop;
+    let inputAt = -1e9;
     let held = false; // a pointer is down on the box (dragging the scrollbar can last longer than any window)
     const touched = () => {
-      input = performance.now();
+      inputAt = performance.now();
     };
     const press = () => {
       held = true;
@@ -32,11 +32,11 @@ export function useFollowEnd({ get }: { get: () => HTMLElement | null }) {
     const onScroll = () => {
       const top = box.scrollTop;
       if (top + box.clientHeight >= box.scrollHeight - 8) {
-        stick.current = true;
-      } else if ((held || performance.now() - input < 500 || findOpen.value) && top < last - 0.5) {
-        stick.current = false;
+        isFollowing.current = true;
+      } else if ((held || performance.now() - inputAt < 500 || findOpen.value) && top < lastTop - 0.5) {
+        isFollowing.current = false;
       }
-      last = box.scrollTop;
+      lastTop = box.scrollTop;
     };
 
     box.addEventListener("scroll", onScroll, { passive: true });
@@ -47,7 +47,7 @@ export function useFollowEnd({ get }: { get: () => HTMLElement | null }) {
 
     // the box changed size with no new text (the banner, the pane, a scrollbar): the end stays in view while following
     const resized = new ResizeObserver(() => {
-      if (stick.current && !findOpen.value) box.scrollTop = box.scrollHeight;
+      if (isFollowing.current && !findOpen.value) box.scrollTop = box.scrollHeight;
     });
     resized.observe(box);
 
@@ -63,6 +63,6 @@ export function useFollowEnd({ get }: { get: () => HTMLElement | null }) {
 
   useLayoutEffect(() => {
     const box = get();
-    if (box && stick.current && !findOpen.value) box.scrollTop = box.scrollHeight;
+    if (box && isFollowing.current && !findOpen.value) box.scrollTop = box.scrollHeight;
   });
 }

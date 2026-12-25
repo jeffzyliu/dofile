@@ -23,7 +23,7 @@ import { inTurnWords, pastedLines } from "./paste.ts";
  *  then refused as during any run. `done` settling ends the wait too (the first of the two wins), so no wait outlives
  *  its run. */
 async function whenEnds(before: unknown, done: Promise<RunResult>): Promise<number | "taken"> {
-  return new Promise((settle) => {
+  return new Promise((resolve) => {
     let stop = () => {};
     let over = false;
     const end = (rc: number | "taken") => {
@@ -31,7 +31,7 @@ async function whenEnds(before: unknown, done: Promise<RunResult>): Promise<numb
       over = true;
       queueMicrotask(() => {
         stop();
-        settle(rc);
+        resolve(rc);
       });
     };
     stop = effect(() => {

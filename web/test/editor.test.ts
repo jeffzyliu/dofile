@@ -40,7 +40,7 @@ import type { RoveAxis } from "#app/ui/focus/keys.ts";
 import { ignoreHeldEnter, isHeldEnter, roveKey } from "#app/ui/focus/keys.ts";
 
 import { isRunKey, isSaveKey } from "#app/views/editor/keys.ts";
-import { commandEnd, echoed, echoLines, inBlocks, nestedTarget, unsavedTarget } from "#app/views/log/align.ts";
+import { commandEnd, echoLines, echoText, inBlocks, nestedTarget, unsavedTarget } from "#app/views/log/align.ts";
 import type { RunOne } from "#app/views/log/paste.ts";
 import { inTurnWords, opensBlock, pastedLines, runInTurn } from "#app/views/log/paste.ts";
 
@@ -562,7 +562,7 @@ test("nestedTarget and unsavedTarget: the file a do or include runs, and the ope
   // loop's or a program's body line `  2. `
   const target = (log: string) =>
     classify(log).map((l) => {
-      const x = echoed(l);
+      const x = echoText(l);
       return x === null ? null : nestedTarget(x);
     });
   assert.deepEqual(target(". do a.do\n. forvalues i = 1/2 {\n  2.     do b\n  3. }\n"), [

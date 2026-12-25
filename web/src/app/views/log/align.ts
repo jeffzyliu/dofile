@@ -25,7 +25,7 @@ const PREFIX = /^(cap(?:t|tu|tur|ture)?|qui(?:e|et|etl|etly)?|n(?:o|oi|ois|oisi|
 
 /** A command without its capture, quietly and noisily prefixes; `shown`: its echoes show (no prefix, or noisily the
  *  last); `any`: it had a prefix. */
-function prefixed(command: string): { rest: string; shown: boolean; any: boolean } {
+function splitPrefixes(command: string): { rest: string; shown: boolean; any: boolean } {
   let rest = command.trim();
   let shown = true;
   let any = false;
@@ -38,13 +38,13 @@ function prefixed(command: string): { rest: string; shown: boolean; any: boolean
 }
 
 /** A `do` or `include` command: the rest of its line, and whether its echoes show (no prefix, or noisily the last). */
-function nested(command: string): { arg: string; shown: boolean } | null {
-  const { rest, shown } = prefixed(command);
+function parseDo(command: string): { arg: string; shown: boolean } | null {
+  const { rest, shown } = splitPrefixes(command);
   const m = /^(?:do|include)\s+(.+)$/.exec(rest);
   return m ? { arg: m[1], shown } : null;
 }
 /** Whether `command` runs a do-file whose echoes show in the log. */
-const opens = (command: string) => nested(command)?.shown === true;
+const opens = (command: string) => parseDo(command)?.shown === true;
 
 const PROGRAM = /^pr(?:o|og|ogr|ogra|ogram)?\s+(?:de(?:f|fi|fin|fine)?\s+)?(?!(?:drop|dir|list)\b)[A-Za-z_]/;
 const MATA = /^mata\s*:?\s*$/;
@@ -102,7 +102,7 @@ function blocks(code: string[]): { inside: boolean[]; silent: boolean[] } {
     }
     text = withoutStrings(text);
     if (/^\s*\*/.test(text)) text = "";
-    const { rest, shown, any } = prefixed(text);
+    const { rest, shown, any } = splitPrefixes(text);
     if (ends > 0 && /^\s*end\s*$/.test(text)) ends--;
     else if (PROGRAM.test(rest) || MATA.test(rest)) ends++;
     else if (!MACRO.test(rest))
@@ -139,13 +139,13 @@ export const withoutStrings = (line: string) => line.replace(/`"[\s\S]*?"'/g, ""
 /** Whether a line (comments and strings left in) opens a block that closes at an `end` line: `program define` or `mata`
  *  on its own (`mata: x = 1` is one line). */
 export const opensEndBlock = (line: string) => {
-  const { rest } = prefixed(line.replace(/\s*\/\/.*$/, ""));
+  const { rest } = splitPrefixes(line.replace(/\s*\/\/.*$/, ""));
   return PROGRAM.test(rest) || MATA.test(rest);
 };
 
 /** The code's line as an echo shows it, in any of the echo's forms (`. `, a loop's or program's body `  2. `, a
  *  continued `> `), or null for a line that is not an echo. LogView reads a nested `do` from it. */
-export function echoed(l: LogLine): string | null {
+export function echoText(l: LogLine): string | null {
   if (l.kind !== "echo") return null;
   const t = l.text;
   if (t === "." || t === ">") return "";
@@ -194,7 +194,7 @@ export function echoLines(lines: readonly LogLine[], code: string): Map<number, 
   let endSeen = false;
   for (let logAt = lines.length - 1; logAt >= 0; logAt--) {
     endComesFirst[logAt] = endSeen;
-    const command = echoed(lines[logAt]);
+    const command = echoText(lines[logAt]);
     if (lines[logAt].text === "end of do-file") {
       endSeen = true;
     } else if (command !== null && opens(command)) {
@@ -211,7 +211,7 @@ export function echoLines(lines: readonly LogLine[], code: string): Map<number, 
   let mayJump = true;
 
   for (let logAt = 0; logAt < lines.length; logAt++) {
-    const command = echoed(lines[logAt]);
+    const command = echoText(lines[logAt]);
     if (depth > 0) {
       if (lines[logAt].text === "end of do-file") {
         depth--;
@@ -290,7 +290,7 @@ export function commandEnd(lines: readonly LogLine[], at: number): number {
 /** The file a `do` or `include` line names, as the store would have it (`.do` added when it has no extension, `\` as
  *  `/`, a leading `./` dropped), or null for another command. */
 export function nestedTarget(command: string): string | null {
-  const m = nested(command);
+  const m = parseDo(command);
   if (!m) return null;
   let arg = m.arg.replace(/\s*\/\/.*$/, "").trim();
   const q = /^`"(.*)"'/.exec(arg) ?? /^"([^"]*)"/.exec(arg);

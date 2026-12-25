@@ -62,13 +62,13 @@ function HelpLink({ command, children }: { command: string; children: ComponentC
 const hintLine = (text: string, m: Marker) =>
   hintParts(text).map((p, i) =>
     p.t === "bold" ? (
-      <b key={i}>{marked(p.text, m)}</b>
+      <b key={i}>{markMatches(p.text, m)}</b>
     ) : p.t === "help" ? (
       <HelpLink key={i} command={p.text}>
-        {marked(p.text, m)}
+        {markMatches(p.text, m)}
       </HelpLink>
     ) : (
-      marked(p.text, m)
+      markMatches(p.text, m)
     ),
   );
 
@@ -132,7 +132,7 @@ function drawPart(p: RunPart, m: Marker): ComponentChildren {
     case "line":
       return (
         <span key={p.key} class={p.kind === "out" ? undefined : p.kind}>
-          {p.kind === "hint" ? hintLine(p.text, m) : marked(p.text, m)}
+          {p.kind === "hint" ? hintLine(p.text, m) : markMatches(p.text, m)}
         </span>
       );
     case "explain":
@@ -186,7 +186,7 @@ function drawPart(p: RunPart, m: Marker): ComponentChildren {
 /** The marks of Find: a counter over the whole render, so each match has its number. */
 export type Marker = { n: number; query: string; at: number };
 
-export function marked(text: string, m: Marker): ComponentChildren {
+export function markMatches(text: string, m: Marker): ComponentChildren {
   const found = matches(text, m.query);
   if (!found.length) return text;
   const out: ComponentChildren[] = [];

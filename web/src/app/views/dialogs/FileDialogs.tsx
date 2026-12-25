@@ -95,7 +95,7 @@ export function ClashDialog({ dialog: d }: { dialog: DialogOf<"clash"> }) {
 export function DeleteDialog({ dialog: d }: { dialog: DialogOf<"delete"> }) {
   const dirs = new Set(files.value.filter((f) => f.dir).map((f) => f.path));
   const names = d.paths.map((p) => (dirs.has(p) ? `${p}/` : p));
-  const folder = d.paths.some((p) => dirs.has(p));
+  const hasFolder = d.paths.some((p) => dirs.has(p));
   const remove = () => {
     close();
     // the row that opened the dialog goes, and the focus with it: the tree's row in the tab order takes it once the
@@ -124,7 +124,7 @@ export function DeleteDialog({ dialog: d }: { dialog: DialogOf<"delete"> }) {
       }
     >
       <p>
-        {folder
+        {hasFolder
           ? "The folder and its files exist only in this browser. This can't be undone."
           : "It exists only in this browser. This can't be undone."}
       </p>

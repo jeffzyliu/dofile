@@ -21,7 +21,7 @@ interface Open {
   label: string;
   items: Items;
   anchor: HTMLElement | null; // the trigger: the menu goes under it, and it gets aria-expanded
-  at?: { x: number; y: number }; // or a point (a right click)
+  point?: { x: number; y: number }; // or a point (a right click)
   restore: HTMLElement | null; // focus goes back here when the menu closes with Esc
   focus: "first" | "last";
 }
@@ -110,25 +110,25 @@ export type MenuItem =
 
 export const openMenuState = signal<Open | null>(null);
 
-/** Open a menu under `anchor` (its trigger, which gets aria-expanded) or at the point `at` (Shift+F10, the menu key, a
+/** Open a menu under `anchor` (its trigger, which gets aria-expanded) or at `point` (Shift+F10, the menu key, a
  *  right click). A picked item closes the menu, with the focus back on `restore` (default `anchor`), before its
  *  onSelect runs, so a dialog it opens returns the focus there too. */
 export function openMenu({
   label,
   items,
   anchor = null,
-  at,
+  point,
   restore,
   focus = "first",
 }: {
   label: string;
   items: Items;
   anchor?: HTMLElement | null;
-  at?: { x: number; y: number };
+  point?: { x: number; y: number };
   restore?: HTMLElement | null;
   focus?: "first" | "last";
 }) {
-  openMenuState.value = { label, items, anchor, at, restore: restore ?? anchor, focus };
+  openMenuState.value = { label, items, anchor, point, restore: restore ?? anchor, focus };
 }
 
 /** Close the open menu; `restoreFocus` gives the focus back to its trigger (Esc, a pick, Tab), not on a click
@@ -200,8 +200,8 @@ export function MenuHost() {
     const h = el.offsetHeight;
     const pad = 8;
     const r = m.anchor?.getBoundingClientRect();
-    let x = r ? r.left : (m.at?.x ?? 0);
-    let y = r ? r.bottom + 4 : (m.at?.y ?? 0);
+    let x = r ? r.left : (m.point?.x ?? 0);
+    let y = r ? r.bottom + 4 : (m.point?.y ?? 0);
     if (x + w > innerWidth - pad) x = Math.max(pad, (r ? r.right : x) - w);
     if (y + h > innerHeight - pad) y = Math.max(pad, (r ? r.top - 4 : y) - h);
     Object.assign(el.style, { left: `${x}px`, top: `${y}px` });

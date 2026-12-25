@@ -22,7 +22,7 @@ import { ABOUT } from "#app/env.ts";
 
 import { useFollowEnd } from "./follow.ts";
 import type { Marker } from "./LogParts.tsx";
-import { drawRunParts, GraphLink, marked } from "./LogParts.tsx";
+import { drawRunParts, GraphLink, markMatches } from "./LogParts.tsx";
 import { runParts } from "./run-parts.ts";
 
 const ART = [
@@ -45,9 +45,9 @@ function logHead(m: Marker) {
           </span>
         ))}
       </span>
-      {marked(`dofile ${ABOUT.dofile} · OpenDTA ${commit} · Stata ${ABOUT.stata_version} syntax`, m)}
+      {markMatches(`dofile ${ABOUT.dofile} · OpenDTA ${commit} · Stata ${ABOUT.stata_version} syntax`, m)}
       {"\n"}
-      {marked("Files stay in this browser. Try: help regress", m)}
+      {markMatches("Files stay in this browser. Try: help regress", m)}
     </span>
   );
 }
@@ -118,8 +118,8 @@ export function LogView() {
         const [bold, rest] = runheadWords(item.run, item.first, isPhone.value);
         return (
           <span key={k} class="runhead">
-            <b>{marked(bold, m)}</b>
-            {marked(rest, m)}
+            <b>{markMatches(bold, m)}</b>
+            {markMatches(rest, m)}
           </span>
         );
       }
@@ -138,7 +138,7 @@ export function LogView() {
       case "note":
         return (
           <span key={k} class="note">
-            {marked(item.text, m)}
+            {markMatches(item.text, m)}
             {"\n"}
           </span>
         );

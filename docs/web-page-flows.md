@@ -510,7 +510,7 @@ sequenceDiagram
   O->>R: runCommand(a), started
   O->>O: whenEnds, a signal effect on lastRun, and done
   E->>R: the step that ends a, lastRun = rc 0
-  R->>O: the effect sees the new lastRun, end(0), settle in a microtask
+  R->>O: the effect sees the new lastRun, end(0), resolve in a microtask
   Note over E: the step ends (synchronous)
   O-->>P: microtask, rc 0
   P->>O: runOne(b), before any input event
@@ -891,7 +891,7 @@ matching `end of do-file` is passed over. A `do` echoed inside that file raises 
   has no line, it goes after the item's last line (the one before the text's final line break, which may be blank). A
   graph drawn inside its run's text is not drawn again by its `{t: "graph"}` log item (`placed`).
 - **S 15's note.** The item keeps `unsaved`, the open files with unsaved edits when the run started (`run.ts`
-  `began`). For each found echo, `nestedTarget` reads the command `align.ts` `echoed` gives (the echo without its
+  `began`). For each found echo, `nestedTarget` reads the command `align.ts` `echoText` gives (the echo without its
   `. `, `  2. ` or `> ` prefix, the one rule the walk uses too). The note "Note: name has unsaved edits in the editor;
   do runs the saved file. …" goes after that command when `unsavedTarget` finds the file: the same path, else the one
   unsaved file with that name. A loop's or program's body is echoed once, where it is defined, so a `do` there gets
@@ -950,7 +950,7 @@ later identical line, and a graph's link then goes in the wrong place (`docs/pha
   - "echoLines: a quietly or capture block echoes nothing inside; …"
   - "echoLines: a line in a /* */ comment is not taken for the echo of the same line after it; …"
   - "inBlocks: a local or global's braces open no block"
-  - "nestedTarget and unsavedTarget: …" (also `echoed` on a top-level and a body echo)
+  - "nestedTarget and unsavedTarget: …" (also `echoText` on a top-level and a body echo)
   - "runError: the error a run ended with is its last error line, …"
   - the three ".log tokenizer" tests
 - `web/e2e/editor.spec.ts`: "Run: the run-head, the graph after its echo, the error line marked, Go to line, …"; "the

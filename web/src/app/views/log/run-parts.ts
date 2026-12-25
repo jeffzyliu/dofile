@@ -8,7 +8,7 @@ import type { GrowingText, LineKind } from "#app/lib/log/classify.ts";
 import { growText, noText, RC, runError } from "#app/lib/log/classify.ts";
 import { jumpLine } from "#app/lib/run/words.ts";
 
-import { commandEnd, echoed, echoLines, nestedTarget, unsavedTarget } from "./align.ts";
+import { commandEnd, echoLines, echoText, nestedTarget, unsavedTarget } from "./align.ts";
 import { noteFor } from "./notes.ts";
 
 const PHONE_COLUMNS = 48; // about what a phone's log shows across; a wider block of output says it scrolls sideways
@@ -145,7 +145,7 @@ export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
   if (hasNote) {
     for (const at of echoes.values()) {
       // the echo in any of its forms: `. do x`, a loop's or program's `  2. do x`
-      const file = unsavedRun(echoed(lines[at]), unsaved);
+      const file = unsavedRun(echoText(lines[at]), unsaved);
       if (!file) continue;
       const name = baseName(file);
       const saveWords = phone ? "the file name's menu › Save" : `${mac ? "⌘" : "Ctrl"} S`;

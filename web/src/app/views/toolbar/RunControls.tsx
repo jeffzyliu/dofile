@@ -103,9 +103,9 @@ export function RunControls() {
   const run = runState();
   const brk = breakState();
   const sel = selection.value;
-  const tab = tabs.value.find((t) => t.path === activeTab.value);
-  const dirty = tab?.dirty ?? false;
-  const text = tab?.kind === "text"; // Save saves a text tab; a .dta tab has nothing to save
+  const editorTab = tabs.value.find((t) => t.path === activeTab.value);
+  const dirty = editorTab?.dirty ?? false;
+  const isTextTab = editorTab?.kind === "text"; // Save saves a text tab; a .dta tab has nothing to save
   const usable = !run.disabled && !run.busy && !run.start; // a run can be sent
   // new elements for each label: one vnode is not placed twice
   const play = () => <Icon name="play" />;
@@ -170,12 +170,12 @@ export function RunControls() {
       <button
         type="button"
         class={`btn ${ctl()}`}
-        disabled={!text}
-        aria-keyshortcuts={text ? modShortcut("S") : undefined}
+        disabled={!isTextTab}
+        aria-keyshortcuts={isTextTab ? modShortcut("S") : undefined}
         onClick={() => save()}
       >
         <Labels
-          at={text && dirty ? 0 : 1}
+          at={isTextTab && dirty ? 0 : 1}
           labels={[
             <>
               Save
