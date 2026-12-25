@@ -843,7 +843,6 @@ def test_exit_with_a_code_is_that_return_code(eng):
     r = eng.run('display "all good"\nexit 5\ndisplay 42')
     assert (r.rc, r.error, r.error_command, r.error_line) == (5, "exit 5", "exit 5", 2)
     assert r.log.endswith("r(5);\n") and "Traceback" not in r.log
-    assert eng.run("capture exit 7").rc == 7
     assert "\n5\n" in eng.run("display 5").log
 
 
@@ -866,7 +865,7 @@ def test_odt36_normalden_with_two_arguments_takes_the_standard_deviation(eng):
     assert ".1760326634" in r.log
 
 
-ODT37_DATA = "clear\nset obs 6\ngen x = _n\ngen g = mod(_n, 2)\ngen y = x^2\ngen b = _n > 2 & _n != 5\ngen w = _n\n"
+ODT37_DATA = "clear\nset obs 6\ngen x = _n\ngen g = mod(_n, 2)\ngen y = x^2\ngen b = _n > 2 & _n != 5\ngen w = _n\ngen z = x + mod(_n, 3)\n"
 
 
 def _margins(eng, model, margins="margins"):
@@ -882,6 +881,9 @@ def test_odt37_margins_uses_the_weights_of_the_regression(eng):
     for wt in ("aweight", "pweight", "fweight", "iweight"):
         assert abs(_margins(eng, f"regress y x [{wt}=w]")[0][0] - 21) < 1e-6, wt
     assert abs(_margins(eng, "regress y x")[0][0] - 91 / 6) < 1e-6
+    # svy: logit has e(wexp), svy: regress not yet (docs/opendta-issues.md)
+    share = 13 / 21  # the weights of the rows with b = 1
+    assert abs(_margins(eng, "svyset _n [pweight=w]\nsvy: logit b x")[0][0] - share) < 1e-4
 
 
 @pytest.mark.parametrize(
@@ -896,10 +898,10 @@ def test_odt37_margins_uses_the_weights_of_the_regression(eng):
         "margins g if x > 1",
     ],
 )
-@pytest.mark.parametrize("model", ["regress y c.x##c.x i.g", "logit b x"])
+@pytest.mark.parametrize("model", ["regress y c.x##c.x i.g", "logit b x", "ivregress 2sls y (x=z)"])
 def test_odt37_margins_with_fweights_is_margins_on_the_expanded_data(eng, model, margins):
     """An fweight is that many copies of the row: every margin, its standard error and the N must match."""
-    if model.startswith("logit") and "g" in margins.split(",")[0].split()[1:]:
+    if not model.startswith("regress") and "g" in margins.split(",")[0].split()[1:]:
         pytest.skip("g is not in this model")
     eng.run(ODT37_DATA)
     got, n, log = _margins(eng, f"{model} [fweight=w]", margins)

@@ -3,8 +3,7 @@
 Do-files written on someone's computer name files by absolute paths (`use "C:\\Users\\me\\proj\\data\\x.dta"`,
 `cd "/Users/me/proj"`). In the browser only the uploaded files exist, so such a path is mapped to the longest tail
 of it that exists under root (`data/x.dta`, else `x.dta`), or, for a new file, the longest tail whose folder exists.
-A command that may write or delete (any not in READS) takes a tail whose folder exists over a shorter one that exists:
-saving to `C:\\proj\\clean\\x.dta` with a `clean` folder must not replace the `x.dta` above it.
+A path that is written or deleted (_writes) takes a tail whose folder exists over a shorter one that exists: saving to `C:\\proj\\clean\\x.dta` with a `clean` folder must not replace the `x.dta` above it.
 Each mapping prints a note line in the log. Paths under root, temp files and paths that exist as written are left
 alone. `cd` moves only inside root. The CLI and MCP server never install this: there, real paths stay real.
 """
@@ -22,11 +21,13 @@ from pathlib import Path
 from ._vendor.opendta.core import userpath
 
 _DRIVE = re.compile(r"^[A-Za-z]:")
-# Commands that only read the files they name: a file uploaded without its folder is still found
+# Commands that only read the files they name, but for saving(): a file uploaded without its folder is still found
 READS = frozenset(
-    "use append merge joinby cross cf import insheet infile infix do run include type describe confirm view checksum".split()  # noqa: SIM905  (a list would take a line per command)
+    "use append merge joinby cross cf import insheet infile infix do run include type describe confirm view checksum dir ls local global zipfile unzipfile".split()  # noqa: SIM905  (a list would take a line per command)
 )
-READS_GRAPH = ("use", "combine")
+READS_GRAPH = (("use", 3), ("combine", 4), ("describe", 1))  # with their shortest abbreviations
+COPIES = ("copy", "filefilter", "unicode")  # the last file they name is the one written
+_SAVING = re.compile(r"\bsa(?:v|vi|vin|ving)?\(")
 _saved: dict = {}  # the commands as they were before install()
 
 
@@ -66,6 +67,27 @@ def resolve(text: str, root: str, reading: bool = False) -> tuple[str, bool]:
     return found or next(c for c in tails if os.path.exists(c) or os.path.isdir(posixpath.dirname(c))), True
 
 
+def _writes(name: str, args: str, path: Path) -> bool:
+    """Whether the command may write or delete `path`, one of the files it names. True when unsure: a file not found is
+    better than the wrong one replaced."""
+    from ._vendor.opendta.commands.datautil import _split
+
+    saving = _SAVING.search(args)
+    if saving and path.stem in args[saving.end() :]:
+        return True
+    first = args.split(maxsplit=1)[0] if args.strip() else ""
+    if name in READS:
+        return name == "confirm" and first == "new"  # as the write it asks about
+    if name == "graph":
+        return not any(sub.startswith(first) and len(first) >= n for sub, n in READS_GRAPH)
+    if name == "file":
+        return any("write".startswith(w) for w in args.rpartition(",")[2].split())
+    if name in COPIES:
+        words = _split(args)[0]
+        return not words or Path(words[-1]) == path or Path(words[-1]).expanduser() == path
+    return True
+
+
 def install(root: str, note: Callable[[str], None]) -> None:
     """Map user paths into `root` and replace `cd`. `note` writes one line to the log."""
     from ._vendor.opendta.commands import registry
@@ -74,12 +96,6 @@ def install(root: str, note: Callable[[str], None]) -> None:
 
     root = os.path.realpath(root)
     running: list[tuple[str, str]] = []  # the commands running now, innermost last: (name, arguments)
-
-    def reading() -> bool:
-        if not running:  # the page asks about a file (describe_file)
-            return True
-        name, args = running[-1]
-        return name in READS or (name == "graph" and args.split(maxsplit=1)[0] in READS_GRAPH)
 
     def tracked(spec):
         def run(s, args: str) -> None:
@@ -93,7 +109,8 @@ def install(root: str, note: Callable[[str], None]) -> None:
 
     def mapper(p: Path) -> Path:
         s = str(p)
-        hit, mapped = resolve(s, root, reading())
+        # none running: the page asks about a file (describe_file)
+        hit, mapped = resolve(s, root, reading=not (running and _writes(*running[-1], p)))
         if mapped:
             note(f"(path {s} is {posixpath.relpath(hit, root)} in the working folder)")
         return Path(hit)

@@ -67,7 +67,8 @@ tests (the "deselected" part is the slow Stata comparison; `-o addopts=` counts 
 - The browser entry point's JSON API, and the ballast the memory cap relies on.
 - Break: a SIGINT while no run is busy (the top or the end of a run, between runs) is put back, not dropped, and stops
   nothing by itself.
-- Mapping of foreign paths, where a write prefers the path's own folder and a read any file of that name; the `numpy.linalg` shim.
+- Mapping of foreign paths, where a write prefers the path's own folder and a read any file of that name (also in commands
+  that do both: `copy`, `file open`, `graph combine`); the `numpy.linalg` shim.
 - Guards: the web highlighter's command list matches the engine, and no new path sites appear in the engine.
 - The lazy graphics part: a graph waits for it, and a Break or a failure stops only that graph; the run's log so far
   reaches the page before the graph waits; a change to a workbook with pictures waits and keeps them, or leaves the file

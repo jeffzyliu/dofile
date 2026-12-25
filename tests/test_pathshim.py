@@ -144,6 +144,11 @@ FOLDER_WINS = {
     "erase": "capture erase {F}/d.dta",
     "export delimited": "use d, clear\nexport delimited using {F}/d.dta, replace",
     "file open": "file open fh using {F}/d.dta, write replace\nfile close fh",
+    "copy": 'copy code/sub.do "{F}/d.dta", replace',
+    "filefilter": 'filefilter code/sub.do "{F}/d.dta", from(a) to(b) replace',
+    "checksum saving": "checksum code/sub.do, saving({F}/d.dta) replace",
+    "graph combine saving": "use d, clear\nscatter y x, name(a)\ngraph combine a, saving({F}/d.dta, replace)",
+    "zipfile saving": "zipfile code/sub.do, saving({F}/d.dta, replace)",
 }
 
 
@@ -165,9 +170,30 @@ def test_a_write_goes_to_the_paths_folder_not_to_a_same_named_file_above_it(shim
 def test_a_read_still_finds_a_file_uploaded_without_its_folder(shim):
     eng, root = shim
     (root / "d.dta").write_bytes((root / "data" / "d.dta").read_bytes())
-    for code in ("use {F}/d, clear", "append using {F}/d", "describe using {F}/d", "confirm file {F}/d.dta"):
+    (root / "raw").mkdir()
+    eng.run("use d, clear\nscatter y x\ngraph save g")
+    for code, found in (
+        ("use {F}/d, clear", "d.dta"),
+        ("append using {F}/d", "d.dta"),
+        ("describe using {F}/d", "d.dta"),
+        ("confirm file {F}/d.dta", "d.dta"),
+        ("file open fh using {F}/d.dta, read binary\nfile close fh", "d.dta"),
+        ('copy "{F}/d.dta" copied.dta', "d.dta"),
+        ('filefilter "{F}/d.dta" filtered.dta, from(a) to(b)', "d.dta"),
+        ('zipfile "{F}/d.dta", saving(z)', "d.dta"),
+        ('unzipfile "{F}/z.zip", replace', "z.zip"),
+        ("graph comb {F}/g.gph, saving(c)", "g.gph"),
+        ('local f : dir "{F}/raw" files "*"', "raw"),
+    ):
         r = eng.run(code.replace("{F}", PREFIXES["windows"] + "/out"))
-        assert r.rc == 0 and "is d.dta in the working folder)" in r.log, r.log
+        assert r.rc == 0 and f"is {found} in the working folder)" in r.log, r.log
+
+
+def test_confirm_new_file_asks_about_the_file_a_write_would_make(shim):
+    eng, root = shim
+    (root / "d.dta").write_bytes(b"")
+    r = eng.run("confirm new file {F}/d.dta".replace("{F}", PREFIXES["windows"] + "/out"))
+    assert r.rc == 0 and "is out/d.dta in the working folder)" in r.log, r.log
 
 
 def test_uninstall_restores_real_paths(shim):
