@@ -129,6 +129,9 @@ estimated splits) are the study's, not checked again here.
     "(deleted)" mark below);
   - step 4's C 14: a clash over an open file with unsaved edits is asked again after "Do the same" with Replace;
   - Delete and "Delete all files…" close a tab with unsaved edits, and the dialogs do not mention the edits (2026-12-25).
+- **A store call that lands after its 30 s timeout.** The page takes it as failed (`files/turns.ts`). After such a rename onto
+  the name of an open tab whose file is gone, that tab still shows its old text as saved, and a Save writes it over the
+  renamed file. It takes a store stuck for 30 s. 2026-12-25.
 - **A "(deleted)" mark on a tab whose file a run deleted.** The tab stays, as in other editors, and Save writes the file again
   (step 4's C 7, kept); a mark would tell the visitor the file is gone. Compute it from `files` and `tabs`, for display only
   (`docs/design/workspace.md`, section 3, rule 9). 2026-11-13.

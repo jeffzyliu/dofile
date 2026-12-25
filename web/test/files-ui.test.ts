@@ -879,6 +879,19 @@ test("a folder renamed onto the name of a folder that is gone: of the tabs left 
   );
 });
 
+test("a folder renamed onto the name of a folder that is gone, where a moved tab's own file is gone too: one tab has the path, with its unsaved edits", async () => {
+  await reset({ "new/x.do": "new x", "new/y.do": "y", "old/x.do": "old x" });
+  for (const p of ["old/x.do", "new/x.do"]) await openFile(p);
+  await store.remove("old");
+  await store.remove("new/x.do");
+  edit("new/x.do");
+  await Ops.renameEntry("new", "old");
+  assert.deepEqual(
+    D.tabs.value.map((t) => [t.path, D.textOf(t.path), t.dirty]),
+    [["old/x.do", "edited new x", true]],
+  );
+});
+
 test("a banner's Reload that the store does not answer in time says so, and the tab keeps its text", async (t) => {
   await reset({ "a.do": "theirs" });
   await openFile("a.do");

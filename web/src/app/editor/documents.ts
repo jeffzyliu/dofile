@@ -198,7 +198,8 @@ export function close(path: string): void {
 export function setAside(paths: string[]): { close(): void; putBack(): void } {
   const before = records.peek();
   const docs = before.filter((d) => paths.includes(d.path.peek()));
-  const wasActive = active.peek();
+  const activeBefore = active.peek();
+  if (surface && viewDoc && docs.includes(viewDoc)) viewDoc.scroll = surface.scrollSnapshot(); // for putBack
   batch(() => {
     for (const d of docs) {
       const list = records.peek();
@@ -208,7 +209,7 @@ export function setAside(paths: string[]): { close(): void; putBack(): void } {
       if (active.peek() === d) active.value = rest[i] ?? rest[i - 1] ?? null;
     }
   });
-  const stoodIn = active.peek();
+  const standIn = active.peek();
   return {
     close() {
       for (const d of docs) {
@@ -225,7 +226,7 @@ export function setAside(paths: string[]): { close(): void; putBack(): void } {
           ...before.filter((d) => docs.includes(d) || now.includes(d)),
           ...now.filter((d) => !before.includes(d)),
         ];
-        if (active.peek() === stoodIn) active.value = wasActive;
+        if (active.peek() === standIn) active.value = activeBefore;
       });
     },
   };

@@ -49,25 +49,26 @@ function* renameNow(io: Io, from: string, to: string): Turn<void> {
   if (from === to) return;
   // a tab left open at the new name after a run deleted its file (files.ts afterRun): with unsaved edits the name is
   // taken, as if the file were there; with none it gives its name to the renamed file
-  const left = tabs.value.filter((t) => within(t.path, to) && !within(t.path, from));
-  const landing = new Set<string>(); // the paths the rename puts something at
-  if (left.length) {
+  const leftTabs = tabs.value.filter((t) => within(t.path, to) && !within(t.path, from));
+  const newPaths = new Set<string>(); // of the files and folders the rename moves, and of the tabs
+  if (leftTabs.length) {
     const listed = yield* io.list();
     const there = listed.find((f) => f.path === to);
     if (there) throw new StoreConflict(`${to} already exists`, there); // its tabs are not left open: they stay
-    for (const f of listed) if (within(f.path, from)) landing.add(movedPath(f.path, from, to));
+    // a tab whose own file is gone moves too
+    for (const { path } of [...listed, ...tabs.value]) if (within(path, from)) newPaths.add(movedPath(path, from, to));
   }
   // after the listing: what was typed meanwhile counts
-  if (left.some((t) => openUnsaved(t.path))) throw new StoreConflict(`${to} already exists`, null);
-  const aside = setAside(left.map((t) => t.path).filter((p) => landing.has(p)));
+  if (leftTabs.some((t) => openUnsaved(t.path))) throw new StoreConflict(`${to} already exists`, null);
+  const tabsAside = setAside(leftTabs.map((t) => t.path).filter((p) => newPaths.has(p)));
   let isRenamed = false;
   try {
     yield* io.rename(from, to);
     isRenamed = true;
   } finally {
     // finally, not catch: a rename the store does not answer in time ends this body here (turns.ts)
-    if (isRenamed) aside.close();
-    else aside.putBack();
+    if (isRenamed) tabsAside.close();
+    else tabsAside.putBack();
   }
   const before = new Set(tabs.value.map((t) => t.path));
   runMoved(from, to); // the last run and the log's run heads: Go to line follows the rename

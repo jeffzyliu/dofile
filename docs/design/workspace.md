@@ -200,12 +200,12 @@ whole operation.**
    | An upload, "Restore the sample" | asked, as a clash | shows the new file (undo brings its text back) |
    | New file | refused, "already exists" | shows the new, empty file |
    | New folder | refused | refused |
-   | A rename, of the file or of a folder above it | refused | closes; a tab under the new folder's name that gets no file stays |
+   | A rename, of the file or of a folder above it | refused | closes; under a renamed folder, one whose path no moved file or tab takes stays |
    | A run, another browser tab before a take-over | kept, with the banner `run-changed` | shows the new file |
 
    Text typed while the store writes is rule 8's, except in a rename, where two tabs would have one path: the tab is
    set aside before the store call (`documents.ts` `setAside`), so nothing can be typed in it, and put back if the
-   rename fails. Accepted: a new file or an upload named as a folder above such a tab is not refused; that tab's Save
+   rename fails. If it was the active tab, its neighbour is active meanwhile (milliseconds). Accepted: a new file or an upload named as a folder above such a tab is not refused; that tab's Save
    then fails, with its banner, and the text stays.
 
 **What a write's turn checks again after a question.** An upload decides from a listing taken before any dialog
