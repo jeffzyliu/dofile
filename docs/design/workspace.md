@@ -190,6 +190,23 @@ whole operation.**
    (`documents.ts` `seenText`), and a tab that has another text by then keeps it, with the banner. `controllers/file-follow.ts` is
    the only caller of `reload` and `ranOver`; a Biome rule holds it. The exception is Delete, which closes the tab
    with whatever it holds (`docs/icebox.md`).
+9. A tab can stay open on a file the store no longer has: a run erased it, or another browser tab did before a
+   take-over (added 2026-12-25). Whether a file is there is asked of the store, in the turn that puts a file at that
+   path; no tab carries a "gone" flag. The worker writes the store before the page hears of the run, so a flag would be
+   wrong just then, and each such turn has the store's answer anyway. What then happens to the tab:
+
+   | What puts a file at its path | Tab with unsaved edits | Tab with none |
+   |---|---|---|
+   | An upload, "Restore the sample" | asked, as a clash | shows the new file (undo brings its text back) |
+   | New file | refused, "already exists" | shows the new, empty file |
+   | New folder | refused | refused |
+   | A rename, of the file or of a folder above it | refused | closes; under a renamed folder, one whose path no moved file or tab takes stays |
+   | A run, another browser tab before a take-over | kept, with the banner `run-changed` | shows the new file |
+
+   Text typed while the store writes is rule 8's, except in a rename, where two tabs would have one path: the tab is
+   set aside before the store call (`documents.ts` `setAside`), so nothing can be typed in it, and put back if the
+   rename fails. If it was the active tab, its neighbour is active meanwhile (milliseconds). Accepted: a new file or an upload named as a folder above such a tab is not refused; that tab's Save
+   then fails, with its banner, and the text stays.
 
 **What a write's turn checks again after a question.** An upload decides from a listing taken before any dialog
 (`files/actions.ts:272, 290-295`) and from whether the file is open with unsaved edits (`:303`); a Save, a run or

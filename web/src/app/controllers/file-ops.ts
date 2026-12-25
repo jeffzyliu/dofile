@@ -14,8 +14,8 @@ import { runMoved } from "#app/state/run.ts";
 import { StoreConflict } from "#engine/store.ts";
 import { zipParts } from "#engine/zip.ts";
 
-import { close, closeUnder, moved, retype, tabs } from "./documents.ts";
-import { followEmptied } from "./file-follow.ts";
+import { close, closeUnder, moved, retype, setAside, tabs } from "./documents.ts";
+import { followEmptied, openUnsaved } from "./file-follow.ts";
 import { decodeText, noteNotText } from "./file-open.ts";
 import type { Io, Turn } from "./file-turns.ts";
 import { fileTurn } from "./file-turns.ts";
@@ -38,19 +38,37 @@ const kindOf = (path: string) => {
  *  moved). A tab whose new name opens another way (a .dta renamed to .csv, a text file to .dta) opens as its new name
  *  says, in its place, unless it has unsaved edits (the editor keeps them); one whose new name opens in no tab (a .png)
  *  just closes, and the Graph tab is left alone. Rejects as the store does (`to` exists, ...), and when a tab with
- *  unsaved edits is still open at `to` (its file deleted by a run); such a tab with no edits closes. */
+ *  unsaved edits is still open at or under `to` (its file deleted by a run); one with no edits closes when the rename
+ *  puts a file at its name. */
 export async function renameEntry(from: string, to: string): Promise<void> {
   return fileTurn((io) => renameNow(io, from, to)); // a Save pressed meanwhile waits for the tabs to have the new name
 }
 
 function* renameNow(io: Io, from: string, to: string): Turn<void> {
   if (from === to) return;
-  // a tab left open at the new name after a run deleted its file (files.ts afterRun keeps it): with unsaved edits the
-  // name is taken, as if the file were there; with none it closes, so the one tab of that name shows the renamed file
-  const left = () => tabs.value.filter((t) => within(t.path, to) && !within(t.path, from));
-  if (left().some((t) => t.dirty)) throw new StoreConflict(`${to} already exists`, null);
-  yield* io.rename(from, to);
-  for (const t of left()) if (!t.dirty) close(t.path);
+  // a tab left open at the new name after a run deleted its file (files.ts afterRun): with unsaved edits the name is
+  // taken, as if the file were there; with none it gives its name to the renamed file
+  const leftTabs = tabs.value.filter((t) => within(t.path, to) && !within(t.path, from));
+  const newPaths = new Set<string>(); // of the files and folders the rename moves, and of the tabs
+  if (leftTabs.length) {
+    const listed = yield* io.list();
+    const there = listed.find((f) => f.path === to);
+    if (there) throw new StoreConflict(`${to} already exists`, there); // its tabs are not left open: they stay
+    // a tab whose own file is gone moves too
+    for (const { path } of [...listed, ...tabs.value]) if (within(path, from)) newPaths.add(movedPath(path, from, to));
+  }
+  // after the listing: what was typed meanwhile counts
+  if (leftTabs.some((t) => openUnsaved(t.path))) throw new StoreConflict(`${to} already exists`, null);
+  const tabsAside = setAside(leftTabs.map((t) => t.path).filter((p) => newPaths.has(p)));
+  let isRenamed = false;
+  try {
+    yield* io.rename(from, to);
+    isRenamed = true;
+  } finally {
+    // finally, not catch: a rename the store does not answer in time ends this body here (file-turns.ts)
+    if (isRenamed) tabsAside.close();
+    else tabsAside.putBack();
+  }
   const before = new Set(tabs.value.map((t) => t.path));
   runMoved(from, to); // the last run and the log's run heads: Go to line follows the rename
   // the reset banner's cut file follows too, open in a tab or not (one banner: addBanner replaces it)
@@ -121,7 +139,7 @@ export async function createEntry(kind: keyof typeof NEW_NAMES, dir = "", name?:
     const taken = [...listed, ...tabs.value].map((f) => f.path);
     const path = name === undefined ? freeName(dir, NEW_NAMES[kind], taken) : joinPath(dir, name);
     const there = listed.find((f) => f.path === path) ?? null;
-    if (there || tabs.value.some((t) => t.path === path && (t.dirty || kind === "folder")))
+    if (there || openUnsaved(path) || (kind === "folder" && tabs.value.some((t) => t.path === path)))
       throw new StoreConflict(`${path} already exists`, there);
     if (kind === "file") {
       yield* io.write(path, new Uint8Array(0), "absent");
