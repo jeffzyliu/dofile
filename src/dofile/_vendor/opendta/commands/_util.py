@@ -52,7 +52,9 @@ def eval_vector(s: "Session", text: str) -> Any:
             return evaluate_vec(node, VectorContext(s, groups(s)))
         finally:
             s._rng_block = None
-    return evaluate_vec(node, VectorContext(s, groups(s)))
+    v = evaluate_vec(node, VectorContext(s, groups(s)))
+    F.tell_bad_pattern(s.output)   # dofile patch (ODT-40)
+    return v
 
 
 def eval_sample(s: "Session", text: str, mask: np.ndarray) -> Any:
@@ -67,7 +69,7 @@ def eval_sample(s: "Session", text: str, mask: np.ndarray) -> Any:
 
 
 def touse(s: "Session", p: Parsed) -> np.ndarray:
-    F.ustr_last_match()   # dofile patch (ODT-38): a new command
+    F.new_command()   # dofile patch (ODT-38, ODT-40)
     n = s.data.nobs
     mask = np.ones(n, dtype=bool)
     if p.in_:
@@ -184,10 +186,12 @@ class ObsContext:
         return self.s.context.resolve_result(kind, raw)
 
     def call_function(self, name: str, args: list[Any]) -> Any:
-        matches = F.ustr_match[0]   # dofile patch (ODT-38): the if's match for this observation
-        if name == "ustrregexs" and len(args) == 1 and isinstance(matches, list) and len(matches) == self.s.data.nobs:
-            return F.ustr_group(matches[self.i], args[0])
-        return F.call(name, args)
+        matches = F.row_matches(name, args, self.s.data.nobs)   # dofile patch (ODT-38): the if's match for this row
+        if matches is not None:
+            return F.row_group(name, matches[self.i], args[0])
+        v = F.call(name, args)
+        F.tell_bad_pattern(self.s.output)   # dofile patch (ODT-40)
+        return v
 
 
 def check_kind(value: Any, want_string: bool) -> None:

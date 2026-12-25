@@ -184,14 +184,14 @@ class VectorContext:
             return self._running_sum(args[0])
         if name in _RANDOM:
             return self._random(name, args)
-        if name == "ustrregexs" and len(args) == 1 and isinstance(F.ustr_match[0], list) \
-                and len(F.ustr_match[0]) == self.n:
-            return np.array([F.ustr_group(m, k) for m, k in zip(F.ustr_match[0], broadcast(args[0], self.n))],
+        matches = F.row_matches(name, args, self.n)
+        if matches is not None:
+            return np.array([F.row_group(name, m, k) for m, k in zip(matches, broadcast(args[0], self.n))],
                             dtype=object)
         if not any(is_vec(a) for a in args):
             return F.call(name, args)
-        if name == "ustrregexm":
-            return self._ustrregexm(args)
+        if name in F.MATCH_READER:
+            return self._regex_match(name, args)
         fast = _FAST.get(name)
         if fast is not None:
             out = fast(*args)
@@ -205,14 +205,14 @@ class VectorContext:
             return np.array(results, dtype=object)
         return np.array(results, dtype=np.float64)
 
-    def _ustrregexm(self, args: list[Any]) -> np.ndarray:
-        """dofile patch (ODT-38): keeps every observation's match. Stata evaluates a command row by row, so the
-        ustrregexs() of `gen t = ustrregexs(1) if ustrregexm(s, "...")' reads the match of its own row."""
-        out, matches = np.zeros(self.n), []
+    def _regex_match(self, name: str, args: list[Any]) -> np.ndarray:
+        """dofile patch (ODT-38, ODT-40): regexm() or ustrregexm(), keeping every observation's match. Stata evaluates a
+        command row by row, so the regexs() of `gen t = regexs(1) if regexm(s, "...")' reads the match of its own row."""
+        out, matches, reader = np.zeros(self.n), [], F.MATCH_READER[name]
         for i, row in enumerate(zip(*(broadcast(a, self.n) for a in args))):
-            out[i] = F.call("ustrregexm", list(row))
-            matches.append(F.ustr_match[0])
-        F.ustr_match[0] = matches
+            out[i] = F.call(name, list(row))
+            matches.append(F.last_match[reader])
+        F.last_match[reader] = matches
         return out
 
     def _random(self, name: str, args: list[Any]) -> np.ndarray:

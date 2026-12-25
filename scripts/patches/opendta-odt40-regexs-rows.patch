@@ -1,0 +1,246 @@
+diff --git a/src/dofile/_vendor/opendta/commands/_util.py b/src/dofile/_vendor/opendta/commands/_util.py
+index 9cd24eb..d41582f 100644
+--- a/src/dofile/_vendor/opendta/commands/_util.py
++++ b/src/dofile/_vendor/opendta/commands/_util.py
+@@ -52,7 +52,9 @@ def eval_vector(s: "Session", text: str) -> Any:
+             return evaluate_vec(node, VectorContext(s, groups(s)))
+         finally:
+             s._rng_block = None
+-    return evaluate_vec(node, VectorContext(s, groups(s)))
++    v = evaluate_vec(node, VectorContext(s, groups(s)))
++    F.tell_bad_pattern(s.output)   # dofile patch (ODT-40)
++    return v
+ 
+ 
+ def eval_sample(s: "Session", text: str, mask: np.ndarray) -> Any:
+@@ -67,7 +69,7 @@ def eval_sample(s: "Session", text: str, mask: np.ndarray) -> Any:
+ 
+ 
+ def touse(s: "Session", p: Parsed) -> np.ndarray:
+-    F.ustr_last_match()   # dofile patch (ODT-38): a new command
++    F.new_command()   # dofile patch (ODT-38, ODT-40)
+     n = s.data.nobs
+     mask = np.ones(n, dtype=bool)
+     if p.in_:
+@@ -184,10 +186,12 @@ class ObsContext:
+         return self.s.context.resolve_result(kind, raw)
+ 
+     def call_function(self, name: str, args: list[Any]) -> Any:
+-        matches = F.ustr_match[0]   # dofile patch (ODT-38): the if's match for this observation
+-        if name == "ustrregexs" and len(args) == 1 and isinstance(matches, list) and len(matches) == self.s.data.nobs:
+-            return F.ustr_group(matches[self.i], args[0])
+-        return F.call(name, args)
++        matches = F.row_matches(name, args, self.s.data.nobs)   # dofile patch (ODT-38): the if's match for this row
++        if matches is not None:
++            return F.row_group(name, matches[self.i], args[0])
++        v = F.call(name, args)
++        F.tell_bad_pattern(self.s.output)   # dofile patch (ODT-40)
++        return v
+ 
+ 
+ def check_kind(value: Any, want_string: bool) -> None:
+diff --git a/src/dofile/_vendor/opendta/lang/functions.py b/src/dofile/_vendor/opendta/lang/functions.py
+index d43acc7..3ff7ebe 100644
+--- a/src/dofile/_vendor/opendta/lang/functions.py
++++ b/src/dofile/_vendor/opendta/lang/functions.py
+@@ -345,34 +345,80 @@ def _abbrev(s: Value, n: Value) -> str:
+ 
+ 
+ # regular expressions: regexm keeps the captures for regexs()
+-_last_match: list[re.Match[str] | None] = [None]
++# dofile patch (ODT-40): the last match of regexm() and of ustrregexm(), under the function that reads it. After a run
++# over the data it is a list, one match per observation
++last_match: dict[str, Any] = {"regexs": None, "ustrregexs": None}
++MATCH_READER = {"regexm": "regexs", "ustrregexm": "ustrregexs"}
++_bad_pattern: list[str] = []
+ 
+ 
+-def _stata_regex(p: str) -> str:
+-    return p
++def row_matches(name: str, args: list[Value], n: int) -> list | None:
++    """The matches a call of regexs() or ustrregexs() reads row by row; None: it reads a single one, or none."""
++    ms = last_match.get(name)
++    return ms if isinstance(ms, list) and len(ms) == n and len(args) == 1 else None
++
++
++def row_group(name: str, m: re.Match[str] | None, n: Value) -> str:
++    """The group of one observation's match. VERIFY: regexs() is "" where the observation did not match."""
++    return ustr_group(m, n) if name == "ustrregexs" else "" if m is None else _group(m, n)
++
++
++def _single_match(name: str) -> re.Match[str] | None:
++    """Outside the command that matched, the match of the last observation."""
++    ms = last_match[name]
++    if isinstance(ms, list):
++        ms = last_match[name] = ms[-1] if ms else None
++    return ms
++
++
++def new_command() -> None:
++    for name in last_match:
++        _single_match(name)
++    _bad_pattern.clear()
++
++
++def tell_bad_pattern(out: Any) -> None:
++    """Stata prints "regexp: ..." for an invalid pattern and goes on (its message comes once per observation)."""
++    if _bad_pattern:
++        out.ensure_line_start(force=True)
++        out.write(f"regexp: {_bad_pattern[0]}\n", "error", force=True)
++        _bad_pattern.clear()
++
++
++def _compile(p: str) -> re.Pattern[str] | None:
++    try:
++        return re.compile(p)
++    except (re.error, OverflowError, RecursionError) as e:
++        if "escape" in str(e):   # valid in Stata, where \\ makes any other character literal
++            raise StataError(198, f"regular expression: {e}: dofile does not support this escape") from None
++        _bad_pattern[:] = [str(e)]
++        return None
+ 
+ 
+ @register("regexm", 2)
+ def _regexm(s: Value, pattern: Value) -> float:
+-    m = re.search(_stata_regex(_s(pattern)), _s(s))
+-    _last_match[0] = m
++    """VERIFY: 0 for an invalid pattern."""
++    s, rx = _s(s), _compile(_s(pattern))
++    last_match["regexs"] = m = rx.search(s) if rx else None
+     return 1.0 if m else 0.0
+ 
+ 
+ @register("regexr", 3)
+ def _regexr(s: Value, pattern: Value, repl: Value) -> str:
+-    return re.sub(_stata_regex(_s(pattern)), _s(repl).replace("\\", "\\\\"), _s(s), count=1)
++    s, rx, repl = _s(s), _compile(_s(pattern)), _s(repl)
++    return rx.sub(repl.replace("\\", "\\\\"), s, count=1) if rx else s
+ 
+ 
+-@register("regexs", 1)
+-def _regexs(n: Value) -> str:
+-    m = _last_match[0]
++def _group(m: re.Match[str] | None, n: Value) -> str:
+     k = int(_n(n))
+-    if m is None or k > (m.re.groups):
++    if m is None or not 0 <= k <= m.re.groups:
+         raise StataError(198, "regexs(): subexpression out of range")
+     return m.group(k) or ""
+ 
+ 
++register("regexs", 1)(lambda n: _group(_single_match("regexs"), n))
++
++
+ # dofile patch (ODT-38): the Unicode regular expressions. Stata's are ICU's; Python's re reads the common syntax alike.
+ # ICU syntax that re would misread or refuse is rc 198, so that a pattern valid in Stata never gives a wrong answer.
+ _ICU_TOKEN = re.compile(r"\\k<|\\.|\(\?<(?![=!])|&&|--|.", re.S)
+@@ -438,34 +484,21 @@ def _icu_expand(m: re.Match[str], repl: str) -> str:
+     return "".join(out)
+ 
+ 
+-# the last ustrregexm(): its match, or one per observation when it ran over the data
+-ustr_match: list[Any] = [None]
+-
+-
+ def ustr_group(m: re.Match[str] | None, n: Value) -> str:
+     """VERIFY: "" after a failed match."""
+     n = _n(n)
+     return (m[int(n)] or "") if m is not None and 0 <= n <= m.re.groups else ""
+ 
+ 
+-def ustr_last_match() -> None:
+-    """A new command reads the match of the last observation."""
+-    if isinstance(ustr_match[0], list):
+-        ustr_match[0] = ustr_match[0][-1] if ustr_match[0] else None
+-
+-
+ @register("ustrregexm", 2, 3)
+ def _ustrregexm(s: Value, p: Value, noc: Value = 0.0) -> float:
+     """VERIFY: the negative number for an invalid pattern."""
+     s, rx = _s(s), _icu_pattern(p, noc)
+-    ustr_match[0] = m = rx.search(s) if rx else None
++    last_match["ustrregexs"] = m = rx.search(s) if rx else None
+     return -1.0 if rx is None else 1.0 if m else 0.0
+ 
+ 
+-@register("ustrregexs", 1)
+-def _ustrregexs(n: Value) -> str:
+-    ustr_last_match()
+-    return ustr_group(ustr_match[0], n)
++register("ustrregexs", 1)(lambda n: ustr_group(_single_match("ustrregexs"), n))
+ 
+ 
+ def _ustrregexr(count: int) -> Impl:
+diff --git a/src/dofile/_vendor/opendta/lang/vexpr.py b/src/dofile/_vendor/opendta/lang/vexpr.py
+index 9b252d2..36e4585 100644
+--- a/src/dofile/_vendor/opendta/lang/vexpr.py
++++ b/src/dofile/_vendor/opendta/lang/vexpr.py
+@@ -184,14 +184,14 @@ class VectorContext:
+             return self._running_sum(args[0])
+         if name in _RANDOM:
+             return self._random(name, args)
+-        if name == "ustrregexs" and len(args) == 1 and isinstance(F.ustr_match[0], list) \
+-                and len(F.ustr_match[0]) == self.n:
+-            return np.array([F.ustr_group(m, k) for m, k in zip(F.ustr_match[0], broadcast(args[0], self.n))],
++        matches = F.row_matches(name, args, self.n)
++        if matches is not None:
++            return np.array([F.row_group(name, m, k) for m, k in zip(matches, broadcast(args[0], self.n))],
+                             dtype=object)
+         if not any(is_vec(a) for a in args):
+             return F.call(name, args)
+-        if name == "ustrregexm":
+-            return self._ustrregexm(args)
++        if name in F.MATCH_READER:
++            return self._regex_match(name, args)
+         fast = _FAST.get(name)
+         if fast is not None:
+             out = fast(*args)
+@@ -205,14 +205,14 @@ class VectorContext:
+             return np.array(results, dtype=object)
+         return np.array(results, dtype=np.float64)
+ 
+-    def _ustrregexm(self, args: list[Any]) -> np.ndarray:
+-        """dofile patch (ODT-38): keeps every observation's match. Stata evaluates a command row by row, so the
+-        ustrregexs() of `gen t = ustrregexs(1) if ustrregexm(s, "...")' reads the match of its own row."""
+-        out, matches = np.zeros(self.n), []
++    def _regex_match(self, name: str, args: list[Any]) -> np.ndarray:
++        """dofile patch (ODT-38, ODT-40): regexm() or ustrregexm(), keeping every observation's match. Stata evaluates a
++        command row by row, so the regexs() of `gen t = regexs(1) if regexm(s, "...")' reads the match of its own row."""
++        out, matches, reader = np.zeros(self.n), [], F.MATCH_READER[name]
+         for i, row in enumerate(zip(*(broadcast(a, self.n) for a in args))):
+-            out[i] = F.call("ustrregexm", list(row))
+-            matches.append(F.ustr_match[0])
+-        F.ustr_match[0] = matches
++            out[i] = F.call(name, list(row))
++            matches.append(F.last_match[reader])
++        F.last_match[reader] = matches
+         return out
+ 
+     def _random(self, name: str, args: list[Any]) -> np.ndarray:
+diff --git a/src/dofile/_vendor/opendta/mata/lib_elementwise.py b/src/dofile/_vendor/opendta/mata/lib_elementwise.py
+index 86eaff7..1cbe6f3 100644
+--- a/src/dofile/_vendor/opendta/mata/lib_elementwise.py
++++ b/src/dofile/_vendor/opendta/mata/lib_elementwise.py
+@@ -43,6 +43,7 @@ def _elementwise(fname: str):
+         try:
+             out = vexpr._elementwise(fname, [f.astype(object) if v.t == "string" else f.astype(np.float64)
+                                              for f, v in zip(flat, vals)], len(flat[0]))
++            vexpr.F.tell_bad_pattern(eng.s.output)   # dofile patch (ODT-40)
+         except StataError as e:
+             if e.rc == 109:
+                 raise type_mismatch()
+diff --git a/src/dofile/_vendor/opendta/session.py b/src/dofile/_vendor/opendta/session.py
+index c655c7d..a3153d4 100644
+--- a/src/dofile/_vendor/opendta/session.py
++++ b/src/dofile/_vendor/opendta/session.py
+@@ -150,7 +150,9 @@ class EvalContext:
+     def call_function(self, name: str, args: list[Value]) -> Value:
+         if name == "scalar" and len(args) == 1:
+             raise StataError(198, "invalid syntax")
+-        return F.call(name, args)
++        v = F.call(name, args)
++        F.tell_bad_pattern(self.s.output)   # dofile patch (ODT-40)
++        return v
+ 
+ 
+ class Session:

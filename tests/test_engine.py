@@ -1048,3 +1048,74 @@ def test_odt39_an_unclosed_string_in_an_inline_expression_is_an_error(eng):
     for code in ("`=strlen(\"abc)'", "`=strlen(`\"abc)'", "`=\"a'  `=1'", "`=\"a' `=strlen(\"it's\")'"):
         r = eng.run(f"local t = 1\nlocal t {code}")
         assert (r.rc, r.error) == (198, "unmatched quote"), r.log
+
+
+ODT40_DATA = (
+    'clear\nset obs {n}\ngen id = _n\ngen k = mod(_n, 4)\ngen s = "a" + string(k) + "b" + string(9 - k) if k\n'
+    'replace s = "none" if !k\ngen want = string(k) if k\n'
+)
+
+
+@pytest.mark.parametrize(
+    "n", [4, 7, 203]
+)  # the last row matches in 7 and 203; the engine caches repeated arguments from 64
+@pytest.mark.parametrize(
+    "code",
+    [
+        'gen t = regexs(1) if regexm(s, "([0-9])")\nassert t == want',
+        'gen t = regexs(0) if regexm(s, "[0-9]")\nassert t == want',
+        'gen t = "x"\nreplace t = regexs(1) if regexm(s, "([0-9])")\nassert t == cond(k, want, "x")',
+        'gen t = "x"\nreplace t = regexs(1) + substr(t[_n-1], 1, 0) if regexm(s, "([0-9])")\nassert t == cond(k, want, "x")',
+        'by k, sort: gen t = regexs(1) + string(_n) if regexm(s, "([0-9])")\nby k: assert t == cond(k, want + string(_n), "")',
+        'gen t = cond(regexm(s, "([0-9])"), regexs(1), "")\nassert t == want',
+        (
+            'gen t = cond(regexm(s, "([0-9])b([0-9])"), regexs(2) + regexs(1), "no")\n'
+            'assert t == cond(k, string(9 - k) + want, "no")'
+        ),
+        'gen t = regexs(1) if regexm(s, "([0-9])") in 2/3\nassert t == cond(inrange(id, 2, 3), want, "")',
+        'gen t = regexs(1) if regexm(s, "([0-9])") & k > 1\nassert t == cond(k > 1, want, "")',
+        'gen t = real(regexs(1)) if regexm(s, "([0-9])")\nassert t == cond(k, k, .)',
+        (
+            'gen i = mod(id, 2) + 1\ngen t = regexs(i) if regexm(s, "([0-9])b([0-9])")\n'
+            'assert t == cond(k == 0, "", cond(i == 1, want, string(9 - k)))'
+        ),
+        # each family reads its own matches
+        (
+            'gen t = regexs(1) + ustrregexs(1) if regexm(s, "([0-9])") & ustrregexm(s, "b([0-9])")\n'
+            'assert t == cond(k, want + string(9 - k), "")'
+        ),
+    ],
+)
+def test_odt40_regexs_reads_the_match_of_its_own_observation(eng, code, n):
+    """ODT-40: every observation got the last observation's match."""
+    r = eng.run(ODT40_DATA.format(n=n) + code)
+    assert r.rc == 0, r.log
+
+
+def test_odt40_a_later_command_reads_the_last_regexm(eng):
+    r = eng.run(
+        ODT40_DATA.format(n=7) + 'gen m = regexm(s, "([0-9])")\ndisplay "<" regexs(1) ">"\n'
+        'gen u = ustrregexm(s, "b([0-9])")\ngen a = regexs(1)\nassert a == "3"\ngen b = ustrregexs(1)\nassert b == "6"\n'
+        'display regexm("x5", "[0-9]")\ngen c = regexs(0)\nassert c == "5"\ngen d = ustrregexs(1)\nassert d == "6"\n'
+        'display ustrregexm("y8", "[0-9]")\ngen e = regexs(0) + ustrregexs(0)\nassert e == "58"\n'
+        'if regexm("a-b", "(.)-(.)") local x = regexs(2)\nassert "`x\'" == "b"'
+    )
+    assert r.rc == 0 and "<3>" in r.log, r.log
+    for code in ('regexm("abc", "z")', 'regexm("abc", "b")'):  # as before: nothing to read
+        assert eng.run(f"display {code}\ndisplay regexs(1)").rc == 198, code
+
+
+def test_odt40_an_invalid_regexm_pattern_is_no_match_with_a_message(eng):
+    """ODT-40: a Python exception, rc 9999. Stata prints "regexp: ..." and goes on with _rc 0."""
+    r = eng.run('display "<" regexm("a(", "(") ">"')
+    assert r.rc == 0 and "<0>" in r.log and "regexp: " in r.log, r.log
+    assert "<a(>" in eng.run('display "<" regexr("a(", "(", "b") ">"').log
+    r = eng.run(
+        ODT40_DATA.format(n=200)
+        + 'gen t = 1 if regexm(s, "[")\nassert t == .\ngen v = regexr(s, "*", "")\nassert v == s'
+    )
+    assert r.rc == 0 and r.log.count("regexp: ") == 2, r.log
+    r = eng.run('gen w = "x"\nreplace w = w[_n-1] + "y" if regexm(s, "a**")\nassert w == "x"\nmata: regexm("a", "(")')
+    assert r.rc == 0 and r.log.count("regexp: ") == 2, r.log
+    r = eng.run('capture gen z = regexm(s, "(")\ndisplay _rc\ncapture display regexm("a", "\\y")\ndisplay _rc')
+    assert r.rc == 0 and "regexp: " not in r.log and "\n0\n" in r.log and "\n198\n" in r.log, r.log

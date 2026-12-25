@@ -54,6 +54,7 @@ in `tests/conformance/data/`; the Card data is Wooldridge's public `card.dta` (C
 | ODT-37 | `margins` ignores the weights of a weighted estimation: the unweighted average | `tests/test_engine.py::test_odt37_*` | patched |
 | ODT-38 | `ustrregexm()`, `ustrregexs()`, `ustrregexrf()` and `ustrregexra()` are unknown functions (rc 133) | issue #169; `tests/test_engine.py::test_odt38_*` | patched |
 | ODT-39 | a string with a `'` inside an inline `` `=exp' `` (a compound quote's end, an apostrophe) gives rc 198 "unmatched quote" | issue #169; `tests/test_engine.py::test_odt39_*` | patched |
+| ODT-40 | `regexs()` over the data gives every row the last row's match, without a message; an invalid pattern in `regexm()` or `regexr()` is rc 9999 | found 2026-12-24 (fixing ODT-38); `tests/test_engine.py::test_odt40_*` | patched |
 | GAP-1 | community commands `reghdfe`, `esttab`, `outreg2` don't exist (not bugs) | corpus `hdfe_b_x1`, probes `p06_esttab.do`, `p07_outreg2.do` (xfail) | known |
 | GAP-2 | `estat firststage` after `ivregress` is not implemented (rc 321) | found 2026-11-04 (Card 1995 replication), no test | known |
 | GAP-3 | `estat endogenous` and `estat overid` after `ivregress` are not implemented (rc 321), like GAP-2's `estat firststage` | found 2026-11-05, no test | known |
@@ -597,9 +598,7 @@ but `help foreach` stops with rc 111 `help for foreach not found`, as do `if`, `
 - VERIFY: -1 for an invalid pattern (the manual gives no number; it counts as true in an `if`, as any negative number);
   `ustrregexs()` is `""` after a failed match; `$1`, `${name}` and `\` in the replacement act as in ICU, so a `$` that names no group is an
   error (`""`); the text `ustrregexs()` reads after a command with `if` or `in` (here the last observation's match, in the sample or not).
-- Not covered: `regexs()` has the fault the patch avoids. `gen t = regexs(1) if regexm(s, "([0-9])")` gives **every row the last
-  row's match**, without a message. An invalid pattern in `regexm()` is rc 9999.
-- OpenDTA 10632aa adds the four functions, but with `regexs()`'s fault, rc 9999 for an invalid pattern and a literal `$1` in the
+- OpenDTA 10632aa adds the four functions, but with `regexs()`'s fault (ODT-40), rc 9999 for an invalid pattern and a literal `$1` in the
   replacement: a re-vendor must keep this patch and drop upstream's versions.
 
 ### ODT-39: strings inside `` `=exp' ``
@@ -613,6 +612,24 @@ but `help foreach` stops with rc 111 `help for foreach not found`, as do `if`, `
 - VERIFY: an apostrophe in plain quotes, `` `=strlen("it's")' ``: 4 here; Stata may end the macro at the apostrophe.
 - Not covered: `` `:function' `` has the same scan: `` `: word 2 of `"a b"' c' `` gives ` c'`, without a message.
 - OpenDTA 10632aa still has the fault; the patch applies there unchanged.
+
+### ODT-40: `regexs()` over the data
+`gen t = regexs(1) if regexm(s, "([0-9])")` with `s` = `a1`, `a2`, `a3`.
+- dofile: **`3` in every row, without a message** (rc 198 if the last row did not match): the `if` ran over all rows before the
+  first `regexs()`. The same in `replace`, with `by`, and in `cond(regexm(...), regexs(1), "")`.
+- Expected in Stata: `1`, `2`, `3`. UCLA's Stata FAQ on extracting a portion of a string with regular expressions uses this form
+  and lists a different match in every row; it also says that the `if` is evaluated first.
+- Patched (`opendta-odt40-regexs-rows.patch`, on top of ODT-38's): `regexm()` keeps one match per observation as `ustrregexm()`
+  does, each in its own place, so neither disturbs the other. A later command reads the last row's match, or a `display`'s.
+- An invalid pattern, `regexm("a", "(")`, was a Python exception, rc 9999. Now `regexm()` is 0, `regexr()` returns its text
+  unchanged, and `regexp: <reason>` is printed once per command. Basis: a Statalist post (2009-01, msg00963) reports
+  `regexp: unmatched []` for every observation, with the command going on and `_rc` 0. The manual says nothing, and the words after
+  `regexp:` are Python's. An escape that Python lacks (`\y`) is rc 198 with a message: Stata reads it as the character.
+- VERIFY: the value 0 for an invalid pattern (the post does not show it); `regexs()` is `""` in a row that did not match, but
+  after a single failed match, `display regexs(1)` is still rc 198, as before.
+- Not covered: the pattern is still read by Python's `re`, not by Stata's older syntax ([FN]: Henry Spencer's), where for example `\d`
+  is no digit class; non-ASCII text is matched by character, in Stata by byte.
+- OpenDTA 10632aa has both faults. This patch needs ODT-38's, which must be redone there first.
 
 ### GAP-1: community commands
 `reghdfe`, `esttab` and `outreg2` are SSC packages, not part of Stata, and OpenDTA doesn't implement them. Not
