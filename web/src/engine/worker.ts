@@ -273,14 +273,18 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
   }
 }
 
-/** A run whose op failed: what it wrote is saved all the same.
+const CRASHED = "the engine crashed during the run, so your stored files are as they were before it";
+
+/** A run whose op failed: what it wrote is saved all the same, unless Python died. That may have been in the middle of a
+ *  write or between two (a file emptied, then filled), so a file in /work may be half of what the run meant to write.
  *  @returns the error to answer with: `e`, with what was saved as its `saved` */
 async function saveFailedRun(before: FileInfo[], e: unknown): Promise<unknown> {
-  let saved: SavedRun;
+  let saved: SavedRun = { files: [], skipped: [] };
   try {
-    saved = await mirror!.saveRun(before);
+    if (pythonDied()) saved.store_error = CRASHED;
+    else saved = await mirror!.saveRun(before);
   } catch (why) {
-    saved = { files: [], skipped: [], store_error: errorForPage(why).message };
+    saved.store_error = errorForPage(why).message;
   }
   return Object.assign(e instanceof Object ? e : new Error(String(e)), { saved });
 }

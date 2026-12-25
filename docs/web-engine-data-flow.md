@@ -351,7 +351,8 @@ After every run (`applyRun(changes)`) it writes the run's changes and takes the 
    `store_error` (what the store refused, by name: when it refuses the changes together, they are saved one file at a
    time, the smallest first, and the run's deletions wait until all are kept; a file that cannot be read is left out and
    named in the same way; the worker remembers these paths in `unsaved` and tries again after the next run). A run whose
-   op fails has its files saved too; the three fields go with its error (`saved`) into the machine's rc 9998 result. If
+   op fails has its files saved too; the three fields go with its error (`saved`) into the machine's rc 9998 result. Not
+   when Python died, perhaps in the middle of a write: then nothing is saved or deleted, and `store_error` says so. If
   `/work` then cannot take `resync`, the run's files are kept and its result says nothing of it; the worker posts
   `{folderError}` right after the run's answer, and the transport says `crashed` with cause `folder`.
 

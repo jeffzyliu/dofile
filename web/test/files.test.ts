@@ -856,23 +856,46 @@ test("a run whose op fails after it wrote a file: the file is kept, or is named 
   eng.worker!.terminate();
 });
 
-test("Python dies at the end of a run: the file it wrote is kept, the run is answered with the cause, then the transport says `crashed`", {
+test("Python dies while a run's code runs: the store keeps what it had (a file being written, one emptied, one deleted), the answer says so, then the transport says `crashed`", {
   timeout: 120_000,
 }, async () => {
   const store = openStore({ indexedDB: new IDBFactory() });
+  for (const path of ["emptied.txt", "gone.txt", "over.txt"]) await store.write(path, bytes("the good copy"));
+  const had = await store.list();
   const createWorker = () => nodeWorker({ store, dieOn: "DIES" });
   const eng = new EngineClient({ createWorker, wheel, extraWheels, store });
   const said: Answer<"start-worker">[] = [];
   await startWorker(eng, null, said);
-  const run = runOn(eng, `${writes("out.txt", "x")}\ndisplay "DIES"`);
-  const next = eng.query("files");
-  await assert.rejects(run, { kind: "op", name: "RuntimeError", message: "unreachable" });
-  assert.deepEqual(
-    (await next).map((f) => f.path),
-    ["out.txt"],
-    "the next op is answered",
+  const run = runOn(
+    eng,
+    `erase gone.txt
+${writes("over.txt", "half")}
+file open f using emptied.txt, write replace
+${writes("new.txt", "x").replaceAll(" f ", " g ").replace(/ f$/, " g")}
+display "DIES"`,
   );
-  assert.equal(text(await store.read("out.txt")), "x");
+  const next = eng.query("files");
+  const synced = store.write("page.txt", bytes("the page's")); // the journal is still taken
+  await assert.rejects(run, {
+    kind: "op",
+    name: "RuntimeError",
+    message: "unreachable",
+    saved: {
+      files: [],
+      skipped: [],
+      store_error: "the engine crashed during the run, so your stored files are as they were before it",
+    },
+  });
+  assert.deepEqual(
+    (await next).map((f) => [f.path, f.size]).sort(),
+    [
+      ["emptied.txt", 0],
+      ["new.txt", 1],
+      ["over.txt", 4],
+    ],
+    "what the run had done to /work",
+  );
+  await synced;
   for (let i = 0; i < 100 && said.at(-1)!.type !== "crashed"; i++) await sleep(5);
   assert.deepEqual(said.at(-1), {
     type: "crashed",
@@ -880,6 +903,11 @@ test("Python dies at the end of a run: the file it wrote is kept, the run is ans
     reason: "unknown",
     detail: "RuntimeError: unreachable",
   });
+  assert.deepEqual(
+    (await store.list()).filter((f) => f.path !== "page.txt"),
+    had,
+  );
+  for (const { path } of had) assert.equal(text(await store.read(path)), "the good copy", path);
   eng.worker!.terminate();
 });
 

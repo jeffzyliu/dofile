@@ -147,8 +147,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   refused, late and pending requests, no API.
 - `files.test.ts`: store and engine worker together: the journal, what a run changed, a worker that cannot open its
   store (the error's name kept; a newer database is reason `updated`), a `/work` that cannot take the page's version
-  after a run (`crashed`, cause `folder`), the files of a run whose op fails, a run that ends Python (its files, its
-  answer, then `crashed`).
+  after a run (`crashed`, cause `folder`), the files of a run whose op fails, a run that ends Python (the stored files
+  as they were, its answer, then `crashed`).
 - `work-mirror.test.ts`: the worker's `/work` mirror (`engine/work-mirror.ts`) on a fake file system and store: mount's
   copy and a store that cannot be opened or copied; `sync` of a write, remove, rename and mkdir; a run's created,
   deleted and renamed files, a same-size rewrite (time only; the wait before the run covers a time just ahead of the clock)
