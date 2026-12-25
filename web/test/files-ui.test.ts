@@ -913,6 +913,28 @@ test("a banner's Reload that the store does not answer in time says so, and the 
   assert.equal(D.textOf("a.do"), "edited theirs");
 });
 
+test("openFile that the store does not answer in time says so in a toast, not that the file is gone, and opens nothing", async (t) => {
+  await reset({ "a.do": "a" });
+  const { read } = store;
+  store.read = () => new Promise(() => {});
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const warn = t.mock.method(console, "warn", () => {});
+  try {
+    const done = openFile("a.do");
+    done.catch(() => {}); // awaited below
+    for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); // the turn reaches its read
+    t.mock.timers.tick(10 * 60_000);
+    await done;
+  } finally {
+    t.mock.timers.reset();
+    store.read = read;
+  }
+  assert.equal(S.toast.value, "Couldn't open a.do. Try again.");
+  assert.equal(S.toastError.value, true);
+  assert.match(String(warn.mock.calls[0]?.arguments[0]), /open a\.do: .*did not answer read a\.do/);
+  assert.deepEqual(D.tabs.value, []);
+});
+
 test("upload: a file the store refuses is counted in the toast; a path given twice is written once (the last)", async () => {
   await reset({ "data/x.do": "1" });
   const warn = console.warn;

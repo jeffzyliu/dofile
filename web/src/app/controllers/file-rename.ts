@@ -81,7 +81,7 @@ async function endDraft(field: Renaming, name: string | null, leaving: boolean) 
     showToast(`${problem} Made ${baseName(newPath)} instead.`); // the reason line is gone with the field
   else if (askedName?.includes("/")) unfold(parentOf(newPath)); // a folder the name went through may be folded
   // leaving: the visitor's tap decides what is open and where the focus is
-  if (kind === "file" && !leaving) openFile(newPath);
+  if (kind === "file" && !leaving) void openFile(newPath); // a store failure is openFile's to report
   if (renaming.value?.id !== field.id) return; // another field was started meanwhile
   renaming.value = null;
   if (!leaving) focusRow(newPath);
