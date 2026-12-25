@@ -1127,10 +1127,9 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
 - **Where each step 4 part goes.** `App.tsx` places the parts; each part edits only its own files. (`App.tsx` was edited
   three times in step 4: the phone ⋯'s file actions and the focus on the tree's row when 4a was
   joined, and the phone's Save off on a .dta tab when 4b and 4d were joined.) A part reads any signal; it writes only those listed for it.
-  - **4a** `views/files/index.tsx` (`FilesHead`, `FilesBody`), `views/files/TreeRow.tsx` (a row and its rename field), `views/files/drop.ts`
+  - **4a** `views/files/index.tsx` (`FilesPane`), `views/file-actions/index.tsx` (the "+" and the ⋯ menu, for the head and the phone strip), `views/files/TreeRow.tsx` (a row and its rename field), `views/files/drop.ts`
     (the drop listeners), `controllers/file-rename.ts` (the inline rename and the draft rows, plain TypeScript), `controllers/file-tree.ts` (what
-    is folded, the current folder, the focus request), `views/editor/EditorTabs.tsx` (`EditorTabs`, the phone's
-    `FileSwitcher`), `views/editor/FileBar.tsx` (`FileBar`: the bars over an open .csv, .tsv or .log), `controllers/file-open.ts`
+    is folded, the current folder, the focus request), `views/editor/EditorTabs.tsx`, `views/toolbar/FileSwitcher.tsx` (the phone's), `views/editor/FileBar.tsx` (`FileBar`: the bars over an open .csv, .tsv or .log), `controllers/file-open.ts`
     (`openFile(path)`, the one way a file opens, 3.11; `decodeText(bytes)`, built), `views/dialogs/FileDialogs.tsx` (clash, delete,
     delete-all, close-tab; the words of the last two are decided in 3.10), `views/banners/FileBanners.tsx` (not-text). Opens, closes,
     renames and activates tabs through `controllers/documents.ts`; opens `dialog`s (its four kinds, `openDialog`) and closes them (`closeDialog`), writes `banners` (not-text); `openFile` calls `showPhone("editor")` on
@@ -1157,8 +1156,8 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     so the focus moves once there too; cancelled meanwhile, or with the text edited since, the file is saved and the tab stays. The commands built from a path (Import here, Load in 4c) come
     from `web/src/stata/quote.ts` `fileCommand` (3.11). The page's drop listeners are the window's, in the capture phase,
     so 4b's CodeMirror never sees a file drop; a drag that began in the page (a graph image, which Chromium and WebKit
-    list as carrying a file) is not an upload (a guard kept on partial evidence: C 15 of the plan's list). `FilesPane.tsx` exports
-    `fileMenuItems()` (the head menu); on a phone the Files pane's head is hidden (the top bar already says "Files") and
+    list as carrying a file) is not an upload (a guard kept on partial evidence: C 15 of the plan's list). The file actions are
+    `views/file-actions/`; on a phone the Files pane's head is hidden (the top bar already says "Files") and
     `App.tsx` puts those items in a "Files ⋯" button in the phone strip while the Files view is shown, as it does the Log head's in "Log ⋯" (decided 2026-11-11 for the top bar's ⋯; changed by the maintainer on 2026-11-12). A drop of files anywhere on the page uploads them (3.1); the Files pane is outlined meanwhile (OQ-16), except while a
     dialog is open or another tab has the files, when the drop uploads nothing and there is no outline (C 16 of the
     plan's list).
@@ -1178,7 +1177,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     timers, last run, memory, the right side, and the "Not affiliated with StataCorp" line from 1200 px; the words are
     `lib/engine/status.ts`, one model with a full form for the bar and a short form for the phone's strip),
     `views/banners/EditorBanners.tsx` (save-failed; run-changed, which files.ts adds), `views/log/LogView.tsx` (the log),
-    `views/log/CommandLine.tsx` (`CommandLine`), `views/log-actions/index.tsx` (`LogActions`: Find and Download log, `logMenuItems` for the phone strip's "Log ⋯" button; "Clear" too),
+    `views/log/CommandLine.tsx` (`CommandLine`), `views/log-actions/index.tsx` (`LogActions`: Find and Download log, "Clear" too; in the phone strip, the "Log ⋯" button),
     `views/phone-strip/index.tsx` (`PhoneStrip`: draws the short form), `controllers/log-find.ts` (Find's signals and `openFind`). The dot is derived (`controllers/documents.ts`); writes `banners` (`addBanner` for save-failed; `dismiss` for
     save-failed and run-changed), `outputTab` (a graph link; `outputTab` "log" when Find opens with the
     Output pane unsplit), and selects a graph with `selectGraph` (a graph link), and opens the full-size view with `showFullSize` (a tap on an inline graph, phone), `showPhone("log")` (a tap on the phone's Break
@@ -1319,7 +1318,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     through `selectGraph`, `selectGraphAt`, `showFullSize`, `closeFullSize`, and `pickedVar`. It does not write `rows` and does not call `browse`: "Show 50 more" calls
     run.ts `moreRows()`, which appends (run.ts is the one writer of `rows`). Calls
     `call("matrix" | "describe_file", ...)`, `moreRows()`, `runCommand` (Load), `showToast` ("Copied").
-    As built (step 4c): `tabs.tsx` only re-exports the three tabs, one file each (`GraphTab.tsx`, `DataTab.tsx`,
+    As built (step 4c): `views/output/index.tsx` (`OutputPanel`) draws one of the three tabs, one file each (`GraphTab.tsx`, `DataTab.tsx`,
     `ResultsTab.tsx`); the logic with no DOM is `lib/output/format.ts` (tested in Node, `test/output.test.ts`), the clipboard and PNG
     helpers `controllers/clip.ts`, and the views' own state `state/output.ts` (module signals: the filter text, the focused name and value,
     the folds, the open matrices, the cells shown whole, what `describe_file` said of each .dta). Details where the
@@ -1343,7 +1342,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     view).
   - **4d** `views/dialogs/DownloadDialog.tsx` (the prompt and "dofile is open in another tab", built as far as the start and the
     tab lock need: 4d adds S 2's stage times and S 3; "Close editor" goes to `LANDING_URL`, the landing page since step 5),
-    `views/dialogs/ResetDialog.tsx` (`askReset`, which the ⋯ menu calls, and the dialog), `views/banners/EngineBanners.tsx` (the engine-state
+    `controllers/reset.ts` (`askReset`, which the ⋯ menu calls), `views/dialogs/ResetDialog.tsx`, `views/banners/EngineBanners.tsx` (the engine-state
     banners above the editor and the log, and the reset and storage banners (the unused memory banner view was removed in the post-merge review); `DownloadFailedBanner` was built in
     step 3, "Try again" (`downloadAll`), "Dismiss", an error banner with no role, since the live region says it; 4d
     reworded it: "Step 4d: decided words" below). A failed start's `message` is for the visitor and `detail` is the cause (see "Engine controller choices"). Opens the reset dialog (`openDialog`) and closes download and other-tab (`closeDialog(kind)`), `banners` (only `dismiss`). Calls `start`,
@@ -1427,7 +1426,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     head and the streaming run's text, and no graph. The view is `views/dialogs/ClearLogDialog.tsx`. The focus goes back to the
     opener (a menu's item: the menu's button); when the answer disabled the opener (the head's "Clear…"), `ui/focus/modal-trap.ts`
     gives it to the editor or "More actions" (`focusStable`), as for an opener that has left the page.
-  - A dialog kind or banner kind maps to its view in `dialogs.tsx` and `banners.tsx`; a new kind goes there, in
+  - A dialog kind or banner kind maps to its view in `views/dialogs/index.tsx` and `views/banners/index.tsx`; a new kind goes there, in
     `types.ts` and here together. A kind's entry there has its place (files, editor, log) and may add `phone: "every"`:
     on a phone every view draws it (store-failed, download-failed, run-changed); the hidden views are `display: none`, so it is read and tabbed once.
 - **The editor's interface.** The tabs' documents are `controllers/documents.ts`'s, which needs no view: `addText(path, text)`
@@ -1439,9 +1438,9 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   once written; the Save rule is in 4b). `reload` does nothing when the file has no text tab. What needs the mounted view is `controllers/editor-commands.ts` (no-op defaults until the editor mounts):
   `runFile()`, `runSelection()`, `focus()`, and for 4b's log and 4d `goToLine(line, path?)`. The editor fills
   `editorCommands` field by field when it mounts: call through the object (`editorCommands.runFile(path)`) and never destructure it or keep a field, or the caller keeps the no-op.
-- **Slots in `App.tsx`.** `FileBar` above the editor; the editor sits in `.editor-slot`, hidden (never unmounted) while a
+- **Slots in the panes** (`App.tsx` places the panes and hands each its banners and actions). `FileBar` above the editor; the editor sits in `.editor-slot`, hidden (never unmounted) while a
   `dta` tab shows `DtaView`; `FullSize` once, after `main`; on a phone the Log head is hidden, so its actions are in the strip's "Log ⋯"
-  button through `logMenuItems()` (its "Clear log…" asks first) while the Log view is shown (the phone's top bar, `PhoneTopBar` in `App.tsx`, which also
+  button (`views/log-actions/`; its "Clear log…" asks first) while the Log view is shown (the phone's top bar, `PhoneBar` in `views/toolbar/`, which also
   places `PhoneRun` and `FileSwitcher`; `PhoneStrip` goes under it); the command line is at the Log pane's foot,
   so on a phone it shows on the Log view only (section 2).
 - **Dialogs.** The host keys each view on the whole `dialog` value, so a new value (clash 2 after clash 1) is a new
@@ -1511,8 +1510,8 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   never by a kept index. A run's graphs keep the theme it was sent with. Run calls `showPhone("log")` on a phone; a
   command does not. A run cut because another tab took the lock (kind "stopped") does not set `lastRun`.
 - **Layout as built.** One component tree for every width (the editor and the log are never mounted twice), in
-  `web/src/app/views/App.tsx`, each phone piece next to its desktop counterpart (`PhoneTopBar` after `Toolbar`, the phone's ⋯
-  items after the desktop's, `PhoneOutputViews` after `OutputPane`, the `PhoneViews` tab bar in place of the status bar);
+  `web/src/app/views/App.tsx`, each phone piece next to its desktop counterpart (`PhoneBar` after `DesktopBar` and the phone's ⋯
+  items after the desktop's in `views/toolbar/`, `PhoneOutputViews` after `OutputPane`, the `PhoneViews` tab bar in place of the status bar);
   each pane is a `Pane`, which on a phone is also a Views panel. Desktop B from 1200 px: `230px | minmax(400px, 1fr) | minmax(0, 660px)`.
   From 700 to 1199 px the file list is folded away; a "Files" button with the count of files ("Files 3"; `aria-expanded`,
   `aria-controls`, a pressed look while open) at the start of the Editor head unfolds it, moves the focus into it (the

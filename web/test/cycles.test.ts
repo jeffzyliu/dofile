@@ -1,5 +1,5 @@
 // The import graph of src has no cycle, type-only imports included: a module that imports back a module that
-// imports it can be loaded half-made, and a type that lives in the registry (dialogs.tsx, banners.tsx) pulls every view
+// imports it can be loaded half-made, and a type that lives in the registry (views/dialogs/, views/banners/) pulls every view
 // into the cycle. A file lists what it imports from; a cycle is a group of files that each reach the others.
 
 import assert from "node:assert/strict";

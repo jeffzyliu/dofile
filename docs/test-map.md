@@ -191,7 +191,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - Start engine's event `ask` in each state.
   - `accepts()` and each group of states (`GROUPS`) matching what the transition table does; SPEC section 5's states x groups
     table matching `GROUPS`.
-- `files-ui.test.ts`: the file panel's and tabs' logic (step 4a, `src/app/files/` and `src/app/controllers/file-*.ts`) over fake-indexeddb, with the real
+- `files-ui.test.ts`: the file panel's and tabs' logic (step 4a, `src/app/controllers/file-*.ts` and `src/app/lib/files/`) over fake-indexeddb, with the real
   open documents (`controllers/documents.ts`, no view).
   - The tree and the current folder; opening each kind of file (SPEC 3.11), closing, renaming, deleting with open tabs.
   - A folder's .zip; upload and its name clashes; `newPathProblem`; paths in `use` and `import delimited`.
@@ -203,7 +203,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
     a clash's answer and its write, and during a banner's Reload (one the store never answers too); a Save pressed before that typing. An upload or a new
     file over an open tab whose file is gone.
 - `rename.test.ts`: the inline rename and the draft rows (`app/controllers/file-rename.ts`, with the tree's state in
-  `tree-state.ts`) over fake-indexeddb, as the focus request and the tree's state show them.
+  `file-tree.ts`) over fake-indexeddb, as the focus request and the tree's state show them.
   - A field starting (the row in the tab order, the draft's free default, a blocked store), Enter, Esc and leaving a
     rename (a usable name, one in use, one the store refuses, a list that was not current), Enter then the blur (one
     rename), another field started meanwhile.
@@ -313,7 +313,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
 - `focus-targets.test.ts`: the focus registry (`state/focus-targets.ts`, stand-in elements): `focusNow` for a target that is there, absent, gone, hidden, shown but not taking the focus or one of several, `focusStable`'s order (editor, else More actions, else nothing), an entry's own focus function and key (a request with no key reaches only the entries with none, so the tree's tab-order row is found among keyed rows); the one waiting request (`ask`, `takeRequest`, `cancel`: waits for a later registration, ends taken or not, is replaced, obeys `from`); and a source scan that every target name is registered by a component and no component registers another.
 - `tree-focus.test.ts`: the requests of the file tree, Find and the close of a tab (`controllers/file-tree.ts`, `controllers/close-focus.ts`, `controllers/log-find.ts`, stand-in elements): `focusRow` and `focusTree` and the values the test hook reads (`focusWanted`), the tab-order row taking a keyless request among keyed rows, a tree request's `from` (nothing or the tree, or anywhere), `rove` ending the other requests, `treeShown` for a row and for File actions alone, `openFind` asking the field once, and `focusAfterClose` choosing the selected tab, the tree or the editor (not a tab on a phone).
 - `run-gate.test.ts`: the Run gate (`src/app/controllers/runnable.ts`): `runRefusal` per path kind, `activeRunRefusal` following the active tab, `canRunFile` combining the engine's `takesRun`.
-- `editor.test.ts`: the editor's and the log's logic (step 4b, `src/app/log/*.ts`, `src/app/editor/*.ts`); the page's key rules in `src/app/ui/focus/keys.ts` (held Enter, `roveKey`: the axis and wrap rows, Alt, Ctrl or Cmd, keys not its own, no places; which row each component passes is pinned by e2e, not here).
+- `editor.test.ts`: the editor's and the log's logic (step 4b, `src/app/views/log/*.ts`, `src/app/views/editor/keys.ts`, `src/app/lib/`); the page's key rules in `src/app/ui/focus/keys.ts` (held Enter, `roveKey`: the axis and wrap rows, Alt, Ctrl or Cmd, keys not its own, no places; which row each component passes is pinned by e2e, not here).
   - The .log tokenizer, Download log's text, Find's matches, `runError`, a .csv's columns, the run-head words.
   - Where each code line is echoed (blank lines, comments, loops, `///`, nested do-files, `quietly` and `capture`
     blocks).
@@ -362,7 +362,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   checked on source text and the import graph (the path rules are in `biome.json` and the plugin; see `web/CLAUDE.md`).
   - No view reaches the transport through value imports (transitive).
   - Another folder's code is imported by its named root (`#app/`, `#engine/`, ...), in the whole of `web/`.
-  - `ui/` imports nothing from `states/` or `files/` (types included).
+  - `ui/` imports nothing from `views/`, `dev/` or the file controllers (types included).
+  - A folder in `src/app/views/` is a boundary: `index.tsx` is its one entry and exports one component; a view takes only its direct children.
   - A state module (`src/app/state/`) imports values only from the signals package, `lib/`, `engine/types.ts` and other state modules.
   - `machine.ts`: two casts, no top-level `let` or `var`; the cast to `Ticket` occurs once in `web/`.
   - The transport names no state; `run.ts` imports no value of `state/engine.ts` and subscribes to nothing.

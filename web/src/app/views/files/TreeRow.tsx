@@ -1,5 +1,5 @@
 // A row of the file tree and its inline rename field (docs/design/SPEC.md, section 3.1). The keys follow
-// docs/web-page-flows.md; the rename and the draft rows end in rename.ts.
+// docs/web-page-flows.md; the rename and the draft rows end in file-rename.ts.
 import { useLayoutEffect } from "preact/hooks";
 
 import { formatSize } from "#app/lib/files/bytes.ts";
@@ -93,7 +93,7 @@ function RenameField({ field, row }: { field: Renaming; row: Row }) {
             e.preventDefault();
             endRename(e.currentTarget.value);
           } else if (e.key === "Escape") {
-            e.preventDefault(); // App.tsx folds the list on an Esc nobody used
+            e.preventDefault(); // the Files pane folds the list on an Esc nobody used
             endRename(null);
           }
         }}
@@ -122,7 +122,7 @@ export function TreeRow({
   const tab = tabs.value.find((t) => t.path === row.path);
   const open = !row.dir && activeTab.value === row.path;
   const field = renaming.value?.path === row.path ? renaming.value : null;
-  // a row asked for by its path, and the row in the tab order asked for with none (tree-state.ts): a row with its rename
+  // a row asked for by its path, and the row in the tab order asked for with none (file-tree.ts): a row with its rename
   // field open is not a target, since the field has the focus
   const li = useFocusTarget<HTMLLIElement>("tree", { key: row.path, get: (own) => (field ? null : own) });
   useFocusTarget("tree", { get: () => (tabbable && !field ? li.current : null) });

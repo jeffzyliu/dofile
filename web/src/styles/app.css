@@ -223,7 +223,7 @@ body {
   gap: 0;
   grid-row: 3;
 }
-/* every pane in the one cell, one shown at a time (App.tsx Pane); .out adds no box, so it never covers a view */
+/* every pane in the one cell, one shown at a time (ui/controls/Pane.tsx); .out adds no box, so it never covers a view */
 .app[data-layout="phone"] .out {
   display: contents;
 }
@@ -245,7 +245,7 @@ body {
   grid-row: 4;
 }
 
-/* the editor's place in the Editor pane: hidden, not unmounted, while a .dta tab shows its view (App.tsx) */
+/* the editor's place in the Editor pane: hidden, not unmounted, while a .dta tab shows its view (views/editor/index.tsx) */
 .editor-slot {
   flex: 1;
   min-height: 0;
@@ -1104,7 +1104,7 @@ input.filter::placeholder {
   white-space: nowrap;
   overflow-x: clip; /* not overflow: hidden, which would cut the ⋯ button's tap target at the strip's edge */
 }
-/* the Files view's "Files ⋯" and the Log view's "Log ⋯" buttons (their head's actions, App.tsx): at the right end; the status text gives way to it with an
+/* the Files view's "Files ⋯" and the Log view's "Log ⋯" buttons (views/file-actions/, views/log-actions/): at the right end; the status text gives way to it with an
    ellipsis, and the word goes when the strip is narrow, leaving the ⋯ */
 .phone-strip > span {
   min-width: 0;

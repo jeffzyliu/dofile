@@ -362,7 +362,7 @@ button {
 }
 /* the Log pane's head (the Output tabs unsplit, or the Log title) is a size container. As it narrows: first the three log
    links give way to one "Log actions" ⋯ menu button (LogActions; both are drawn, one is display: none), then Split's word
-   goes and its icon stays (App.tsx: aria-label and title keep the word). The tabs are never clipped. */
+   goes and its icon stays (views/log/index.tsx: aria-label and title keep the word). The tabs are never clipped. */
 .log-pane > .pane-head {
   container-type: inline-size;
 }

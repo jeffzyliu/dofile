@@ -1,7 +1,7 @@
 // What the status bar and the phone's strip say (docs/design/SPEC.md, sections 3.6 and 5), as typed parts in the order
 // they are drawn. One model, two forms: the desktop's bar is the full form; the phone's strip is the short form, which
 // leaves out what has no room there (the run's timer, the affiliation, the files note) and says the rest shorter ("Engine
-// 612 MB"). The views, StatusBar.tsx and views/phone-strip/index.tsx, only draw the parts. No DOM and no signal: the signals'
+// 612 MB"). The views, views/status-bar/ and views/phone-strip/, only draw the parts. No DOM and no signal: the signals'
 // values and the clock come in as arguments, so Node tests it (test/status.test.ts).
 
 import type { EngineState, LastRun, Memory } from "#app/types.ts";

@@ -1,5 +1,5 @@
 // The folded file list (700 to 1199 px): whether it is open, and the moves of the focus when it opens and folds. No DOM of
-// its own: the Files button is the registry's `files-toggle` target (App.tsx), so a Node test runs the moves with a
+// its own: the Files button is the registry's `files-toggle` target (views/editor/FilesToggle.tsx), so a Node test runs the moves with a
 // stand-in for it.
 
 import { signal } from "@preact/signals-core";

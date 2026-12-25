@@ -37,7 +37,7 @@ or {
   } as $m where {
     $filename <: r".*/src/app/state/focus-targets\.ts$",
     $source <: r".*preact/hooks.*",
-    register_diagnostic(span=$m, message="focus-targets.ts imports nothing from preact/hooks: a Node test imports it (the hook is in focus-hooks.ts)")
+    register_diagnostic(span=$m, message="focus-targets.ts imports nothing from preact/hooks: a Node test imports it (the hooks are in ui/focus/hooks.ts)")
   },
   `Math.random` as $m where {
     $filename <: r".*/src/engine/machine\.ts$",

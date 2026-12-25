@@ -47,7 +47,7 @@ The shared pieces (components, hooks) are a small library: a consumer learns one
 - **Options are one object after what is acted on** (`useFocusTarget(name, { get, key, focus })`, `register(name, { get,
   key, focus })`, `closeMenu({ restoreFocus })`), never a list of positional flags or a boolean positional parameter.
 - **Imports:** a consumer reaches the focus hooks through `ui/focus/hooks.ts` and the plain focus functions
-  (`focusStable`, `ask`, `focusNow`) through `state/focus-targets.ts`. `ui/` imports nothing from `states/` or `files/`
+  (`focusStable`, `ask`, `focusNow`) through `state/focus-targets.ts`. `ui/` imports nothing from `views/` or the file controllers
   (`test/imports.test.ts`). A file that a Node test imports (`focus-targets.ts`) holds no hook.
 - Focus rules: `docs/web-page-flows.md`, section 1, and `docs/design/focus-targets.md`.
 
@@ -79,7 +79,7 @@ discriminant tags `s`, `d`, `b`, `t`, `do` (SPEC, tests, the e2e hook); wire nam
 Before a rename, grep `biome/architecture.grit` and `test/imports.test.ts`: they match identifiers by name.
 Renames happen inside the restructure that owns the file, and never in the same commit as a spacing change.
 
-Imports: code in another folder is imported by its root (`#app/`, `#engine/`, `#stata/`, `#site/`: `package.json`, `imports`), code in the same folder as `./x.ts`, always with the extension (`.tsx` too); a stylesheet's path is relative. A type import is its own `import type` line, apart from the value import of the same module (Biome `useImportType`, `separatedType`). Imports sort general to specific in blank-line groups (`biome.json`, `assist`): `node:`/`bun:`, packages, then the app's own: types, pure helpers (`lib/`, `stata/`, `machine`), `state/`, `engine/` and `controllers/`, `ui/`, feature folders, the rest of `#app/`, the same folder's; a bare `import "x.css"` stays where it is.
+Imports: code in another folder is imported by its root (`#app/`, `#engine/`, `#stata/`, `#site/`: `package.json`, `imports`), code in the same folder as `./x.ts`, always with the extension (`.tsx` too), but for a view folder, which is `#views/<folder>`; file names are kebab-case, `.tsx` PascalCase but `index.tsx` and `main.tsx` (Biome `useFilenamingConvention`); a stylesheet's path is relative. A type import is its own `import type` line, apart from the value import of the same module (Biome `useImportType`, `separatedType`). Imports sort general to specific in blank-line groups (`biome.json`, `assist`): `node:`/`bun:`, packages, then the app's own: types, pure helpers (`lib/`, `stata/`, `machine`), `state/`, `engine/` and `controllers/`, `ui/`, `#views/`, the rest of `#app/`, the same folder's; a bare `import "x.css"` stays where it is.
 
 ### Glossary
 
