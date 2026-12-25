@@ -1,7 +1,7 @@
 # 11: Review of the web audit plan
 
 **Reviewed:**
-- The plan: `.claude/orchestrate/20261116-0411-web-audit-plan/plan.md`, 268 lines, read in full on 2026-11-16.
+- The plan (a session's draft, not kept), 268 lines, read in full on 2026-11-16.
 - Its ten sources: reports 01 to 10, all read in full (04 and 09 with lines cut at 260 to 600 characters).
 - The code: the worktree `.claude/worktrees/web-audit-plan`, detached at `origin/main` 145a557. Read by grep and targeted reads only.
 - The repository rules: `web/CLAUDE.md` lines 40 to 135, and `docs/phase2-plan.md` "The audit" (lines 76 to 112).

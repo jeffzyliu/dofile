@@ -366,7 +366,7 @@ read (by then a fresh copy may have landed). The glossary's verb is unpack, so R
 system) becomes `writeUnpacked` (new), so that "part" in `readPart` and the page's `#writePart` means the region only.
 `inflateNative` becomes `unpackNative` in `snapshot.ts`, which the heap's unpack and `test/snapshot.test.ts` use too;
 the plan's R1 row does not name that file, so the rename belongs to the item that owns it (rule 12), or to R1b only
-with the orchestrator's yes. This note uses the new name.
+with the main session's yes. This note uses the new name.
 
 | Event | Guard | Effect |
 |---|---|---|
@@ -770,9 +770,7 @@ about 73 million accepted copies across the five engines. That is evidence, not 
 Not tested: x86, an iPhone, SpiderMonkey's compiled code (Firefox's was not read, only run), and sizes beyond 1,024
 words (the load re-check tore at 4 and 16 words, and once at 64 words in Firefox). The copy by `slice`, as `readPart`
 makes it, was run with small samples: its two re-checked variants did not tear, the load one included, and its control
-without a re-check (`C_slice`) did. The harness is not in the repository:
-`.claude/orchestrate/20261123-0810-audit-s10-session4c/scratch/seqlock-spike/` in the maintainer's checkout; it is a
-candidate for R1b's two-thread test (section 3, the utility's test 6).
+without a re-check (`C_slice`) did. The harness was not kept; `test/seqlock.test.ts` has a two-thread test.
 
 **Tests that pin the utility** (`test/seqlock.test.ts` (new), Node; written before `lazy-part.ts` moves onto it):
 1. A new region's counter is 0; each `writeSeq` leaves it 2 higher and even, with the words and bytes as written.

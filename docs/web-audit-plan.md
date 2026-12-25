@@ -51,7 +51,7 @@ The proposal's six rules for every brief (its section 5) stand. Added here:
 
 7. **Start from the code of the day.** The reports read `main` at 145a557. Before a builder starts, its brief's findings
    are checked against the current `main`: a finding that is gone is dropped and recorded, not fixed.
-   The check is a read-only `orchestrate:surveyor` (one per lane or group of items, the regions not overlapping); its
+   The check is a read-only agent (one per lane or group of items, the regions not overlapping); its
    report goes into the builders' briefs.
 8. **One lane, one stack.** Items in a lane run in series. An item whose predecessor is not merged yet branches from the
    predecessor's branch and is rebased when it merges. No two open items in different lanes edit the same source or
@@ -71,10 +71,10 @@ The proposal's six rules for every brief (its section 5) stand. Added here:
     spacing change. Before a rename, grep `biome/architecture.grit` and `test/imports.test.ts`: they match identifiers by
     name. The rules are in `web/STYLE.md` (Naming, Spacing).
 
-Agents: `orchestrate:builder` per item in its own worktree, then a fresh `orchestrate:reviewer` at the builder's tier or
-above; at most five at once; 80 tool calls per agent; a failing check goes to `orchestrate:investigator`, a long log to
-the Haiku log-watcher; read-only research that ends in a report (rule 7's re-checks, the census, a mapping or a count)
-to an `orchestrate:surveyor`, not a general-purpose agent. Each phase is one orchestrator session, which asks the
+Agents: one builder per item in its own worktree, then a fresh reviewer, which has not seen the building, at the
+builder's tier or above; at most five at once; 80 tool calls per agent. A failing check gets an agent of its own that
+finds the cause; read-only research that ends in a report (rule 7's re-checks, the census, a mapping or a count) goes to
+a read-only agent. Each phase is one main session, which spawns the agents, merges the items and asks the
 maintainer to approve its own plan and spawns before it starts (an approval does not pass from one session to the next).
 
 Models, by risk. "S/h + O" is a Sonnet builder at high effort with an Opus reviewer.
@@ -90,8 +90,8 @@ Models, by risk. "S/h + O" is a Sonnet builder at high effort with an Opus revie
 N1's Opus reviewer has one job: to match each removed assertion to its replacement (the proposal's risk 3).
 
 **The audit's log.** `docs/web-audit-log.md`, one section per phase, written in the phase's last pull request: what
-merged, what rule 7 dropped, the flaky tests seen, and the records section 8 needs. An orchestrator's notes folder is
-not a record: it is deleted when its session closes.
+merged, what rule 7 dropped, the flaky tests seen, and the records section 8 needs. A session's own notes are not a
+record: they are deleted when it closes.
 
 ## 4. Phases
 
@@ -175,7 +175,7 @@ against phase 1's changes, then its baseline taken from `main`.
 | c | The S6 note: the focus-target registry (section 6) | start | 2.19 |
 | c | A6 (survey finding): Copy of a closed matrix copies a newer run's matrix when a run lands during the read. The copy is refused ("the results changed: copy again"), checked where the answer is made, not only on the page; a failing test first, one with Copy pressed during a run. The same check covers opening a matrix. An engine change: snapshot first | start | 2.20 |
 | c | Test-only code: the test hook, `editor/seeds.ts` and `<html data-engine>` in one module that the page loads only with `?test` (as `kblog.ts` is with `?kblog`, which stays its own); nothing of it runs without the flag (every editor spec opens with `?test`: checked; `web/CLAUDE.md`'s rule changes with it). Then, in a commit of its own, `main.tsx`'s lines ordered so that statements that depend on one another sit together, behaviour unchanged | R7r | 2.21 |
-| c | C5: phone toast placement. When it is merged into the session's branch and the preview is up, the orchestrator tells the maintainer, with the four cases to try on a real phone; the session's merge to `main` waits for that check | R7r | 2.16 |
+| c | C5: phone toast placement. When it is merged into the session's branch and the preview is up, the main session tells the maintainer, with the four cases to try on a real phone; the session's merge to `main` waits for that check | R7r | 2.16 |
 | d, build | S9, without staging (its clauses are below) | start | 2.14 |
 | d | R5: `public/` staged by one script, the config only reads it (its clauses are below). The `.md` filter of `web.yml` lets the root `README.md` count (it goes into the wheel); the one cold CI cache from the new key is accepted | S9; the R5 note is approved (2026-11-17, `docs/design/staging.md`: choices 1 to 5, choice 3 amended) | 2.15 |
 
@@ -215,10 +215,17 @@ every difference accounted for.
 
 - **Named roots (decided).** Imports use `#app/`, `#engine/`, `#stata/` and `#site/` through `package.json`
   `"imports"`.
-- **Layer groups (a direction, pending the design note).** The maintainer leans to layers first: state, controllers, ui,
-  and views in `views/<feature>/` with their local helpers beside `index.tsx`.
+- **Layout, exports, state modules, file names:** [`design/web-layout.md`](design/web-layout.md). Exports, state and
+  layout are decided; file names are not yet.
 - **Biome drift risk.** The `ui/` overrides repeat the `app/**/*.ts` and `app/**/*.tsx` patterns, because a later
   override replaces an earlier one's patterns; a change to those patterns must be made in both places.
+- **Small items left open in phase 2** (checked on `main` at c695b62):
+  - `split`, `outputTab` and `wrap` (`state/layout.ts`) are exported writable. So are eight signals of
+    `output/view.ts`, which `S` and `resetState` do not cover: the guard test of `design/web-layout.md` (b) would.
+  - `test/snapshot-inputs.test.ts` follows `import ... from` and `import()`, not a bare `import "./x.ts"`.
+  - No e2e test covers the reset banner's cut file for a path that is not a `.do` file.
+  - `design/workspace.md` and `design/focus-targets.md` name files and functions as they were before the moves.
+  - `web/STYLE.md` (Spacing) could say that a comment on one statement of a one-line guard goes above the guard.
 
 ### Phase 3: close (session 5)
 
@@ -239,7 +246,7 @@ findings of Biome's `noFloatingPromises` (a fix, or `void` where nothing should 
 | Spacing pass: `web/STYLE.md`'s Spacing rule over `web/`, whitespace only; its blank-line commits and its comment-move commits are separate; the whitespace commits go in `.git-blame-ignore-revs`; the pull request is merged with a merge commit | 3.1 to 3.4 | 3.7 |
 | Doc sync: `web/CLAUDE.md`, `web/README.md`, `docs/test-map.md`, SPEC sections 5, 6 and 8, `docs/web-engine-data-flow.md`; among them `web/CLAUDE.md`'s claim that every request gets a ticket (tickets are per worker start, 01-F7) | the sweeps and the spacing pass | 3.5 |
 | Whole-diff review, G0 to head, by an Opus reviewer that has read none of the items; its report to `docs/archive/web-audit-surveys/` | 3.5 | 3.6 |
-| The census again, by an `orchestrate:surveyor`, with `docs/archive/web-audit-surveys/census/`, against report 04; its report to the same folder | 3.5 | 3.6 |
+| The census again, by a read-only agent, with `docs/archive/web-audit-surveys/census/`, against report 04; its report to the same folder | 3.5 | 3.6 |
 
 **W1 and W2's type items** (the maintainer, 2026-11-22, after the engine-groups pull request). Besides the sweep, W1 and
 W2 take each of these, with a change or a written reason to leave it. File names are as at `ed758bb`: re-check them after
@@ -263,18 +270,17 @@ the contrast check, the first deploy's checks. This file and the proposal stay w
 
 ### After phase 3: an independent audit (session 6)
 
-`ponytail:ponytail-audit` over `web/`, run under the orchestrate skill, as a read that owes nothing to this plan. It
+`ponytail:ponytail-audit` over `web/`, as a read that owes nothing to this plan. It
 looks for other things than the plan did (bugs with a concrete case, data loss, what breaks under load, risky code
 with no test, code that should not exist), reports at most 20 findings a run, and changes nothing.
 
 How the two fit together:
-- The orchestrator spawns one read-only agent per region (the seven sweep regions, or fewer). Each is a
-  general-purpose agent, since the plugin's own agent types (the surveyor among them) cannot invoke a skill, and its
-  brief carries the orchestrate rules such an agent needs.
+- The main session spawns one read-only agent per region (the seven sweep regions, or fewer): a general-purpose agent,
+  which can invoke a skill.
 - **A region agent is given the code and nothing else**: not the proposal, this plan, the reports or the audit's log.
   Told what was fixed, it would confirm it. It invokes the skill on its region, at the load "one visitor, one tab, the
   files in the browser", and writes the skill's report to a file.
-- The orchestrator then does what the agents may not: drops what the audit's log shows as known or decided, merges
+- The main session then does what the agents may not: drops what the audit's log shows as known or decided, merges
   duplicates across regions, ranks what is left, and checks each must-fix by reading the code.
 - Models by region, as in section 3: Opus for the engine, storage and file-write regions, Sonnet for the rest.
 - Output: `docs/archive/web-audit-surveys/`, one merged report. Its findings are section 8's first input.
@@ -286,7 +292,7 @@ How the two fit together:
 freeze `main` for the duration.
 
 - Each number in the phase tables is a pull request **into the session's branch**: 42 in all (39, then the S6 note, A6
-  and the test-only code item, added in session 4). The orchestrator merges
+  and the test-only code item, added in session 4). The main session merges
   it there once its reviewer accepts and its checks pass. "Merged" in an After column means merged there.
 - **An item is merged with a merge commit too, never rebased or squashed.** The commits the reviewer read land with
   their hashes unchanged; one item is one merge, named by its id, and `git revert -m 1` takes it out whole; an item
@@ -377,13 +383,13 @@ log and the two phase 3 reports in `docs/archive/web-audit-surveys/`.
 
 | # | For | Task | Who | Output |
 |---|---|---|---|---|
-| 1 | all | Read the audit's log, phase 3's census, its whole-diff review and the independent audit for what the audit did not close. | orchestrator | the list the tasks below start from |
+| 1 | all | Read the audit's log, phase 3's census, its whole-diff review and the independent audit for what the audit did not close. | main session | the list the tasks below start from |
 | 2 | R1, if it did not run | Check the condition on R1; if it holds, write the R1 note (section 6). | Opus, high | the note, and R1's three items scheduled |
 | 3 | R2 | From B3's record in the audit's log: did the simple fix close the gap, and which tests pin it. Then design the ticket per run: where the ticket travels (the interrupt buffer's one word is Pyodide's; a second word, or a message; and the case with no shared buffer at all), what the machine issues and checks, which cells of SPEC section 5 and which tests in `machine.test.ts` change. | Opus, high | a design note; R2 as items with sizes; a recommendation to do it or drop it, since report 01 would do it only if B3 fell short |
 | 4 | R3, the harness | A trial, not a design: two views that still hold behaviour after the audit (candidates: `Dialog`, the tree) tested under two candidate libraries. Record what each gets wrong about focus against the browsers, the dependency's size and licence, and how many of the remaining e2e-only behaviours a harness could cover. | Sonnet, high | a comparison and a yes or no; the dependency needs the maintainer's approval |
-| 5 | R4 | Run `census/css.mjs` again. Map each block of `app.css` and `ui.css` to the components the audit left. Decide the layout (a sheet per component, or sections), how the phone breakpoint is stated once, and whether N7's uncommitted baselines are enough or baselines go in the repository. The phone toast arithmetic needs a real device: list it, do not plan it. | surveyor, Sonnet, high | a mapping table and R4 as items; it is scheduled with the later UI work, not before |
-| 6 | R6 | Count the `state.*` reads left in `e2e/` after rule 9. Name the surface they need and group the reads by helper. | surveyor, Sonnet, medium | the surface as a typed list, and the conversion as one or two mechanical items |
-| 7 | all | Order the results, size them, and write the execution plan for what the maintainer keeps. In the same change: replace the icebox entry, repoint `docs/phase2-plan.md`, and move this file and the proposal to `docs/archive/`. | orchestrator | `docs/web-audit-redesigns.md` |
+| 5 | R4 | Run `census/css.mjs` again. Map each block of `app.css` and `ui.css` to the components the audit left. Decide the layout (a sheet per component, or sections), how the phone breakpoint is stated once, and whether N7's uncommitted baselines are enough or baselines go in the repository. The phone toast arithmetic needs a real device: list it, do not plan it. | read-only agent, Sonnet, high | a mapping table and R4 as items; it is scheduled with the later UI work, not before |
+| 6 | R6 | Count the `state.*` reads left in `e2e/` after rule 9. Name the surface they need and group the reads by helper. | read-only agent, Sonnet, medium | the surface as a typed list, and the conversion as one or two mechanical items |
+| 7 | all | Order the results, size them, and write the execution plan for what the maintainer keeps. In the same change: replace the icebox entry, repoint `docs/phase2-plan.md`, and move this file and the proposal to `docs/archive/`. | main session | `docs/web-audit-redesigns.md` |
 
 Tasks 3 to 6 are independent and can run at once. About five agents and under a million tokens in all, by the measure
 of the planning surveys.

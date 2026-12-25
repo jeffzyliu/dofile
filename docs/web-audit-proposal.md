@@ -129,7 +129,7 @@ Size: S under 150 changed lines, M under 500, L more. Risk is the risk of a beha
 
 A sweep builder reads every file of its region in full and fixes only local things under a fixed rubric: the census's
 unused exports, dead parameters and options, history comments, headers over three lines (narrative moved to `docs/`),
-duplicated small helpers. Anything structural is logged for the orchestrator, not done.
+duplicated small helpers. Anything structural is logged for the main session, not done.
 
 | id | Region |
 |---|---|
@@ -180,7 +180,7 @@ by no survey; W3 and W7 are their first read.
 | Pull requests | about 6 | about 13 | 20 or more |
 | Relative cost | 1 | about 2.8 | about 4.5 |
 | Estimated agent tokens | 4 to 7 million | 11 to 18 million | 18 to 30 million |
-| Orchestrator sessions | 2 | 5 (phase 2 takes two) | 8 or 9 |
+| Main sessions | 2 | 5 (phase 2 takes two) | 8 or 9 |
 | New dependencies | none | none | a DOM test library; screenshot baselines in the repository |
 | Themes closed | 3, most of 6 | 1, 2, 3, 7, 8, and 6 except the phone breakpoint; 5 contained; 4 contained, or only named if its halves go to R1 (decision 8.9) | all eight |
 
@@ -260,9 +260,9 @@ invalidated by the later UI work. One builder item; optional.
 
 ## 5. How to run it
 
-**Tooling.** The orchestrate skill, one orchestrator session per phase, handing off at each phase boundary. Each item
-is one `orchestrate:builder` in its own worktree under `.claude/worktrees/`, then one fresh `orchestrate:reviewer` at
-the builder's tier or above. A failing check goes to `orchestrate:investigator`; long logs go to the Haiku log-watcher.
+**Agents.** One main session per phase, handing off at each phase boundary. Each item is one builder in its own worktree
+under `.claude/worktrees/`, then one fresh reviewer at the builder's tier or above. A failing check gets an agent of its
+own that finds the cause.
 
 **Models.**
 - Opus, high: B1, B2, B3, S1, S2, S7, S8 and their reviews (races, the machine, the worker).
@@ -355,8 +355,7 @@ All decided, 2026-11-16. Item 8 is a list.
 5. **Pull request grouping.** Decided 2026-11-16: "I approve one branch per session with true merges. I plan to freeze
    main for the duration anyway". `docs/web-audit-plan.md`, section 5.
 6. **Fable for S0.** Decided 2026-11-16: "yes, authorized. in general, look for opportunities to use Fable when it is
-   appropriate, but of course ask permission and justify." The session that spawns it still asks, as the orchestrate
-   skill requires. The next candidate to ask for is the R1 note.
+   appropriate, but of course ask permission and justify." The session that spawns it still asks. The next candidate to ask for is the R1 note.
 7. **The engine gaps inside the audit** (B2, B3). Decided 2026-11-16: inside. Wrong behaviour is fixed and the SPEC
    changes with it: the code and the SPEC are still kept in step.
 8. **Left out of every proposal**, with the reason:
