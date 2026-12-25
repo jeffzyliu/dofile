@@ -653,6 +653,74 @@ def test_a_memory_error_outside_a_command_is_rc_909_after_on_memory_error(eng, m
     assert eng.run("display 3").rc == 9999  # another OSError is still an engine error
 
 
+def test_patch5_a_python_error_in_a_command_is_rc_198_with_an_engine_error_line(eng, monkeypatch):
+    """PATCH-5: upstream turns an IndexError, KeyError or ValueError in a command into r(198) "invalid syntax"; the log
+    line "engine error: <Type>: <message>" tells an engine fault from the user's own syntax error."""
+    from dofile._vendor.opendta.core.dataset import Dataset
+
+    def broken(*args, **kwargs):
+        raise ValueError("boom")
+
+    eng.run("clear\nset obs 3\ngen x = _n")
+    syntax = eng.run("replace x =")
+    assert syntax.rc == 198 and "engine error" not in syntax.log, (syntax.rc, syntax.log)
+    monkeypatch.setattr(Dataset, "set_numeric", broken)
+    r = eng.run("replace x = 2")
+    assert (r.rc, r.error) == (198, "invalid syntax"), (r.rc, r.error)
+    assert "\nengine error: ValueError: boom\ninvalid syntax\n" in r.log and r.log.endswith("r(198);\n"), r.log
+    assert "engine error: ValueError: boom\n" in eng.run("quietly replace x = 2").log  # errors show under quietly
+    r = eng.run('capture replace x = 2\ndisplay "rc " _rc')  # capture takes the error and the line with it
+    assert r.rc == 0 and "engine error" not in r.log and r.log.strip().splitlines()[-1] == "rc 198", r.log
+    monkeypatch.setattr(Dataset, "set_numeric", lambda *a, **k: (_ for _ in ()).throw(KeyError("v")))
+    assert "engine error: KeyError: 'v'\n" in eng.run("replace x = 2").log
+    monkeypatch.setattr(Dataset, "set_numeric", lambda *a, **k: (_ for _ in ()).throw(IndexError()))
+    assert "engine error: IndexError\n" in eng.run("replace x = 2").log
+    r = eng.run("capture noisily replace x = 2")  # the error is shown, so its line is too
+    assert r.rc == 0 and "\nengine error: IndexError\ninvalid syntax\n" in r.log, r.log
+
+
+def test_patch5_the_error_fields_are_the_message_not_the_engine_error_line(eng, monkeypatch, tmp_path):
+    """The line is printed as error text just before the message; `error` must not take it for the code's own words."""
+    from dofile._vendor.opendta.core.dataset import Dataset
+
+    eng.run("clear\nset obs 3\ngen x = _n")
+    (tmp_path / "inner.do").write_text("replace x = 2\n")
+    monkeypatch.setattr(Dataset, "set_numeric", lambda *a, **k: (_ for _ in ()).throw(ValueError("boom")))
+    for code, command, line in (
+        ("display 1\nreplace x = 2", "replace x = 2", 2),
+        ("capture noisily replace x = 2\nexit _rc", "exit _rc", 2),
+        ("capture noisily replace x = 2\nerror _rc", "error _rc", 2),
+        ("do inner", "replace x = 2", None),
+    ):
+        r = eng.run(code)
+        assert (r.rc, r.error, r.error_command, r.error_line) == (198, "invalid syntax", command, line), (code, r.log)
+        assert r.log.count("engine error: ValueError: boom\n") == 1, (code, r.log)
+
+
+def test_patch5_no_engine_error_line_when_the_error_is_not_reported(eng, monkeypatch):
+    """PATCH-5: statsby (like bootstrap and the other replicate commands) counts a failed group and goes on; the line
+    goes with the error message, so a 198 that nobody reports leaves no line."""
+    from dofile._vendor.opendta.core.dataset import Dataset
+
+    eng.run("clear\nset obs 8\ngen x = _n\ngen g = mod(_n, 4)")
+    eng.run("program mycmd, rclass\n    replace x = 2\n    return scalar m = 1\nend")
+    monkeypatch.setattr(Dataset, "set_numeric", lambda *a, **k: (_ for _ in ()).throw(ValueError("boom")))
+    r = eng.run("statsby m=r(m), by(g) clear: mycmd")
+    assert r.rc == 0 and "engine error" not in r.log, (r.rc, r.log)
+
+
+def test_a_python_error_other_than_index_key_value_in_a_command_is_rc_9999(eng, monkeypatch):
+    """MCP-SCHEMA.md, rc 9999: upstream turns only OSError, IndexError, KeyError and ValueError in a command into a
+    Stata error; any other exception, inside a command or outside one, is 9999."""
+    from dofile._vendor.opendta.core.dataset import Dataset
+
+    eng.run("clear\nset obs 3\ngen x = _n")
+    for exc in (TypeError("t"), AttributeError("a"), ZeroDivisionError("z")):
+        monkeypatch.setattr(Dataset, "set_numeric", lambda *a, _e=exc, **k: (_ for _ in ()).throw(_e))
+        r = eng.run("replace x = 2")
+        assert r.rc == 9999 and type(exc).__name__ in r.error and "\nengine error:" not in r.log, (r.rc, r.error)
+
+
 def test_odt22_matrix_pseudofunction(eng):
     """ODT-22: matrix(name) is the matrix name in an expression."""
     eng.run("matrix xx = (1, 2 \\ 3, 4)")

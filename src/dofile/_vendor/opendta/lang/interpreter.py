@@ -649,7 +649,11 @@ class Interpreter:
             try:
                 spec.fn(self.s, rest)
             except (OSError, IndexError, KeyError, ValueError) as exc:
-                raise _as_stata_error(exc) from exc
+                err = _as_stata_error(exc)
+                if not isinstance(exc, OSError):   # dofile patch (PATCH-5): report_error names the Python error
+                    why = (str(exc).strip().splitlines() or [""])[0]
+                    err.engine_error = f"{type(exc).__name__}{': ' + why if why else ''}"
+                raise err from exc
         except StataError as err:
             if err.context is None:
                 err.context = (spec.name, text)   # for the error explanation
