@@ -9,15 +9,16 @@ import { saved } from "./saved.ts";
 
 const asTheme = (v: string | null): Theme => (v === "light" || v === "dark" ? v : "system");
 const chosen = signal<Theme>(asTheme(saved.get("dofile.theme"))); // kept in localStorage
-export const theme: ReadonlySignal<Theme> = chosen;
-export function setTheme(t: Theme) {
-  chosen.value = t;
-}
 const darkQuery = globalThis.matchMedia?.("(prefers-color-scheme: dark)");
 const systemDark = signal(Boolean(darkQuery?.matches));
 darkQuery?.addEventListener?.("change", (e) => {
   systemDark.value = e.matches;
 });
+
+export const theme: ReadonlySignal<Theme> = chosen;
+export function setTheme(t: Theme) {
+  chosen.value = t;
+}
 /** The theme in effect, "light" or "dark": what a run sends as plot_theme. */
 export const resolvedTheme = computed(() =>
   theme.value === "system" ? (systemDark.value ? "dark" : "light") : theme.value,

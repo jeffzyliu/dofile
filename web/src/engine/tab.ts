@@ -1,5 +1,7 @@
 // The tab lock and persistent storage.
 
+const asked = new WeakSet();
+
 export const LOCK = "dofile-engine";
 
 /**
@@ -42,8 +44,6 @@ export function tabLock({
     });
   return { take };
 }
-
-const asked = new WeakSet();
 /**
  * Ask the browser, once, to keep the files. The browser may show its own prompt (Firefox does) and answer much later,
  * or never, so `onAnswer` is called twice: at once with what persisted() says now, and again when persist() has been

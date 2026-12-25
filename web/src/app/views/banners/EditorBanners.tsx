@@ -14,28 +14,6 @@ import { reloadFromStore } from "#app/controllers/files.ts";
 
 import { DismissibleBanner } from "#app/ui/controls/DismissibleBanner.tsx";
 
-export const SaveFailedBanner = ({ banner }: { banner: BannerOf<"save-failed"> }) => {
-  const name = baseName(banner.path);
-  const download = () => {
-    const text = textOf(banner.path);
-    if (text !== null) saveAs(new Blob([text], { type: "text/plain" }), name);
-  };
-  return (
-    <DismissibleBanner
-      banner={banner}
-      kind="error"
-      actions={
-        <button type="button" class="btn" onClick={download}>
-          Download
-        </button>
-      }
-    >
-      <b>{`${name} couldn't be saved:`}</b> {`${banner.message.replace(/\.$/, "")}.`}{" "}
-      {"Your edits are still in the editor; download them to keep a copy."}
-    </DismissibleBanner>
-  );
-};
-
 // A run rewrote an open file that has unsaved edits, or wrote something that is not text over an open file. The editor
 // keeps its text and the tab stays unsaved, so a Save then replaces the run's version knowingly. "Reload from the run"
 // takes the store's version and drops the edits. A save, a reload, a close or a delete of the file removes the banner;
@@ -79,6 +57,28 @@ export const RunChangedBanner = ({ banner }: { banner: BannerOf<"run-changed"> }
           {`The editor still shows your text; saving it overwrites ${theirFile}.`}
         </>
       )}
+    </DismissibleBanner>
+  );
+};
+
+export const SaveFailedBanner = ({ banner }: { banner: BannerOf<"save-failed"> }) => {
+  const name = baseName(banner.path);
+  const download = () => {
+    const text = textOf(banner.path);
+    if (text !== null) saveAs(new Blob([text], { type: "text/plain" }), name);
+  };
+  return (
+    <DismissibleBanner
+      banner={banner}
+      kind="error"
+      actions={
+        <button type="button" class="btn" onClick={download}>
+          Download
+        </button>
+      }
+    >
+      <b>{`${name} couldn't be saved:`}</b> {`${banner.message.replace(/\.$/, "")}.`}{" "}
+      {"Your edits are still in the editor; download them to keep a copy."}
     </DismissibleBanner>
   );
 };

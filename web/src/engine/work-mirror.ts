@@ -5,9 +5,17 @@ import type { FileInfo, PageError, SavedRun, StoreCause, StoreError } from "./ty
 
 import type { AppliedRun, FileStore, RunChange, StoreCopy } from "./store.ts";
 
-export const ROOT = "/work";
 const HIDDEN = ".dofile";
 const QUOTA = "QuotaExceededError";
+
+const AHEAD_MS = 10;
+const WAIT_MS = 200;
+
+type Stored = Pick<FileInfo, "dir" | "size"> | null;
+
+const within = (path: string, top: string) => path === top || path.startsWith(`${top}/`);
+
+export const ROOT = "/work";
 
 /** What the mirror uses of Emscripten's file system (Pyodide's `py.FS`). */
 export interface MirrorFS {
@@ -31,13 +39,6 @@ export interface MirrorPath {
 }
 /** What the worker uses of the file store: the page's FileStore, or in the Node tests a stand-in. */
 export type MirrorStore = Pick<FileStore, "takeAll" | "applyRun">;
-
-const AHEAD_MS = 10;
-const WAIT_MS = 200;
-
-type Stored = Pick<FileInfo, "dir" | "size"> | null;
-
-const within = (path: string, top: string) => path === top || path.startsWith(`${top}/`);
 
 export class WorkMirror {
   readonly #fs: MirrorFS;

@@ -43,6 +43,8 @@ function useAnswer(cancel: () => void) {
   };
 }
 
+const hasEdits = (path: string) => tabs.value.some((t) => t.path === path && t.dirty);
+
 export function ClashDialog({ dialog: d }: { dialog: DialogOf<"clash"> }) {
   const facts = clashNow();
   const [isForRest, setForRest] = useState(false);
@@ -155,8 +157,6 @@ export function DeleteAllDialog({ dialog: d }: { dialog: DialogOf<"delete-all"> 
     </Dialog>
   );
 }
-
-const hasEdits = (path: string) => tabs.value.some((t) => t.path === path && t.dirty);
 
 export function CloseTabDialog({ dialog: d }: { dialog: DialogOf<"close-tab"> }) {
   const saving = useRef(false);

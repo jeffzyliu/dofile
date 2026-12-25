@@ -5,9 +5,9 @@ import type { Graph } from "#app/types.ts";
 import { selectGraph, runWriter as W } from "#app/state/run.ts";
 import { resolvedTheme } from "#app/state/theme.ts";
 
-export const MAX_GRAPHS = 20; // the graphs a session keeps; the oldest go first
-
 let graphCount = 0; // graphs drawn since the log was cleared: their numbers
+
+export const MAX_GRAPHS = 20; // the graphs a session keeps; the oldest go first
 
 /** The number of the next graph. */
 export const nextGraphNumber = () => ++graphCount;

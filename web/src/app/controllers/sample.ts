@@ -11,20 +11,9 @@ import { upload } from "./file-upload.ts";
 import { SAMPLE } from "./sample-files.ts";
 import { store } from "./store.ts";
 
-/** The file the first visit opens. */
-export const SAMPLE_MAIN = "analysis.do";
-/** The sample's paths. */
-export const SAMPLE_PATHS: readonly string[] = SAMPLE.map((f) => f.path);
 const MARK = "dofile.sample";
 
 const decode = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-
-/** The sample's files as bytes. */
-export const sampleFiles = (): { path: string; bytes: Uint8Array }[] =>
-  SAMPLE.map((f) => ({
-    path: f.path,
-    bytes: f.base64 !== undefined ? decode(f.base64) : new TextEncoder().encode(f.text),
-  }));
 
 /** The first visit's write of the sample's files, in one turn with the list that finds the store empty: false, writing
  *  nothing, when it is not. */
@@ -35,6 +24,18 @@ async function put(): Promise<boolean> {
     return true;
   });
 }
+
+/** The file the first visit opens. */
+export const SAMPLE_MAIN = "analysis.do";
+/** The sample's paths. */
+export const SAMPLE_PATHS: readonly string[] = SAMPLE.map((f) => f.path);
+
+/** The sample's files as bytes. */
+export const sampleFiles = (): { path: string; bytes: Uint8Array }[] =>
+  SAMPLE.map((f) => ({
+    path: f.path,
+    bytes: f.base64 !== undefined ? decode(f.base64) : new TextEncoder().encode(f.text),
+  }));
 
 /** On a first visit, write the sample into an empty store and open its main do-file. A first visit is the localStorage
  *  mark `dofile.sample` plus an empty store: a visitor who deleted every file is not given the sample again (the file

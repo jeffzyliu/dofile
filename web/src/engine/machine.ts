@@ -1,5 +1,6 @@
 // The engine's state machine: transition(machine, event) gives the machine after the event and the effects the caller
 // must perform. Pure; its tables mirror SPEC section 5 (web/CLAUDE.md has the rules).
+// biome-ignore-all lint/style/useExportsLast: its order is SPEC section 5's, and each private helper sits beside the export it serves
 
 import type {
   Build,

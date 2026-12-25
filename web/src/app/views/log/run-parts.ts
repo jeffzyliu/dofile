@@ -10,34 +10,6 @@ import { jumpLine } from "#app/lib/run/words.ts";
 import { commandEnd, echoed, echoLines, nestedTarget, unsavedTarget } from "./align.ts";
 import { noteFor } from "./notes.ts";
 
-export type TextItem = Extract<LogItem, { t: "text" }>;
-
-/** A phone's hint block is one span: its lines' pieces, each after a space or a line break. */
-export type ExplainPiece = { before: "" | "space" | "br"; text: string };
-
-/** `key` identifies a part within its run's parts. */
-export type RunPart =
-  | { t: "line"; key: number; kind: LineKind; text: string }
-  | { t: "explain"; key: string; pieces: ExplainPiece[] }
-  | { t: "space"; text: string }
-  | { t: "graph"; key: string; graph: Graph }
-  | { t: "unsaved"; key: string; text: string }
-  | { t: "jump"; key: string; line: number; path?: string }
-  | { t: "wide"; key: string }
-  | { t: "stopped"; key: string; text: string; jump: { line: number; path?: string } | null }
-  | { t: "endnote"; key: string; text: string };
-
-export type RunPartsInput = {
-  /** The run-head before this text, or null for a command typed in the command line. */
-  head: RunHead | null;
-  phone: boolean;
-  graphs: readonly Graph[];
-  /** Whether a key chip says ⌘ (true) or Ctrl. */
-  mac: boolean;
-  /** The code a run sent, by its head (controllers/editor-commands.ts codeOf). */
-  sentCode: (run: RunHead) => string | undefined;
-};
-
 const PHONE_COLUMNS = 48; // about what a phone's log shows across; a wider block of output says it scrolls sideways
 
 const BLOCK_LINES = 100;
@@ -103,6 +75,36 @@ function unsavedRun(command: string | null, unsaved: readonly string[]): string 
   const target = command === null ? null : nestedTarget(command);
   return target ? unsavedTarget(target, unsaved) : null;
 }
+
+const keyOf = (p: RunPart) => (p.t === "space" ? "" : p.key);
+
+export type TextItem = Extract<LogItem, { t: "text" }>;
+
+/** A phone's hint block is one span: its lines' pieces, each after a space or a line break. */
+export type ExplainPiece = { before: "" | "space" | "br"; text: string };
+
+/** `key` identifies a part within its run's parts. */
+export type RunPart =
+  | { t: "line"; key: number; kind: LineKind; text: string }
+  | { t: "explain"; key: string; pieces: ExplainPiece[] }
+  | { t: "space"; text: string }
+  | { t: "graph"; key: string; graph: Graph }
+  | { t: "unsaved"; key: string; text: string }
+  | { t: "jump"; key: string; line: number; path?: string }
+  | { t: "wide"; key: string }
+  | { t: "stopped"; key: string; text: string; jump: { line: number; path?: string } | null }
+  | { t: "endnote"; key: string; text: string };
+
+export type RunPartsInput = {
+  /** The run-head before this text, or null for a command typed in the command line. */
+  head: RunHead | null;
+  phone: boolean;
+  graphs: readonly Graph[];
+  /** Whether a key chip says ⌘ (true) or Ctrl. */
+  mac: boolean;
+  /** The code a run sent, by its head (controllers/editor-commands.ts codeOf). */
+  sentCode: (run: RunHead) => string | undefined;
+};
 
 /** One run's text, with what goes after its lines, in blocks of lines: LogView draws the parts in the log's order, so
  *  every match of Find is numbered as it is shown. A block whose parts are the same as at the last call is the same
@@ -273,5 +275,3 @@ export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
   runText.sameLines = Number.POSITIVE_INFINITY;
   return parts;
 }
-
-const keyOf = (p: RunPart) => (p.t === "space" ? "" : p.key);

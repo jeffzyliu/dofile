@@ -7,16 +7,6 @@ import { focusStable } from "#app/state/focus-targets.ts";
 import type { Get } from "#app/ui/dom/element.ts";
 import { useElement } from "#app/ui/dom/element.ts";
 
-/** What the caller decides; the rest is the trap's. */
-export interface ModalTrap {
-  /** The element that takes the focus on open: the root itself, or one inside it. */
-  first: (root: HTMLElement) => HTMLElement | null;
-  /** Esc, for a root that is not a native <dialog> (a native one gets the browser's cancel event). */
-  onEscape?: () => void;
-  /** Any other key, for a root that is not a native <dialog>, while no dialog is open over it. */
-  onKey?: (e: KeyboardEvent) => void;
-}
-
 // the opener of a modal that has closed and not yet given the focus back (its microtask below), for a modal opened
 // meanwhile (the next clash, other-tab over a dialog) to take as its own; <body> is never an opener (a modal opened
 // with the focus on nothing gives it to focusStable)
@@ -38,6 +28,16 @@ function wrapTab(e: KeyboardEvent, root: HTMLElement) {
     e.preventDefault();
     first.focus();
   }
+}
+
+/** What the caller decides; the rest is the trap's. */
+export interface ModalTrap {
+  /** The element that takes the focus on open: the root itself, or one inside it. */
+  first: (root: HTMLElement) => HTMLElement | null;
+  /** Esc, for a root that is not a native <dialog> (a native one gets the browser's cancel event). */
+  onEscape?: () => void;
+  /** Any other key, for a root that is not a native <dialog>, while no dialog is open over it. */
+  onKey?: (e: KeyboardEvent) => void;
 }
 
 /** `root` is a modal while the component is mounted: the focus goes in on open (a layout effect, so the keys work from

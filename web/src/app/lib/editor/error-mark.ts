@@ -14,13 +14,13 @@ import { MapMode } from "@codemirror/state";
 
 import type { LastRun, RunHead } from "#app/types.ts";
 
+const NOTHING: MarkChange = { clear: null, set: null };
+
 /** What to do to the marks: clear none, one file's or all, then set one (the file's path and the run's line). */
 export interface MarkChange {
   clear: null | "all" | string;
   set: null | { path: string; line: number };
 }
-
-const NOTHING: MarkChange = { clear: null, set: null };
 
 /** A run starts: the file it runs loses its mark. A command touches no file's mark. */
 export function onRunStart(run: RunHead): MarkChange {

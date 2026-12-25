@@ -18,6 +18,10 @@ import type {
 
 import type { Equal, Expect, State, Ticket } from "#engine/machine.ts";
 
+/** The type of every field, over every member. `keyof` of a union lists only the keys all members share, so each member
+ *  is taken on its own: FieldOf<{ s: "a"; x: 1 } | { s: "b"; y: "t" }> is "a" | 1 | "b" | "t". */
+type FieldOf<T> = T extends unknown ? T[keyof T] : never;
+
 // Defined in engine/types.ts: the state machine uses them, and engine/ never imports app/.
 export type {
   About,
@@ -63,9 +67,6 @@ export type EngineStateOf<N extends EngineStateName> = Extract<EngineState, { s:
 
 /** true when V has the tags of the machine's State. */
 export type SameTags<V extends { s: string }> = Equal<V["s"], State["s"]>;
-/** The type of every field, over every member. `keyof` of a union lists only the keys all members share, so each member
- *  is taken on its own: FieldOf<{ s: "a"; x: 1 } | { s: "b"; y: "t" }> is "a" | 1 | "b" | "t". */
-type FieldOf<T> = T extends unknown ? T[keyof T] : never;
 /** true when no field of any member of V is a ticket. */
 export type NothingHidden<V> = Equal<Extract<FieldOf<V>, Ticket>, never>;
 // Check 1: the same tags as the machine's State. A state added to one and not the other does not compile.

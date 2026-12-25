@@ -4,6 +4,8 @@
 import type { Graph } from "#app/types.ts";
 import type { Macros, Matrix, Results, Value } from "#engine/types.ts";
 
+const TITLE_MAX = 1000; // the longest title cutCell gives a cut cell
+
 // ---- numbers ----
 
 /** `0.5` is shown `.5` and `-0.5` `-.5`, as the engine's own output does. */
@@ -12,7 +14,6 @@ const dropZero = (s: string) => s.replace(/^(-?)0\./, "$1.");
 /** At 1e8 and above, and below 1e-5, a number is shown in exponent form, as `%9.0g` would: 1.2345679e+08. */
 const BIG = 1e8;
 const SMALL = 1e-5;
-
 /** A value to 8 significant digits, as the tables show it: trailing zeros and a leading zero dropped (500, .40913736,
  *  3046.9852), exponent form for 1e8 and up and below 1e-5. A missing value (null, also an infinity) is `.`; the
  *  extended missings `.a` to `.z` come as text and stay. */
@@ -61,7 +62,6 @@ export const count = (n: number) => n.toLocaleString("en-US");
 
 /** The longest a Browse cell shows before it is cut; the whole value is one click away. */
 export const CELL_MAX = 60;
-const TITLE_MAX = 1000;
 
 /** A Browse cell as the grid draws it. A strL can be thousands of characters with line breaks: `text` is its first
  *  `CELL_MAX` characters on one line (a line break shows as ↵), `cut` is true when that is not the whole value, or it

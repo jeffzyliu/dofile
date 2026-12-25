@@ -13,47 +13,6 @@ import { jumpLine, lastRunWords, linesWords, memoryTitle, memoryWords, ticking }
 import { breakAsked, engineLoading, engineUp } from "./predicates.ts";
 import { stageStatus, stagesOf } from "./status-words.ts";
 
-/** LICENSE-POLICY.md's sentence; the status bar shows it short. */
-export const AFFILIATION = "Stata is a registered trademark of StataCorp LLC; dofile is not affiliated with StataCorp.";
-
-/** The desktop's bar (`full`) or the phone's strip (`short`). */
-export type StatusForm = "full" | "short";
-
-export type StatusPart =
-  /** The state's words: the bold word, then the rest (the rest of a short form also holds Break's timer). `busy` is
-   *  for the bar's pulse. */
-  | { t: "state"; state: EngineState["s"]; busy: boolean; bold: string | null; rest: string | null }
-  /** Break's timer, beside the state's words (the full form; the short form has it in the state's rest). */
-  | { t: "timer"; text: string }
-  /** The last run. Full: `lead` "Last run: whole file (started with no locals) · ", the rc in the error color, `tail`
-   *  " at line 17 · 0.38 s". Short: `lead` is "" or "Last run: ", `tail` "line 17 · 0.38 s" or "0.38 s". */
-  | { t: "lastRun"; lead: string; rc: string | null; tail: string }
-  /** The graphics part is downloading after the start (`percent`: 0 to 100). */
-  | { t: "graphs"; percent: number; label: string; title: string }
-  | { t: "memory"; text: string; title: string }
-  | { t: "spacer" }
-  /** The last run's Go to line (the short form only: the log has its own). */
-  | { t: "jump"; line: number; path: string | undefined }
-  /** The affiliation line: `short` is drawn, `full` is for screen readers and the title (the full form only). */
-  | { t: "affiliation"; short: string; full: string }
-  /** What the page tells of the files, or of the start (the full form only). */
-  | { t: "note"; text: string };
-
-export interface StatusInput {
-  st: EngineState;
-  lastRun: LastRun | null;
-  memory: Memory | null;
-  graphics: GraphicsProgress | null;
-  /** Whether the browser keeps the files (null: not known yet). */
-  persisted: boolean | null;
-  /** The start is the snapshot start (its stages are fewer). */
-  snapshot: boolean;
-  /** Seconds since a state's `t0`. */
-  since: (t0: number) => number;
-  /** The whole seconds left before a Break resets the engine. */
-  resetsIn: (st: EngineState & { s: "breaking" }) => number;
-}
-
 /** " line 6" or " lines 6–7" for a run that has lines, else nothing. */
 const linesNote = (l?: [number, number]) => (l ? ` ${linesWords(l)}` : "");
 
@@ -133,6 +92,47 @@ function graphsPart(i: StatusInput): StatusPart | null {
     label: `Graphs loading, ${of}`,
     title: of,
   };
+}
+
+/** LICENSE-POLICY.md's sentence; the status bar shows it short. */
+export const AFFILIATION = "Stata is a registered trademark of StataCorp LLC; dofile is not affiliated with StataCorp.";
+
+/** The desktop's bar (`full`) or the phone's strip (`short`). */
+export type StatusForm = "full" | "short";
+
+export type StatusPart =
+  /** The state's words: the bold word, then the rest (the rest of a short form also holds Break's timer). `busy` is
+   *  for the bar's pulse. */
+  | { t: "state"; state: EngineState["s"]; busy: boolean; bold: string | null; rest: string | null }
+  /** Break's timer, beside the state's words (the full form; the short form has it in the state's rest). */
+  | { t: "timer"; text: string }
+  /** The last run. Full: `lead` "Last run: whole file (started with no locals) · ", the rc in the error color, `tail`
+   *  " at line 17 · 0.38 s". Short: `lead` is "" or "Last run: ", `tail` "line 17 · 0.38 s" or "0.38 s". */
+  | { t: "lastRun"; lead: string; rc: string | null; tail: string }
+  /** The graphics part is downloading after the start (`percent`: 0 to 100). */
+  | { t: "graphs"; percent: number; label: string; title: string }
+  | { t: "memory"; text: string; title: string }
+  | { t: "spacer" }
+  /** The last run's Go to line (the short form only: the log has its own). */
+  | { t: "jump"; line: number; path: string | undefined }
+  /** The affiliation line: `short` is drawn, `full` is for screen readers and the title (the full form only). */
+  | { t: "affiliation"; short: string; full: string }
+  /** What the page tells of the files, or of the start (the full form only). */
+  | { t: "note"; text: string };
+
+export interface StatusInput {
+  st: EngineState;
+  lastRun: LastRun | null;
+  memory: Memory | null;
+  graphics: GraphicsProgress | null;
+  /** Whether the browser keeps the files (null: not known yet). */
+  persisted: boolean | null;
+  /** The start is the snapshot start (its stages are fewer). */
+  snapshot: boolean;
+  /** Seconds since a state's `t0`. */
+  since: (t0: number) => number;
+  /** The whole seconds left before a Break resets the engine. */
+  resetsIn: (st: EngineState & { s: "breaking" }) => number;
 }
 
 /** The parts of the status bar (`full`) or the phone's strip (`short`), in the order they are drawn. */

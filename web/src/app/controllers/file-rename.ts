@@ -26,40 +26,7 @@ import { currentDir, focusRow, focusTree, rovingPath, unfold } from "./file-tree
 import { refresh } from "./files.ts";
 import { store } from "./store.ts";
 
-export interface Renaming {
-  id: number; // which field: a commit that ends after another one began leaves it alone
-  path: string; // a draft: the name it was offered, picked in the tap
-  problem: string | null;
-  draft?: keyof typeof NEW_NAMES; // a new file or folder: nothing is written until the field is left
-  from: string | null; // the row in the tab order before the field: a draft's Esc gives the focus back to it
-}
-export const renaming = signal<Renaming | null>(null);
 let lastFieldId = 0;
-
-export function startRename(path: string, draft?: Renaming["draft"]) {
-  renaming.value = { id: ++lastFieldId, path, problem: null, draft, from: rovingPath.value };
-  rovingPath.value = path;
-  cancel("tree"); // the field takes the focus: a waiting request ends
-}
-
-/** "New .do file", "New folder" and the "+": draw the name field at once in `dir` (unfolded, made current), writing
- *  nothing yet: on iOS the focus that raises the keyboard has to be made in the tap (docs/web-page-flows.md, section 1,
- *  rule 8). endRename writes it. */
-export function startDraft(kind: keyof typeof NEW_NAMES, dir: string) {
-  const what = kind === "file" ? "file" : "folder";
-  if (store.blocked)
-    return fail(`New ${what}`, `Couldn't create the ${what}`)(new Error("the files are another tab's"));
-  unfold(dir);
-  currentDir.value = dir;
-  startRename(
-    freeName(
-      dir,
-      NEW_NAMES[kind],
-      [...files.value, ...tabs.value].map((f) => f.path), // as createEntry counts them
-    ),
-    kind,
-  );
-}
 
 let isEnding = false; // an endRename is in progress (Enter, then the blur as the field goes)
 
@@ -67,38 +34,6 @@ let isEnding = false; // an endRename is in progress (Enter, then the blur as th
 function keepOpen(field: Renaming, problem: string) {
   if (renaming.value?.id === field.id) renaming.value = { ...field, problem };
   say(problem);
-}
-
-/** End the inline rename: `name` is the new name, or null to cancel. Keeps the field open when the name cannot be used.
- *  `leaving`: the field was left, not Enter pressed. A draft is written here, whatever the name (endDraft). */
-export async function endRename(name: string | null, leaving = false) {
-  const field = renaming.value;
-  if (!field || isEnding) return;
-  if (field.draft) return endDraft(field, name, leaving);
-  const dir = parentOf(field.path);
-  const newPath = name === null ? field.path : joinPath(dir, name);
-  if (newPath !== field.path) {
-    const problem = nameProblem(
-      name!,
-      dir,
-      files.value.map((f) => f.path),
-      field.path,
-    );
-    if (problem) return keepOpen(field, problem);
-    isEnding = true;
-    try {
-      await renameEntry(field.path, newPath);
-    } catch (e) {
-      // the list was not current: the store says why
-      return keepOpen(field, isConflict(e) ? `${name} already exists here.` : NAME_NOT_ALLOWED);
-    } finally {
-      isEnding = false;
-    }
-    currentDir.value = movedPath(currentDir.value, field.path, newPath); // the current folder, or one above it, was renamed
-  }
-  if (renaming.value?.id !== field.id) return; // another field was started meanwhile
-  renaming.value = null;
-  focusRow(newPath);
 }
 
 /** The end of a draft's field. Esc writes nothing. Enter writes the typed name, or the free default when it is empty or
@@ -149,6 +84,72 @@ async function endDraft(field: Renaming, name: string | null, leaving: boolean) 
   if (renaming.value?.id !== field.id) return; // another field was started meanwhile
   renaming.value = null;
   if (!leaving) focusRow(newPath);
+}
+
+export interface Renaming {
+  id: number; // which field: a commit that ends after another one began leaves it alone
+  path: string; // a draft: the name it was offered, picked in the tap
+  problem: string | null;
+  draft?: keyof typeof NEW_NAMES; // a new file or folder: nothing is written until the field is left
+  from: string | null; // the row in the tab order before the field: a draft's Esc gives the focus back to it
+}
+export const renaming = signal<Renaming | null>(null);
+
+export function startRename(path: string, draft?: Renaming["draft"]) {
+  renaming.value = { id: ++lastFieldId, path, problem: null, draft, from: rovingPath.value };
+  rovingPath.value = path;
+  cancel("tree"); // the field takes the focus: a waiting request ends
+}
+
+/** "New .do file", "New folder" and the "+": draw the name field at once in `dir` (unfolded, made current), writing
+ *  nothing yet: on iOS the focus that raises the keyboard has to be made in the tap (docs/web-page-flows.md, section 1,
+ *  rule 8). endRename writes it. */
+export function startDraft(kind: keyof typeof NEW_NAMES, dir: string) {
+  const what = kind === "file" ? "file" : "folder";
+  if (store.blocked)
+    return fail(`New ${what}`, `Couldn't create the ${what}`)(new Error("the files are another tab's"));
+  unfold(dir);
+  currentDir.value = dir;
+  startRename(
+    freeName(
+      dir,
+      NEW_NAMES[kind],
+      [...files.value, ...tabs.value].map((f) => f.path), // as createEntry counts them
+    ),
+    kind,
+  );
+}
+
+/** End the inline rename: `name` is the new name, or null to cancel. Keeps the field open when the name cannot be used.
+ *  `leaving`: the field was left, not Enter pressed. A draft is written here, whatever the name (endDraft). */
+export async function endRename(name: string | null, leaving = false) {
+  const field = renaming.value;
+  if (!field || isEnding) return;
+  if (field.draft) return endDraft(field, name, leaving);
+  const dir = parentOf(field.path);
+  const newPath = name === null ? field.path : joinPath(dir, name);
+  if (newPath !== field.path) {
+    const problem = nameProblem(
+      name!,
+      dir,
+      files.value.map((f) => f.path),
+      field.path,
+    );
+    if (problem) return keepOpen(field, problem);
+    isEnding = true;
+    try {
+      await renameEntry(field.path, newPath);
+    } catch (e) {
+      // the list was not current: the store says why
+      return keepOpen(field, isConflict(e) ? `${name} already exists here.` : NAME_NOT_ALLOWED);
+    } finally {
+      isEnding = false;
+    }
+    currentDir.value = movedPath(currentDir.value, field.path, newPath); // the current folder, or one above it, was renamed
+  }
+  if (renaming.value?.id !== field.id) return; // another field was started meanwhile
+  renaming.value = null;
+  focusRow(newPath);
 }
 
 /** The visitor typed in the field `field`: its problem sentence goes. */

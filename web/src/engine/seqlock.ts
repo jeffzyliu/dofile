@@ -3,6 +3,26 @@
 // readSeq, which keep the counter's rule. Why the re-check is an Atomics.add: docs/design/lazy-graphics.md, section 3.
 
 declare const regionTag: unique symbol;
+
+type NotThenable<T> = T extends PromiseLike<unknown> ? never : T extends { then: unknown } ? never : T;
+
+type Views = { words: Int32Array<SharedArrayBuffer>; bytes: Uint8Array<SharedArrayBuffer>; counter: number };
+
+const viewsByRegion = new WeakMap<SeqRegion, Views>();
+
+function viewsOf(region: SeqRegion): Views {
+  const views = viewsByRegion.get(region);
+  if (!views) throw new TypeError("not a region made by seqRegion");
+  return views;
+}
+
+const isThenable = (value: unknown) =>
+  (typeof value === "object" || typeof value === "function") &&
+  value !== null &&
+  typeof (value as { then?: unknown }).then === "function";
+
+const closed = () => new TypeError("a SeqWriter or SeqReader is usable only during its callback");
+
 /** A shared region: Int32 words, the last of them the counter, then bytes. Opaque: its views stay in this module. */
 export type SeqRegion = { readonly [regionTag]: true };
 
@@ -29,12 +49,6 @@ export type SeqReader = {
  */
 export type SeqRead<T> = { seq: number; value: T } | { seq: number; busy: true };
 
-type NotThenable<T> = T extends PromiseLike<unknown> ? never : T extends { then: unknown } ? never : T;
-
-type Views = { words: Int32Array<SharedArrayBuffer>; bytes: Uint8Array<SharedArrayBuffer>; counter: number };
-
-const viewsByRegion = new WeakMap<SeqRegion, Views>();
-
 /**
  * Each thread wraps the buffer it holds once.
  * @param wordCount - the Int32 words at the start, the counter last
@@ -50,19 +64,6 @@ export function seqRegion(sab: SharedArrayBuffer, wordCount: number): SeqRegion 
   });
   return region;
 }
-
-function viewsOf(region: SeqRegion): Views {
-  const views = viewsByRegion.get(region);
-  if (!views) throw new TypeError("not a region made by seqRegion");
-  return views;
-}
-
-const isThenable = (value: unknown) =>
-  (typeof value === "object" || typeof value === "function") &&
-  value !== null &&
-  typeof (value as { then?: unknown }).then === "function";
-
-const closed = () => new TypeError("a SeqWriter or SeqReader is usable only during its callback");
 
 /**
  * The only write. The callback stages its writes synchronously; then the counter goes odd, the writes are applied, the

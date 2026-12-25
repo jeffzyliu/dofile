@@ -34,6 +34,31 @@ let warned = false; // the storage banner was added in this visit
 // meanwhile (an upload, a run) does
 let seeding: ReadonlySet<string> = new Set();
 
+// the files changed (the page's change, `row`, or a run's): the storage banner, once per visit, if the browser may
+// clear them
+function changed(row?: PendingRow) {
+  if ((row && seeding.has(row.path)) || warned || persisted.value !== false) return;
+  warned = true;
+  Notices.addBanner({ b: "storage" });
+}
+
+// the read and what the tab does with it share a turn, so a Save or a rename cannot land between them
+async function followOpen(path: string, by: Writer) {
+  const textTab = () => tabs.value.some((t) => t.path === path && t.kind === "text");
+  if (!textTab() || !store) return;
+  await fileTurn(function* (io) {
+    if (!textTab()) return; // closed (or renamed) before the turn
+    let bytes: Uint8Array;
+    try {
+      bytes = yield* io.read(path);
+    } catch {
+      return; // the store cannot give it now (or the other tab deleted it): nothing is known of a new version
+    }
+    if (!textTab()) return; // closed meanwhile
+    followStored(path, bytes, by);
+  });
+}
+
 /** Use `s` as the page's store (its changes list it again) and `manager` as the browser's storage manager. */
 export function connectFiles(
   s: Store & Parameters<typeof turnsOn>[0],
@@ -71,14 +96,6 @@ export function block() {
   if (store) store.blocked = true;
 }
 
-// the files changed (the page's change, `row`, or a run's): the storage banner, once per visit, if the browser may
-// clear them
-function changed(row?: PendingRow) {
-  if ((row && seeding.has(row.path)) || warned || persisted.value !== false) return;
-  warned = true;
-  Notices.addBanner({ b: "storage" });
-}
-
 /** List the store into `files`. A store that cannot be read leaves the list as it was (the reason goes to the console).
  *  A blocked tab does not list: the files are another tab's now (so a run that losing the lock cut lists nothing). */
 export async function refresh() {
@@ -107,23 +124,6 @@ export function afterRun(changes: FileChange[] | undefined) {
   W.fresh.value = new Set(rewritten.map((c) => c.name));
   if (changes?.length) changed();
   return Promise.all([refresh(), ...rewritten.map((c) => followOpen(c.name, undefined))]);
-}
-
-// the read and what the tab does with it share a turn, so a Save or a rename cannot land between them
-async function followOpen(path: string, by: Writer) {
-  const textTab = () => tabs.value.some((t) => t.path === path && t.kind === "text");
-  if (!textTab() || !store) return;
-  await fileTurn(function* (io) {
-    if (!textTab()) return; // closed (or renamed) before the turn
-    let bytes: Uint8Array;
-    try {
-      bytes = yield* io.read(path);
-    } catch {
-      return; // the store cannot give it now (or the other tab deleted it): nothing is known of a new version
-    }
-    if (!textTab()) return; // closed meanwhile
-    followStored(path, bytes, by);
-  });
 }
 
 /** The run-changed banner's Reload: the text tab `path` shows the store's copy of the file, written by `by`, and its edits

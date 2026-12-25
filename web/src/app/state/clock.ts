@@ -10,7 +10,7 @@ import { engineLoading, runOn } from "#app/lib/engine/predicates.ts";
 
 import { engine } from "./engine.ts";
 
-export const now = signal(Date.now());
+const now = signal(Date.now());
 
 let timer: ReturnType<typeof setInterval> | undefined;
 effect(() => {
@@ -25,6 +25,8 @@ effect(() => {
     timer = undefined;
   }
 });
+
+export { now };
 
 /** Seconds since `t0` (a run's start, a stage's start), by the ticking clock. */
 export const since = (t0: number) => Math.max(0, (now.value - t0) / 1000);

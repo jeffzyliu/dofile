@@ -9,11 +9,11 @@ import type { Seen } from "./documents.ts";
 import { cancelSave, close, isUnchanged, ranOver, reload, seenText, tabs } from "./documents.ts";
 import { decodeText } from "./file-open.ts";
 
-/** Who wrote the new version, for the banner's words; undefined: a run. */
-export type Writer = BannerOf<"run-changed">["by"];
-
 const sayChanged = (path: string, by: Writer) =>
   addBanner(by === undefined ? { b: "run-changed", path } : { b: "run-changed", path, by });
+
+/** Who wrote the new version, for the banner's words; undefined: a run. */
+export type Writer = BannerOf<"run-changed">["by"];
 
 /** Nobody was asked: a tab with no unsaved edits shows `bytes` (undo brings its text back); one with edits, or `bytes`
  *  that are not text, keeps its text, unsaved, and the banner run-changed says so. A Save that waits for its turn then

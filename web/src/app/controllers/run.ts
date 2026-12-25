@@ -33,41 +33,6 @@ type Current = {
 let runs = 0; // runs so far in this page: each run's items carry its number
 let current: Current | null = null;
 
-/** What the engine controller calls (connectRun). */
-export const handlers: engine.RunHandlers = { began, log: streamed, ended, engineReady, engineGone };
-
-/** What asking for a run gave, known at once. "started": `done` settles with its result, after the after-run reads.
- *  "refused": the engine was not ready; nothing happens, now or later, and `done` is null at once. */
-export type Requested = { how: "started"; done: Promise<RunResult> } | { how: "refused"; done: Promise<null> };
-
-/** Ask the engine controller for a run. */
-export function requestRun(code: string, head: RunHead): Requested {
-  if (!engine.run(code, head)) return { how: "refused", done: Promise.resolve(null) };
-  // began() ran in the step that run() made, so the run is `current`, unless connectRun got other handlers
-  if (!current)
-    throw new Error(
-      "a run started and run.ts's began() was not called: the engine controller is not connected to run.ts's handlers (connectRun(handlers))",
-    );
-  return { how: "started", done: current.promise };
-}
-
-/** Run `code` as `head` says (SPEC section 4). Resolves with the result, or null when it did not run. */
-export async function runCode(code: string, head: RunHead): Promise<RunResult | null> {
-  return requestRun(code, head).done;
-}
-
-/** One command, as the command line, Load and Import send it: kind "command", the locals kept. A command that runs is
- *  added to `history` (not twice in a row), also when it ends in an error; one that is refused is not, and an empty
- *  command is refused. */
-export function runCommand(text: string): Requested {
-  const command = text.trim();
-  if (!command) return { how: "refused", done: Promise.resolve(null) };
-  const requested = requestRun(command, { kind: "command", fresh_locals: false });
-  if (requested.how === "started" && W.history.value.at(-1) !== command)
-    W.history.value = [...W.history.value, command];
-  return requested;
-}
-
 /** A run started: its items go into the log. `theme` is what the run is sent as plot_theme. */
 function began(head: RunHead, theme: "light" | "dark") {
   const id = ++runs;
@@ -186,6 +151,41 @@ function addGraphs(r: RunResult, id: number, theme: "light" | "dark") {
   }));
   W.log.value = [...W.log.value, ...added.map((g) => ({ t: "graph", n: g.n }) as LogItem)];
   keepGraphs(added);
+}
+
+/** What the engine controller calls (connectRun). */
+export const handlers: engine.RunHandlers = { began, log: streamed, ended, engineReady, engineGone };
+
+/** What asking for a run gave, known at once. "started": `done` settles with its result, after the after-run reads.
+ *  "refused": the engine was not ready; nothing happens, now or later, and `done` is null at once. */
+export type Requested = { how: "started"; done: Promise<RunResult> } | { how: "refused"; done: Promise<null> };
+
+/** Ask the engine controller for a run. */
+export function requestRun(code: string, head: RunHead): Requested {
+  if (!engine.run(code, head)) return { how: "refused", done: Promise.resolve(null) };
+  // began() ran in the step that run() made, so the run is `current`, unless connectRun got other handlers
+  if (!current)
+    throw new Error(
+      "a run started and run.ts's began() was not called: the engine controller is not connected to run.ts's handlers (connectRun(handlers))",
+    );
+  return { how: "started", done: current.promise };
+}
+
+/** Run `code` as `head` says (SPEC section 4). Resolves with the result, or null when it did not run. */
+export async function runCode(code: string, head: RunHead): Promise<RunResult | null> {
+  return requestRun(code, head).done;
+}
+
+/** One command, as the command line, Load and Import send it: kind "command", the locals kept. A command that runs is
+ *  added to `history` (not twice in a row), also when it ends in an error; one that is refused is not, and an empty
+ *  command is refused. */
+export function runCommand(text: string): Requested {
+  const command = text.trim();
+  if (!command) return { how: "refused", done: Promise.resolve(null) };
+  const requested = requestRun(command, { kind: "command", fresh_locals: false });
+  if (requested.how === "started" && W.history.value.at(-1) !== command)
+    W.history.value = [...W.history.value, command];
+  return requested;
 }
 
 /** Read the data, its first rows, the macros and the memory. With no engine, or when it is reset meanwhile, nothing is

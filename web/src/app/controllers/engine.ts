@@ -40,7 +40,7 @@ import { block, own } from "./files.ts";
 
 /** What run.ts does for the engine (connectRun). `ended` comes after the `engine` signal has the new state, and when
  *  the machine cut the run, after engineGone. A handler must not call run(): a step is in progress. */
-export interface RunHandlers {
+interface RunHandlers {
   began(head: RunHead, theme: "light" | "dark"): void;
   log(text: string): void;
   ended(result: RunResult): void;
@@ -49,7 +49,7 @@ export interface RunHandlers {
 }
 type Lock = { take(o?: { steal?: boolean }): Promise<boolean> };
 /** An event that changed nothing: its type, the ticket it presented (when it has one), the state it found, and why. */
-export type Drop = { type: Event["type"]; n?: number; row: RowName; why: "stale" | "not-valid" };
+type Drop = { type: Event["type"]; n?: number; row: RowName; why: "stale" | "not-valid" };
 
 /** Handles made by one effect and released by another; the next connectEngine releases them all. */
 type Handles = {
@@ -81,7 +81,7 @@ let runs: RunHandlers = { began() {}, log() {}, ended() {}, engineReady() {}, en
  *  @param manual - ?test=manual: no start until the test calls start()
  *  @param graceMs - how long Break waits before the engine is reset
  *  @param canInterrupt - whether Break can ask a run to stop (a SharedArrayBuffer exists; the tests may say) */
-export function connectEngine({
+function connectEngine({
   client,
   lock,
   snapshot,
@@ -128,18 +128,18 @@ function connected(): Wiring {
 }
 
 /** Give the controller what run.ts does for it. */
-export function connectRun(handlers: RunHandlers) {
+function connectRun(handlers: RunHandlers) {
   runs = handlers;
 }
 
 /** The events that changed nothing since connectEngine, oldest first (the last 200): a stale answer, or an event that
  *  is not valid in the state it found. */
-export const drops = (): Drop[] => [...dropped];
+const drops = (): Drop[] => [...dropped];
 
 // ---- events in, effects out ----
 
 /** The page load: the machine starts, and asks for the tab lock. Once for each wiring. */
-export function open(): void {
+function open(): void {
   const { env } = connected();
   if (machine) throw new Error("open() was called twice on one wiring");
   const first = initial(env);
@@ -391,49 +391,49 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: Lock, handles: Ha
 
 /** "Download 48 MB", "Try again", and every start the visitor begins. Acts in `none`, `asking`, `declined` and
  *  `failed`. */
-export function start(): void {
+function start(): void {
   dispatch({ type: "start" });
 }
 
 /** Show the engine's prompt: the download prompt in `none`, `asking` and `declined`; the take-over dialog in
  *  `other-tab-idle` (the state stays). It starts nothing. */
-export function ask(): void {
+function ask(): void {
   dispatch({ type: "ask" });
 }
 
 /** "Not now". Acts in `asking`, and in `downloading`, where it also aborts the download (what arrived stays cached). */
-export function decline(): void {
+function decline(): void {
   dispatch({ type: "decline" });
 }
 
 /** "Stop download": the fetches are aborted, and the state goes to `declined` (what arrived stays cached). */
-export function stopDownload(): void {
+function stopDownload(): void {
   dispatch({ type: "stop-download" });
 }
 
 /** A new worker: the data in memory is lost, the files stay. Acts in `ready`, `running`, `breaking` and `waiting`. */
-export function reset(): void {
+function reset(): void {
   dispatch({ type: "reset" });
 }
 
 /** "Use dofile in this tab": take the lock from the other tab, then go on as a page load. Acts in `other-tab-idle`. */
-export function takeOver(): void {
+function takeOver(): void {
   dispatch({ type: "take-over" });
 }
 
 /** The tab lock was taken by another tab: whatever this tab was doing ends, and it is blocked. */
-export function lost(): void {
+function lost(): void {
   dispatch({ type: "lock-lost" });
 }
 
 /** Break: ask the run to stop. `breaking` until it stops or the grace time runs out (`resetAt`), and then a reset. A
  *  page that cannot ask (not cross-origin isolated) is reset at once. Acts in `running`. */
-export function breakRun(): void {
+function breakRun(): void {
   dispatch({ type: "break" });
 }
 
 /** "Don't reset: wait for it": the run stops after this command. Acts in `breaking`. */
-export function keepWaiting(): void {
+function keepWaiting(): void {
   dispatch({ type: "keep-waiting" });
 }
 
@@ -441,7 +441,7 @@ export function keepWaiting(): void {
  *  @returns true when the engine was ready and the run began; false in any other state, and nothing happens, now or
  *  later.
  *  @throws when a step is in progress (from a handler given to connectRun), before anything is queued. */
-export function run(code: string, head: RunHead): boolean {
+function run(code: string, head: RunHead): boolean {
   if (stepping)
     throw new Error(
       "run() was called while a step of the engine's state machine is in progress: call it after the step, for example when the run's promise has resolved",
@@ -451,10 +451,30 @@ export function run(code: string, head: RunHead): boolean {
 
 /** A read op: the page's one way to ask the engine for data. It raises no event. Rejects with the transport's error:
  *  kind "no-engine" with no worker, "reset" when a reset cut it. */
-export async function call<K extends ViewOp>(op: K, args?: ReadOps[K]["args"]): Promise<ReadOps[K]["result"]> {
+async function call<K extends ViewOp>(op: K, args?: ReadOps[K]["args"]): Promise<ReadOps[K]["result"]> {
   return connected().reader.query(op, args);
 }
 
 /** Whether a result is the machine's own rc 9998, with no log of its own: a run cut (a reset, another tab) or, with
  *  kind "run-failed", a run whose op failed in the worker (the worker stays). */
-export const fromClient = (r: RunResult) => r.rc === RC_RESET && "kind" in r;
+const fromClient = (r: RunResult) => r.rc === RC_RESET && "kind" in r;
+
+export type { Drop, RunHandlers };
+export {
+  ask,
+  breakRun,
+  call,
+  connectEngine,
+  connectRun,
+  decline,
+  drops,
+  fromClient,
+  keepWaiting,
+  lost,
+  open,
+  reset,
+  run,
+  start,
+  stopDownload,
+  takeOver,
+};
