@@ -9,12 +9,15 @@ import {
   banners,
   D,
   downloadAll,
+  engine,
   heard,
   keep,
   later,
+  load,
   S,
   setUp,
   store,
+  tick,
   useWiring,
   writable,
 } from "./wiring.ts";
@@ -109,6 +112,59 @@ test("a run that rewrites an open file: the editor follows it (ranOver); the ban
   } finally {
     store.read = read;
   }
+});
+
+// The tab lost the lock with tabs open, the other tab saved files, and this one takes the lock back.
+test("a take-over reads the open text tabs again: a clean one shows the other tab's text; edits are kept, unsaved, with the banner; a Save pressed before the read overwrites nothing; edits over an unchanged file and a deleted file's tab stay", async () => {
+  await load();
+  const edit = (path: string) => D.update(path, { changes: { from: 0, insert: "mine " } });
+  for (const p of ["clean.do", "edited.do", "same.do", "gone.do"]) {
+    store.texts.set(p, `old ${p}`);
+    D.addText(p, `old ${p}`);
+  }
+  edit("edited.do");
+  edit("same.do");
+  const written: string[] = [];
+  Object.assign(store, {
+    async write(path: string, data: Uint8Array) {
+      written.push(`${path}: ${new TextDecoder().decode(data)}`);
+      return { path, dir: false, size: data.length, mtime: 2 };
+    },
+  });
+
+  const mayRead = later<void>();
+  const read = store.read;
+  store.read = async (path) => {
+    await mayRead;
+    return read(path);
+  };
+
+  engine.lost();
+  for (const p of ["clean.do", "edited.do"]) store.texts.set(p, `new ${p}`);
+  store.texts.delete("gone.do");
+  engine.takeOver();
+  await tick();
+  assert.equal(store.blocked, false);
+  const early = D.save("edited.do");
+  mayRead.ok();
+  await sleep(5);
+
+  assert.deepEqual(
+    D.tabs.value.map((t) => [t.path, D.textOf(t.path), t.dirty]),
+    [
+      ["clean.do", "new clean.do", false],
+      ["edited.do", "mine old edited.do", true],
+      ["same.do", "mine old same.do", true],
+      ["gone.do", "old gone.do", false],
+    ],
+  );
+  assert.deepEqual(banners(), [{ b: "run-changed", path: "edited.do", by: "other-tab" }]);
+  assert.equal(await early, false, "pressed before the visitor could know of the other tab's version");
+  assert.deepEqual(written, []);
+
+  assert.equal(await D.save("edited.do"), true, "with the banner shown, Save replaces it knowingly");
+  assert.deepEqual(written, ["edited.do: mine old edited.do"]);
+  assert.deepEqual(banners(), []);
 });
 
 test("Download all with nothing to download (no files, or folders only) makes no zip, says nothing and resolves false", async () => {

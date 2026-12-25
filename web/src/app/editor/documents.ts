@@ -273,8 +273,13 @@ export function reload(path: string, file: string): void {
  *  - "kept": unsaved edits, or a version that is not text: the tab keeps its text and takes the run's version as the
  *    saved one, so it stays unsaved and Save replaces the run's version knowingly. The caller then adds the
  *    run-changed banner.
- *  Not `reload`, which drops edits. */
-export function ranOver(path: string, text: string | null): "same" | "shown" | "kept" {
+ *  Not `reload`, which drops edits. Another browser tab's version, after a take-over, is followed the same way.
+ *  `cancelsSave`: when "kept", a Save waiting for its turn writes nothing. */
+export function ranOver(
+  path: string,
+  text: string | null,
+  { cancelsSave = false }: { cancelsSave?: boolean } = {},
+): "same" | "shown" | "kept" {
   const d = find(path);
   const part = textOfDoc(d);
   if (!d || !part) return "same";
@@ -295,6 +300,7 @@ export function ranOver(path: string, text: string | null): "same" | "shown" | "
     if (text !== null && r.dirty) part.form = formOf(text);
   }
   const dirty = r.t === "kept" && r.dirty;
+  if (dirty && cancelsSave) d.content.value = { ...part }; // save() writes only the part it took
   // an earlier run's banner (one that was not text, say) no longer applies
   if (!dirty) for (const b of banners.peek()) if (b.b === "run-changed" && b.path === path) dismiss(b);
   return r.t === "shown" ? "shown" : dirty ? "kept" : "same";

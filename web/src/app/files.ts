@@ -48,13 +48,15 @@ export function connectFiles(
   };
 }
 
-/** The tab lock is this tab's: unblock the store, ask the browser to keep the files, list the store. Nothing waits for
- *  the list. */
+/** The tab lock is this tab's: unblock the store, ask the browser to keep the files, list the store. After a take-over
+ *  the open text tabs follow what the other tab saved. Nothing waits for the list or the tabs. */
 export function own() {
   if (!store) return;
   store.blocked = false;
   keep(storage);
   refresh();
+  for (const t of tabs.value) void followOpen(t.path, "other-tab");
+
   // Writing the sample is not a change of the visitor's, so it does not bring the storage banner before they have done
   // anything. seedSample never rejects.
   seeding = new Set(SAMPLE_PATHS);
@@ -100,25 +102,29 @@ export function keep(manager: Storage = globalThis.navigator?.storage) {
  *  otherwise it keeps its text and the banner run-changed says so. A file the run deleted keeps its tab (a Save writes
  *  it again). */
 export function afterRun(changes: FileChange[] | undefined) {
-  W.fresh.value = new Set((changes ?? []).filter((c) => c.status !== "removed").map((c) => c.name));
+  const rewritten = (changes ?? []).filter((c) => c.status !== "removed");
+  W.fresh.value = new Set(rewritten.map((c) => c.name));
   if (changes?.length) changed();
-  return Promise.all([refresh(), ...(changes ?? []).map(followOpen)]);
+  return Promise.all([refresh(), ...rewritten.map((c) => followOpen(c.name, "run"))]);
 }
 
 // the read and what the tab does with it share a turn, so a Save or a rename cannot land between them
-async function followOpen(c: FileChange) {
-  const textTab = () => tabs.value.some((t) => t.path === c.name && t.kind === "text");
-  if (!textTab() || c.status === "removed" || !store) return;
+async function followOpen(path: string, writer: "run" | "other-tab") {
+  const textTab = () => tabs.value.some((t) => t.path === path && t.kind === "text");
+  if (!textTab() || !store) return;
   await fileTurn(function* (io) {
     if (!textTab()) return; // closed (or renamed) before the turn
     let bytes: Uint8Array;
     try {
-      bytes = yield* io.read(c.name);
+      bytes = yield* io.read(path);
     } catch {
-      return; // the store cannot give it now: nothing is known of the run's version
+      return; // the store cannot give it now (or the other tab deleted it): nothing is known of a new version
     }
     if (!textTab()) return; // closed meanwhile
-    if (ranOver(c.name, decodeText(bytes, true)) === "kept") Notices.addBanner({ b: "run-changed", path: c.name });
+    // a Save pressed after a take-over and before this read was pressed without knowing of the other tab's version
+    const did = ranOver(path, decodeText(bytes, true), { cancelsSave: writer === "other-tab" });
+    if (did !== "kept") return;
+    Notices.addBanner(writer === "run" ? { b: "run-changed", path } : { b: "run-changed", path, by: writer });
   });
 }
 
