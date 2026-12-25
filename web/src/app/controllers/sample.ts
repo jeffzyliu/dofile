@@ -1,6 +1,5 @@
-// The sample project (docs/design/SPEC.md, section 3.12): analysis.do, helpers.do and data/wages.dta, synthetic data
-// made by web/sample/make_sample.py. Their bytes are in sample-files.ts (generated: `npm run sample`). Plain
-// TypeScript, tested in Node (test/sample.test.ts).
+// The sample project (docs/design/SPEC.md, section 3.12): its files' bytes are in sample-files.ts (generated:
+// `npm run sample`).
 
 import { fromBase64 } from "#app/lib/files/bytes.ts";
 
@@ -25,12 +24,9 @@ async function put(): Promise<boolean> {
   });
 }
 
-/** The file the first visit opens. */
 const SAMPLE_MAIN = "analysis.do";
-/** The sample's paths. */
 export const SAMPLE_PATHS: readonly string[] = SAMPLE.map((f) => f.path);
 
-/** The sample's files as bytes. */
 export const sampleFiles = (): { path: string; bytes: Uint8Array }[] =>
   SAMPLE.map((f) => ({
     path: f.path,

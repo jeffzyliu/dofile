@@ -1,7 +1,5 @@
-// The engine's Web Worker: Pyodide, the dofile wheel, and the user's files in /work (an in-memory folder kept by
-// work-mirror.ts; the files live in store.ts). Protocol: types.ts (Ops, ToWorker, FromWorker); the page's side is
-// client.ts. One op at a time; `boot` and `graphics` run outside the queue. A new op gets an entry in `table` (its type,
-// OpTable in worker-dispatch.ts, comes from Ops).
+// The engine's Web Worker: Pyodide, the dofile wheel, and the user's files in /work. One op at a time; `boot` and
+// `graphics` run outside the queue. A new op gets an entry in `table` (protocol: types.ts).
 
 import type { About, FileInfo, RunOptions, RunResult, SavedRun, Stage, Startup, ToWorker } from "./types.ts";
 import { BROWSE_ROWS } from "./types.ts";

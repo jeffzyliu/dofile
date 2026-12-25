@@ -9,5 +9,4 @@ export function setPicker(kind: PickerKind, input: HTMLInputElement | null) {
   inputs[kind] = input;
 }
 
-/** Open the browser's own file dialog. */
 export const pickUpload = (kind: PickerKind) => inputs[kind]?.click();

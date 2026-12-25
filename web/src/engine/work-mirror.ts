@@ -8,8 +8,8 @@ import { HIDDEN, within } from "./store.ts";
 
 const QUOTA = "QuotaExceededError";
 
-const AHEAD_MS = 10;
-const WAIT_MS = 200;
+const AHEAD_MS = 10; // a file time this far past the clock still counts as a page write (beforeRun)
+const WAIT_MS = 200; // the longest beforeRun waits for the clock
 
 type Stored = Pick<FileInfo, "dir" | "size"> | null;
 

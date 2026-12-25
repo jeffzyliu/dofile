@@ -1,11 +1,6 @@
-// The user's files: dofile's own store in IndexedDB, one record per file or folder (docs/design/SPEC.md, section 7).
-//   info:    path -> { path, dir, size, mtime }
-//   data:    path -> ArrayBuffer                    a file's bytes
-//   pending: key  -> { op, path, to? }              the journal: a page change that /work has not taken yet
-//
-// A page change writes its records and a `pending` row in one transaction, then calls `sync`, which tells the worker to
-// read the journal (applyRun with no changes). So /work takes the store's version of a path whichever message or copy
-// finds its row first, and the order in which syncs arrive does not matter.
+// The user's files: dofile's own store in IndexedDB (docs/design/SPEC.md, section 7: `info`, `data` and the `pending`
+// journal). A page change writes its records and a `pending` row in one transaction, then calls `sync`: the worker reads
+// the journal, so /work takes the store's version of a path, in whatever order the syncs and copies arrive.
 
 import type { FileChange, FileInfo, PendingRow } from "./types.ts";
 

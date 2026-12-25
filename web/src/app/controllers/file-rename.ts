@@ -1,5 +1,5 @@
 // The inline rename and the draft rows: the field's record, how it starts and how it ends (Enter, Esc, leaving the
-// field). Plain TypeScript (no JSX), so the Node tests run it; TreeRow.tsx's RenameField draws the field.
+// field).
 import { signal } from "@preact/signals-core";
 
 import { movedPath } from "#app/lib/files/paths.ts";

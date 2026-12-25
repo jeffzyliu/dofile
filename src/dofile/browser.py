@@ -1,10 +1,6 @@
 """Web demo: what the browser's Web Worker calls through Pyodide. One Engine per worker, in the working folder `root`.
 
-Every function takes and returns plain values; results come back as JSON text, so the worker needs one
-`JSON.parse` and no Python-to-JS conversion. The browser tab is the sandbox, so only commands that reach outside the
-page are denied; file names written for someone's computer are mapped into `root` (pathshim). The page's Break
-button sets Pyodide's interrupt buffer, which runs our SIGINT handler: the engine stops at the next safe point
-(PATCH-2), as in the MCP worker.
+Plain values in, JSON text out. File names written for someone's computer are mapped into `root` (pathshim).
 """
 
 from __future__ import annotations
@@ -34,7 +30,7 @@ from .engine import (
 )
 
 DENIED = ("shell", "webuse")  # no programs and no network in a browser; file commands only touch the page's own files
-# The note under the error about a tempfile an earlier run deleted. A draft: step 4d's word list replaces it (OQ-10).
+# The note under the error about a tempfile an earlier run deleted.
 TEMPFILE_HINT = "a tempfile lasts one run: save it under a name to use it in a later run"
 
 # Memory kept in reserve (memory cap, docs/browser-engine.md): when the heap is full, even the interpreter's own error
@@ -184,15 +180,13 @@ def memory() -> str:
 
 
 # ---- the lazy graphics part (web/src/engine/worker-graphics.ts, waitGraphics) ----
-# In a lazy snapshot, matplotlib and what only it needs are not in the heap: the page downloads them after the start and the
-# worker writes them into site-packages (without a SharedArrayBuffer the part is a start file, which boot writes before the
-# engine is ready, so nothing waits). With the page's download, only what needs them waits: a graph, in the graph store's
-# put (inside the graph command, so a Break while waiting is an ordinary Break, rc 1, and nothing is half stored); any
-# other import of matplotlib (graph export of a graph drawn earlier), through a finder; and a change to a workbook with
-# pictures (_keep_pictures). Every other run never waits: the part's other packages (PIL, dateutil, ...) are simply not
-# found until it is written, as an optional import expects.
+# In a lazy snapshot, matplotlib and what only it needs are written into site-packages after the start. Only what needs
+# them waits: a graph, in the graph store's put (inside the graph command, so a Break while waiting is an ordinary Break,
+# rc 1, and nothing is half stored); any other import of matplotlib, through a finder; and a change to a workbook with
+# pictures (_keep_pictures). The part's other packages (PIL, dateutil, ...) are simply not found until it is written, as
+# an optional import expects.
 GRAPHICS_WAIT = frozenset({"matplotlib", "mpl_toolkits", "pylab"})
-GRAPHICS_RC = 199  # as ODT-32's "not available" errors
+GRAPHICS_RC = 199  # the rc of a "not available" command
 
 
 class _LazyGraphics:

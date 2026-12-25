@@ -1,16 +1,5 @@
 // The worker's side of a lazy snapshot's graphics part (docs/lazy-matplotlib.md): one record of what the worker knows
-// about the part, and what acts on it. worker.ts makes one (graphicsWorker) and calls it from its table's handlers; the
-// decisions are lazy-part.ts's pure functions (waitStep, nativeGate, idleStep).
-//
-// matplotlib is not in the heap but in one more file (files.graphics). With a SharedArrayBuffer the page fetches it
-// (client.ts), because a worker busy in Python cannot advance a fetch of its own, and hands it over in the buffer given
-// with boot (its layout: lazy-part.ts). A graph that finds it failed posts {graphics: "again", copy} and waits for the
-// page's next fetch. Without one (no cross-origin isolation) it is a start file instead: boot fetches, unpacks and writes
-// it (worker-boot.ts), and only its import is left for the idle steps.
-// Only a graph, or a change to a workbook with pictures (browser.py, _keep_pictures), waits for the part (waitGraphics). Nothing happens before `startup` is answered, so a return visit is no
-// slower. Then the browser's own decoder unpacks it off this thread (nativeSoon); the brotli-wasm unpack, the write and
-// the import of what a first graph needs run in one-task steps once the engine has been idle IDLE_MS (runIdleStep), so
-// a run sent meanwhile waits for one step at most.
+// about the part, and what acts on it; the decisions are lazy-part.ts's pure functions.
 
 import type { FromWorker, SnapshotFile } from "./types.ts";
 

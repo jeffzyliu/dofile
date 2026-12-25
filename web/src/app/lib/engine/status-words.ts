@@ -1,5 +1,4 @@
-// The logic and the words of the dialogs and banners that are plain text, with no view and no signal of their own (so
-// Node tests them: test/states.test.ts).
+// The logic and words of the dialogs and banners that are plain text.
 
 import type { CrashCause, EngineStateName, FailReason, ResetKind, RunHead, Stage } from "#app/types.ts";
 import { BREAK_GRACE_MS } from "#engine/types.ts";
@@ -12,8 +11,7 @@ import type { Line } from "#engine/machine.ts";
 /** Which action each failed reason gets, in the order shown (S 6: "other reasons, other first action"). */
 type FailedAction = "browsers" | "try-again" | "reload" | "download-all";
 
-/** How long Break waits before the engine is reset (`BREAK_GRACE_MS` in engine/types.ts, the machine's `graceMs` by
- *  default). The page's words count from it ("In 4 s the engine is reset"); the machine decides, not these words. */
+/** BREAK_GRACE_MS in seconds. The page's words count from it ("In 4 s the engine is reset"); the machine decides, not these words. */
 export const GRACE_S = BREAK_GRACE_MS / 1000;
 /** The stopping banner's "Don't reset: wait for it" (S 9) and its focus come once the Break has been pending this
  *  long. */

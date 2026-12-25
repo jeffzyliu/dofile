@@ -40,7 +40,6 @@ import type { FileStore } from "./store.ts";
 
 const SIGINT_REPEAT_MS = 100;
 
-/** One file of the build's list of start files. */
 type StartFile = StartFiles["files"][number];
 /** A lazy snapshot's graphics part: one per build for the page's life, so a restarted worker gets the same and it is
  *  never fetched twice. `region`: what the page writes and the worker reads (pending, landed or failed, the copy, the
@@ -63,7 +62,6 @@ function graphicsProgress(part: GraphicsPart): GraphicsProgress {
   if (now?.state === "failed") return { state: "failed", received: 0, total, error: now.reason };
   return { state: part.fetch?.downloading ? "fetching" : "pending", received: part.fetch?.received ?? 0, total };
 }
-/** A call waiting for the worker's answer. */
 type Pending = { resolve: (value: any) => void; reject: (error: ClientError) => void; onLog?: (text: string) => void };
 /** What a start learnt, once it is complete: what boot answered, where its time went (worker.ts, `startup`), and why
  *  the worker could not copy the files, if it could not. */
@@ -208,7 +206,6 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     this.lastId = 0;
   }
 
-  /** The live worker, or null. */
   get worker(): Worker | null {
     return this.#live?.worker ?? null;
   }
@@ -409,13 +406,11 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   }
 
   // ---- a lazy snapshot's graphics part (docs/lazy-matplotlib.md) ----
-  // matplotlib is one more file (build.files.graphics). The page fetches it at the end of download(), because a worker
-  // busy in Python cannot advance a fetch of its own; without a SharedArrayBuffer it is a start file instead
-  // (download()), which the worker writes at boot. The worker reads it from a SharedArrayBuffer, so a graph blocked in
-  // Python sees it land. It is cached only beside start files that are cached already. A failed fetch is tried again
-  // when a graph finds it failed, and when the browser is back online. The region is the one record of pending, landed
-  // or failed, the copy and the reason; the page writes it only in #writePart, and the status bar's progress is read
-  // from it. The page keeps the rest (the fetch on its way, `fresh`, `damagedCopy`) on the part.
+  // The page fetches it (at the end of download()), because a worker busy in Python cannot advance a fetch of its own;
+  // the worker reads it from a SharedArrayBuffer, so a graph blocked in Python sees it land (without one it is a start
+  // file). It is cached only beside start files that are cached already. The region is the one record of pending, landed
+  // or failed, the copy and the reason: the page writes it only in #writePart. The fetch on its way, `fresh` and
+  // `damagedCopy` are the page's own, on the part.
 
   /** The part's progress, now and at each change. @returns the function that removes the listener */
   onGraphics(listener: (p: GraphicsProgress) => void): () => void {
@@ -774,7 +769,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       if (live.ended) return reject(live.ended);
       const id = ++this.lastId;
       live.pending.set(id, { resolve, reject, onLog });
-      live.worker.postMessage({ id, op, args }); // a ToWorker message
+      live.worker.postMessage({ id, op, args });
     });
   }
 }

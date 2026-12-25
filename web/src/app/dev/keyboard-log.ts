@@ -12,7 +12,6 @@ const SAMPLE_MS = 1500;
 const isField = (el: Element | null) =>
   Boolean(el?.matches("input, textarea, [contenteditable]:not([contenteditable=false])"));
 
-/** The overlay's element, for the e2e test. */
 const KBLOG_ID = "kblog";
 /** How many rows the overlay keeps. */
 const KBLOG_ROWS = 28;

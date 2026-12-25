@@ -1,6 +1,5 @@
-// An upload into the store (docs/design/SPEC.md, sections 3.1 and 3.10) and its clash dialog: the clash being asked,
-// its words and its answer. "Restore the sample" is an upload (sample.ts). Plain TypeScript, so the Node tests run it.
-// Each write takes a turn (file-turns.ts); a replaced open file is reloaded in its tab (controllers/documents.ts).
+// An upload into the store (docs/design/SPEC.md, sections 3.1 and 3.10) and its clash dialog. Each write takes a turn
+// (file-turns.ts); a replaced open file is reloaded in its tab (documents.ts).
 import { effect } from "@preact/signals-core";
 
 import type { Dialog, FileInfo } from "#app/types.ts";
@@ -273,21 +272,12 @@ export function answerClash(a: ClashAnswer) {
   give?.(a);
 }
 
-/** Upload `items` into the store. Files that clash with none are written first; then each clash is asked in its own
- *  dialog (Keep mine is the default). A clash whose stored bytes are the uploaded ones is neither asked nor written
- *  (it counts as uploaded), unless the file is open with unsaved edits. A clash over an open file with unsaved edits is
- *  asked even after "Do the same" with Replace. After Esc, or "Do the same" with Keep mine, the clashes left are kept
- *  with no question: keeping loses nothing. A clash waits while another dialog is open: it never replaces one. A Replace writes only over the file the dialog showed: one changed while it was open is asked again ("changed while you were deciding"), even after "Do the same" with Replace; one deleted meanwhile is written without asking. Each write takes a turn (controllers/file-turns.ts), with the list it was checked against.
- *  Replacing an open file reloads it in the editor; one that is no longer UTF-8 text closes its tab. Text typed there
- *  after the answer is kept (file-follow.ts). A free path whose tab is still open (its file deleted) is followed in the tab,
- *  or asked about like a clash when the tab has unsaved edits. Ends with the
- *  toast "3 files uploaded". A file the store refuses (a path where a folder is, the quota) or whose name holds a
- *  control character is counted, and its reason goes to the console. Uploads run one at a time, in the order of the
- *  calls: two quick drops of one path apply in drop order, whichever read ends first.
+/** Upload `items` into the store; the clash rules are SPEC sections 3.1 and 3.10. A free path whose tab is still open
+ *  (its file deleted) is followed in the tab, or asked about like a clash when the tab has unsaved edits. Uploads run one
+ *  at a time, in the order of the calls: two quick drops of one path apply in drop order, whichever read ends first.
  *  @param items - the items, or their read still under way (intake.ts), which the upload waits for in its place; a read
  *  that fails rejects the upload, and the uploads after it go on.
- *  @param words - "sample" (a restore, sample.ts) has the dialog and the toast say "Sample restored", "The sample is
- *  already here" (nothing to write, nothing asked), "Couldn't restore the sample".
+ *  @param words - "sample" for a restore (sample.ts): the dialog's and toast's words
  *  @returns the paths written */
 export async function upload(items: Incoming[] | Promise<Incoming[]>, words: WordsOf = "upload"): Promise<string[]> {
   const read = Promise.resolve(items);

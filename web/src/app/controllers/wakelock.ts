@@ -1,6 +1,6 @@
 // Keeps the screen awake while the engine works for the visitor: on a phone, a locked screen during the download, the
 // start or a long run suspends the page, and the browser may discard it. Uses the Screen Wake Lock API; a browser
-// without it gets no lock and no message. test/wakelock.test.ts drives this with a fake `wakeLock` and document.
+// without it gets no lock and no message.
 
 import type { ReadonlySignal } from "@preact/signals-core";
 

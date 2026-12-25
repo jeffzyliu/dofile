@@ -1,5 +1,5 @@
-// The run's state: the log, the last run, the engine's data and the graphs. App/run.ts writes through `runWriter`; the graph
-// pick and the full-size view are written by this module's functions.
+// The run's state: the log, the last run, the engine's data and the graphs. controllers/run.ts and graphs.ts write
+// through `runWriter`; the graph pick and the full-size view are written by this module's functions.
 
 import type { ReadonlySignal } from "@preact/signals-core";
 import { computed, signal } from "@preact/signals-core";

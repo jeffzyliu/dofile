@@ -219,7 +219,7 @@ export const tabs: ReadonlySignal<EditorTab[]> = computed(() =>
     return { path: d.path.value, kind: c.kind, dirty: c.kind === "text" && c.dirty.value };
   }),
 );
-/** The active tab's path, or null with no tab open. */
+/** Null with no tab open. */
 export const activeTab: ReadonlySignal<string | null> = computed(() => active.value?.path.value ?? null);
 /** The selected lines of the shown text, 1-based and whole, or null with no selection. Run selection is enabled only
  *  with one. */
@@ -246,7 +246,6 @@ export function addDta(path: string): void {
   ];
 }
 
-/** Make the open tab `path` the active one. */
 export function activate(path: string): void {
   const d = find(path);
   if (d) active.value = d;

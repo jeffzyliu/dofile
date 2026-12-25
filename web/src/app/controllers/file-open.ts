@@ -1,5 +1,4 @@
-// Opening a file (docs/design/SPEC.md, section 3.11): every way to open one (the tree, the phone's file switcher, "Go
-// to line") goes through openFile. Plain TypeScript (no JSX), so the Node tests can run it.
+// Opening a file (docs/design/SPEC.md, section 3.11).
 
 import { baseName, extOf } from "#app/lib/files/tree.ts";
 

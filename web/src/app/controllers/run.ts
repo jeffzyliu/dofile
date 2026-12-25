@@ -1,11 +1,6 @@
 // The run controller: what a run leaves in the state (docs/design/SPEC.md, sections 3.5 and 4). It does not read the
 // engine's state: a run goes to engine.run(), which answers at once whether it started or was refused (nothing is kept
 // to run later). What happens to a run and to the engine reaches this file through `handlers`.
-//
-// The log streams: chunks grow one text item. When the result comes, its `log` replaces that item's text, never adds to
-// it: the stream can stop short of the log with no marker (the log cap, the sandbox notes added after the run). A
-// result the machine made itself (rc 9998: a reset, or a run whose op failed in the worker) has no log of its own, so
-// what streamed in stays, with the reason as a note.
 
 import type { Graph, LastRun, LogItem, RunHead } from "#app/types.ts";
 import type { BrowseRows, ClientError, RunResult } from "#engine/types.ts";
@@ -78,6 +73,9 @@ function ended(r: RunResult) {
   const end: LastRun = { ...head, rc: r.rc, line, seconds };
   if (r.skipped?.length) end.skipped = r.skipped;
   if (r.store_error) end.store_error = r.store_error;
+  // The result's log replaces what streamed, never adds to it: the stream can stop short of the log with no marker (the
+  // log cap, the sandbox notes added after the run). A result the machine made has no log of its own: what streamed in
+  // stays, with the reason as a note.
   setText(runId, own ? run.streamed : r.log, end);
   if (own && r.error) W.log.value = [...W.log.value, { t: "note", text: r.error }];
   addGraphs(r, runId, run.theme);

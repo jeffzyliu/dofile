@@ -21,11 +21,8 @@ export const resolvedTheme = computed(() =>
   theme.value === "system" ? (systemDark.value ? "dark" : "light") : theme.value,
 );
 
-/** The order of the presses. */
 export const THEME_NEXT: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
-/** The button's word. */
 export const THEME_LABEL: Record<Theme, string> = { system: "System", light: "Light", dark: "Dark" };
-/** The button's aria-label. */
 export const THEME_ARIA: Record<Theme, string> = {
   system: "Theme: follows the system. Press for light, then dark.",
   light: "Theme: light. Press for dark, then to follow the system.",

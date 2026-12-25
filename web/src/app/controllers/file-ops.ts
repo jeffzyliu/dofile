@@ -1,6 +1,5 @@
-// What the file panel does to files and folders (docs/design/SPEC.md, sections 3.1 and 3.10): rename, new, delete, a
-// folder's .zip, download. Plain TypeScript, so the Node tests run it. Files change through the store in turns
-// (file-turns.ts), which lists itself again (files.ts); the tabs follow (controllers/documents.ts).
+// What the file panel does to files and folders (docs/design/SPEC.md, sections 3.1 and 3.10). Files change through
+// the store in turns (file-turns.ts); the tabs follow (documents.ts).
 import { batch } from "@preact/signals-core";
 
 import { movedPath, within } from "#app/lib/files/paths.ts";

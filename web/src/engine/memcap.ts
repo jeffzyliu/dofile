@@ -1,9 +1,5 @@
 // Which devices cap the engine's WebAssembly heap, and how much (docs/browser-engine.md, "The memory cap"). By device,
 // not by layout width: a narrow desktop window has the memory of its machine.
-//
-// Why: iOS kills the tab when the heap grows past what it allows (about 1 GB seen on an iPhone) and never answers a
-// failed grow, so the engine must refuse to ask. Under the cap, a big allocation raises MemoryError (r(909)); data and
-// session stay.
 
 type NavigatorFacts = Pick<Navigator, "userAgent" | "maxTouchPoints"> & {
   userAgentData?: { mobile?: boolean };

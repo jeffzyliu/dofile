@@ -136,12 +136,12 @@ export type PartEvent =
   | { type: "again" | "damaged"; copy: number };
 
 /** Page: the effect, and the facts after it. "fetch": a fetch for `facts.fetch`; "land", "fail": the fetch's result
- *  written; "retry": `retryPart`, then a fetch for the next copy; "fail-damaged": decision B, `failPart` on the damaged
- *  copy and no fetch; "none": the event is dropped. `listening` turned on: the `online` listener is added. */
+ *  written; "retry": `retryPart`, then a fetch for the next copy; "fail-damaged": two damaged copies in a row, so `failPart` on
+ *  the damaged copy and no fetch; "none": the event is dropped. `listening` turned on: the `online` listener is added. */
 export type PartStep = { effect: "none" | "fetch" | "land" | "fail" | "retry" | "fail-damaged"; facts: PartFacts };
 
 /** Page: the part's machine, one row per event. A message is about one copy, so it acts only on the region's copy, and
- *  only in the state it implies (again: failed; damaged: landed, since decision B fails a landed copy on its own number).
+ *  only in the state it implies (again: failed; damaged: landed, since a second damaged copy is failed while still landed, under its own number).
  *  @param now - the region's state and copy (readOwnPart) */
 export function partStep(now: Pick<PartRead, "state" | "copy">, facts: PartFacts, event: PartEvent): PartStep {
   const none: PartStep = { effect: "none", facts };
@@ -169,7 +169,7 @@ export function partStep(now: Pick<PartRead, "state" | "copy">, facts: PartFacts
     case "damaged": {
       if (now.state !== "landed" || event.copy !== now.copy) return none;
       const marked = { ...facts, fresh: true, damagedCopy: now.copy };
-      // the copy fetched right after a damaged copy is damaged too (decision B): without this, damage tied to its copy
+      // the copy fetched right after a damaged copy is damaged too: without this, damage tied to its copy
       // would be fetched and unpacked again in a loop
       if (facts.damagedCopy === now.copy - 1) return { effect: "fail-damaged", facts: { ...marked, listening: true } };
       return { effect: "retry", facts: { ...marked, fetch: fetchOf(now.copy + 1) } };

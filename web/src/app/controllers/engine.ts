@@ -1,9 +1,6 @@
 // The engine controller: the one caller of the state machine (src/engine/machine.ts). It feeds the machine events,
 // performs the effects each step gives, and writes the `engine` signal from the machine's state. Which state follows
 // which event is the machine's table, not decided here.
-//
-// Events come in by two doors: dispatch() for an action or lost() (no ticket), and reply() for an answer to an effect
-// (the one place a ticket is put on an event). Both enqueue, then transition, then the signal, then perform.
 
 import type { EngineState, RunHead } from "#app/types.ts";
 import type { ClientError, ReadOps, RunResult, ViewOp } from "#engine/types.ts";
@@ -123,13 +120,11 @@ function connectEngine({
   };
 }
 
-/** The current wiring. */
 function connected(): Wiring {
   if (!wiring) throw new Error("the engine controller is not connected: call connectEngine() first");
   return wiring;
 }
 
-/** Give the controller what run.ts does for it. */
 function connectRun(handlers: RunHandlers) {
   Object.assign(runHandlers, handlers);
 }

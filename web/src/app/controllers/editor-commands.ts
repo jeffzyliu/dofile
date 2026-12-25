@@ -1,9 +1,5 @@
 // What the other parts ask of the editor's view (docs/design/SPEC.md, section 4). Editor.tsx replaces each function
-// when it mounts; until then they do nothing, so the shell runs without an editor. The tabs and their documents are
-// controllers/documents.ts's, which needs no view.
-//
-// Call through the object (`editorCommands.runFile(path)`), never destructure it or keep a field
-// (`const { runFile } = editorCommands`): the copy would keep the no-op.
+// when it mounts; until then they do nothing, so the shell runs without an editor.
 import { signal } from "@preact/signals-core";
 
 import type { RunHead } from "#app/types.ts";
@@ -16,6 +12,8 @@ export const codeOf = new WeakMap<RunHead, string>();
  *  there, taken or not. The editor's focus is the registry's target `editor` (state/focus-targets.ts). */
 export const editorAsked = signal<{ path: string; line: number } | null>(null);
 
+/** Call through the object (`editorCommands.runFile(path)`), never destructure it or keep a field
+ *  (`const { runFile } = editorCommands`): the copy would keep the no-op. */
 export const editorCommands = {
   /** Run: the whole text of `path` (default: the active tab), saved or not, with no locals (fresh_locals). */
   runFile(_path?: string) {},
