@@ -851,3 +851,61 @@ def test_continue_outside_a_loop_is_rc_198(eng):
     for code in ("continue", "continue, break"):
         r = eng.run(code)
         assert (r.rc, r.error) == (198, "continue outside loop"), r.log
+
+
+def test_odt36_normalden_with_two_arguments_takes_the_standard_deviation(eng):
+    """ODT-36: normalden(x, s) is the density with mean 0; the second argument was read as the mean."""
+    r = eng.run(
+        "clear\nset obs 1\ngen double x = 1\ngen double v = normalden(x, 2)\n"
+        "foreach e in normalden(1,2) normalden(1,0,2) v[1] normalden(1,-1) normalden(1,3,2) normalden(1) {\n"
+        "display %12.8f `e'\n}\nmata: normalden(1, 2)"
+    )
+    shown = [ln.strip() for ln in r.log.splitlines()]
+    assert shown.count("0.17603266") == 3, r.log
+    assert shown.count("0.12098536") == 1 and shown.count("0.24197072") == 1 and "." in shown
+    assert ".1760326634" in r.log
+
+
+ODT37_DATA = "clear\nset obs 6\ngen x = _n\ngen g = mod(_n, 2)\ngen y = x^2\ngen b = _n > 2 & _n != 5\ngen w = _n\n"
+
+
+def _margins(eng, model, margins="margins"):
+    r = eng.run(f"{model}\n{margins}")
+    assert r.rc == 0, r.log
+    table = eng.matrix("r(table)")["data"]
+    return table[0] + table[1], eng.run("display r(N)").log.split()[-1], r.log
+
+
+def test_odt37_margins_uses_the_weights_of_the_regression(eng):
+    """ODT-37: the average is over the weighted sample, so after regress it is the weighted mean of y."""
+    eng.run(ODT37_DATA)
+    for wt in ("aweight", "pweight", "fweight", "iweight"):
+        assert abs(_margins(eng, f"regress y x [{wt}=w]")[0][0] - 21) < 1e-6, wt
+    assert abs(_margins(eng, "regress y x")[0][0] - 91 / 6) < 1e-6
+
+
+@pytest.mark.parametrize(
+    "margins",
+    [
+        "margins",
+        "margins g",
+        "margins, dydx(x)",
+        "margins, eyex(x)",
+        "margins, atmeans",
+        "margins, at((mean) x)",
+        "margins g if x > 1",
+    ],
+)
+@pytest.mark.parametrize("model", ["regress y c.x##c.x i.g", "logit b x"])
+def test_odt37_margins_with_fweights_is_margins_on_the_expanded_data(eng, model, margins):
+    """An fweight is that many copies of the row: every margin, its standard error and the N must match."""
+    if model.startswith("logit") and "g" in margins.split(",")[0].split()[1:]:
+        pytest.skip("g is not in this model")
+    eng.run(ODT37_DATA)
+    got, n, log = _margins(eng, f"{model} [fweight=w]", margins)
+    eng.run("expand w")
+    want, n_want, log_want = _margins(eng, model, margins)
+    assert n == n_want and len(got) == len(want)
+    assert all(abs(a - b) < 1e-6 * max(1, abs(b)) for a, b in zip(got, want)), (got, want)
+    at = lambda text: [ln for ln in text.splitlines() if "(mean)" in ln]
+    assert at(log) == at(log_want)
