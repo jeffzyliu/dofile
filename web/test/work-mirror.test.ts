@@ -635,6 +635,23 @@ for (const pageEdit of ["remove", "rename"] as const)
     assert.deepEqual(inWork(), all);
   });
 
+test("the wait before a run ends when the system clock is set back meanwhile", async () => {
+  const { write, mirror } = await overStore(100);
+  write("a", 1);
+  const real = Date.now;
+  const [start, newest] = [performance.now(), mirror.walk()[0].mtime];
+  let read = 0;
+  Date.now = () => {
+    if (performance.now() - start > 3000) throw new Error("still waiting");
+    return newest - (read++ ? 3_600_000 : 0);
+  };
+  try {
+    mirror.beforeRun();
+  } finally {
+    Date.now = real;
+  }
+});
+
 /** Numbers from 0 to n - 1, the same ones for a seed (mulberry32). */
 function dice(seed: number) {
   let a = seed * 0x9e3779b1;

@@ -33,6 +33,7 @@ export interface MirrorPath {
 export type MirrorStore = Pick<FileStore, "takeAll" | "applyRun">;
 
 const AHEAD_MS = 10;
+const WAIT_MS = 200;
 
 type Stored = Pick<FileInfo, "dir" | "size"> | null;
 
@@ -124,8 +125,10 @@ export class WorkMirror {
     const before = this.walk();
     const now = Date.now();
     const newest = before.reduce((m, f) => (f.mtime <= now + AHEAD_MS ? Math.max(m, f.mtime) : m), 0);
+    const until = performance.now() + WAIT_MS;
     while (Date.now() <= newest) {
       /* one clock step (up to 100 ms with a clamped clock) */
+      if (performance.now() > until) break; // the system clock was set back meanwhile
     }
     return before;
   }
