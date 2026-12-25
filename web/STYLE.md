@@ -47,7 +47,7 @@ The shared pieces (components, hooks) are a small library: a consumer learns one
 - **Options are one object after what is acted on** (`useFocusTarget(name, { get, key, focus })`, `register(name, { get,
   key, focus })`, `closeMenu({ restoreFocus })`), never a list of positional flags or a boolean positional parameter.
 - **Imports:** a consumer reaches the focus hooks through `ui/focus/hooks.ts` and the plain focus functions
-  (`focusStable`, `ask`, `focusNow`) through `state/focus-targets.ts`. `ui/` imports nothing from `views/` or the file controllers
+  (`focusStable`, `ask`, `focusNow`) through `state/focus-targets.ts`. `ui/` imports nothing from `views/`, and of `controllers/` only `clip.ts` and `start.ts`
   (`test/imports.test.ts`). A file that a Node test imports (`focus-targets.ts`) holds no hook.
 - Focus rules: `docs/web-page-flows.md`, section 1, and `docs/design/focus-targets.md`.
 

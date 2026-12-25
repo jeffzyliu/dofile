@@ -280,7 +280,7 @@ body {
   border: 0;
 }
 
-/* Step 4c: graph, data, results (app/output/). Used here and nowhere else: the Output tabs, the full-size graph view and
+/* Step 4c: graph, data, results (app/views/output/, full-size/, dta/). Used here and nowhere else: the Output tabs, the full-size graph view and
    a .dta file's tab. The classes of ui.css (.graph-card, .thumb, .facts, .t, .grid, .rs, .empty ...) are used as drawn. */
 
 /* a plot drawn dark (plot_theme "dark") sits on a dark card: OQ-21, the card follows the plot's theme. The colour is
@@ -561,7 +561,7 @@ input.filter::placeholder {
   }
 }
 
-/* Step 4a: files and tabs (app/files/). The tree, the dropzone and the tabs are ui.css's; this block adds the inline
+/* Step 4a: files and tabs (app/views/files/, editor/EditorTabs.tsx). The tree, the dropzone and the tabs are ui.css's; this block adds the inline
    rename (DS-7), the link buttons of the dropzone, the drop target (OQ-16), the bars over a .csv, .tsv or .log
    (.filebar; 4c's .dta bars may share it) and the phone's file switcher. */
 .files-body {
@@ -751,7 +751,7 @@ input.filter::placeholder {
   }
 }
 
-/* Step 4b: the editor, the log, the command line, the status bar and the phone's strip (app/editor/, app/log/). The log's
+/* Step 4b: the editor, the log, the command line, the status bar and the phone's strip (app/views/editor/, log/, status-bar/, phone-strip/). The log's
    line kinds (.echo, .err, .hint, .note, .runhead, .head, .glink, .jump) and the editor's tokens (.k .s .c .m .num) are
    ui.css's; this block styles CodeMirror on the tokens, the editor's line marks (ui.css draws them on .code .ln; here
    on CodeMirror's lines), a .csv's columns and a .log's lines in the editor, the log's buttons, Find, the banner art,
@@ -1260,7 +1260,7 @@ input.filter::placeholder {
   }
 }
 
-/* Step 4d: dialogs and states (app/states/). The dialog, banner, progress and stage list are ui.css's; this block adds the
+/* Step 4d: dialogs and states (app/views/dialogs/, banners/). The dialog, banner, progress and stage list are ui.css's; this block adds the
    progress dialog's header row (the take-over button's disabled look is ui.css's `.btn.off`). */
 .dialog .row {
   display: flex;

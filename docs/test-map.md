@@ -362,7 +362,9 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   checked on source text and the import graph (the path rules are in `biome.json` and the plugin; see `web/CLAUDE.md`).
   - No view reaches the transport through value imports (transitive).
   - Another folder's code is imported by its named root (`#app/`, `#engine/`, ...), in the whole of `web/`.
-  - `ui/` imports nothing from `views/`, `dev/` or the file controllers (types included).
+  - Each file of `src/` has exactly one of `biome.json`'s import rules; `src/app/` has `types.ts`, `env.ts` and the six layers, with `.tsx` only in `ui/` and `views/`.
+  - `dev/` is imported statically by nothing outside it.
+  - `ui/` imports nothing from `views/` or `dev/`, and of `controllers/` only `clip.ts` and `start.ts` (types included).
   - A folder in `src/app/views/` is a boundary: `index.tsx` is its one entry and exports one component; a view takes only its direct children.
   - A state module (`src/app/state/`) imports values only from the signals package, `lib/`, `engine/types.ts` and other state modules.
   - `machine.ts`: two casts, no top-level `let` or `var`; the cast to `Ticket` occurs once in `web/`.

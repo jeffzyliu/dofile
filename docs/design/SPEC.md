@@ -1312,7 +1312,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     "Another tab changed …", "the file the other tab saved" and "Reload the saved file"); a time of a minute or
     more in the status bar and the last run, "2 min 5 s"; "the selection" (a selection's run-head or last run with no
     lines) and "the file" (a run-head with no path).
-  - **4c** `views/output/index.tsx` (`GraphTab`, `DataTab`, `ResultsTab`; they may be mounted again when the layout changes, so
+  - **4c** `views/output/` (`GraphTab`, `DataTab`, `ResultsTab`, drawn by its `OutputPanel`; they may be mounted again when the layout changes, so
     their state lives in signals), `views/full-size/index.tsx` (`FullSize`, placed once over the page for every width, open
     while `graphFull`), `views/dta/index.tsx` (`DtaView({path})`, a .dta tab, shown in the editor's place). Writes
     through `selectGraph`, `selectGraphAt`, `showFullSize`, `closeFullSize`, and `pickedVar`. It does not write `rows` and does not call `browse`: "Show 50 more" calls

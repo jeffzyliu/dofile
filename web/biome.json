@@ -129,9 +129,15 @@
                       "#app/controllers/**",
                       "#app/ui/**",
                       "#app/views/**",
-                      "#app/dev/**"
+                      "#app/dev/**",
+                      "preact",
+                      "preact/**",
+                      "@preact/**",
+                      "#engine/**",
+                      "!#engine/types.ts",
+                      "!#engine/machine.ts"
                     ],
-                    "message": "lib/ is code with no state: it imports only lib/, the types, #engine/ and #stata/"
+                    "message": "lib/ is code with no state: it imports only lib/, the types, #engine/machine.ts and #stata/"
                   }
                 ]
               }
@@ -204,9 +210,11 @@
                       "#views/**",
                       "#app/views/**",
                       "#app/dev/**",
-                      "#app/controllers/file-*"
+                      "#app/controllers/**",
+                      "!#app/controllers/clip.ts",
+                      "!#app/controllers/start.ts"
                     ],
-                    "message": "ui/ imports nothing from views/, dev/ or the file controllers: the shared pieces sit below the views. A .ts file never imports a .tsx"
+                    "message": "ui/ imports nothing from views/ or dev/, and of controllers/ only clip.ts and start.ts: the shared pieces sit below the views. A .ts file never imports a .tsx"
                   }
                 ]
               }
@@ -235,9 +243,11 @@
                       "#views/**",
                       "#app/views/**",
                       "#app/dev/**",
-                      "#app/controllers/file-*"
+                      "#app/controllers/**",
+                      "!#app/controllers/clip.ts",
+                      "!#app/controllers/start.ts"
                     ],
-                    "message": "ui/ imports nothing from views/, dev/ or the file controllers: the shared pieces sit below the views. It never reaches the transport, the machine or main.tsx, nor src/site/"
+                    "message": "ui/ imports nothing from views/ or dev/, and of controllers/ only clip.ts and start.ts: the shared pieces sit below the views. It never reaches the transport, the machine or main.tsx, nor src/site/"
                   }
                 ]
               }

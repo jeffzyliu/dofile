@@ -212,15 +212,16 @@ or {
   },
   // Every button that Start engine turns into Run keeps ignoring a held Enter: one that is aria-disabled (never
   // disabled, so it keeps the focus) in the run controls, the command line and the log; and the phone's Break pill,
-  // which takes the Run button's place.
+  // which takes the Run button's place. Not in views/dialogs/: a dialog ignores a held Enter itself (ui/controls/Dialog.tsx).
   `<button $props>$_</button>` as $m where {
-    $filename <: r".*/src/app/views/(?:toolbar|editor|log)/.*",
+    $filename <: r".*/src/app/views/.*",
+    $filename <: not r".*/src/app/views/dialogs/.*",
     $props <: or {
       contains `aria-disabled={$_}`,
       contains `class={$c}` where $c <: r".*pill.*"
     },
     $props <: not contains `onKeyDown={ignoreHeldEnter}`,
-    register_diagnostic(span=$m, message="a Run or Break pill button (aria-disabled, or .pill) in views/toolbar, editor or log ignores a held Enter: onKeyDown={ignoreHeldEnter}")
+    register_diagnostic(span=$m, message="a Run or Break pill button (aria-disabled, or .pill) in views/ ignores a held Enter: onKeyDown={ignoreHeldEnter}")
   },
   // A function, method or arrow whose return type is written Promise<...> is async. Syntactic only: an inferred
   // return type is not seen. A text test on the node finds the keyword, with or without class modifiers before it.

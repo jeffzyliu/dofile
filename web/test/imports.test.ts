@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, matchesGlob, relative, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -323,12 +323,34 @@ test("one door: in src/app/ the store keeps its name (no renamed or namespace im
   assert.deepEqual(having(app, copied), {}, "copied or destructured");
 });
 
-test("ui/ imports nothing from views/, dev/ or the file controllers (types included): the shared pieces sit below the views", () => {
+test("each file of src/ has exactly one of biome.json's import rules (the last match would win), and src/app/ has its two types and settings files, the six layers, and .tsx only in ui/ and views/", () => {
+  type Override = { includes: string[]; linter?: { rules?: { style?: { noRestrictedImports?: unknown } } } };
+  const { overrides } = JSON.parse(readFileSync(join(web, "biome.json"), "utf8")) as { overrides: Override[] };
+  const rules = overrides.filter((o) => o.linter?.rules?.style?.noRestrictedImports).map((o) => o.includes);
+  assert.ok(rules.length >= 9, "the scan found the import rules");
+  const ruled = (f: string) => rules.filter((globs) => globs.some((g) => matchesGlob(f, g))).length;
+  assert.deepEqual(
+    SRC.filter((f) => !f.endsWith(".d.ts") && ruled(f) !== 1).map((f) => `${f}: ${ruled(f)}`),
+    [],
+  );
+  const place = /^src\/app\/(?:(?:types|env)\.ts$|(?:lib|state|controllers|dev)\/.*\.ts$|(?:ui|views)\/)/;
+  assert.deepEqual(
+    SRC.filter((f) => f.startsWith("src/app/") && !place.test(f)),
+    [],
+  );
+});
+
+test("dev/ is loaded only under its flag: outside it, no static import names it", () => {
+  const all = SRC.filter((f) => !f.startsWith("src/app/dev/"));
+  assert.deepEqual(having(all, /^\s*(?:import|export)\b(?!\s*\()[^;(]*["']#app\/dev\//m, false), {});
+});
+
+test("ui/ imports nothing from views/ or dev/ and of controllers/ only clip.ts and start.ts (types included): the shared pieces sit below the views", () => {
   const ui = files("src/app/ui");
   assert.ok(ui.length >= 8, "the scan found the shared pieces");
   const up = ui.flatMap((f) =>
     importsOf(f)
-      .filter((i) => i.file !== null && /^src\/app\/(views\/|dev\/|controllers\/file-)/.test(i.file))
+      .filter((i) => i.file !== null && /^src\/app\/(views\/|dev\/|controllers\/(?!clip\.ts|start\.ts))/.test(i.file))
       .map((i) => `${f} imports ${i.from}`),
   );
   assert.deepEqual(up, []);
@@ -360,7 +382,11 @@ test("a folder in views/ is a boundary: its index.tsx is its one entry and expor
   const sideways = SRC.flatMap((f) =>
     importsOf(f)
       .filter((i) => i.file?.startsWith(`${VIEWS}/`) && dirname(i.file) !== dirname(f))
-      .filter((i) => f !== LAYER.entry && !(i.from.startsWith("#views/") && dirname(dirname(i.file!)) === dirname(f)))
+      .filter(
+        (i) =>
+          !(f === LAYER.entry && i.file === `${VIEWS}/App.tsx`) &&
+          !(i.from.startsWith("#views/") && dirname(dirname(i.file!)) === dirname(f)),
+      )
       .map((i) => `${f} imports ${i.from}`),
   );
   assert.deepEqual(sideways, [], "an import of a view that is not a direct child");
