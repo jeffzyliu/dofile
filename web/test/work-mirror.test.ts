@@ -295,6 +295,80 @@ test("a run's deletions wait until all its files are kept: the store never loses
   assert.deepEqual(changed(store.runs.at(-1)), ["created out", "created out/new.dta", "removed old.dta"]);
 });
 
+// A quota on all the store holds, as a browser's: what each applyRun leaves is in `kept` (path -> bytes, null a folder).
+function limitTotal(store: ReturnType<typeof fakeStore>, quota: number, had: Record<string, number> = {}) {
+  const kept = new Map<string, number | null>(Object.entries(had));
+  const { applyRun } = store;
+  store.applyRun = async (changes) => {
+    const next = new Map(kept);
+    for (const c of changes) {
+      if (c.status === "removed") next.delete(c.path);
+      else next.set(c.path, c.dir ? null : c.size);
+    }
+    store.quota = [...next.values()].reduce<number>((n, size) => n + (size ?? 0), 0) > quota ? -1 : quota;
+    const applied = await applyRun(changes);
+    kept.clear();
+    for (const [path, size] of next) kept.set(path, size);
+    return applied;
+  };
+  return kept;
+}
+
+test("files saved apart: no folder is stored without the folder above it", async () => {
+  const { mirror, store, fs, write } = await mirrorOf();
+  const kept = limitTotal(store, 10);
+  const before = mirror.beforeRun();
+  fs.mkdirTree("/work/out/empty");
+  fs.mkdirTree("/work/other/empty");
+  write("out/big", "x".repeat(50));
+  write("a", "1");
+  await mirror.saveRun(before);
+  assert.deepEqual([...kept.keys()].sort(), ["a", "other", "other/empty"]);
+});
+
+test("files saved apart: a file stays stored while a folder that takes its place, or a file that fits elsewhere, waits", async () => {
+  const d = record("d", "12345", 1);
+  const { mirror, store, fs, write } = await mirrorOf({ infos: [d.info], data: [d.data] });
+  const kept = limitTotal(store, 20, { d: 5 });
+  const before = mirror.beforeRun();
+  fs.unlink("/work/d");
+  fs.mkdirTree("/work/d/e");
+  write("d/small", "1");
+  write("d/big", "x".repeat(50));
+  write("other", "1");
+  const result = await mirror.saveRun(before);
+  assert.deepEqual([...kept].sort(), [
+    ["d", 5],
+    ["other", 1],
+  ]);
+  assert.equal(result.store_error, "d/big, d/small (quota)");
+});
+
+test("files saved apart: one that shrinks goes first and makes room", async () => {
+  const big = record("big", "x".repeat(90), 1);
+  const { mirror, store, write } = await mirrorOf({ infos: [big.info], data: [big.data] });
+  const kept = limitTotal(store, 100, { big: 90 });
+  const before = mirror.beforeRun();
+  write("big", "x".repeat(60));
+  write("new", "x".repeat(20));
+  write("huge", "x".repeat(200));
+  assert.equal((await mirror.saveRun(before)).store_error, "huge (quota)");
+  assert.deepEqual([...kept].sort(), [
+    ["big", 60],
+    ["new", 20],
+  ]);
+});
+
+test("a store that fails for another reason than the quota is asked once", async () => {
+  const { mirror, store, write } = await mirrorOf();
+  store.refuse = new Error("broken");
+  const before = mirror.beforeRun();
+  write("a", "1");
+  write("b", "2");
+  assert.equal((await mirror.saveRun(before)).store_error, "broken");
+  assert.equal(store.runs.length, 1);
+});
+
 test("files saved apart: one under a folder the page removed meanwhile is skipped, not written again", async () => {
   const { mirror, store, fs, write, file } = await mirrorOf();
   store.quota = 10;
