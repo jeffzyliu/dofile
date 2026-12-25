@@ -115,7 +115,7 @@ function importsOf(path: string): Import[] {
   };
   for (const m of text.matchAll(/^\s*(import|export)\s+(type\s+)?(?:[^;'"]*?\sfrom\s+)?["']([^"']+)["']/gm))
     add(m[3], Boolean(m[2]));
-  for (const m of text.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)) add(m[1], false);
+  for (const m of text.matchAll(/\bimport\(\s*["'`]([^"'`$]+)["'`]\s*[,)]/g)) add(m[1], false);
   return out;
 }
 
@@ -180,7 +180,11 @@ test("an import of another folder's code names its root (#app/, #engine/, ...); 
         .filter((i) => [...ROOTS.values()].some((root) => !relative(root, join(web, i.file!)).startsWith("..")))
         .map((i) => `${f} imports ${i.from}`),
     );
-  const all = [...SRC, ...["test", "e2e", "scripts", "screenshots", "phone", "tools"].flatMap((d) => files(d))];
+  const all = [...SRC, ...["test", "e2e", "scripts", "screenshots", "phone", "tools"].flatMap((d) => files(d))].concat([
+    "vite.config.ts",
+    "playwright.config.ts",
+    "screenshots.config.ts",
+  ]);
   assert.ok(
     all.flatMap(importsOf).filter((i) => i.from.startsWith("#")).length > 300,
     "the scan found the roots in use",
