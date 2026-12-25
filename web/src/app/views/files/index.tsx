@@ -1,5 +1,5 @@
-// The Files pane (docs/design/SPEC.md, section 3.1): the tree and the dropzone. Files change through the store
-// (file-ops.ts, file-upload.ts), never the worker.
+// The Files pane (docs/design/SPEC.md, section 3.1): the tree and the dropzone. Files change through the store, never
+// the worker.
 import type { ComponentChildren } from "preact";
 
 import { treeRows } from "#app/lib/files/tree.ts";
@@ -77,7 +77,7 @@ function FilesBody() {
           class="files-link"
           disabled={!hasFiles.value}
           onClick={() => {
-            downloadAll();
+            void downloadAll();
           }}
         >
           Download all (.zip)

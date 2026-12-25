@@ -1,5 +1,4 @@
-// What the log draws from its parts (run-parts.ts) and its other items: Find's marks, graph links, `help x` links, Go to
-// line.
+// What the log draws from its parts (run-parts.ts) and its other items.
 import type { ComponentChildren, VNode } from "preact";
 import { Fragment } from "preact";
 
@@ -20,6 +19,7 @@ import { matches } from "#app/controllers/log-find.ts";
 import { runCommand } from "#app/controllers/run.ts";
 import { startFirst, startOffer } from "#app/controllers/start.ts";
 
+import { graphSrc } from "#app/ui/controls/GraphCard.tsx";
 import { Icon } from "#app/ui/controls/Icon.tsx";
 import { ignoreHeldEnter } from "#app/ui/focus/keys.ts";
 
@@ -61,13 +61,13 @@ function HelpLink({ command, children }: { command: string; children: ComponentC
 const hintLine = (text: string, m: Marker) =>
   hintParts(text).map((p, i) =>
     p.t === "bold" ? (
-      <b key={i}>{marked(p.text, m)}</b>
+      <b key={i}>{markMatches(p.text, m)}</b>
     ) : p.t === "help" ? (
       <HelpLink key={i} command={p.text}>
-        {marked(p.text, m)}
+        {markMatches(p.text, m)}
       </HelpLink>
     ) : (
-      marked(p.text, m)
+      markMatches(p.text, m)
     ),
   );
 
@@ -131,7 +131,7 @@ function drawPart(p: RunPart, m: Marker): ComponentChildren {
     case "line":
       return (
         <span key={p.key} class={p.kind === "out" ? undefined : p.kind}>
-          {p.kind === "hint" ? hintLine(p.text, m) : marked(p.text, m)}
+          {p.kind === "hint" ? hintLine(p.text, m) : markMatches(p.text, m)}
         </span>
       );
     case "explain":
@@ -185,7 +185,7 @@ function drawPart(p: RunPart, m: Marker): ComponentChildren {
 /** The marks of Find: a counter over the whole render, so each match has its number. */
 export type Marker = { n: number; query: string; at: number };
 
-export function marked(text: string, m: Marker): ComponentChildren {
+export function markMatches(text: string, m: Marker): ComponentChildren {
   const found = matches(text, m.query);
   if (!found.length) return text;
   const out: ComponentChildren[] = [];
@@ -218,7 +218,7 @@ export function GraphLink({ g }: { g: Graph }) {
           showFullSize();
         }}
       >
-        <img src={`data:image/png;base64,${g.png}`} alt="" />
+        <img src={graphSrc(g)} alt="" />
       </button>
     );
   return (

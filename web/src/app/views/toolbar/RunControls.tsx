@@ -1,12 +1,6 @@
 // The toolbar's Run, Run selection, Break and Save (docs/design/SPEC.md, sections 3.4 and 5), and the phone's one Run
-// button that Break replaces while a run is on.
-// Each button holds all its labels in one cell (ui/controls/Icon.tsx Labels), so it keeps one size in every engine state and
-// nothing in the toolbar moves (e2e/shell.spec.ts measures it). A new label goes into the button's list, and the pill's
-// time ("Break" "3.4 s") goes in with a sizer of its widest form. The phone's Run and Break pill have the same list, so
-// they are the same width.
-// Run is never `disabled`: off, it is aria-disabled and `.off`, so a Run that has the focus keeps it when its state
-// turns it off ("Start engine" pressed by keyboard after a failed start becomes "Starting…"). A press then says why in
-// a toast, except while a run is on, where a second Enter must stay silent.
+// button that Break replaces while a run is on. Each button holds all its labels (ui/controls/Icon.tsx Labels), so
+// nothing in the toolbar moves between engine states.
 
 import { engineStarting, otherTab, runOn, takesRun } from "#app/lib/engine/predicates.ts";
 import { PILL_WIDEST, pillTime, refusedRunWords } from "#app/lib/run/words.ts";
@@ -23,6 +17,7 @@ import { activeRunRefusal } from "#app/controllers/runnable.ts";
 import { startEngine, startOffer } from "#app/controllers/start.ts";
 
 import { Icon, Key, Labels, modShortcut } from "#app/ui/controls/Icon.tsx";
+import { UnsavedDot } from "#app/ui/controls/UnsavedDot.tsx";
 import { ignoreHeldEnter } from "#app/ui/focus/keys.ts";
 
 /** The run controls' class: in the other-tab states they keep their place and are unseen (app.css). */
@@ -36,6 +31,8 @@ const NAME: Partial<Record<string, string>> = {
   "Not started": "Not started: the engine didn't start, so Run is not available",
   "Break (reset)": "Break (reset): Break resets the engine on this page",
 };
+
+const BREAK_GUARD_MS = 600;
 
 /** Run's label and whether it can be pressed, by engine state (SPEC section 5's Run column). `start`: the button is
  *  "Start engine" (there is no engine, and a press starts it), not a run. */
@@ -77,7 +74,7 @@ function breakState(): { label: (typeof BREAK)[number]; live: boolean; disabled:
 }
 
 /** A press of Run (the toolbar's, the phone's): "Start engine" with no engine; a run when one can be sent; nothing
- *  while a run is on; else a toast that says why Run is off. */
+ *  while a run is on (a second Enter stays silent); else a toast that says why Run is off. */
 function pressRun(run: ReturnType<typeof runState>, go: () => void) {
   if (run.busy) return;
   if (run.disabled) {
@@ -102,19 +99,19 @@ export function RunControls() {
   const run = runState();
   const brk = breakState();
   const sel = selection.value;
-  const tab = tabs.value.find((t) => t.path === activeTab.value);
-  const dirty = tab?.dirty ?? false;
-  const text = tab?.kind === "text"; // Save saves a text tab; a .dta tab has nothing to save
+  const editorTab = tabs.value.find((t) => t.path === activeTab.value);
+  const dirty = editorTab?.dirty ?? false;
+  const isTextTab = editorTab?.kind === "text"; // Save saves a text tab; a .dta tab has nothing to save
   const usable = !run.disabled && !run.busy && !run.start; // a run can be sent
   // new elements for each label: one vnode is not placed twice
   const play = () => <Icon name="play" />;
   const stop = () => <Icon name="stop" />;
   const enter = () => <Key mod k="↩" />;
   const keyS = () => <Key mod k="S" />;
-  const dot = () => <span class="dot" role="img" aria-label="unsaved changes" />;
   return (
     <>
-      {/* Off, Run is aria-disabled, never disabled: a focused Run keeps the focus, so a second Enter can't reach Break. */}
+      {/* Off, Run is aria-disabled, never disabled: a focused Run keeps the focus ("Start engine" pressed by keyboard
+          becomes "Starting…"), so a second Enter can't reach Break. */}
       <button
         type="button"
         class={`btn primary ${ctl()}${run.busy || run.disabled ? " off" : ""}`}
@@ -170,15 +167,16 @@ export function RunControls() {
       <button
         type="button"
         class={`btn ${ctl()}`}
-        disabled={!text}
-        aria-keyshortcuts={text ? modShortcut("S") : undefined}
+        disabled={!isTextTab}
+        aria-keyshortcuts={isTextTab ? modShortcut("S") : undefined}
         onClick={() => save()}
       >
         <Labels
-          at={text && dirty ? 0 : 1}
+          at={isTextTab && dirty ? 0 : 1}
           labels={[
             <>
-              Save{dot()}
+              Save
+              <UnsavedDot />
               {keyS()}
             </>,
             <>Save{keyS()}</>,
@@ -190,9 +188,9 @@ export function RunControls() {
 }
 
 /** The phone's one button: Run (or "Run 6–7" with a selection, named "Run lines 6–7"), and while a run is on, Break in
- *  its place as a pill. A tap in Break's first 600 ms is ignored, so a double tap on Run doesn't break the run. A tap
- *  that counts also shows the Log view, where Break's countdown and outcome are. Both buttons carry every label either
- *  can show, so the ⋯ beside them never moves. */
+ *  its place as a pill. A tap in Break's first BREAK_GUARD_MS is ignored, so a double tap on Run doesn't break the
+ *  run. A tap that counts also shows the Log view, where Break's countdown and outcome are. Both buttons carry every
+ *  label either can show, so the ⋯ beside them never moves. */
 export function PhoneRun() {
   const st = engine.value;
   const running = runOn(st);
@@ -237,7 +235,7 @@ export function PhoneRun() {
         aria-label={NAME[brk.label] ?? brk.label}
         onKeyDown={ignoreHeldEnter} // the Run button's node: a held Enter that ran the file must not press Break
         onClick={() => {
-          if (Date.now() - st.t0 < 600) return;
+          if (Date.now() - st.t0 < BREAK_GUARD_MS) return;
           pressBreak();
           showPhone("log"); // Break's countdown, "wait for it" and the outcome show in the Log view
         }}

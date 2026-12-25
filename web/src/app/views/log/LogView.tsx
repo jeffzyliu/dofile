@@ -1,6 +1,5 @@
-// The log (docs/design/SPEC.md, section 3.5). Reads `log` (LogItem[]) and draws the head, then per run its run-head and
-// its text (run-parts.ts makes its parts, LogParts.tsx draws them), each line by its kind (classify.ts). The head,
-// run-heads and the page's notes are shown only: Download log has the runs' text alone.
+// The log (docs/design/SPEC.md, section 3.5). The head, run-heads and the page's notes are shown only: Download log has
+// the runs' text alone.
 import type { RefObject } from "preact";
 import { Fragment } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
@@ -22,7 +21,7 @@ import { ABOUT } from "#app/env.ts";
 
 import { useFollowEnd } from "./follow.ts";
 import type { Marker } from "./LogParts.tsx";
-import { drawRunParts, GraphLink, marked } from "./LogParts.tsx";
+import { drawRunParts, GraphLink, markMatches } from "./LogParts.tsx";
 import { runParts } from "./run-parts.ts";
 
 const ART = [
@@ -31,7 +30,7 @@ const ART = [
   "▄█▀▀▀██  ▄█▀▀▀█▄  ▀██▀▀  ██  ██   ▄█▀▀▀█▄",
   "██   ██  ██   ██   ██    ██  ██   ██▀▀▀▀▀",
   "▀█▄▄▄██  ▀█▄▄▄█▀   ██    ██  ▀█▄  ▀█▄▄▄▄▄",
-]; // banner B2, "book+drop+skew" (docs/design/mockups/art.js): each line slanted by its height above the last
+]; // each line is slanted by its height above the last
 
 /** The log's head: the banner and the versions (shown only). A plain function, as drawRunParts is. */
 function logHead(m: Marker) {
@@ -45,9 +44,9 @@ function logHead(m: Marker) {
           </span>
         ))}
       </span>
-      {marked(`dofile ${ABOUT.dofile} · OpenDTA ${commit} · Stata ${ABOUT.stata_version} syntax`, m)}
+      {markMatches(`dofile ${ABOUT.dofile} · OpenDTA ${commit} · Stata ${ABOUT.stata_version} syntax`, m)}
       {"\n"}
-      {marked("Files stay in this browser. Try: help regress", m)}
+      {markMatches("Files stay in this browser. Try: help regress", m)}
     </span>
   );
 }
@@ -118,8 +117,8 @@ export function LogView() {
         const [bold, rest] = runheadWords(item.run, item.first, isPhone.value);
         return (
           <span key={k} class="runhead">
-            <b>{marked(bold, m)}</b>
-            {marked(rest, m)}
+            <b>{markMatches(bold, m)}</b>
+            {markMatches(rest, m)}
           </span>
         );
       }
@@ -138,7 +137,7 @@ export function LogView() {
       case "note":
         return (
           <span key={k} class="note">
-            {marked(item.text, m)}
+            {markMatches(item.text, m)}
             {"\n"}
           </span>
         );

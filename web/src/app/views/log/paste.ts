@@ -1,10 +1,10 @@
 // The command line is one line: text pasted into it with line breaks runs each line in turn, as if each were typed and
 // run with Enter, the next only once the one before has ended. No DOM, so Node tests it.
-import { opensEndBlock } from "./align.ts";
+import { opensEndBlock, withoutStrings } from "./align.ts";
 
 /** Whether a `/*` comment is still open at the end of `line` (strings left out). */
 function opensComment(line: string): boolean {
-  const text = line.replace(/`"[\s\S]*?"'/g, "").replace(/"[^"]*"/g, "");
+  const text = withoutStrings(line);
   let depth = 0;
   for (let i = 0; i < text.length; i++) {
     if (text.startsWith("/*", i)) {

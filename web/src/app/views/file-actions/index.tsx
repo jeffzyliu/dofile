@@ -25,14 +25,14 @@ const fileMenuItems = (): MenuItem[] => [
     label: "Download all (.zip)",
     disabled: !hasFiles.value,
     onSelect: () => {
-      downloadAll();
+      void downloadAll();
     },
   },
   "rule",
   {
     label: "Restore the sample",
     onSelect: () => {
-      restoreSample();
+      void restoreSample();
     },
   },
   {

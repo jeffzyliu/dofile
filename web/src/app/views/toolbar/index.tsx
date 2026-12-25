@@ -28,7 +28,7 @@ const moreItems = (): MenuItem[] => [
     label: "Download all (.zip)",
     disabled: !hasFiles.value,
     onSelect: () => {
-      downloadAll();
+      void downloadAll();
     },
   },
   wrapItem(), // no "Clear log": the Log head has it (on a phone, the strip's "Log ⋯")

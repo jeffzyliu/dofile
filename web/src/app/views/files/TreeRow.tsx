@@ -1,5 +1,5 @@
 // A row of the file tree and its inline rename field (docs/design/SPEC.md, section 3.1). The keys follow
-// docs/web-page-flows.md; the rename and the draft rows end in file-rename.ts.
+// docs/web-page-flows.md.
 import { useLayoutEffect } from "preact/hooks";
 
 import { formatSize } from "#app/lib/files/bytes.ts";
@@ -26,6 +26,7 @@ import { currentDir, focusRow, rove, toggle } from "#app/controllers/file-tree.t
 import { Icon } from "#app/ui/controls/Icon.tsx";
 import type { MenuItem } from "#app/ui/controls/Menu.tsx";
 import { closeMenu, openMenu, openMenuState } from "#app/ui/controls/Menu.tsx";
+import { UnsavedDot } from "#app/ui/controls/UnsavedDot.tsx";
 import { useFocusOnMount, useFocusTarget } from "#app/ui/focus/hooks.ts";
 import { roveKey } from "#app/ui/focus/keys.ts";
 
@@ -39,7 +40,7 @@ function rowItems(row: Row): MenuItem[] {
   const download = (label: string): MenuItem => ({
     label,
     onSelect: () => {
-      downloadEntry(row.path);
+      void downloadEntry(row.path);
     },
   });
   if (row.dir)
@@ -56,7 +57,7 @@ function rowItems(row: Row): MenuItem[] {
     {
       label: "Open",
       onSelect: () => {
-        openFile(row.path);
+        void openFile(row.path);
       },
     },
     rename,
@@ -91,10 +92,10 @@ function RenameField({ field, row }: { field: Renaming; row: Row }) {
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
-            endRename(e.currentTarget.value);
+            void endRename(e.currentTarget.value);
           } else if (e.key === "Escape") {
             e.preventDefault(); // the Files pane folds the list on an Esc nobody used
-            endRename(null);
+            void endRename(null);
           }
         }}
         onBlur={(e) => leaveField(field, e.currentTarget.value)}
@@ -126,8 +127,11 @@ export function TreeRow({
   // field open is not a target, since the field has the focus
   const li = useFocusTarget<HTMLLIElement>("tree", { key: row.path, get: (own) => (field ? null : own) });
   useFocusTarget("tree", { get: () => (tabbable && !field ? li.current : null) });
-  const showMenu = (el: HTMLElement, at?: { x: number; y: number }, anchor: HTMLElement | null = at ? null : el) =>
-    openMenu({ label: menuLabel(row), items: () => rowItems(row), anchor, at, restore: el });
+  const showMenu = (
+    el: HTMLElement,
+    point?: { x: number; y: number },
+    anchor: HTMLElement | null = point ? null : el,
+  ) => openMenu({ label: menuLabel(row), items: () => rowItems(row), anchor, point, restore: el });
   // a folder is made current and unfolded, never folded (its caret and Left fold it); a file opens, and its folder is
   // current
   const activate = () => {
@@ -135,7 +139,7 @@ export function TreeRow({
       currentDir.value = row.path;
       toggle(row.path, true);
     } else {
-      openFile(row.path);
+      void openFile(row.path);
       currentDir.value = parentOf(row.path);
     }
   };
@@ -240,7 +244,7 @@ export function TreeRow({
             {row.name}
             {row.dir && "/"}
           </span>
-          {tab?.dirty && <span class="dot" role="img" aria-label="unsaved changes" />}
+          {tab?.dirty && <UnsavedDot />}
           {!row.dir && fresh.value.has(row.path) && <span class="badge">new</span>}
           {!row.dir && <span class="size">{formatSize(row.size)}</span>}
           <span

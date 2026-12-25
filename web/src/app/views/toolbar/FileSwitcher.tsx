@@ -19,7 +19,7 @@ const switcherItems = (): MenuItem[] => {
       label: "Save",
       disabled: tabs.value.find((t) => t.path === active)?.kind !== "text", // as the toolbar's Save
       onSelect: () => {
-        save();
+        void save();
       },
     },
     "rule",

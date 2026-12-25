@@ -43,19 +43,19 @@ export function useDrop<T extends HTMLElement = HTMLElement>({ get }: { get?: Ge
       if (on) pane.dataset.drop = "";
       else delete pane.dataset.drop;
     };
-    const taken = () => dialog.value !== null || store.blocked; // no upload now
+    const isDropRefused = () => dialog.value !== null || store.blocked; // no upload now
     const enter = (e: DragEvent) => {
       if (!withFiles(e)) return;
       e.preventDefault();
       e.stopPropagation();
       depth++;
-      mark(!taken());
+      mark(!isDropRefused());
     };
     const over = (e: DragEvent) => {
       if (!withFiles(e)) return;
       e.preventDefault();
       e.stopPropagation();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = taken() ? "none" : "copy";
+      if (e.dataTransfer) e.dataTransfer.dropEffect = isDropRefused() ? "none" : "copy";
     };
     const leave = () => {
       depth = Math.max(0, depth - 1);
@@ -70,7 +70,7 @@ export function useDrop<T extends HTMLElement = HTMLElement>({ get }: { get?: Ge
       e.stopPropagation();
       depth = 0;
       mark(false);
-      if (taken()) return;
+      if (isDropRefused()) return;
       send(fromDrop(entriesOf(e.dataTransfer))); // the entries are taken now: the items are gone after this handler
     };
     const on = [

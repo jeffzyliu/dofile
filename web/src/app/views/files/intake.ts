@@ -1,5 +1,5 @@
-// The files of a file input or a drop, read into the items an upload takes (file-upload.ts). The browser's File and entry
-// APIs only: no store, no tabs.
+// The files of a file input or a drop, read into the items an upload takes. The browser's File and entry APIs only: no
+// store, no tabs.
 import { joinPath } from "#app/lib/files/tree.ts";
 
 import type { Incoming } from "#app/controllers/file-upload.ts";
@@ -13,11 +13,11 @@ interface Entry {
   createReader?(): { readEntries(ok: (es: Entry[]) => void, no: (e: unknown) => void): void };
 }
 
-/** The files of a file input (`webkitRelativePath` keeps a folder upload's folders) put under the folder `dir`. */
-export async function fromFileList(list: Iterable<File>, dir = ""): Promise<Incoming[]> {
+/** The files of a file input (`webkitRelativePath` keeps a folder upload's folders). */
+export async function fromFileList(list: Iterable<File>): Promise<Incoming[]> {
   return Promise.all(
     [...list].map(async (f) => ({
-      path: joinPath(dir, (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name),
+      path: (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name,
       data: new Uint8Array(await f.arrayBuffer()),
     })),
   );
@@ -44,12 +44,12 @@ export async function fromDrop(entries: (Entry | File)[]): Promise<Incoming[]> {
   const walk = async (e: Entry, dir: string): Promise<void> => {
     const path = joinPath(dir, e.name);
     if (e.isFile && e.file) {
-      const f = await new Promise<File>((ok, no) => e.file!(ok, no));
+      const f = await new Promise<File>((resolve, reject) => e.file!(resolve, reject));
       out.push({ path, data: new Uint8Array(await f.arrayBuffer()) });
     } else if (e.isDirectory && e.createReader) {
       const reader = e.createReader();
       for (;;) {
-        const batch = await new Promise<Entry[]>((ok, no) => reader.readEntries(ok, no)); // at most 100 at a time
+        const batch = await new Promise<Entry[]>((resolve, reject) => reader.readEntries(resolve, reject)); // at most 100 at a time
         if (!batch.length) break;
         for (const child of batch) await walk(child, path);
       }

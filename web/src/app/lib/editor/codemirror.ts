@@ -1,5 +1,5 @@
 // The editor's CodeMirror pieces (SPEC 3.3 and 3.11): the highlighting of each kind of file, the line marks, and the
-// guard that leaves a file drop to the page. The class names are in ui.css and app.css.
+// guard that leaves a file drop to the page.
 import { json } from "@codemirror/lang-json";
 import { markdownLanguage } from "@codemirror/lang-markdown";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
@@ -172,8 +172,7 @@ const SEL = Decoration.line({ class: "cm-sel-line" });
 
 // ---- what the editor takes ----
 
-/** The language of a file, by its extension: Stata for .do and .ado, the column colors for .csv and .tsv, the log
- *  tokenizer for .log, CodeMirror's packages for .md and .json; plain text for the rest. */
+/** The language of a file, by its extension; plain text for one it has none for. */
 export function languageOf(path: string): Extension {
   const ext = extOf(path);
   if (ext === ".do" || ext === ".ado") return [stata, syntaxHighlighting(stataStyle), straightTyping];

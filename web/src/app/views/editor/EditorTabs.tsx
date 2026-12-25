@@ -1,5 +1,5 @@
-// The editor's tabs (docs/design/SPEC.md, section 3.2) in the Editor pane's head. Ctrl/Cmd+W is the browser's:
-// not bound. The tabs are controllers/documents.ts's.
+// The editor's tabs (docs/design/SPEC.md, section 3.2) in the Editor pane's head. Ctrl/Cmd+W is the browser's: not
+// bound.
 import { signal } from "@preact/signals";
 import { useRef } from "preact/hooks";
 

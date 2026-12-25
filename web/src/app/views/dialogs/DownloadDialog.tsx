@@ -1,9 +1,6 @@
-// The engine's dialogs: the download prompt and its progress (S 1, S 2, S 3; phone S 8), and "dofile is open in another
-// tab" (WS 6). The latter's first focus is "Close editor": taking over ends the other tab's engine and the data in its
-// memory, so a stray Enter must not do it. WS 6 draws "Close this tab", but a page may close only a tab a script
-// opened, so the button leaves the editor for the landing page instead (LANDING_URL; e2e/landing.spec.ts checks it).
-// The take-over button is aria-disabled (and `.off`) while `other-tab-taking` (a few ms): the machine ignores a second
-// press.
+// The engine's dialogs: the download prompt and its progress, and "dofile is open in another tab". The latter's first
+// focus is "Close editor": taking over ends the other tab's engine and data, so a stray Enter must not do it. It goes
+// to the landing page, since a page may close only a tab a script opened.
 
 import type { DialogOf, Stage } from "#app/types.ts";
 
@@ -29,7 +26,7 @@ const size = engineBytes ? `${megabytes(engineBytes, 0)} MB` : null;
 function ProgressDialog() {
   const st = engine.value;
   const busy = engineStarting(st);
-  const now = useNow(250, busy);
+  const now = useNow(busy);
   const close = () => {
     closeDialog();
   };
@@ -37,7 +34,7 @@ function ProgressDialog() {
   const pct = st.s === "downloading" && st.total ? Math.min(100, (100 * st.received) / st.total) : null;
   const current: Stage | null = st.s === "downloading" ? "download" : busy ? st.stage : null;
   const done = engineLoading(st) ? st.done : {};
-  const elapsed = busy ? Math.max(0, (now - st.t0) / 1000) : 0;
+  const elapsedS = busy ? Math.max(0, (now - st.t0) / 1000) : 0;
   const stepNo = current ? stages.indexOf(current) + 1 : 0;
   // the graphics part is not in the bar (it follows the start): said under it
   const part = graphicsPart.value;
@@ -66,7 +63,7 @@ function ProgressDialog() {
           <div class="row">
             <b>Downloading</b>
             <span class="spacer" />
-            <span>{st.total ? `${ofTotal(st.received, st.total)} · ${secs(elapsed)}` : secs(elapsed)}</span>
+            <span>{st.total ? `${ofTotal(st.received, st.total)} · ${secs(elapsedS)}` : secs(elapsedS)}</span>
           </div>
           <div
             class="progress"
@@ -86,7 +83,7 @@ function ProgressDialog() {
           <b>{stageNow[current]}</b>
           <span class="spacer" />
           <span>
-            step {stepNo} of {stages.length} · {secs((done[current] ?? 0) + elapsed)}
+            step {stepNo} of {stages.length} · {secs((done[current] ?? 0) + elapsedS)}
           </span>
         </div>
       ) : null}

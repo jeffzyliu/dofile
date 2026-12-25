@@ -132,9 +132,9 @@ test("names and paths: sizes, a free name, what is wrong with a new name (a cont
     "wages.dta · old",
     "wages.dta",
   ]);
-  assert.equal(T.rowCount("a,b\r\n1,2\n\n3,4\n"), "3 rows");
-  assert.equal(T.rowCount(`${"x\n".repeat(1204)}`), "1,204 rows");
-  assert.equal(T.rowCount("x"), "1 row");
+  assert.equal(T.rowCountText("a,b\r\n1,2\n\n3,4\n"), "3 rows");
+  assert.equal(T.rowCountText(`${"x\n".repeat(1204)}`), "1,204 rows");
+  assert.equal(T.rowCountText("x"), "1 row");
   assert.match(T.nameProblem("a\nb.do", "", taken) ?? "", /line break/);
   assert.match(T.nameProblem("a\tb.do", "", taken) ?? "", /line break/);
   assert.equal(P.movedPath("data/raw/a.csv", "data", "input"), "input/raw/a.csv");

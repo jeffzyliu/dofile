@@ -1,12 +1,10 @@
 // The Results tab (docs/design/SPEC.md, section 3.9): one table of name, value and action columns, in groups that fold.
-// Hover and keyboard-focus reveals (every digit, the copy icon) are CSS only (ui.css, "results"). An open matrix and
-// the copied check belong to the `results` they were read for: after another run they are gone (the values could be
-// another model's).
+// Hover and keyboard-focus reveals (every digit, the copy icon) are CSS only (ui.css, "results").
 
 import { useId } from "preact/hooks";
 
 import type { ResultGroup, ResultRow, ResultSection } from "#app/lib/output/format.ts";
-import { full, sections, shown, sizeLabel } from "#app/lib/output/format.ts";
+import { full, sections, shortValue, sizeLabel } from "#app/lib/output/format.ts";
 
 import type { OpenMatrix } from "#app/state/output.ts";
 import { copiedRow, folds } from "#app/state/output.ts";
@@ -76,10 +74,10 @@ function MatrixGrid({ entry, name }: { entry: OpenMatrix; name: string }) {
                     title={full(v)}
                     onClick={(e) => {
                       if (endsSelection(e, e.currentTarget.closest("table") as Element)) return;
-                      copyText(full(v), `Copied ${name}[${r}, ${cols[j]}]`);
+                      void copyText(full(v), `Copied ${name}[${r}, ${cols[j]}]`);
                     }}
                   >
-                    {shown(v)}
+                    {shortValue(v)}
                   </td>
                 ))}
               </tr>
@@ -103,19 +101,19 @@ function Row({ row }: { row: ResultRow }) {
   const isMatrix = row.matrix !== undefined;
   const open = isMatrix ? matrixFor(row.matrix as string, rs) : null;
   const size = isMatrix ? sizeLabel(String(row.value)) : "";
-  const short = isMatrix ? size : shown(row.value);
+  const short = isMatrix ? size : shortValue(row.value);
   const long = isMatrix ? size : full(row.value);
   const toggle = () => {
     if (open) closeMatrix(row.matrix as string);
-    else readMatrix(row.matrix as string);
+    else void readMatrix(row.matrix as string);
   };
   const copyKey = (e: KeyboardEvent) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") {
       e.preventDefault();
-      copyRow(row);
+      void copyRow(row);
     }
   };
-  const done =
+  const isCopied =
     copiedRow.value?.key === row.key && copiedRow.value.for === rs && copiedRow.value.macros === macros.value;
   return (
     <>
@@ -166,17 +164,17 @@ function Row({ row }: { row: ResultRow }) {
         <td class="act">
           <button
             type="button"
-            class={done ? "copy done" : "copy"}
+            class={isCopied ? "copy done" : "copy"}
             aria-label={`Copy ${row.name}`}
             aria-describedby={isMatrix ? undefined : valueId}
             title="Copy"
             onKeyDown={isMatrix ? undefined : copyKey}
             onClick={(e) => {
               e.stopPropagation(); // a matrix row's click would toggle
-              copyRow(row);
+              void copyRow(row);
             }}
           >
-            <Icon name={done ? "check" : "copy"} />
+            <Icon name={isCopied ? "check" : "copy"} />
           </button>
         </td>
       </tr>

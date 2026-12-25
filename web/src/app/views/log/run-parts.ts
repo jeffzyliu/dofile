@@ -1,13 +1,14 @@
 // One run's text as the parts the log draws: its lines by kind, then what goes after them (graph links, notes, Go to
-// line, the end notes). LogParts.tsx draws them.
+// line, the end notes).
 
 import type { Graph, LogItem, RunHead } from "#app/types.ts";
 
+import { baseName } from "#app/lib/files/tree.ts";
 import type { GrowingText, LineKind } from "#app/lib/log/classify.ts";
-import { growText, noText, runError } from "#app/lib/log/classify.ts";
+import { growText, noText, RC, runError } from "#app/lib/log/classify.ts";
 import { jumpLine } from "#app/lib/run/words.ts";
 
-import { commandEnd, echoed, echoLines, nestedTarget, unsavedTarget } from "./align.ts";
+import { commandEnd, echoLines, echoText, nestedTarget, unsavedTarget } from "./align.ts";
 import { noteFor } from "./notes.ts";
 
 const PHONE_COLUMNS = 48; // about what a phone's log shows across; a wider block of output says it scrolls sideways
@@ -80,10 +81,10 @@ function unsavedRun(command: string | null, unsaved: readonly string[]): string 
 
 const keyOf = (p: RunPart) => (p.t === "space" ? "" : p.key);
 
-export type TextItem = Extract<LogItem, { t: "text" }>;
-
 /** A phone's hint block is one span: its lines' pieces, each after a space or a line break. */
-export type ExplainPiece = { before: "" | "space" | "br"; text: string };
+type ExplainPiece = { before: "" | "space" | "br"; text: string };
+
+export type TextItem = Extract<LogItem, { t: "text" }>;
 
 /** `key` identifies a part within its run's parts. */
 export type RunPart =
@@ -144,9 +145,9 @@ export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
   if (hasNote) {
     for (const at of echoes.values()) {
       // the echo in any of its forms: `. do x`, a loop's or program's `  2. do x`
-      const file = unsavedRun(echoed(lines[at]), unsaved);
+      const file = unsavedRun(echoText(lines[at]), unsaved);
       if (!file) continue;
-      const name = file.slice(file.lastIndexOf("/") + 1);
+      const name = baseName(file);
       const saveWords = phone ? "the file name's menu › Save" : `${mac ? "⌘" : "Ctrl"} S`;
       addAfter(commandEnd(lines, at), {
         t: "unsaved",
@@ -161,7 +162,7 @@ export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
   let rcAt = -1; // the r(N); the jump goes beside
   if (end && end.rc !== 1 && jumpTo !== null) {
     for (let i = lines.length - 1; i >= 0; i--) {
-      if (lines[i].kind === "err" && /^r\(\d+\);$/.test(lines[i].text)) {
+      if (lines[i].kind === "err" && RC.test(lines[i].text)) {
         rcAt = i;
         break;
       }

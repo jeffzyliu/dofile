@@ -1,5 +1,4 @@
-// The variables table of the Data tab and of a .dta's tab; the name buttons, the marked row and the arrow keys only when
-// `pick` is given.
+// The variables table; the name buttons, the marked row and the arrow keys only when `pick` is given.
 
 import type { DataSummary } from "#app/types.ts";
 
@@ -10,7 +9,7 @@ type Variable = Pick<
   "name" | "label" | "type" | "format"
 >;
 
-export type Picking = {
+type Picking = {
   picked: string | null;
   /** The one name button in the tab order. */
   tabbable: string | undefined;

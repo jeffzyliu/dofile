@@ -12,11 +12,11 @@ import { useElement } from "#app/ui/dom/element.ts";
 // with the focus on nothing gives it to focusStable)
 const leaving: { opener: HTMLElement | null } = { opener: null };
 
-const shown = (el: HTMLElement) => el.getClientRects().length > 0; // Previous and Next are hidden on a desktop
+const isShown = (el: HTMLElement) => el.getClientRects().length > 0; // Previous and Next are hidden on a desktop
 
 /** Keep Tab and Shift+Tab inside `root`, on its shown, enabled buttons. */
 function wrapTab(e: KeyboardEvent, root: HTMLElement) {
-  const stops = [...root.querySelectorAll<HTMLElement>("button:not([disabled])")].filter(shown);
+  const stops = [...root.querySelectorAll<HTMLElement>("button:not([disabled])")].filter(isShown);
   if (!stops.length) return;
   const first = stops[0];
   const last = stops[stops.length - 1];
@@ -31,7 +31,7 @@ function wrapTab(e: KeyboardEvent, root: HTMLElement) {
 }
 
 /** What the caller decides; the rest is the trap's. */
-export interface ModalTrap {
+interface ModalTrap {
   /** The element that takes the focus on open: the root itself, or one inside it. */
   first: (root: HTMLElement) => HTMLElement | null;
   /** Esc, for a root that is not a native <dialog> (a native one gets the browser's cancel event). */
@@ -56,10 +56,10 @@ export function useModalTrap<T extends HTMLElement = HTMLElement>(options: Modal
   latest.current = options;
   useLayoutEffect(() => {
     const el = read()!;
-    const native = el instanceof HTMLDialogElement;
+    const isNative = el instanceof HTMLDialogElement;
     const active = document.activeElement;
     const opener = active instanceof HTMLElement && active !== document.body ? active : leaving.opener;
-    if (native) {
+    if (isNative) {
       opener?.blur();
       if (!el.open) el.showModal();
     }
@@ -76,11 +76,11 @@ export function useModalTrap<T extends HTMLElement = HTMLElement>(options: Modal
         latest.current.onKey?.(e);
       }
     };
-    if (!native) document.addEventListener("keydown", onKey);
+    if (!isNative) document.addEventListener("keydown", onKey);
     return () => {
-      if (!native) document.removeEventListener("keydown", onKey);
+      if (!isNative) document.removeEventListener("keydown", onKey);
       if (el.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-      if (native && el.open) el.close();
+      if (isNative && el.open) el.close();
       leaving.opener = opener;
       queueMicrotask(() => {
         if (leaving.opener === opener) leaving.opener = null;

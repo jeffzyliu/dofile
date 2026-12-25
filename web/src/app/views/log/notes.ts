@@ -1,4 +1,4 @@
-// The notes under a run's error, in the page's own words (LogView.tsx shows them).
+// The notes under a run's error, in the page's own words.
 
 /** Community commands the engine does not have (F 3.5). */
 const COMMUNITY = ["reghdfe", "esttab", "estout", "outreg2", "ivreg2", "xtivreg2", "ftools", "winsor2"];

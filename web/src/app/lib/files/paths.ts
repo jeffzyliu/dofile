@@ -1,4 +1,4 @@
-// Pure helpers on the page's file paths (no state, no DOM): what the state modules and the files/ code share.
+// Pure helpers on the page's file paths (no state, no DOM).
 
 /** Whether `path` is `top` or lies under it. */
 export const within = (path: string, top: string) => path === top || path.startsWith(`${top}/`);

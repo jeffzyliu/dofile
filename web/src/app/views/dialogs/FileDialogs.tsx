@@ -1,5 +1,4 @@
-// The dialogs of the file panel (docs/design/SPEC.md, section 3.10), each drawn with ui/controls/Dialog.tsx while `dialog` holds
-// its kind. The host draws a new dialog for each new value (clash 2 after clash 1); a view unmounted with no answer
+// The dialogs of the file panel (docs/design/SPEC.md, section 3.10). A view unmounted with no answer (index.tsx)
 // answers Cancel: Esc's meaning (for a clash, "keep yours for every clash left").
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 
@@ -95,7 +94,7 @@ export function ClashDialog({ dialog: d }: { dialog: DialogOf<"clash"> }) {
 export function DeleteDialog({ dialog: d }: { dialog: DialogOf<"delete"> }) {
   const dirs = new Set(files.value.filter((f) => f.dir).map((f) => f.path));
   const names = d.paths.map((p) => (dirs.has(p) ? `${p}/` : p));
-  const folder = d.paths.some((p) => dirs.has(p));
+  const hasFolder = d.paths.some((p) => dirs.has(p));
   const remove = () => {
     close();
     // the row that opened the dialog goes, and the focus with it: the tree's row in the tab order takes it once the
@@ -124,7 +123,7 @@ export function DeleteDialog({ dialog: d }: { dialog: DialogOf<"delete"> }) {
       }
     >
       <p>
-        {folder
+        {hasFolder
           ? "The folder and its files exist only in this browser. This can't be undone."
           : "It exists only in this browser. This can't be undone."}
       </p>

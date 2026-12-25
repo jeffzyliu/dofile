@@ -1,7 +1,7 @@
 // Ctrl or Cmd on every platform. Enter's `key` is "Enter" on every layout, so Run needs no layout rule; Save does
 // (isSaveKey).
 
-export type KeyPress = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;
+type KeyPress = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;
 
 /** Which key press is Save: Ctrl or Cmd with S, without Alt (AltGr on Windows sends Ctrl+Alt, and AltGr+S types a
  *  letter on some layouts) or Shift. S is the key that types "s" (Dvorak's too), or, on a layout with no Latin letter

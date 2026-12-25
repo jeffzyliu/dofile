@@ -17,7 +17,7 @@ const SMALL = 1e-5;
 /** A value to 8 significant digits, as the tables show it: trailing zeros and a leading zero dropped (500, .40913736,
  *  3046.9852), exponent form for 1e8 and up and below 1e-5. A missing value (null, also an infinity) is `.`; the
  *  extended missings `.a` to `.z` come as text and stay. */
-export function shown(v: Value): string {
+export function shortValue(v: Value): string {
   if (v === null) return ".";
   if (typeof v === "string") return v;
   if (!Number.isFinite(v)) return ".";

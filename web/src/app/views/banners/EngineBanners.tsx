@@ -1,7 +1,6 @@
-// The banners of the engine's states and of the reset (docs/design/SPEC.md, sections 3.10 and 5), drawn with
-// ui/controls/Live.tsx's <Banner>. The engine-state banners above the editor have no role="alert": the machine's `say` says each
-// once, since a banner in the editor slot is display:none on a phone's other views, where an alert is never announced.
-// Focus: docs/web-page-flows.md, section 1.
+// The banners of the engine's states and of the reset (SPEC 3.10 and 5). Those above the editor have no role="alert":
+// the machine's `say` says each once, since a banner in the editor slot is display:none on a phone's other views, where
+// an alert is never announced. Focus: docs/web-page-flows.md, section 1.
 import type { BannerOf, EngineStateOf } from "#app/types.ts";
 
 import {
@@ -45,7 +44,7 @@ const DownloadAllButton = () => (
     class="btn"
     disabled={!hasFiles.value}
     onClick={() => {
-      downloadAll();
+      void downloadAll();
     }}
   >
     Download all (.zip)
@@ -210,7 +209,7 @@ function WaitingBanner() {
 // ---- what the banner slots take ----
 
 /** Where "Browsers that work" (S 6) goes: the landing page's section of that name (`/#browsers`). */
-export const BROWSERS_URL = `${LANDING_URL}#browsers`;
+const BROWSERS_URL = `${LANDING_URL}#browsers`;
 
 export function EditorStateBanners() {
   const st = engine.value;
@@ -298,7 +297,7 @@ export function DownloadFailedBanner({ banner }: { banner: BannerOf<"download-fa
           type="button"
           class="btn"
           onClick={() => {
-            downloadAll();
+            void downloadAll();
           }}
         >
           Try again

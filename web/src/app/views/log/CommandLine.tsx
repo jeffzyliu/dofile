@@ -137,7 +137,7 @@ export function CommandLine() {
 
     field.value = "";
     recalled.index = -1;
-    if (plan.lines.length) runPasted(plan.lines);
+    if (plan.lines.length) void runPasted(plan.lines);
   };
 
   // On a phone a tap on the unfocused field focuses it here, with preventScroll: the browser's own focus scrolls the
