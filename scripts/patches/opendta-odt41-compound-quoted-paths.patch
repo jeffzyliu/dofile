@@ -1,0 +1,37 @@
+diff --git a/src/dofile/_vendor/opendta/commands/datautil.py b/src/dofile/_vendor/opendta/commands/datautil.py
+index bc0e3a9..aec5d42 100644
+--- a/src/dofile/_vendor/opendta/commands/datautil.py
++++ b/src/dofile/_vendor/opendta/commands/datautil.py
+@@ -25,14 +25,13 @@ if TYPE_CHECKING:
+ 
+ def _split(args: str) -> tuple[list[str], str]:
+     """Words before the comma (quotes respected) and the options."""
+-    import shlex
++    from ..lang.words import split_words   # dofile patch (ODT-41): `"..."', and a backslash is text (ODT-26)
+     c = find_top(args, ",")
+     body, opt = (args, "") if c == -1 else (args[:c], args[c + 1:])
+-    try:
+-        words = shlex.split(body, posix=True)
+-    except ValueError:
++    words = split_words(body.strip(), keep_quotes=True)
++    if any(w[0] in "`\"" and w == strip_outer_quotes(w) for w in words):   # a quote that does not close
+         raise StataError(198, "invalid syntax")
+-    return words, opt
++    return [strip_outer_quotes(w) for w in words], opt
+ 
+ 
+ def _path(t: str) -> Path:
+diff --git a/src/dofile/_vendor/opendta/commands/system.py b/src/dofile/_vendor/opendta/commands/system.py
+index 9554157..8ef5ead 100644
+--- a/src/dofile/_vendor/opendta/commands/system.py
++++ b/src/dofile/_vendor/opendta/commands/system.py
+@@ -304,7 +304,8 @@ def cmd_pwd(s: "Session", args: str) -> None:
+ 
+ @command("cd")
+ def cmd_cd(s: "Session", args: str) -> None:
+-    t = args.strip().strip('"')
++    from ..lang.words import strip_outer_quotes
++    t = strip_outer_quotes(args)   # dofile patch (ODT-41): `"..."' too
+     if not t:
+         if platform.system() == "Windows":
+             s.output.write(os.getcwd() + "\n", "text")

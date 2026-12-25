@@ -578,3 +578,24 @@ Reviews: R1c and R7r by Opus, high; the rest by Sonnet, medium, except the Biome
   an IME word commits a rename (`TreeRow.tsx`).
 - Two that lose text: a tab that takes the editor back shows old text, and a cancelled close-tab dialog still closes the
   tab. Fixes are in #181.
+
+## Phase 3, item 3.0: the layout, the state modules and the glossary (2026-12-25)
+
+Built as `design/web-layout.md`, "Building it", into `audit/3-close`. Nothing the page does was meant to change.
+
+- Its pull requests 1 to 4 (named roots; one folder a layer) merged into `main` with #196.
+- **5, exports last.** #199: Biome `useExportsLast`, with the marked exceptions.
+- **6, state modules.** #201: a controller owns a state module's signals (read-only exports and one writer object) or the
+  module does. #202: a controller has at most one top-level `let`, for its run-time data, and `state/`, `lib/`, `ui/` and
+  `views/` have none. `main.tsx` starts the theme, the clock and the documents' effects; importing a module starts nothing.
+  `resetState()` resets the controllers' writable signals too (a test finds a missing one).
+- **7, the glossary.** #203: `web/STYLE.md`'s words in the code and in SPEC.
+
+One behaviour did change, a small bug: a tab set aside while its selection run ended came back with that run's lines
+marked (#202).
+
+Each had a reviewer in a fresh context, every CI job, and the screenshot run (81 shots, no pixel changed). `npm run phone`
+failed once on #203 and passed on the next run: the check cleared its list of toasts while the first was still shown, and
+now waits for it to go.
+
+Next: the sweeps W1 to W7 (`web-audit-plan.md`, section 4, phase 3).

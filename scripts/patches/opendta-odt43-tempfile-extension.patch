@@ -1,0 +1,53 @@
+diff --git a/src/dofile/_vendor/opendta/commands/preserve.py b/src/dofile/_vendor/opendta/commands/preserve.py
+index 2565903..de50ad3 100644
+--- a/src/dofile/_vendor/opendta/commands/preserve.py
++++ b/src/dofile/_vendor/opendta/commands/preserve.py
+@@ -121,6 +121,6 @@ def cmd_tempfile(s: "Session", args: str) -> None:
+     folder = Path(tempfile.gettempdir()) / f"opendta-{os.getpid()}"
+     folder.mkdir(exist_ok=True)
+     for n in _names(args):
+-        t = folder / f"S{_counter(s)}"
++        t = folder / f"S{_counter(s)}.tmp"   # dofile patch (ODT-43): with a period, no command adds an extension
+         scope.tempfiles.append(t)
+         s.macros.set_local(n, str(t))
+diff --git a/src/dofile/_vendor/opendta/commands/putexcel.py b/src/dofile/_vendor/opendta/commands/putexcel.py
+index 6ccacef..6e2084b 100644
+--- a/src/dofile/_vendor/opendta/commands/putexcel.py
++++ b/src/dofile/_vendor/opendta/commands/putexcel.py
+@@ -147,7 +147,8 @@ def cmd_putexcel(s: "Session", args: str) -> None:
+     else:
+         import openpyxl
+         if path.exists() and not fresh:
+-            wb = openpyxl.load_workbook(path)
++            import io
++            wb = openpyxl.load_workbook(io.BytesIO(path.read_bytes()))   # dofile patch (ODT-43): any extension
+         else:
+             wb = openpyxl.Workbook()
+             if sheet:
+diff --git a/src/dofile/_vendor/opendta/io/excel.py b/src/dofile/_vendor/opendta/io/excel.py
+index 5d5a769..77cb10a 100644
+--- a/src/dofile/_vendor/opendta/io/excel.py
++++ b/src/dofile/_vendor/opendta/io/excel.py
+@@ -94,9 +94,10 @@ def _open(path: Path):
+                         out.append(cell.value)
+                 yield out
+         return book.sheet_names(), rows_xls, None
++    import io
+     import openpyxl
+-    try:
+-        book = openpyxl.load_workbook(str(path), read_only=True, data_only=True)
++    try:      # dofile patch (ODT-43): from memory, since openpyxl refuses a path that does not end in .xlsx (a tempfile)
++        book = openpyxl.load_workbook(io.BytesIO(path.read_bytes()), read_only=True, data_only=True)
+     except Exception as e:  # noqa: BLE001
+         raise StataError(603, f"file {path} could not be read as an Excel file ({e})")
+ 
+@@ -324,7 +325,8 @@ def write_excel(ds: Dataset, path: str | Path, names: list[str], rows: np.ndarra
+             yield from zip(*cols)
+ 
+     if path.exists() and opts.mode in ("modify", "sheetreplace"):
+-        book = openpyxl.load_workbook(str(path))
++        import io
++        book = openpyxl.load_workbook(io.BytesIO(path.read_bytes()))   # dofile patch (ODT-43)
+         if opts.sheet in book.sheetnames and opts.mode == "sheetreplace":
+             pos = book.sheetnames.index(opts.sheet)
+             del book[opts.sheet]

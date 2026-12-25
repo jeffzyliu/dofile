@@ -304,7 +304,8 @@ def cmd_pwd(s: "Session", args: str) -> None:
 
 @command("cd")
 def cmd_cd(s: "Session", args: str) -> None:
-    t = args.strip().strip('"')
+    from ..lang.words import strip_outer_quotes
+    t = strip_outer_quotes(args)   # dofile patch (ODT-41): `"..."' too
     if not t:
         if platform.system() == "Windows":
             s.output.write(os.getcwd() + "\n", "text")

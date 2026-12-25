@@ -292,6 +292,8 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       await d.until("a toast", () => window.__phone.toasts.length > 0);
       same("the toasts", await d.ask(() => window.__phone.toasts), ["The results changed: copy again"]);
 
+      // the agent notes the toast on show at any change of the page: gone first, or the cleared list gets it again
+      await d.until("the toast gone", () => window.__dofile.state.toast.value === null);
       await d.ask(() => {
         window.__phone.toasts = [];
       });

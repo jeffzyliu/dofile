@@ -540,7 +540,7 @@ The maintainer's guiding principle for (c) and (d): descriptive paths and file n
 
 ---
 
-## Building it (added 2026-12-25; proposed)
+## Building it (added 2026-12-25; built the same day: #196 to #203)
 
 Pull requests into `audit/3-close`, in series, each reviewed in a fresh context. None changes what the page does.
 
