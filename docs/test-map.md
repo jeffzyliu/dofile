@@ -143,7 +143,9 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
     the after-run work throws.
 - `app-files.test.ts`: the files controller (`app/controllers/files.ts`): the storage banner, a run that rewrites an open file
   (`ranOver`, the run-changed banner), a take-over's reread of the open tabs, Download all, `persisted`.
-- `app-theme-tabs.test.ts`: the theme button and `applyTheme`; strict UTF-8 (`decodeText`).
+- `app-theme.test.ts`: the theme follows the system's until `startTheme()`'s stop, and a chosen one does not.
+- `app-clock.test.ts`: the clock of the run, Break and start timers (`app/state/clock.ts`): ticking only while a run or a load is on, and `startClock()`'s stop.
+- `app-theme-tabs.test.ts`: the theme button and `startTheme`; strict UTF-8 (`decodeText`).
 - `app-dta.test.ts`: `readDta` (`app/controllers/dta.ts`): one describe_file per .dta file and version, even when its tab is mounted again
 - `command-bar.test.ts`: `barButton` (`app/controllers/start.ts`), the off and disabled rule of the Import and Load buttons.
   while the first is pending; a failed call is asked again.
@@ -367,6 +369,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - `ui/` imports nothing from `views/` or `dev/`, and of `controllers/` only `clip.ts` and `start.ts` (types included).
   - A folder in `src/app/views/` is a boundary: `index.tsx` is its one entry and exports one component; a view takes only its direct children.
   - A state module (`src/app/state/`) imports values only from the signals package, `lib/`, `engine/types.ts` and other state modules.
+  - A state or `lib/` module has no top-level `let` or `var`, and starts no effect, timer or listener when it is imported.
   - `machine.ts`: two casts, no top-level `let` or `var`; the cast to `Ticket` occurs once in `web/`.
   - The transport names no state; `run.ts` imports no value of `state/engine.ts` and subscribes to nothing.
   - The pages' HTML and CSS: `src/site/` apart from the editor's.
@@ -376,8 +379,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
 - `resolve-import.ts` (a helper): the file an import leads to, by relative path or named root; `imports`, `cycles` and
   `snapshot-inputs.test.ts` read the import graph through it.
 - `test-hook.test.ts`: only `main.tsx`'s flagged dynamic import reaches `app/dev/test-hook.ts` (the seeds and `hook-state.ts` are imported by it alone), and nothing else writes `data-engine` or `window.__dofile`. The built page is checked in `start-and-lock.spec.ts`.
-- `hook-state.test.ts`: `hookState()` (`src/app/dev/hook-state.ts`, which `app/dev/test-hook.ts` gives the e2e hook and `state-all.ts` gives the tests as `S`) has every name the specs read as `state.<name>`.
-- `signals.types.ts` (not run: `npm run check` compiles it): the writable signals the state modules export are the views' own (not yet in the join: `clock.ts`, `focus-targets.ts`, and `output.ts` but for `pickedVar`).
+- `hook-state.test.ts`: `hookState()` (`src/app/dev/hook-state.ts`, which `app/dev/test-hook.ts` gives the e2e hook and `state-all.ts` gives the tests as `S`) has every name the specs read as `state.<name>`, and every signal a state module exports.
+- `signals.types.ts` (not run: `npm run check` compiles it): the writable signals the state modules export are the views' own: the layout's and the Output tabs'.
 - `seqlock.types.ts` (not run: `npm run check` compiles it): `writeSeq` refuses an asynchronous write and one that
   returns a value; `readSeq` refuses an asynchronous or thenable result; `failPart` refuses a plain string as its
   `PartReason`.

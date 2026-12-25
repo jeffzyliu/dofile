@@ -72,7 +72,7 @@ export const { runCode, runCommand, clearLog, canClearLog, moreRows, handlers } 
 export const { addFileGraph, MAX_GRAPHS } = await import("#app/controllers/graphs.ts");
 export const { keep, connectFiles, afterRun, downloadAll } = await import("#app/controllers/files.ts");
 export const { startEngine } = await import("#app/controllers/start.ts");
-export const { cycleTheme, applyTheme } = await import("#app/state/theme.ts");
+export const { cycleTheme, startTheme } = await import("#app/state/theme.ts");
 export const { setSplit, toggleWrap } = await import("#app/state/layout.ts");
 export const { decodeText } = await import("#app/controllers/file-open.ts");
 export const { watchViewport, KEYBOARD, SETTLE } = await import("#app/controllers/viewport.ts");
@@ -311,7 +311,7 @@ const writables = Object.entries(S).filter(([, v]) => {
 }) as [string, Signal<unknown>][];
 for (const [name, signal] of writables) initial.set(name, structuredClone(signal.peek()));
 
-/** Every writable signal of `S` (src/app/dev/hook-state.ts says what it leaves out) back to its value at load, the controllers' own state, the stand-ins and the drop
+/** Every writable signal of `S` (src/app/dev/hook-state.ts) back to its value at load, the controllers' own state, the stand-ins and the drop
  *  record: a new wiring that nothing of an earlier test can reach. A signal added to one of them is reset too. */
 export function resetState() {
   stored.clear();

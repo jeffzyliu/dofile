@@ -27,7 +27,7 @@ import type {
 } from "#engine/machine.ts";
 import { initial, RC_RESET, transition } from "#engine/machine.ts";
 
-import { engineBytes, engineWriter, graphicsWriter } from "#app/state/engine.ts";
+import { engineBytes, engineWriter } from "#app/state/engine.ts";
 import { ask as askFocus, fromAnywhere } from "#app/state/focus-targets.ts";
 import * as Notices from "#app/state/notices.ts";
 import { resolvedTheme } from "#app/state/theme.ts";
@@ -107,7 +107,7 @@ function connectEngine({
     download: null,
     offGraphics:
       client.onGraphics?.((p) => {
-        graphicsWriter.part.value = p;
+        engineWriter.graphicsPart.value = p;
       }) ?? null,
   };
   wiring = {

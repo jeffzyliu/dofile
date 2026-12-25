@@ -1,6 +1,7 @@
 // The clock the run, Break and start timers count with, so they agree (docs/design/SPEC.md, S 9): `now` (Date.now(), as
 // the engine states' t0) ticks every 100 ms while a timer shows, and stands still otherwise. The download dialog keeps
 // its own (views/dialogs/download-clock.ts).
+import type { ReadonlySignal } from "@preact/signals-core";
 import { effect, signal } from "@preact/signals-core";
 
 import type { EngineStateOf } from "#app/types.ts";
@@ -10,23 +11,33 @@ import { engineLoading, runOn } from "#app/lib/engine/predicates.ts";
 
 import { engine } from "./engine.ts";
 
-const now = signal(Date.now());
+const time = signal(Date.now());
 
-let timer: ReturnType<typeof setInterval> | undefined;
-effect(() => {
-  const on = runOn(engine.value) || engineLoading(engine.value);
-  if (on) now.value = Date.now(); // each new state starts from the true time, not up to one tick late
-  if (on && timer === undefined) {
-    timer = setInterval(() => {
-      now.value = Date.now();
-    }, 100);
-  } else if (!on && timer !== undefined) {
+export const now: ReadonlySignal<number> = time;
+
+/** Tick while a run or a load is on. Returns the stop. */
+export function startClock(): () => void {
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const stopTimer = () => {
     clearInterval(timer);
     timer = undefined;
-  }
-});
+  };
 
-export { now };
+  const stopEffect = effect(() => {
+    const on = runOn(engine.value) || engineLoading(engine.value);
+    if (on) time.value = Date.now(); // each new state starts from the true time, not up to one tick late
+    if (!on) stopTimer();
+    else if (timer === undefined)
+      timer = setInterval(() => {
+        time.value = Date.now();
+      }, 100);
+  });
+
+  return () => {
+    stopEffect();
+    stopTimer();
+  };
+}
 
 /** Seconds since `t0` (a run's start, a stage's start), by the ticking clock. */
 export const since = (t0: number) => Math.max(0, (now.value - t0) / 1000);

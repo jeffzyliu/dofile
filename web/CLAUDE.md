@@ -50,8 +50,11 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   `notices.ts`, `saved.ts`, `theme.ts`, `clock.ts`; `output.ts`: the Output tabs; `focus-targets.ts`: who takes the focus), except the open tabs:
   `src/app/controllers/documents.ts` keeps one record per tab, its `tabs`, `activeTab` and `selection` are computeds over them,
   and a tab changes only through its functions (it needs no view; the editor attaches its view on mount). A state module
-  imports only types, `src/app/lib/` (code with no state, in groups by what it is about), `engine/types.ts`, the signals package and other state modules. The tests read
-  the modules joined as `S` (`test/state-all.ts`) (not yet in the join: `clock.ts`, `focus-targets.ts`, and `output.ts` but for `pickedVar`); the test hook's `state` is the same join. A signal with one owner is exported `ReadonlySignal`, so a view
+  imports only types, `src/app/lib/` (code with no state, in groups by what it is about), `engine/types.ts`, the signals package and other state modules. It has one of two shapes: a controller owns the state (read-only exports and one `...Writer` object,
+  which only that controller names), or the module does (private signals and exported functions that write them); `run.ts` has both. The views' own signals
+  (`split`, `outputTab` and `wrap` in `layout.ts`, and `output.ts`'s) are exported writable. A state module has no
+  top-level `let` and starts nothing when imported: `main.tsx` calls its `start...()`. The tests read
+  the modules joined as `S` (`test/state-all.ts`); the test hook's `state` is the same join. A signal with one owner is exported `ReadonlySignal`, so a view
   that assigns it fails `npm run check`. The controllers (`src/app/controllers/engine.ts`, `run.ts`, `files.ts`, `start.ts`) are `.ts`
   files that import no `.tsx`, tested in Node (`test/app-*.test.ts`, on `test/wiring.ts`; each file starts from
   `resetState()`). Views read signals and call the controllers' actions; they never call the transport or the machine.

@@ -1003,7 +1003,7 @@ type Banner = { b: "reset"; reason: string; kind: "break" | "crash" | "user"; ca
 
 // A signal with one owner is a ReadonlySignal (step 3.5 C): a view that assigns one fails `npm run check`.
 export const engine: ReadonlySignal<EngineState>;        // the engine controller, from the state machine's state; starts as checking-lock
-export const isolated: Signal<boolean>;          // set once at load from crossOriginIsolated
+export const isolated: ReadonlySignal<boolean>;          // set once at load from crossOriginIsolated
 export const engineBytes: number | null;         // the download size, from the page's meta tag written at build (OQ-12)
 export const memory: ReadonlySignal<Memory | null>;      // run controller, after the start and after each run
 export const files: ReadonlySignal<FileInfo[]>;          // file service, after every store change and every run
@@ -1021,11 +1021,11 @@ export const macros: ReadonlySignal<Macros | null>;      // run controller, afte
 export const data: ReadonlySignal<DataSummary | null>;   // run controller, after each run; null when the engine is gone
 export const rows: ReadonlySignal<BrowseRows | null>;    // run controller alone: after each run (null as data), and
                                                  // moreRows() for the Data tab's "Show 50 more"
-export const pickedVar: Signal<string | null>;   // the Data tab
+export const pickedVar: ReadonlySignal<string | null>;   // the Data tab
 export const graphs: ReadonlySignal<Graph[]>;            // run controller: a run's, and addFileGraph() for a .png; "Clear log" empties
 export const graphIndex: ReadonlySignal<number>; // the shown graph's place in `graphs` (computed from the picked `n`; the last when none or gone); selectGraph(n), selectGraphAt(place)
 export const graphFull: ReadonlySignal<boolean>; // the full-size view is open: showFullSize() (4c's Open full size, 4b's inline tap), closeFullSize()
-export const theme: Signal<"system" | "light" | "dark">;   // the theme button
+export const theme: ReadonlySignal<"system" | "light" | "dark">;   // the theme button
 export const wrap: Signal<boolean>;              // "Wrap lines" in the ⋯ menus (state/layout.ts toggleWrap); views read it; kept in localStorage
 export const toast: ReadonlySignal<string | null>;       // anyone, through showToast(text, kind?); it clears itself (toastMs: 4 to 10 s)
 export const toastError: ReadonlySignal<boolean>;        // the toast reports an error (warning icon), not a confirmation
@@ -1041,15 +1041,17 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   removing the types. The controllers are `.ts` files that import no `.tsx`, tested in `web/test/app-*.test.ts`.
 - **The wiring.** `web/src/main.tsx` is the only module that constructs or connects anything (a source-text test checks it):
   the transport (`EngineClient`, with its worker factory), the tab lock, and `connectFiles(store)`, `connectRun(handlers)` and
-  `connectEngine({client, lock, snapshot, manual})`, each once, in that order, then `open()`. Views never reach the
+  `connectEngine({client, lock, snapshot, manual})`, each once, in that order, then `open()`. A state module starts no effect,
+  timer or listener when it is imported: `main.tsx` calls `startTheme()` and `startClock()`. Views never reach the
   transport or the machine (an import-graph test checks it).
 - **Who writes a signal.** A signal with one owner is a `ReadonlySignal`, so a view that assigns one fails `npm run check`:
   `engine`; `memory`, `log`, `lastRun`, `history`, `results`, `macros`, `data`, `rows`, `graphs`; `files`, `fresh`,
-  `persisted`; `banners`, `toast`, `announce` (these three through `addBanner`/`dismiss`, `showToast` and `say`); `dialog`
-  (`openDialog`, `closeDialog`); `phoneTab` (`showPhone`). The owner
+  `persisted`, `graphicsPart`; `now` (the clock, `state/clock.ts`); `banners`, `toast`, `announce` (these three through `addBanner`/`dismiss`, `showToast` and `say`); `dialog`
+  (`openDialog`, `closeDialog`); `phoneTab` (`showPhone`); `layout` (`setLayout`); `theme` (`setTheme`, `cycleTheme`); `pickedVar`
+  (`pickVar`). A controller that owns one
   writes through a writer object (`engineWriter`, `runWriter`, `filesWriter` in `state/engine.ts`, `state/run.ts`, `state/files.ts`), which only its owner imports (a
-  test checks it). The others stay writable by views: `split`,
-  `outputTab`, `wrap`, `pickedVar`, `theme`. (`layout` is set through `setLayout`; `isolated` is set once at load.)
+  Biome rule checks it); a state module that owns one writes it in its own functions. The others stay writable by views: `split`,
+  `outputTab`, `wrap`, and the Output tabs' own in `state/output.ts` (`web/test/signals.types.ts` lists them all). (`isolated` is set once at load.)
 - **The open tabs** are not in `state/`: `controllers/documents.ts` keeps one record per tab (its path and its document,
   or nothing for a .dta tab) and exports `tabs: ReadonlySignal<OpenTab[]>`, `activeTab: ReadonlySignal<string | null>`
   and `selection` (the shown text tab's whole selected lines), all computed from the records; a tab's `dirty` is its

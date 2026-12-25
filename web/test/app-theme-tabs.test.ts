@@ -3,13 +3,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { applyTheme, cycleTheme, decodeText, S, stored, useWiring } from "./wiring.ts";
+import { cycleTheme, decodeText, S, startTheme, stored, useWiring } from "./wiring.ts";
 
 useWiring();
 
-test("the theme button cycles System, Light, Dark; applyTheme keeps <html data-theme> and localStorage in step", () => {
+test("the theme button cycles System, Light, Dark; startTheme keeps <html data-theme> and localStorage in step", () => {
   const root = { dataset: {} as DOMStringMap };
-  const off = applyTheme(root as HTMLElement);
+  const off = startTheme(root as HTMLElement);
   assert.equal(root.dataset.theme, undefined);
   cycleTheme();
   assert.deepEqual([S.theme.value, root.dataset.theme, stored.get("dofile.theme")], ["light", "light", "light"]);

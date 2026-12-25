@@ -12,9 +12,9 @@ const toastIsError = signal(false);
 const announced = signal("");
 const openedDialog = signal<Dialog>(null);
 
-let saying: string[] = []; // what say() was given in this 50 ms window
+const saying: string[] = []; // what say() was given in this 50 ms window
+const toastTimer: { id?: ReturnType<typeof setTimeout> } = {};
 
-let toastTimer: ReturnType<typeof setTimeout> | undefined;
 const sameBanner = (a: Banner, b: Banner) =>
   a.b === b.b && ("path" in a ? a.path : null) === ("path" in b ? b.path : null);
 
@@ -48,8 +48,7 @@ export function say(text: string) {
   announced.value = "";
   // a screen reader hears a change of the region's text; the empty step makes a repeat a change
   setTimeout(() => {
-    announced.value = saying.join(". ");
-    saying = [];
+    announced.value = saying.splice(0).join(". ");
   }, 50);
 }
 /** How long a toast stays: 60 ms a character (a reading time), at least 4 s (an error 6 s), at most 10 s. */
@@ -69,9 +68,9 @@ export function showToast(text: string, kind?: "error") {
   holdToast(false);
 }
 export function holdToast(hold: boolean) {
-  clearTimeout(toastTimer);
+  clearTimeout(toastTimer.id);
   if (!hold && toastText.value !== null)
-    toastTimer = setTimeout(
+    toastTimer.id = setTimeout(
       () => {
         toastText.value = null;
       },

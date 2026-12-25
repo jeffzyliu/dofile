@@ -325,7 +325,7 @@ deleted. 37 source files and 4 test files import it at f947053; their import lin
 
 | Module | Signals | Written by |
 |---|---|---|
-| `state/engine.ts` | `engine`, `graphicsPart`, `isolated` (nothing writes it today); the constant `engineBytes` | `engine.ts`, through `engineWriter` and `graphicsWriter` |
+| `state/engine.ts` | `engine`, `graphicsPart`, `isolated` (nothing writes it today); the constant `engineBytes` | `engine.ts`, through `engineWriter` |
 | `state/files.ts` | `files`, `hasFiles`, `fresh`, `persisted` | `files.ts`, through `filesWriter` |
 | `state/run.ts` | `log`, `lastRun`, `engineRuns`, `history`, `results`, `macros`, `data`, `rows`, `memory`, `graphs`; `graphIndex`, `graphFull` | `run.ts`, through `runWriter`; `selectGraph`, `showFullSize` (new, S6) |
 | `state/layout.ts` | `layout`, `isPhone`, `phoneTab`, `outputTab`, `split`, `wrap` | its own functions: `showOutput` (new), `setSplit`, `toggleWrap` (S5; the last two are in `App.tsx:170-180` today); `showPhone` (new, S6); `setLayout` (new, R7r) |

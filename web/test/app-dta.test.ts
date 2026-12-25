@@ -14,7 +14,6 @@ useWiring();
 const asked = () => client.calls.filter(([op]) => op === "describe_file").length;
 
 test("a .dta tab mounted again while describe_file is pending asks no second time; a new version of the file does, and so does a call that failed", async () => {
-  dtaInfo.value = {};
   await readyEngine();
   client.hold = true;
   readDta("d.dta", "10:1");
