@@ -216,6 +216,70 @@ test("tabs: a second file opens a second tab; a tab with no edits closes at once
   }
 });
 
+test("Save in the close-tab dialog, cancelled while the file is written: the tab stays, with what is typed after; so does a tab edited meanwhile", async ({
+  page,
+}) => {
+  await setUp(page, { "a.do": "display 1" });
+  await row(page, /^a\.do/).click();
+  const content = page.locator(".cm-content");
+  await expect(content).toHaveAttribute("aria-label", "Editor: a.do");
+  await markDirty(page, "a.do");
+  // the store's writes wait for release()
+  await page.evaluate(() => {
+    const { store } = window.__dofile;
+    const write = store.write.bind(store);
+    store.write = async (...args) => {
+      await new Promise<void>((done) => {
+        (window as unknown as { release: () => void }).release = done;
+      });
+      return write(...args);
+    };
+  });
+  const isWriting = () => page.evaluate(() => "release" in window);
+  const release = () =>
+    page.evaluate(() => {
+      const w = window as unknown as { release?: () => void };
+      w.release!();
+      delete w.release;
+    });
+  const ask = page.getByRole("dialog", { name: "Save changes to a.do?" });
+  const saveInDialog = async () => {
+    await openDialog(page, { d: "close-tab", path: "a.do" });
+    await ask.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(isWriting).toBe(true);
+  };
+
+  await saveInDialog();
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(ask).toBeHidden();
+  await content.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("typed after");
+  await release();
+  await expect(toastOf(page)).toHaveText("Saved a.do");
+  await settle(page, { store: true });
+  expect(await openTabs(page)).toEqual(["a.do"]);
+  await expect(content).toHaveText("display 1 typed after");
+  expect(await storedText(page, "a.do")).toBe("display 1 ");
+
+  // not cancelled, but the text changed since Save took it
+  await saveInDialog();
+  await markDirty(page, "a.do");
+  await release();
+  await expect(ask).toBeHidden();
+  await settle(page, { store: true });
+  expect(await openTabs(page)).toEqual(["a.do"]);
+  expect(await page.evaluate(() => window.__dofile.state.tabs.value[0].dirty)).toBe(true);
+
+  // cancelled with nothing typed after: saved, and still open
+  await saveInDialog();
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await release();
+  await expect.poll(() => page.evaluate(() => window.__dofile.state.tabs.value[0]?.dirty)).toBe(false);
+  await settle(page, { store: true });
+  expect(await openTabs(page)).toEqual(["a.do"]);
+});
+
 test("rename in place: F2; a name in use keeps the field open with the reason; Esc cancels; Enter renames, and the open tab follows", async ({
   page,
 }) => {

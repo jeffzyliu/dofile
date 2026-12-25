@@ -12,7 +12,7 @@ import { refresh } from "../files.ts";
 
 import { Dialog } from "../ui/Dialog";
 
-import { close as closeTab, save as saveTab } from "../editor/documents.ts";
+import { close as closeTab, save as saveTab, tabs } from "../editor/documents.ts";
 
 import { formatSize } from "../bytes.ts";
 import { focusAfterClose } from "./close-focus.ts";
@@ -157,6 +157,8 @@ export function DeleteAllDialog({ dialog: d }: { dialog: DialogOf<"delete-all"> 
   );
 }
 
+const hasEdits = (path: string) => tabs.value.some((t) => t.path === path && t.dirty);
+
 export function CloseTabDialog({ dialog: d }: { dialog: DialogOf<"close-tab"> }) {
   const saving = useRef(false);
   // the dialog stays open while the file is written, so the focus moves once: to the tab now selected when the save
@@ -165,11 +167,10 @@ export function CloseTabDialog({ dialog: d }: { dialog: DialogOf<"close-tab"> })
     if (saving.current) return;
     saving.current = true;
     const saved = await saveTab(d.path);
-    closeDialog(d); // not a dialog that replaced this one meanwhile
-    if (saved) {
-      closeTab(d.path);
-      focusAfterClose();
-    }
+    const isStillAsked = closeDialog(d); // false: cancelled while it was written, or another dialog replaced it
+    if (!isStillAsked || !saved || hasEdits(d.path)) return;
+    closeTab(d.path);
+    focusAfterClose();
   };
   const discard = () => {
     close();

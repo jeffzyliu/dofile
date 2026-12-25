@@ -380,7 +380,8 @@ Specs:
   layout while it is open and after, a tap on the command line (touch profiles only), a new file's name field, the
   drag guard.
 - `files.spec.ts`: files, tabs and the file panel.
-  - The tree by keyboard; tabs with and without unsaved edits; Save; inline rename; row and head menus; delete.
+  - The tree by keyboard; tabs with and without unsaved edits; Save, and the close-tab dialog cancelled while its Save
+    writes; inline rename; row and head menus; delete.
   - Upload name clashes, the same bytes, a non-UTF-8 file, a folder upload, a drop anywhere on the page, two quick drops
     of one path (applied in drop order); the re-ask dialog ("changed while you were deciding") takes the focus on Keep
     mine and hands it back to what had it before the first.

@@ -273,7 +273,8 @@ sequenceDiagram
 
 The three writes are made synchronously in the click handler, so one render takes them all and the request is taken
 before T runs. When Save resolves false (the store refused), the dialog closes, the tab stays and nothing calls
-`focusAfterClose`; T gives the focus back to the opener (the tab).
+`focusAfterClose`; T gives the focus back to the opener (the tab). The tab stays too when the dialog was cancelled, or the
+text changed, while the file was written: the file is saved, and the newer edits are unsaved.
 
 ### Phone variants
 
