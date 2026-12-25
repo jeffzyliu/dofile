@@ -82,8 +82,7 @@ report says that we have no Stata and what the manual says, and leaves the verdi
 
 1. **One short first issue**: thanks, what dofile is, that it carries patches, and two questions: issues or pull requests, and how many
    at a time.
-2. **ODT-14 (security) goes through a private contact**, which we ask for without details.
-3. **Small batches, worst first.** The next one waits until the last is dealt with.
+2. **Small batches, worst first.** The next one waits until the last is dealt with.
 
 | Batch | What | Entries |
 |---|---|---|
@@ -94,9 +93,8 @@ report says that we have no Stata and what the manual says, and leaves the verdi
 | 5 | questions, not claims | ODT-9, ODT-26, ODT-27, ODT-34 |
 | later | graphs, then feature requests (check OpenDTA's ROADMAP first) | ODT-10, ODT-16, ODT-17, ODT-20, ODT-21; PATCH-1, GAP-2 to GAP-5 |
 
-Batches 1 to 5 were run on unpatched OpenDTA 0.15.0 (5b9a863) on 2026-12-25 and all reproduce. Not run there: ODT-14's repro did not finish
-(the `eval()` calls are still in the code), and the graph entries, ODT-12, ODT-25, ODT-28 and ODT-30, which need that run before they are
-reported or given a batch. Not for upstream: ODT-19, ODT-23, ODT-29, ODT-32, ODT-33, PATCH-2 to PATCH-5.
+Batches 1 to 5 were run on unpatched OpenDTA 0.15.0 (5b9a863) on 2026-12-25 and all reproduce. Not run there: the
+graph entries, ODT-12, ODT-25, ODT-28 and ODT-30, which need that run before they are reported or given a batch. Not for upstream: ODT-19, ODT-23, ODT-29, ODT-32, ODT-33, PATCH-2 to PATCH-5.
 
 **A report** is one bug in OpenDTA's issue template: a do-file of about 10 lines, the actual output, the expected output with its
 source, and one line on the cause. A batch also gets one do-file for a single Stata run, each section under `capture noisily`. Patches are
