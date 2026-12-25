@@ -67,6 +67,15 @@ CASES = {
     "cmdlog": ("cmdlog using {P}/out/c, replace\ncmdlog close", "out/c.txt", None),
     "do": ("do {P}/code/sub", None, "\n42\n"),
     "type": ("type {P}/code/sub.do", None, "display 40 + 2"),
+    "hexdump": ("hexdump {P}/code/sub.do", None, "address"),
+    "file functions": (
+        (
+            'display filewrite("{P}/out/w.txt", "hi", 1)\n'
+            'display fileread("{P}/out/w.txt") + " " + string(fileexists("{P}/out/w.txt") + filereadable("{P}/out/w.txt"))'
+        ),
+        "out/w.txt",
+        "\nhi 2\n",
+    ),
     "mkdir": ('mkdir "{P}/made"', "made", None),  # quoted: unquoted, OpenDTA's shlex drops backslashes (ODT-26)
     "erase": (
         (
@@ -152,6 +161,13 @@ FOLDER_WINS = {
         'use d, clear\nscatter y x, name(a)\ngraph combine a, title("saving(x)") saving("{F}/d.dta", replace)'
     ),
     "zipfile saving": "zipfile code/sub.do, saving({F}/d.dta, replace)",
+    # filewrite() in a command that otherwise only reads files, or names none
+    "filewrite in display": 'display filewrite("{F}/d.dta", "new", 1)',
+    "filewrite in local": 'local n = filewrite("{F}/d.dta", "new", 1)',
+    "filewrite in global": 'global n = filewrite("{F}/d.dta", "new", 1)',
+    "filewrite in an inline expression": 'local n `=filewrite("{F}/d.dta", "new", 1)\'',
+    "filewrite in if": 'if filewrite("{F}/d.dta", "new", 1) > 0 {\ndisplay 1\n}',
+    "filewrite in while": 'while filewrite("{F}/d.dta", "new", 1) < 0 {\ndisplay 1\n}',
 }
 
 
@@ -188,6 +204,9 @@ def test_a_read_still_finds_a_file_uploaded_without_its_folder(shim):
         ("graph comb {F}/g.gph, saving(c)", "g.gph"),
         ("graph combine {F}/g.gph, saving({F}/g_all)", "g.gph"),
         ('local f : dir "{F}/raw" files "*"', "raw"),
+        ("hexdump {F}/d.dta", "d.dta"),
+        ('display fileexists("{F}/d.dta")', "d.dta"),
+        ('scalar s = strlen(fileread("{F}/d.dta"))', "d.dta"),
     ):
         r = eng.run(code.replace("{F}", PREFIXES["windows"] + "/out"))
         assert r.rc == 0 and f"is {found} in the working folder)" in r.log, r.log

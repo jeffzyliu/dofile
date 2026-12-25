@@ -6,8 +6,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-mapper: Callable[[Path], Path] | None = None
+mapper: Callable[[Path, bool | None], Path] | None = None
 
 
-def user_path(p: Path) -> Path:
-    return mapper(p) if mapper is not None else p
+def user_path(p: Path, writes: bool | None = None) -> Path:
+    """writes: whether the file is written (an expression's functions say so); None leaves it to the running command."""
+    return mapper(p, writes) if mapper is not None else p

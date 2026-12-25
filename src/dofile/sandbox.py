@@ -17,8 +17,10 @@ from __future__ import annotations
 
 import dataclasses
 import errno
+import getpass
 import os
 import site
+import socket
 import sys
 import tempfile
 from collections import deque
@@ -69,7 +71,9 @@ refusals: deque[tuple[str, str]] = deque(maxlen=50)  # (path, message)
 class SandboxError(PermissionError):
     def __init__(self, message: str, path: str = ""):
         refusals.append((path, message))
-        super().__init__(errno.EACCES, message)  # strerror = message, so OpenDTA's own 603 errors show it
+        # strerror = message, so OpenDTA's own 603 errors show it; filename = path, so the dispatcher's 603 for a command
+        # without its own file-error handling (type, outfile, hexdump) names the file and Engine.run adds the reason
+        super().__init__(errno.EACCES, message, path or None)
 
 
 def deny_commands(names: tuple[str, ...] = DENIED) -> None:
@@ -103,8 +107,9 @@ def _inside(path: str, roots: tuple[str, ...]) -> bool:
     return any(path == r or path.startswith(r + os.sep) for r in roots)
 
 
-def install(workdir: str | os.PathLike, read_dirs: tuple[str, ...] = ()) -> None:
-    """Confine this process. Call once, before running untrusted code."""
+def install(workdir: str | os.PathLike, read_dirs: tuple[str, ...] = (), *, hide_host: bool = False) -> None:
+    """Confine this process. Call once, before running untrusted code. `hide_host`: the client is on another machine, so
+    c(username) and c(hostname) don't tell this one's."""
     work = os.path.realpath(workdir)
     # temp files and matplotlib's cache go to a hidden folder inside the workdir, out of the user's files
     scratch = os.path.join(work, ".dofile")
@@ -115,6 +120,9 @@ def install(workdir: str | os.PathLike, read_dirs: tuple[str, ...] = ()) -> None
     sys.dont_write_bytecode = True
     os.chdir(work)
     deny_commands()
+    if hide_host:
+        getpass.getuser = lambda: "dofile"
+        socket.gethostname = lambda: "localhost"
     import mimetypes
 
     mimetypes.init()  # reads system files like /etc/mime.types once; openpyxl (putexcel, export excel) needs it
@@ -125,6 +133,10 @@ def install(workdir: str | os.PathLike, read_dirs: tuple[str, ...] = ()) -> None
     py_roots |= {os.path.realpath(p) for p in code_dirs if os.path.isdir(p)}
     writable = (work,)
     readable = (work, *sorted({os.path.realpath(d) for d in read_dirs} | py_roots), "/dev/null")
+    if sys.platform == "darwin":
+        # c() builds its OS values on every reference: platform.mac_ver() reads this one file (it holds only the macOS
+        # version). Allowed as a file, not its folder; on Linux platform.release() calls uname, with no file read.
+        readable += ("/System/Library/CoreServices/SystemVersion.plist",)
 
     def hook(event: str, args: tuple) -> None:
         if event.startswith(_BLOCKED_EVENTS):

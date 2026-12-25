@@ -113,3 +113,25 @@ def test_a_command_with_no_safe_point_is_ended_with_a_reset(tmp_path, monkeypatc
         assert w.run("count").results["r"]["scalars"]["N"] == 0  # a fresh session
     finally:
         w.close()
+
+
+@pytest.mark.parametrize("cmd", ["bsqreg y x", "sqreg y x, quantiles(.25 .75)", "iqreg y x"])
+def test_bootstrapped_quantile_regressions_stop_between_replications(eng, monkeypatch, cmd):
+    from dofile._vendor.opendta.estimation import qregfam
+
+    fits = 0
+    fit = qregfam._qfit
+
+    def counted(*args):
+        nonlocal fits
+        fits += 1
+        if fits == 10:
+            request_break()
+        return fit(*args)
+
+    monkeypatch.setattr(qregfam, "_qfit", counted)
+    eng.run("clear\nset obs 50\ngen x = _n\ngen y = x + mod(_n, 7)")
+    r = eng.run(cmd + (" " if "," in cmd else ", ") + "reps(200)")
+    assert (r.rc, r.error) == (1, "--Break--")
+    assert fits < 15
+    assert eng.run("count").results["r"]["scalars"]["N"] == 50

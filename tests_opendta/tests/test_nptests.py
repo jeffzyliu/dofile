@@ -4,7 +4,8 @@ import numpy as np
 import pytest
 from scipy import stats as st
 
-from dofile._vendor.opendta.commands.nptests import _royston, _sk_z
+from dofile._vendor.opendta.commands.nptests import _sk_z
+from dofile._vendor.opendta.core.basestats import shapiro_wilk, shapiro_wilk_p
 
 DATA = """clear
 set seed 801
@@ -36,7 +37,8 @@ def test_kwallis_matches_scipy(run):
     run("kwallis y, by(g)")
     y, g = _col(run, "y"), _col(run, "g")
     H = st.kruskal(*[y[g == k] for k in range(3)]).statistic
-    assert run.session.r["chi2_adj"] == pytest.approx(H, rel=1e-10)
+    # Stata adds the terms in float (compat 0801)
+    assert run.session.r["chi2_adj"] == pytest.approx(H, abs=1e-4)
     assert run.session.r["df"] == 2
 
 
@@ -62,10 +64,50 @@ def test_signrank_small_example(run):
 
 def test_swilk_royston_manual_example():
     # example from manual [R] swilk (auto.dta, mpg): W = 0.94821, n = 74
-    W, V, z, p = _royston(0.94821, 74)
+    V, z, p = shapiro_wilk_p(0.94821, 74)
     assert round(V, 3) == pytest.approx(3.335, abs=0.002)
     assert round(z, 3) == pytest.approx(2.627, abs=0.002)
     assert p == pytest.approx(0.0043, abs=0.0001)
+
+
+def test_swilk_without_ties_matches_scipy():
+    rng = np.random.default_rng(3)
+    for n in (4, 5, 6, 11, 12, 80):
+        x = rng.gamma(2.0, size=n)
+        # Stata's coefficients are floats, hence the tolerance
+        assert shapiro_wilk(x) == pytest.approx(st.shapiro(x).statistic, abs=1e-7)
+
+
+def test_swilk_ties(run):
+    # peso of compat 0801: r(W) of Stata 14, all digits
+    run("clear\nset obs 74\ngen mpg = 12 + mod(_n*7, 30) + (mod(_n, 4) == 0)*mod(_n, 9)\n"
+        "gen peso = 2000 + 20*mpg + mod(_n*17, 300)\nswilk mpg peso")
+    assert run.session.r["W"] == pytest.approx(.9744919259328209, rel=1e-14)
+    run("swilk mpg, noties")
+    assert run.session.r["W"] == pytest.approx(st.shapiro(_col(run, "mpg")).statistic, abs=1e-7)
+    # few observations and ties in one tail (compat 2009 and 2014)
+    assert shapiro_wilk(np.array([1., 1., 3., 4.])) == pytest.approx(.9733686122240441, rel=1e-14)
+    assert np.isnan(shapiro_wilk(np.array([1., 2., 2., 4.])))
+    assert "no observations" in run("gen one = 1\ncapture noisily swilk one")
+
+
+@pytest.mark.parametrize("n, W, V, z, p", [      # compat 2009: W, V, z and p of Stata 14
+    (3, .9932432432432433, .1008665759365134, -1.006195055799272, .8428391249754914),
+    (4, .9908953835858534, .1049994464427201, -1.774508536017166, .9620104642932021),
+    (11, .9683912831398719, .5117749271554206, -1.125646242040374, .8698423566883459),
+])
+def test_swilk_p_few_observations(n, W, V, z, p):
+    assert shapiro_wilk_p(W, n) == pytest.approx((V, z, p), rel=1e-12)
+
+
+def test_immediate_layout(run):
+    # compat 0801: no r(level) in the old syntax of cii and no column heading in ttesti
+    lines = run("cii 100 30, wilson").splitlines()
+    k = next(i for i, ln in enumerate(lines) if "Wilson" in ln)
+    assert len(lines[k]) == len(lines[k + 1]) == 77
+    run("cii 166 19509 4379")
+    assert list(run.session.r) == ["N", "mean", "se", "lb", "ub"]
+    assert "\n         |     Obs" in run("ttesti 24 62.6 15.8 75")
 
 
 def test_sktest_components_match_scipy():

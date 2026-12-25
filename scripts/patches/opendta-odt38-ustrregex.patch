@@ -1,5 +1,5 @@
 diff --git a/src/dofile/_vendor/opendta/commands/_util.py b/src/dofile/_vendor/opendta/commands/_util.py
-index 612e2e4..9cd24eb 100644
+index f5961fb..912a4b4 100644
 --- a/src/dofile/_vendor/opendta/commands/_util.py
 +++ b/src/dofile/_vendor/opendta/commands/_util.py
 @@ -67,6 +67,7 @@ def eval_sample(s: "Session", text: str, mask: np.ndarray) -> Any:
@@ -10,7 +10,7 @@ index 612e2e4..9cd24eb 100644
      n = s.data.nobs
      mask = np.ones(n, dtype=bool)
      if p.in_:
-@@ -183,6 +184,9 @@ class ObsContext:
+@@ -190,6 +191,9 @@ class ObsContext:
          return self.s.context.resolve_result(kind, raw)
  
      def call_function(self, name: str, args: list[Any]) -> Any:
@@ -21,32 +21,41 @@ index 612e2e4..9cd24eb 100644
  
  
 diff --git a/src/dofile/_vendor/opendta/lang/functions.py b/src/dofile/_vendor/opendta/lang/functions.py
-index f883d3f..54877b5 100644
+index 1fbc853..81166b3 100644
 --- a/src/dofile/_vendor/opendta/lang/functions.py
 +++ b/src/dofile/_vendor/opendta/lang/functions.py
-@@ -14,6 +14,7 @@ import datetime as _dt
- import fnmatch
+@@ -15,6 +15,7 @@ import fnmatch
  import math
+ import os
  import re
 +from functools import lru_cache
  from typing import Any, Callable
  
  import numpy as np
-@@ -372,6 +373,117 @@ def _regexs(n: Value) -> str:
-     return m.group(k) or ""
+@@ -495,37 +496,115 @@ def _uchar(n: Value) -> str:
+     return chr(int(n))
  
  
+-def _uflags(noc: Value | None) -> int:
+-    """The case-insensitive flag of ustrregex*(); missing counts as not 0, like true."""
+-    return re.IGNORECASE if noc is not None and _n(noc) != 0 else 0
 +# dofile patch (ODT-38): the Unicode regular expressions. Stata's are ICU's; Python's re reads the common syntax alike.
 +# ICU syntax that re would misread or refuse is rc 198, so that a pattern valid in Stata never gives a wrong answer.
 +_ICU_TOKEN = re.compile(r"\\k<|\\[xuU]\{|\\.|\(\?<(?![=!])|&&|--|\{\d+(?:,\d*)?\}|.", re.S)
 +_ICU_SAME = {"\\k<": "(?P=", "(?<": "(?P<", "\\z": "\\Z", "\\Z": r"(?=\n?\Z)"}
 +_ICU_ONLY = {"\\" + c for c in [*"pPXRhHvVNQEGc", "x{", "u{", "U{"]}
-+
-+
+ 
+ 
+-_ulast_match: list[re.Match[str] | None] = [None]
 +def _icu_unsupported(what: str) -> StataError:
 +    return StataError(198, f"regular expression: {what} is ICU syntax that dofile does not support")
-+
-+
+ 
+ 
+-@register("ustrregexm", 2, 3)
+-def _ustrregexm(s: Value, pattern: Value, noc: Value | None = None) -> float:
+-    m = re.search(_s(pattern), _s(s), _uflags(noc))
+-    _ulast_match[0] = m
+-    return 1.0 if m else 0.0
 +@lru_cache(maxsize=512)
 +def _icu_compile(p: str, nocase: bool) -> re.Pattern[str] | None:
 +    """The pattern for Python's re; None if it is invalid."""
@@ -101,8 +110,11 @@ index f883d3f..54877b5 100644
 +            out.append(m[int(repl[i:j])] or "")
 +            i = j
 +    return "".join(out)
-+
-+
+ 
+ 
+-@register("ustrregexrf", 3, 4)
+-def _ustrregexrf(s: Value, pattern: Value, repl: Value, noc: Value | None = None) -> str:
+-    return re.sub(_s(pattern), _s(repl).replace("\\", "\\\\"), _s(s), count=1, flags=_uflags(noc))
 +# the last ustrregexm(): its match, or one per observation when it ran over the data
 +ustr_match: list[Any] = [None]
 +
@@ -111,8 +123,11 @@ index f883d3f..54877b5 100644
 +    """VERIFY: "" after a failed match."""
 +    n = _n(n)
 +    return (m[int(n)] or "") if m is not None and 0 <= n <= m.re.groups else ""
-+
-+
+ 
+ 
+-@register("ustrregexra", 3, 4)
+-def _ustrregexra(s: Value, pattern: Value, repl: Value, noc: Value | None = None) -> str:
+-    return re.sub(_s(pattern), _s(repl).replace("\\", "\\\\"), _s(s), flags=_uflags(noc))
 +def ustr_last_match() -> None:
 +    """A new command reads the match of the last observation."""
 +    if isinstance(ustr_match[0], list):
@@ -125,10 +140,14 @@ index f883d3f..54877b5 100644
 +    s, rx = _s(s), _icu_pattern(p, noc)
 +    ustr_match[0] = m = rx.search(s) if rx else None
 +    return -1.0 if rx is None else 1.0 if m else 0.0
-+
-+
-+@register("ustrregexs", 1)
-+def _ustrregexs(n: Value) -> str:
+ 
+ 
+ @register("ustrregexs", 1)
+ def _ustrregexs(n: Value) -> str:
+-    m, k = _ulast_match[0], int(_n(n))
+-    if m is None or not 0 <= k <= m.re.groups:
+-        return ""
+-    return m.group(k) or ""
 +    ustr_last_match()
 +    return ustr_group(ustr_match[0], n)
 +
@@ -145,11 +164,9 @@ index f883d3f..54877b5 100644
 +
 +register("ustrregexrf", 3, 4)(_ustrregexr(1))
 +register("ustrregexra", 3, 4)(_ustrregexr(0))
-+
-+
- # -- distributions ---------------------------------------------------------------
  
- register("normal", 1)(_num(lambda z: stats.norm.cdf(z)))
+ 
+ # -- distributions ---------------------------------------------------------------
 diff --git a/src/dofile/_vendor/opendta/lang/vexpr.py b/src/dofile/_vendor/opendta/lang/vexpr.py
 index 550f7a2..9b252d2 100644
 --- a/src/dofile/_vendor/opendta/lang/vexpr.py

@@ -23,7 +23,7 @@ from ._vendor.opendta.core import userpath
 _DRIVE = re.compile(r"^[A-Za-z]:")
 # Commands that only read the files they name, but for saving(): a file uploaded without its folder is still found
 READS = frozenset(
-    "use append merge joinby cross cf import insheet infile infix do run include type describe confirm view checksum dir ls local global zipfile unzipfile".split()  # noqa: SIM905  (a list would take a line per command)
+    "use append merge joinby cross cf import insheet infile infix do run include type describe confirm view checksum dir ls local global hexdump zipfile unzipfile".split()  # noqa: SIM905  (a list would take a line per command)
 )
 READS_GRAPH = (("use", 3), ("combine", 4), ("describe", 1))  # with their shortest abbreviations
 COPIES = ("copy", "filefilter", "unicode")  # the last file they name is the one written
@@ -114,10 +114,11 @@ def install(root: str, note: Callable[[str], None]) -> None:
 
         return dataclasses.replace(spec, fn=run)
 
-    def mapper(p: Path) -> Path:
+    def mapper(p: Path, writes: bool | None = None) -> Path:
         s = str(p)
-        # none running: the page asks about a file (describe_file)
-        hit, mapped = resolve(s, root, reading=not (running and _writes(*running[-1], p)))
+        if writes is None:  # none running: the page asks about a file (describe_file)
+            writes = bool(running) and _writes(*running[-1], p)
+        hit, mapped = resolve(s, root, reading=not writes)
         if mapped:
             note(f"(path {s} is {posixpath.relpath(hit, root)} in the working folder)")
         return Path(hit)
