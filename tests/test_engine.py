@@ -922,3 +922,99 @@ def test_odt37_margins_with_fweights_is_margins_on_the_expanded_data(eng, model,
     assert all(abs(a - b) < 1e-6 * max(1, abs(b)) for a, b in zip(got, want)), (got, want)
     at = lambda text: [ln for ln in text.splitlines() if "(mean)" in ln]
     assert at(log) == at(log_want)
+
+
+def _shown(eng, *exps):
+    """What display prints for each expression, in brackets so that an empty string shows."""
+    r = eng.run("\n".join(f'display "<" {e} ">"' for e in exps))
+    assert r.rc == 0, r.log
+    return [ln[1:-1] for ln in r.log.splitlines() if ln.startswith("<")]
+
+
+def test_odt38_ustrregexm_and_ustrregexs(eng):
+    """ODT-38: the Unicode regex functions were unknown, rc 133."""
+    assert _shown(
+        eng,
+        'ustrregexm("abc", "b")',
+        'ustrregexm("abc", "z")',
+        'ustrregexm("ABC", "b")',
+        'ustrregexm("ABC", "b", 0)',
+        'ustrregexm("ABC", "b", 1)',
+        'ustrregexm("TRÈS près", "RÈS$", 1)',
+        'ustrregexm("日本語 text", "^\\w{3}\\s")',
+    ) == ["1", "0", "0", "0", "1", "1", "1"]
+    groups = [f"ustrregexs({k})" for k in (0, 1, 2, 3, 4, -1, ".")]
+    got = _shown(eng, 'ustrregexm("né 12 mai", "(\\w+) (\\d+)(x)?")', *groups)
+    assert got == ["1", "né 12", "né", "12", "", "", "", ""]
+    # a failed match leaves nothing to read, and regexm() has captures of its own
+    assert _shown(eng, 'ustrregexm("abc", "z")', "ustrregexs(0)") == ["0", ""]
+    assert _shown(eng, 'ustrregexm("abc", "b")', 'regexm("abc", "c")', "ustrregexs(0)", "regexs(0)")[2:] == ["b", "c"]
+
+
+def test_odt38_ustrregex_replacement(eng):
+    assert _shown(
+        eng,
+        'ustrregexrf("été été", "é", "e")',
+        'ustrregexra("été été", "é", "e")',
+        'ustrregexra("Été été", "é", "e")',
+        'ustrregexra("Été été", "é", "e", 1)',
+        'ustrregexrf("abc", "z", "$")',
+        'ustrregexra("ab12 cd34", "([a-z]+)([0-9]+)", "$2-$1")',
+        'ustrregexra("ab", "(?<x>a)(z)?", "[\\${x}$2$10]")',
+        'ustrregexrf("5 USD", "USD", "\\\\$")',
+        'ustrregexra("abc", "", "-")',
+    ) == ["eté été", "ete ete", "Éte ete", "ete ete", "abc", "12-ab 34-cd", "[aa0]b", "5 $", "-a-b-c-"]
+
+
+def test_odt38_ustrregex_errors(eng):
+    """Documented: a negative integer from ustrregexm() and an empty string from the others."""
+    got = _shown(
+        eng,
+        'ustrregexm("a", "(") < 0',
+        "ustrregexs(0)",
+        'ustrregexrf("a", "(", "b")',
+        'ustrregexra("a", "[", "b")',
+        'ustrregexra("a", "a", "$1")',
+        'ustrregexra("a", "a", "\\${x}")',
+    )
+    assert got == ["1", "", "", "", "", ""]
+    for code in ('ustrregexm(1, "a")', 'ustrregexm("a", "a", "i")', 'ustrregexs("a")'):
+        assert eng.run(f"display {code}").rc == 109, code
+    # valid in Stata's ICU, read otherwise or refused by Python: an error, not a wrong answer
+    for p in ("\\p{L}", "[[:alpha:]]", "[a-z&&[^b]]", "[a-z--b]", "\\h", "\\Qa.b\\E", "a(?i)b", "(?<=a+)b", "\\x{61}"):
+        r = eng.run(f'display ustrregexm("ab", "{p}")')
+        assert r.rc == 198 and "ICU" in r.log, r.log
+    assert _shown(eng, 'ustrregexm("a[&&--", "\\[&&--\\z")', 'ustrregexm("aa", "(?<c>a)\\k<c>\\Z")') == ["1", "1"]
+
+
+@pytest.mark.parametrize("n", [4, 200])  # below and above the size from which the engine caches repeated arguments
+def test_odt38_ustrregexs_reads_the_match_of_its_own_observation(eng, n):
+    r = eng.run(
+        f'clear\nset obs {n}\ngen k = mod(_n, 4)\ngen s = "é" + string(k) + "b" if k\nreplace s = "none" if !k\n'
+        'gen a = ustrregexs(1) if ustrregexm(s, "é([0-9])")\n'
+        'gen b = cond(ustrregexm(s, "([0-9])(b)"), ustrregexs(2) + ustrregexs(1), "no")\n'
+        'gen c = "x"\nreplace c = ustrregexs(0) + substr(c[_n-1], 1, 0) if ustrregexm(s, "[0-9]")\n'
+        'gen d = ustrregexra(s, "[0-9]", "$0$0")\n'
+        "gen e = ustrregexm(s, s)\n"
+        'by k, sort: gen f = ustrregexs(1) if ustrregexm(s, "(.)$")\n'
+        'gen str5 want = string(k) if k\nassert a == want\nassert b == cond(k, "b" + want, "no")\n'
+        'assert c == cond(k, want, "x")\nassert d == cond(k, "é" + want + want + "b", "none")\nassert e == 1\n'
+        'assert f == cond(k, "b", "e")'
+    )
+    assert r.rc == 0, r.log
+    # a later command reads the match of the last observation, as after any other sequence of matches
+    r = eng.run(
+        'sort k\ngen g = ustrregexm(s, "([0-9])")\ngen h = ustrregexs(1)\nassert h == "3"\n'
+        'display "<" ustrregexs(1) ">"\ndrop in 1/2\ngen i = ustrregexs(1)\nassert i == "3"'
+    )
+    assert r.rc == 0 and "<3>" in r.log, r.log
+
+
+def test_odt38_ustrregex_in_mata(eng):
+    r = eng.run(
+        'mata: ustrregexm(("é1", "b"), "[0-9]")\nmata: ustrregexm("ab", "a(b)")\nmata: ustrregexs(1)\n'
+        'mata: ustrregexra("aa", "A", "x", 1)\nmata: ustrregexrf("aa", "a", "x")'
+    )
+    assert r.rc == 0, r.log
+    out = [ln.strip() for ln in r.log.splitlines()]
+    assert "1 |  1   0  |" in out and "b" in out and "xx" in out and "xa" in out, r.log

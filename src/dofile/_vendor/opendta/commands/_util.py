@@ -67,6 +67,7 @@ def eval_sample(s: "Session", text: str, mask: np.ndarray) -> Any:
 
 
 def touse(s: "Session", p: Parsed) -> np.ndarray:
+    F.ustr_last_match()   # dofile patch (ODT-38): a new command
     n = s.data.nobs
     mask = np.ones(n, dtype=bool)
     if p.in_:
@@ -183,6 +184,9 @@ class ObsContext:
         return self.s.context.resolve_result(kind, raw)
 
     def call_function(self, name: str, args: list[Any]) -> Any:
+        matches = F.ustr_match[0]   # dofile patch (ODT-38): the if's match for this observation
+        if name == "ustrregexs" and len(args) == 1 and isinstance(matches, list) and len(matches) == self.s.data.nobs:
+            return F.ustr_group(matches[self.i], args[0])
         return F.call(name, args)
 
 

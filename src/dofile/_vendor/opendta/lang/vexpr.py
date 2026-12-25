@@ -184,8 +184,14 @@ class VectorContext:
             return self._running_sum(args[0])
         if name in _RANDOM:
             return self._random(name, args)
+        if name == "ustrregexs" and len(args) == 1 and isinstance(F.ustr_match[0], list) \
+                and len(F.ustr_match[0]) == self.n:
+            return np.array([F.ustr_group(m, k) for m, k in zip(F.ustr_match[0], broadcast(args[0], self.n))],
+                            dtype=object)
         if not any(is_vec(a) for a in args):
             return F.call(name, args)
+        if name == "ustrregexm":
+            return self._ustrregexm(args)
         fast = _FAST.get(name)
         if fast is not None:
             out = fast(*args)
@@ -198,6 +204,16 @@ class VectorContext:
         if any(isinstance(r, str) for r in results):
             return np.array(results, dtype=object)
         return np.array(results, dtype=np.float64)
+
+    def _ustrregexm(self, args: list[Any]) -> np.ndarray:
+        """dofile patch (ODT-38): keeps every observation's match. Stata evaluates a command row by row, so the
+        ustrregexs() of `gen t = ustrregexs(1) if ustrregexm(s, "...")' reads the match of its own row."""
+        out, matches = np.zeros(self.n), []
+        for i, row in enumerate(zip(*(broadcast(a, self.n) for a in args))):
+            out[i] = F.call("ustrregexm", list(row))
+            matches.append(F.ustr_match[0])
+        F.ustr_match[0] = matches
+        return out
 
     def _random(self, name: str, args: list[Any]) -> np.ndarray:
         """One draw per observation (only those in the sample in generate/replace)."""
@@ -246,7 +262,7 @@ class VectorContext:
 
 # functions whose result depends on earlier calls (regexs reads the last regexm match): they are
 # evaluated observation by observation, in order
-_STATEFUL = {"regexm", "regexs"}
+_STATEFUL = {"regexm", "regexs", "ustrregexm", "ustrregexs"}
 
 
 def _elementwise(name: str, cols: list[np.ndarray], n: int) -> list:
