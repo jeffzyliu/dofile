@@ -23,6 +23,7 @@ import { activeRunRefusal } from "#app/controllers/runnable.ts";
 import { startEngine, startOffer } from "#app/controllers/start.ts";
 
 import { Icon, Key, Labels, modShortcut } from "#app/ui/controls/Icon.tsx";
+import { UnsavedDot } from "#app/ui/controls/UnsavedDot.tsx";
 import { ignoreHeldEnter } from "#app/ui/focus/keys.ts";
 
 /** The run controls' class: in the other-tab states they keep their place and are unseen (app.css). */
@@ -111,7 +112,6 @@ export function RunControls() {
   const stop = () => <Icon name="stop" />;
   const enter = () => <Key mod k="↩" />;
   const keyS = () => <Key mod k="S" />;
-  const dot = () => <span class="dot" role="img" aria-label="unsaved changes" />;
   return (
     <>
       {/* Off, Run is aria-disabled, never disabled: a focused Run keeps the focus, so a second Enter can't reach Break. */}
@@ -178,7 +178,8 @@ export function RunControls() {
           at={text && dirty ? 0 : 1}
           labels={[
             <>
-              Save{dot()}
+              Save
+              <UnsavedDot />
               {keyS()}
             </>,
             <>Save{keyS()}</>,

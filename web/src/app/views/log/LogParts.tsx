@@ -20,6 +20,7 @@ import { matches } from "#app/controllers/log-find.ts";
 import { runCommand } from "#app/controllers/run.ts";
 import { startFirst, startOffer } from "#app/controllers/start.ts";
 
+import { graphSrc } from "#app/ui/controls/GraphCard.tsx";
 import { Icon } from "#app/ui/controls/Icon.tsx";
 import { ignoreHeldEnter } from "#app/ui/focus/keys.ts";
 
@@ -218,7 +219,7 @@ export function GraphLink({ g }: { g: Graph }) {
           showFullSize();
         }}
       >
-        <img src={`data:image/png;base64,${g.png}`} alt="" />
+        <img src={graphSrc(g)} alt="" />
       </button>
     );
   return (

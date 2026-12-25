@@ -3,6 +3,7 @@
 
 import type { FileInfo } from "#app/types.ts";
 
+import { count } from "#app/lib/output/format.ts";
 import { CONTROL } from "#stata/quote.ts";
 
 const byName = (a: string, b: string) =>
@@ -132,7 +133,7 @@ export function tabLabels(paths: string[]): string[] {
 /** The text of a .csv or .tsv's first bar: how many rows (lines that are not empty), with thousands separators. */
 export function rowCount(text: string): string {
   const n = text.split(/\r\n|\n|\r/).filter((l) => l.trim() !== "").length;
-  return `${n.toLocaleString("en-US")} ${n === 1 ? "row" : "rows"}`;
+  return `${count(n)} ${n === 1 ? "row" : "rows"}`;
 }
 
 /** A day as the clash dialog shows it: "9 Nov". */

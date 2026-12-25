@@ -3,8 +3,9 @@
 
 import type { Graph, LogItem, RunHead } from "#app/types.ts";
 
+import { baseName } from "#app/lib/files/tree.ts";
 import type { GrowingText, LineKind } from "#app/lib/log/classify.ts";
-import { growText, noText, runError } from "#app/lib/log/classify.ts";
+import { growText, noText, RC, runError } from "#app/lib/log/classify.ts";
 import { jumpLine } from "#app/lib/run/words.ts";
 
 import { commandEnd, echoed, echoLines, nestedTarget, unsavedTarget } from "./align.ts";
@@ -146,7 +147,7 @@ export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
       // the echo in any of its forms: `. do x`, a loop's or program's `  2. do x`
       const file = unsavedRun(echoed(lines[at]), unsaved);
       if (!file) continue;
-      const name = file.slice(file.lastIndexOf("/") + 1);
+      const name = baseName(file);
       const saveWords = phone ? "the file name's menu › Save" : `${mac ? "⌘" : "Ctrl"} S`;
       addAfter(commandEnd(lines, at), {
         t: "unsaved",
@@ -161,7 +162,7 @@ export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
   let rcAt = -1; // the r(N); the jump goes beside
   if (end && end.rc !== 1 && jumpTo !== null) {
     for (let i = lines.length - 1; i >= 0; i--) {
-      if (lines[i].kind === "err" && /^r\(\d+\);$/.test(lines[i].text)) {
+      if (lines[i].kind === "err" && RC.test(lines[i].text)) {
         rcAt = i;
         break;
       }

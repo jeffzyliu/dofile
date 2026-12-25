@@ -26,6 +26,7 @@ import { currentDir, focusRow, rove, toggle } from "#app/controllers/file-tree.t
 import { Icon } from "#app/ui/controls/Icon.tsx";
 import type { MenuItem } from "#app/ui/controls/Menu.tsx";
 import { closeMenu, openMenu, openMenuState } from "#app/ui/controls/Menu.tsx";
+import { UnsavedDot } from "#app/ui/controls/UnsavedDot.tsx";
 import { useFocusOnMount, useFocusTarget } from "#app/ui/focus/hooks.ts";
 import { roveKey } from "#app/ui/focus/keys.ts";
 
@@ -240,7 +241,7 @@ export function TreeRow({
             {row.name}
             {row.dir && "/"}
           </span>
-          {tab?.dirty && <span class="dot" role="img" aria-label="unsaved changes" />}
+          {tab?.dirty && <UnsavedDot />}
           {!row.dir && fresh.value.has(row.path) && <span class="badge">new</span>}
           {!row.dir && <span class="size">{formatSize(row.size)}</span>}
           <span

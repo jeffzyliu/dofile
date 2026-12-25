@@ -16,6 +16,7 @@
 //  - lines never echoed are passed over: blank lines, the inside of a `/* */` comment (echoed only as a `> ` line when
 //    the comment began in a command), and the body of a `quietly { }` or `capture { }` block outside a loop or program.
 // The code is indexed by text, so the walk is linear in the log.
+import { baseName } from "#app/lib/files/tree.ts";
 import type { LogLine } from "#app/lib/log/classify.ts";
 
 const BODY = /^\s+\d+\. ?/;
@@ -99,7 +100,7 @@ function blocks(code: string[]): { inside: boolean[]; silent: boolean[] } {
       } else if (line.startsWith("//", i)) break;
       else text += line[i];
     }
-    text = text.replace(/`"[\s\S]*?"'/g, "").replace(/"[^"]*"/g, "");
+    text = withoutStrings(text);
     if (/^\s*\*/.test(text)) text = "";
     const { rest, shown, any } = prefixed(text);
     if (ends > 0 && /^\s*end\s*$/.test(text)) ends--;
@@ -131,6 +132,9 @@ function atLeast(list: readonly number[], from: number): number {
   }
   return lo;
 }
+
+/** `line` with its strings taken out, compound quotes first. */
+export const withoutStrings = (line: string) => line.replace(/`"[\s\S]*?"'/g, "").replace(/"[^"]*"/g, "");
 
 /** Whether a line (comments and strings left in) opens a block that closes at an `end` line: `program define` or `mata`
  *  on its own (`mata: x = 1` is one line). */
@@ -301,7 +305,7 @@ export function nestedTarget(command: string): string | null {
  *  with that file name (the path shim finds a file named for another computer by its name). */
 export function unsavedTarget(target: string, paths: readonly string[]): string | null {
   if (paths.includes(target)) return target;
-  const name = target.slice(target.lastIndexOf("/") + 1);
-  const same = paths.filter((p) => p.slice(p.lastIndexOf("/") + 1) === name);
+  const name = baseName(target);
+  const same = paths.filter((p) => baseName(p) === name);
   return same.length === 1 ? same[0] : null;
 }

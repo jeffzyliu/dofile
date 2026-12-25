@@ -7,7 +7,7 @@ import { graphAlt, graphSubject } from "#app/lib/output/format.ts";
 import { selectGraph } from "#app/state/run.ts";
 
 /** The data URL of a graph's PNG. */
-const src = (g: Graph) => `data:image/png;base64,${g.png}`;
+export const graphSrc = (g: Graph) => `data:image/png;base64,${g.png}`;
 
 /** A thumbnail for each graph: a button that shows that graph (the tab's foot, and the full-size view's strip). */
 export function Thumbs({ list, current, label }: { list: Graph[]; current: number; label: string }) {
@@ -18,7 +18,7 @@ export function Thumbs({ list, current, label }: { list: Graph[]; current: numbe
           type="button"
           key={g.n}
           class={`thumb${i === current ? " on" : ""}`}
-          style={{ backgroundImage: `url(${src(g)})` }}
+          style={{ backgroundImage: `url(${graphSrc(g)})` }}
           aria-label={`Show graph ${g.n}${graphSubject(g) ? `: ${graphSubject(g)}` : ""}`}
           aria-current={i === current ? "true" : undefined}
           onClick={() => {
@@ -32,6 +32,6 @@ export function Thumbs({ list, current, label }: { list: Graph[]; current: numbe
 
 export const GraphCard = ({ g, list }: { g: Graph; list: Graph[] }) => (
   <div class="graph-card" data-theme={cardTheme(g)}>
-    <img src={src(g)} alt={graphAlt(g, list)} />
+    <img src={graphSrc(g)} alt={graphAlt(g, list)} />
   </div>
 );

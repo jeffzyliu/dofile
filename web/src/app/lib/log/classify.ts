@@ -14,7 +14,6 @@
 const ECHO = /^\.( |$)/;
 const BODY = /^\s+\d+\.( |$)/; // a loop's or a program's body, echoed once
 const MORE = /^>( |$)/; // a continued line (///)
-const RC = /^r\(\d+\);$/;
 const HINT = /^ {2}→ /;
 const NOTE = [
   /^\(path .* in the working folder\)$/,
@@ -34,6 +33,8 @@ function markMessage(out: LogLine[], at: number): number {
 
 /** A hint line in pieces: plain text, the bold words (`How to fix:`, `Learn more:`), and a `help x` to run. */
 type HintPart = { t: "text" | "bold"; text: string } | { t: "help"; text: string };
+
+export const RC = /^r\(\d+\);$/; // a log's return-code line
 
 export type LineKind = "echo" | "out" | "err" | "hint" | "note";
 export interface LogLine {
@@ -106,7 +107,7 @@ export function growText(growing: GrowingText, text: string): number {
  *  comes before it), or null. */
 export function runError(lines: readonly LogLine[]): string | null {
   for (let i = lines.length - 1; i >= 0; i--)
-    if (lines[i].kind === "err" && !/^r\(\d+\);$/.test(lines[i].text)) return lines[i].text;
+    if (lines[i].kind === "err" && !RC.test(lines[i].text)) return lines[i].text;
   return null;
 }
 
