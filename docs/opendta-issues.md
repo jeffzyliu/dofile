@@ -50,6 +50,7 @@ in `tests/conformance/data/`; the Card data is Wooldridge's public `card.dta` (C
 | ODT-32 | a missing optional package (pyreadstat, pandas) gave rc 610 "file not Stata format" with `pip install` advice | found 2026-11-09 (the web demo ships without pandas); `tests/test_engine.py::test_odt32_*`, `web/e2e/engine.spec.ts` | patched |
 | ODT-33 | the unclosed-block hint names OpenDTA's Command window and Shift+Enter, which dofile does not have | `core/hints/programming.py` `_unclosed_block` (English and Portuguese); found 2026-11-11 (the web demo's command line), no test | left as is |
 | ODT-34 | a do-file starting with a UTF-8 BOM fails on its first line with r(198) (nested `do`, `dofile run`) | found 2026-11-11 (the web demo's Save, which now drops a do-file's BOM); `web/e2e/editor.spec.ts` (a nested `do` of a BOM do-file, r(198), in four browsers) | unverified |
+| ODT-35 | `set linesize abc` is accepted (rc 0); every later command is rc 9999 `ValueError` | found 2026-11-23 (re-vendor review); `tests/conformance/probe/p13_set_linesize_text.do` (strict xfail) | unverified |
 | ODT-36 | `normalden(x, s)` reads `s` as the mean, not the standard deviation | `tests/test_engine.py::test_odt36_*` | patched |
 | ODT-37 | `margins` ignores the weights of a weighted estimation: the unweighted average | `tests/test_engine.py::test_odt37_*` | patched |
 | ODT-38 | `ustrregexm()`, `ustrregexs()`, `ustrregexrf()` and `ustrregexra()` are unknown functions (rc 133); upstream's later ones misread the row and the pattern errors | issue #169; `tests/test_engine.py::test_odt38_*` | patched |
@@ -551,6 +552,17 @@ r(198) "invalid syntax". Windows editors (Notepad's "UTF-8 with BOM") and some e
 - Not patched. The web demo's editor never holds a BOM, and Save drops a `.do` or `.ado` file's BOM
   (`web/src/app/editor/ranover.ts` `dropsBom`); a data file keeps its BOM. An engine fix would read with `utf-8-sig` in
   `_run_file` (shared with `include`).
+
+### ODT-35: `set linesize abc` is accepted and every later command is rc 9999
+`set linesize` stores its argument without checking it; `Session` reads it back as `int(float(settings["linesize"]))`
+(`session.py`, the `output.linesize` lambda), so the next command's echo raises `ValueError` and ends as rc 9999
+"internal engine error" (the dispatcher's 198 conversion, PATCH-5, does not cover the echo). The setting stays bad, so
+every later command fails the same way until the session is reset.
+- Repro (OpenDTA 29a3b28, 10632aa and 5b9a863, CPython): `set linesize abc` is rc 0; `display 1` is rc 9999,
+  `ValueError: could not convert string to float: 'abc'`, from `core/output.py` `echo_command`.
+- Expected in Stata: the set is refused with an error and the setting stays (from the Stata manual; not checked in a
+  Stata 14 log).
+- Not patched. Probe: `tests/conformance/probe/p13_set_linesize_text.do` (strict xfail).
 
 ### GAP-3: other `estat` subcommands after `ivregress`
 `estat endogenous` and `estat overid` return rc 321 `subcommand ... is unrecognized`, as `estat firststage` does (GAP-2).
