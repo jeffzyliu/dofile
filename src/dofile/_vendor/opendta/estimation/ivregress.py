@@ -14,7 +14,7 @@ from ..core.stats import chi2_tail as _chi2_tail
 from ..lazy import lazy
 from . import fvars
 from .panel import _predict_xt, g
-from .regress import Sample, cmdline, comma, sig5
+from .regress import Sample, cmdline, comma, sig5, wexp_macros  # dofile patch (ODT-37): wexp_macros
 from .results import Estimates, coef_table, post, rows_from_columns
 
 if TYPE_CHECKING:
@@ -205,7 +205,7 @@ def cmd_ivregress(s: "Session", args: str) -> None:
         macros.append(("small", "small"))
     title = f"Instrumental variables ({estimator.upper()}) regression"
     est.extra["title"] = title
-    macros += [("title", title), ("properties", "b V")]
+    macros += [("title", title), ("properties", "b V")] + wexp_macros(smp)   # dofile patch (ODT-37); VERIFY the place
     mats = []
     if gmm:
         from ..commands.matrix import Matrix

@@ -196,8 +196,9 @@ build spec; `README.md` holds every round of feedback).
    panel must work with no engine. Contract and tests: SPEC section 7. The first version (IDBFS):
    [history](phase2-history.md#decision-1-as-first-made-idbfs).
 2. **The path shim** (browser only, PATCH-3, `src/dofile/pathshim.py`): relative paths resolve in `/work`; an absolute path maps
-   to its longest tail that exists in `/work` (`C:\Users\me\proj\data\x.dta` → `data/x.dta`, else `x.dta`); a new file gets its
-   file name; the log notes each mapped path. `cd` to a folder inside `/work` works, otherwise it prints a note (not rc 199:
+   to its longest tail that exists in `/work` (`C:\Users\me\proj\data\x.dta` → `data/x.dta`, else `x.dta`); a new file goes to
+   the longest tail whose folder exists, else gets its file name, and a command that may write or delete prefers that folder
+   to a same-named file above it; the log notes each mapped path. `cd` to a folder inside `/work` works, otherwise it prints a note (not rc 199:
    real do-files start with `cd`). In the CLI and MCP server absolute paths stay real and the sandbox refuses them (rc 603).
    Only `shell` and `webuse` are denied in the page. Unquoted Windows paths in `mkdir`/`rmdir`/`copy`/`dir` lose their
    backslashes (ODT-26, open).

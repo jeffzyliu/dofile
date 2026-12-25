@@ -50,6 +50,8 @@ in `tests/conformance/data/`; the Card data is Wooldridge's public `card.dta` (C
 | ODT-32 | a missing optional package (pyreadstat, pandas) gave rc 610 "file not Stata format" with `pip install` advice | found 2026-11-09 (the web demo ships without pandas); `tests/test_engine.py::test_odt32_*`, `web/e2e/engine.spec.ts` | patched |
 | ODT-33 | the unclosed-block hint names OpenDTA's Command window and Shift+Enter, which dofile does not have | `core/hints/programming.py` `_unclosed_block` (English and Portuguese); found 2026-11-11 (the web demo's command line), no test | left as is |
 | ODT-34 | a do-file starting with a UTF-8 BOM fails on its first line with r(198) (nested `do`, `dofile run`) | found 2026-11-11 (the web demo's Save, which now drops a do-file's BOM); `web/e2e/editor.spec.ts` (a nested `do` of a BOM do-file, r(198), in four browsers) | unverified |
+| ODT-36 | `normalden(x, s)` reads `s` as the mean, not the standard deviation | `tests/test_engine.py::test_odt36_*` | patched |
+| ODT-37 | `margins` ignores the weights of a weighted estimation: the unweighted average | `tests/test_engine.py::test_odt37_*` | patched |
 | GAP-1 | community commands `reghdfe`, `esttab`, `outreg2` don't exist (not bugs) | corpus `hdfe_b_x1`, probes `p06_esttab.do`, `p07_outreg2.do` (xfail) | known |
 | GAP-2 | `estat firststage` after `ivregress` is not implemented (rc 321) | found 2026-11-04 (Card 1995 replication), no test | known |
 | GAP-3 | `estat endogenous` and `estat overid` after `ivregress` are not implemented (rc 321), like GAP-2's `estat firststage` | found 2026-11-05, no test | known |
@@ -553,6 +555,29 @@ but `help foreach` stops with rc 111 `help for foreach not found`, as do `if`, `
   instead of an error; the MCP server and CLI print the rc 111 line.
 - Not a bug: the pages' examples use Stata's example-dataset variables (`regress price mpg weight`), which dofile
   does not ship, so they don't run as written.
+
+### ODT-36: `normalden(x, s)`
+`display normalden(1, 2)`.
+- dofile: `.24197072`, the density at 1 with mean 2 and standard deviation 1. In an expression, over a variable and in Mata.
+- Expected in Stata: `.17603266`, which `normalden(1, 0, 2)` gave. [FN] Statistical functions has three forms: `normalden(z)`,
+  `normalden(x, s)` (mean 0, standard deviation s) and `normalden(x, m, s)`.
+- Patched (`opendta-odt36-normalden-sd.patch`): `lang/functions.py` and the vectorized form in `lang/vexpr.py` share
+  `normalden_args`. OpenDTA 10632aa's new `lnnormalden(x, s)` has the same fault: a re-vendor must patch it too.
+
+### ODT-37: `margins` after a weighted estimation
+`clear`, `set obs 6`, `gen x = _n`, `gen y = x^2`, `gen w = _n`, `regress y x [aw=w]`, `margins`.
+- dofile: 14.5. After `regress` the predictive margin is the mean of the predictions, whose weighted mean is the weighted
+  mean of y: 21.
+- Expected in Stata: [R] margins: the weights of the estimation are used unless `noweights` is given.
+- Patched (`opendta-odt37-margins-weights.patch`): `e(wexp)` is evaluated over the sample, and every average (margins,
+  `dydx()` and the others, `atmeans`, `at((mean) x)`) uses it. With fweights `r(N)` and "Number of obs" are the sum of the
+  weights. `ivregress` set no `e(wtype)` and `e(wexp)`; it does now (VERIFY their place in the list). Checked against the
+  expanded data for fweights (margins, standard errors, N).
+- Not covered: `margins`' own `[weight]` is still ignored without a word, and `noweights` is rc 198. After `svy`, 29a3b28 sets
+  `e(wexp)` for `logit`, `logistic` and `probit`, whose margins are weighted now, but not for `svy: regress` or
+  `svy: poisson`, whose margins stay unweighted. The models `svy` runs on a temporary weight (`ivregress`, `glm`, `nbreg`,
+  `ologit`, `oprobit`, `tobit`, ...) left its name in `e(wexp)`; they have the design's weight there now. Upstream's 10632aa weights them, in the same lines:
+  this patch will not apply there and must be redone on its `wv` and `avg`. VERIFY: N with iweights (the number of rows here).
 
 ### GAP-1: community commands
 `reghdfe`, `esttab` and `outreg2` are SSC packages, not part of Stata, and OpenDTA doesn't implement them. Not

@@ -555,7 +555,9 @@ _FAST = {
     "invlogit": _vnum(lambda x: np.where(x > -700, 1 / (1 + np.exp(-np.maximum(x, -700))), 0.0)),
     "digamma": _vnum(lambda x: _sp().digamma(x)),
     "normal": _vnum(lambda z: _st().norm.cdf(z)),
-    "normalden": _vnum(lambda z, m=0.0, s=1.0: _st().norm.pdf(z, m, s), lambda z, m=0.0, s=1.0: s > 0),
+    # dofile patch (ODT-36): normalden(x, sd), not (x, mean)
+    "normalden": _vnum(lambda z, *a: _st().norm.pdf(z, *F.normalden_args(*a)),
+                       lambda z, *a: F.normalden_args(*a)[1] > 0),
     "invnormal": _vnum(lambda p: _st().norm.ppf(p), lambda p: (p > 0) & (p < 1)),
     "lnnormal": _vnum(lambda z: _st().norm.logcdf(z)),
     "chi2": _vnum(lambda df, x: _st().chi2.cdf(x, df), lambda df, x: df > 0),
