@@ -68,8 +68,9 @@ tests (the "deselected" part is the slow Stata comparison; `-o addopts=` counts 
   nothing by itself.
 - Mapping of foreign paths; the `numpy.linalg` shim.
 - Guards: the web highlighter's command list matches the engine, and no new path sites appear in the engine.
-- The lazy graphics part (two tests): a graph waits for it, and a Break or a failure stops only that graph; the run's log
-  so far reaches the page before the graph waits.
+- The lazy graphics part: a graph waits for it, and a Break or a failure stops only that graph; the run's log so far
+  reaches the page before the graph waits; a change to a workbook with pictures waits and keeps them, or leaves the file
+  as it was; a workbook without pictures, or reading one, does not wait.
 
 **10. Packaging** (`test_version.py`, `test_vendor.py`, `test_sample_data.py`)
 - Version stamps, the `MCP-SCHEMA.md` version line, the vendor stamp; the patched vendored package has no undefined
@@ -382,6 +383,8 @@ Specs:
   r(199) with a clear message, no lasting label, and the next graph once online fetches it and draws.
   - A return visit (a persistent profile, so every project): the page's "landed (cache)" line comes before "ready" (the
     page's own clock), a graph sent at ready draws, the part is written once and fetched once.
+  - A workbook with a picture (`web/test/data/logo.xlsx`): `putexcel` and `export excel` wait for the part and keep the
+    picture; offline they are r(199) and the file is unchanged.
   - A damaged part: the graph says it arrived damaged, the Cache entry is dropped, the next graph fetches it and draws.
   - Without cross-origin isolation (no SharedArrayBuffer): the worker alone makes one `fetch()` of the part and the
     graph's synchronous XHR one request, the page never fetches it; a graph at ready draws without waiting for a held

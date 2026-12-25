@@ -59,7 +59,7 @@ booted.catch(() => {}); // the error reaches the page through boot's own answer
 // with boot (its layout: lazy-part.ts). A graph that finds it failed posts {graphics: "again"} and waits for the page's next fetch.
 // Without one (no cross-origin isolation) this worker fetches it (prefetch, fetchPartNow): a graph blocked in Python
 // could not be handed the page's bytes. Its {graphics: ...} messages let the page show the download.
-// Only a graph waits for the part (waitGraphics). Nothing happens before `startup` is answered, so a return visit is no
+// Only a graph, or a change to a workbook with pictures (browser.py, _keep_pictures), waits for the part (waitGraphics). Nothing happens before `startup` is answered, so a return visit is no
 // slower. Then the browser's own decoder unpacks it off this thread (nativeSoon); the brotli-wasm unpack, the write and
 // the import of what a first graph needs run in one-task steps once the engine has been idle IDLE_MS (idleStep), so a
 // run sent meanwhile waits for one step at most.
@@ -116,7 +116,7 @@ function partNow(): [number, Uint8Array<ArrayBuffer> | string | null] {
 // The part will not unpack or write: it is dropped (the page deletes it from the Cache and fetches it again), the graph
 // that finds it (or else the next one) says why, and the idle steps stop until then.
 function damaged(e: unknown): string {
-  graphicsError = `the graphics files arrived damaged (${errorForPage(e).message}); they are fetched again for the next graph`;
+  graphicsError = `the graphics files arrived damaged (${errorForPage(e).message}); they are fetched again when next needed`;
   decode = decoded = null;
   if (share && !share.sab) {
     share.bytes = undefined; // this worker's own copy: the next graph fetches it again
@@ -272,7 +272,7 @@ function fetchPartNow(): string {
     self.postMessage({ graphics: "landed" });
     return "";
   } catch (e) {
-    const why = `the graphics files could not be downloaded (${errorForPage(e).message}); they are fetched again for the next graph`;
+    const why = `the graphics files could not be downloaded (${errorForPage(e).message}); they are fetched again when next needed`;
     self.postMessage({ graphics: "failed", why });
     return why;
   } finally {
@@ -329,7 +329,7 @@ async function prefetch(): Promise<void> {
         console.warn(`[dofile] graphics part: the worker's fetch failed (${e?.message ?? e})`);
         self.postMessage({
           graphics: "failed",
-          why: `the graphics files could not be downloaded (${e?.message ?? e}); they are fetched again for the next graph`,
+          why: `the graphics files could not be downloaded (${e?.message ?? e}); they are fetched again when next needed`,
         });
       }
     } finally {

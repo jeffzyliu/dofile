@@ -363,3 +363,62 @@ def test_lazy_graphics_the_log_so_far_reaches_the_page_before_a_graph_waits(tmp_
     assert (rc, images) == (0, 1)
     assert "line 1\n" in seen
     assert "line 2\n" in seen
+
+
+PICTURES = """
+from pathlib import Path
+import io
+from PIL import Image as Pillow
+import openpyxl
+from openpyxl.drawing import image
+from openpyxl.reader import drawings
+
+png = io.BytesIO()
+Pillow.new("RGB", (8, 8), "red").save(png, "PNG")
+for name in ("logo.xlsx", "plain.xlsx"):
+    book = openpyxl.Workbook()
+    if name == "logo.xlsx":
+        book.active.add_image(image.Image(io.BytesIO(png.getvalue())), "D2")
+    book.save(name)
+image.PILImage = drawings.PILImage = False  # as openpyxl is when it was imported without Pillow
+
+answers = {answers!r}
+waits = []
+def wait(ms):
+    waits.append(ms)
+    return answers.pop(0) if answers else ""
+browser.lazy_graphics(wait)
+
+def pictures():
+    with openpyxl.reader.excel.ZipFile("logo.xlsx") as z:
+        return [z.read(n) == png.getvalue() for n in z.namelist() if n.startswith("xl/media/")]
+
+for code in {codes!r}:
+    before = Path("logo.xlsx").read_bytes()
+    r = json.loads(browser.run(code))
+    print(json.dumps([r["rc"], len(waits), pictures(), Path("logo.xlsx").read_bytes() == before, r["log"]]))
+"""
+PUT = "putexcel set {}.xlsx, modify\nputexcel B2 = 5"
+EXPORT = 'clear\nset obs 3\ngen x = _n\nexport excel using logo.xlsx, sheet("{}", {})'
+
+
+def test_lazy_graphics_a_change_to_a_workbook_with_pictures_waits_for_the_part_and_keeps_them(tmp_path):
+    """Nothing else about workbooks waits: one without pictures, or reading one that has them."""
+    codes = [
+        PUT.format("plain"),
+        "import excel using logo.xlsx, clear",
+        PUT.format("logo"),
+        EXPORT.format("Sheet", "modify"),
+        EXPORT.format("Data", "replace"),
+    ]
+    _, *runs = browser(tmp_path, PICTURES.format(answers=["pending", ""], codes=codes))
+    assert [r[:3] for r in runs] == [[0, 0, [True]], [0, 0, [True]], *[[0, 2, [True]]] * 3], runs
+
+
+def test_lazy_graphics_a_workbook_with_pictures_is_left_as_it_was_by_a_break_or_a_part_that_cannot_be_had(tmp_path):
+    codes = [PUT.format("logo"), EXPORT.format("Sheet", "modify"), PUT.format("logo")]
+    _, gone, broken, kept = browser(tmp_path, PICTURES.format(answers=["offline", "break"], codes=codes))
+    assert gone[0] == 199 and gone[3], gone
+    assert "the workbook has pictures" in gone[4] and "offline" in gone[4]
+    assert broken[0] == 1 and broken[3], broken
+    assert kept[:3] == [0, 3, [True]], kept  # the next try waits again

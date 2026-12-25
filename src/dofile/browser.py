@@ -16,6 +16,7 @@ import signal
 import sys
 import sysconfig
 import time
+import zipfile
 
 from . import linalgshim, pathshim, sandbox
 from .engine import (
@@ -178,10 +179,11 @@ def memory() -> str:
 
 # ---- the lazy graphics part (web/src/engine/worker.ts, waitGraphics; experiment E1c) ----
 # In a lazy snapshot, matplotlib and what only it needs are not in the heap: the page downloads them after the start and the
-# worker writes them into site-packages. Only a graph waits for them: the graph store's put (inside the graph command, so a
-# Break while waiting is an ordinary Break, rc 1, and nothing is half stored), and a finder for any other import of
-# matplotlib (graph export of a graph drawn earlier). Every other run never waits: the part's other packages (PIL, dateutil,
-# ...) are simply not found until it is written, as an optional import expects.
+# worker writes them into site-packages. Only what needs them waits: a graph, in the graph store's put (inside the graph
+# command, so a Break while waiting is an ordinary Break, rc 1, and nothing is half stored); any other import of matplotlib
+# (graph export of a graph drawn earlier), through a finder; and a change to a workbook with pictures (_keep_pictures).
+# Every other run never waits: the part's other packages (PIL, dateutil, ...) are simply not found until it is written, as
+# an optional import expects.
 GRAPHICS_WAIT = frozenset({"matplotlib", "mpl_toolkits", "pylab"})
 GRAPHICS_RC = 199  # as ODT-32's "not available" errors
 
@@ -195,7 +197,8 @@ class _LazyGraphics:
         self.wait = wait
         self.ready = False
 
-    def ensure(self) -> None:
+    def ensure(self, without: str = "graphs are not available") -> None:
+        """Wait until the files are written; `without` begins the error when they cannot be had."""
         if self.ready:
             return
         from ._vendor.opendta.core import brk
@@ -221,7 +224,7 @@ class _LazyGraphics:
                 self.ready = True
                 importlib.invalidate_caches()
                 return
-            raise StataError(GRAPHICS_RC, f"graphs are not available: {why}")
+            raise StataError(GRAPHICS_RC, f"{without}: {why}")
 
     def find_spec(self, name, path=None, target=None) -> None:
         """Finds nothing: the ordinary finders find the files (or not, before they are written)."""
@@ -234,7 +237,8 @@ _warm: list[str] | None = None
 
 
 def lazy_graphics(wait) -> None:
-    """A lazy snapshot: graphs wait for the graphics part (`wait`, see _LazyGraphics). Once, after start()."""
+    """A lazy snapshot: graphs, and changes to a workbook with pictures, wait for the graphics part (`wait`, see
+    _LazyGraphics). Once, after start()."""
     global _graphics
     _graphics = _LazyGraphics(wait)
     sys.meta_path.insert(0, _graphics)
@@ -246,6 +250,41 @@ def lazy_graphics(wait) -> None:
         put(g, replace=replace)
 
     store.put = waiting_put
+    _keep_pictures(_graphics)
+
+
+def _keep_pictures(graphics: _LazyGraphics) -> None:
+    """openpyxl looks for Pillow once, when it is imported, and without it drops a workbook's pictures and says nothing. A
+    lazy snapshot imports it before Pillow is there, so opening a workbook with pictures to change it (putexcel, export
+    excel) waits for the part and then gives openpyxl Pillow. Reading one (import excel, read_only) needs no pictures."""
+    import openpyxl
+    from openpyxl.drawing import image
+    from openpyxl.reader import drawings
+
+    load = openpyxl.load_workbook
+
+    def load_workbook(filename, read_only=False, *args, **kwargs):
+        if not read_only and not image.PILImage and _has_pictures(filename):
+            graphics.ensure(
+                "the workbook has pictures, which cannot be kept without the graphics files (nothing saved)"
+            )
+            from PIL import Image
+
+            image.PILImage = drawings.PILImage = Image
+        return load(filename, read_only, *args, **kwargs)
+
+    openpyxl.load_workbook = load_workbook
+
+
+def _has_pictures(path) -> bool:
+    """A part of the workbook links to a picture, by the relationship openpyxl reads pictures from."""
+    from openpyxl.xml.constants import IMAGE_NS
+
+    try:
+        with zipfile.ZipFile(path) as book:
+            return any(n.endswith(".xml.rels") and IMAGE_NS.encode() in book.read(n) for n in book.namelist())
+    except Exception:  # noqa: BLE001  (not a workbook that can be read: openpyxl says so)
+        return False
 
 
 def graphics_written() -> None:
