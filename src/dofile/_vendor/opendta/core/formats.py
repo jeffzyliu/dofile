@@ -375,7 +375,7 @@ def _date(x: float, fmt: Format) -> str:
                 break
         else:
             ch = codes[i]
-            out.append(" " if ch == "_" else ch)
+            out.append({"_": " ", "+": ""}.get(ch, ch))   # dofile patch (ODT-44): + only separates codes
             i += 1
     return "".join(out)
 

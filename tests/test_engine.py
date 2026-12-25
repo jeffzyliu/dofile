@@ -1268,6 +1268,80 @@ def test_odt40_an_invalid_regexm_pattern_is_no_match_with_a_message(eng):
     assert r.rc == 0 and "regexp: " not in r.log and "\n0\n" in r.log and "\n198\n" in r.log, r.log
 
 
+def test_odt41_file_commands_take_compound_quotes(eng):
+    """ODT-41: shlex read the ' of a compound quote's end as an open quote; cd kept the quotes."""
+    r = eng.run(
+        'mkdir `"a b"\'\nmkdir `"c"\', public\ncd `"a b"\'\ncd ..\nrmdir `"c"\'\nclear\nset obs 1\ngen x = 1\nsave d\n'
+        'copy `"d.dta"\' `"a b/e f.dta"\'\nmkdir "g h"\nmkdir i'
+    )
+    assert r.rc == 0, r.log
+    assert sorted(p.name for p in Path.cwd().iterdir() if p.is_dir() and p.name[0] != ".") == ["a b", "g h", "i"]
+    assert Path("a b/e f.dta").is_file()
+    for code in ('mkdir "x', 'mkdir `"x', "mkdir x y", "mkdir"):
+        assert eng.run(code).rc == 198, code
+
+
+def test_odt26_an_unquoted_path_keeps_its_backslashes(eng):
+    from dofile._vendor.opendta.commands.datautil import _split
+
+    assert _split(r'C:\proj\out "C:\\x y", public') == ([r"C:\proj\out", r"C:\\x y"], " public")
+
+
+def test_odt42_egen_group_attaches_its_label(eng):
+    """ODT-42: the label was defined, under the variable's name whatever lname() said, and not attached."""
+    r = eng.run(
+        'clear\nset obs 4\ngen s = "abc" + string(ceil(_n/2))\ngen k = mod(_n, 2)\nlabel define kk 0 "no" 1 "yes"\n'
+        'label values k kk\negen g = group(s k), label\ndecode g, gen(gs)\nassert gs == s + " " + cond(k, "yes", "no")\n'
+        "egen h = group(s), lname(foo)\negen i = group(s), label lname(bar) truncate(2)\negen j = group(s)\n"
+        "local labels : value label g\nforeach v in h i j {\nlocal l : value label `v'\nlocal labels `labels' <`l'>\n}\n"
+        'assert "`labels\'" == "g <foo> <bar> <>"\ndecode i, gen(is)\nassert is == "ab"'
+    )
+    assert r.rc == 0, r.log
+    for options in ("truncate(2)", "label truncate(0)", "label truncate(x)", "lname(1x)"):
+        assert eng.run(f"egen z = group(s), {options}").rc == 198, options
+
+
+def test_odt43_a_tempfile_is_the_file_that_a_command_writes_and_reads(eng):
+    """ODT-43: a tempfile's name had no extension, so each command added its own."""
+    r = eng.run(
+        'tempfile t c x p d\nfile open f using "`c\'", write text\nfile write f "a,b" _n "1,2" _n\nfile close f\n'
+        'import delimited using "`c\'", clear\nassert a == 1 & b == 2\nsave "`t\'"\nconfirm file "`t\'"\n'
+        'merge 1:1 a using "`t\'", nogenerate\nexport delimited using "`c\'", replace\nconfirm file "`c\'"\n'
+        'export excel using "`x\'", firstrow(variables)\nconfirm file "`x\'"\n'
+        'export excel using "`x\'", sheet(two) sheetmodify\nimport excel using "`x\'", clear firstrow\nassert a == 1 & b == 2\n'
+        'putexcel set "`p\'"\nputexcel A1=(1)\nputexcel A2=(2)\nimport excel using "`p\'", clear\nassert A == _n\n'
+        'file open f using "`d\'", write text\nfile write f "global ran 1" _n\nfile close f\ndo "`d\'"\n'
+        "assert $ran == 1\nglobal files \"`t'|`c'|`x'|`p'|`d'\""
+    )
+    assert r.rc == 0, r.log
+    names = eng.session.macros.get_global("files").split("|")
+    assert len(names) == 5 and not any(Path(n).exists() for n in names)  # dropped when the call ended
+
+
+def test_odt44_date_formats_with_punctuation(eng):
+    """ODT-44: display and file write ended a date format at the first character that is not a letter."""
+    for code, want in {
+        "%tdCCYY-NN-DD 20000": "2014-10-04",
+        '%tdNN/DD/CCYY 20000 "x"': "10/04/2014x",
+        "%tdMonth_DD,_CCYY 20000": "October 04, 2014",
+        '%tdDD.NN.CCYY 20000 " " %tdCCYY 20000': "04.10.2014 2014",
+        "%tcHH:MM:SS.sss 1234": "00:00:01.234",
+        "%tc+hh+:+MM+am 1000": "12:00am",
+        "%tdCCYY!-!5 20000": "2014-5",
+        # a sign or a parenthesis after the format starts the expression, as before
+        "%td-5": "27dec1959",
+        "%tdCCYY-5": "1959",
+        "%tdCCYY(5)": "1960",
+        '%4.2f 3.14159 %3s "a" %td 5': "3.14  a06jan1960",
+    }.items():
+        r = eng.run(f"display {code}")
+        assert r.rc == 0 and f"\n{want}\n" in r.log, (code, r.log)
+    r = eng.run(
+        "file open f using d.txt, write text\nfile write f %tdCCYY-NN-DD (20000) _tab %4.2f (3) _tab %tdNN/DD/YY (20000)\nfile close f"
+    )
+    assert r.rc == 0 and Path("d.txt").read_text() == "2014-10-04\t3.00\t10/04/14", r.log
+
+
 SEQ = 'clear\nset obs 5\ngen str10 s = cond(_n == {miss}, "none", "a" + string(_n) + "x")\ngen str10 t = ""\ngen g = _n > 2\n'
 
 

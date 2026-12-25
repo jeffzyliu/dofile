@@ -1,0 +1,43 @@
+diff --git a/src/dofile/_vendor/opendta/commands/display.py b/src/dofile/_vendor/opendta/commands/display.py
+index e1a80a4..f6ec33b 100644
+--- a/src/dofile/_vendor/opendta/commands/display.py
++++ b/src/dofile/_vendor/opendta/commands/display.py
+@@ -27,7 +27,11 @@ _STYLES = {
+ 
+ _DIRECTIVE = re.compile(
+     r"_(newline|n|column|col|skip|dup|char|continue|c|request)\b(\s*\(\s*([^)]*)\s*\))?")
+-_FORMAT = re.compile(r"%-?~?0?\d*(\.\d+)?[a-zA-Z]+c?")
++# dofile patch (ODT-44): the codes of a date format include punctuation and !c. A sign or a point right before a number
++# or a parenthesis starts the expression: %tdCCYY-5, %td-5
++_CODES = r"""(?:!\S|[A-Za-z_]|[-.,:/\\+](?=[-A-Za-z_!.,:/\\+\s"`]|$))*"""
++_FORMAT = re.compile(rf"%-?t(?:b[A-Za-z_]\w*(?::{_CODES})?|[dcCwmqhy](?:(?=[A-Za-z_!+]){_CODES})?)"
++                     r"|%-?~?0?\d*(\.\d+)?[a-zA-Z]+c?")
+ 
+ 
+ @command("display", "di")
+diff --git a/src/dofile/_vendor/opendta/commands/filecmd.py b/src/dofile/_vendor/opendta/commands/filecmd.py
+index 28a3977..a8ee4a4 100644
+--- a/src/dofile/_vendor/opendta/commands/filecmd.py
++++ b/src/dofile/_vendor/opendta/commands/filecmd.py
+@@ -27,7 +27,7 @@ if TYPE_CHECKING:
+     from ..session import Session
+ 
+ _DIR = re.compile(r"_(newline|n|tab|skip|char|dup)\b(\s*\(\s*([^)]*)\s*\))?")
+-_FMT = re.compile(r"%-?~?0?\d*(\.\d+)?[a-zA-Z]+c?")
++from .display import _FORMAT as _FMT   # dofile patch (ODT-44): date formats with punctuation
+ 
+ 
+ class Handle:
+diff --git a/src/dofile/_vendor/opendta/core/formats.py b/src/dofile/_vendor/opendta/core/formats.py
+index 4b5624a..f5e5841 100644
+--- a/src/dofile/_vendor/opendta/core/formats.py
++++ b/src/dofile/_vendor/opendta/core/formats.py
+@@ -375,7 +375,7 @@ def _date(x: float, fmt: Format) -> str:
+                 break
+         else:
+             ch = codes[i]
+-            out.append(" " if ch == "_" else ch)
++            out.append({"_": " ", "+": ""}.get(ch, ch))   # dofile patch (ODT-44): + only separates codes
+             i += 1
+     return "".join(out)
+ 

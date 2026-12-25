@@ -27,7 +27,11 @@ _STYLES = {
 
 _DIRECTIVE = re.compile(
     r"_(newline|n|column|col|skip|dup|char|continue|c|request)\b(\s*\(\s*([^)]*)\s*\))?")
-_FORMAT = re.compile(r"%-?~?0?\d*(\.\d+)?[a-zA-Z]+c?")
+# dofile patch (ODT-44): the codes of a date format include punctuation and !c. A sign or a point right before a number
+# or a parenthesis starts the expression: %tdCCYY-5, %td-5
+_CODES = r"""(?:!\S|[A-Za-z_]|[-.,:/\\+](?=[-A-Za-z_!.,:/\\+\s"`]|$))*"""
+_FORMAT = re.compile(rf"%-?t(?:b[A-Za-z_]\w*(?::{_CODES})?|[dcCwmqhy](?:(?=[A-Za-z_!+]){_CODES})?)"
+                     r"|%-?~?0?\d*(\.\d+)?[a-zA-Z]+c?")
 
 
 @command("display", "di")

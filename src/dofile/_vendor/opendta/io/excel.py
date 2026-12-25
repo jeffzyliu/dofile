@@ -94,9 +94,10 @@ def _open(path: Path):
                         out.append(cell.value)
                 yield out
         return book.sheet_names(), rows_xls, None
+    import io
     import openpyxl
-    try:
-        book = openpyxl.load_workbook(str(path), read_only=True, data_only=True)
+    try:      # dofile patch (ODT-43): from memory, since openpyxl refuses a path that does not end in .xlsx (a tempfile)
+        book = openpyxl.load_workbook(io.BytesIO(path.read_bytes()), read_only=True, data_only=True)
     except Exception as e:  # noqa: BLE001
         raise StataError(603, f"file {path} could not be read as an Excel file ({e})")
 
@@ -324,7 +325,8 @@ def write_excel(ds: Dataset, path: str | Path, names: list[str], rows: np.ndarra
             yield from zip(*cols)
 
     if path.exists() and opts.mode in ("modify", "sheetreplace"):
-        book = openpyxl.load_workbook(str(path))
+        import io
+        book = openpyxl.load_workbook(io.BytesIO(path.read_bytes()))   # dofile patch (ODT-43)
         if opts.sheet in book.sheetnames and opts.mode == "sheetreplace":
             pos = book.sheetnames.index(opts.sheet)
             del book[opts.sheet]
