@@ -37,7 +37,7 @@ Worker, and the dofile interpreter runs inside that Python. As a kitchen behind 
 | **Reset** | A new worker. Data in memory is gone; files are kept in the pantry. |
 | **Edit a file in the page** | The page writes the pantry first, then tells the worker to take the change. Works with no engine at all. |
 | **Crash** | One crash resets the worker. A second before a start finishes stops for good ("failed twice") and deletes the downloaded engine files (unless the cause is memory or no WebAssembly), so a reload fetches them fresh. |
-| **Second tab** | Gets no lock, starts nothing, writes nothing. It can take over, which ends the first tab's worker. |
+| **Second tab** | Gets no lock, starts nothing, writes nothing. It can take over, which ends the first tab's worker; its open text tabs then follow the store. |
 
 ## Which file does what
 

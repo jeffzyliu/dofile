@@ -127,7 +127,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - "Clear log" and `canClearLog`; no engine: a command is refused and stays out of `history`; a run's promise settles when
     the after-run work throws.
 - `app-files.test.ts`: the files controller (`app/files.ts`): the storage banner, a run that rewrites an open file
-  (`ranOver`, the run-changed banner), Download all, `persisted`.
+  (`ranOver`, the run-changed banner), a take-over's reread of the open tabs, Download all, `persisted`.
 - `app-theme-tabs.test.ts`: the theme button and `applyTheme`; strict UTF-8 (`decodeText`).
 - `app-dta.test.ts`: `readDta` (`app/output/dta.ts`): one describe_file per .dta file and version, even when its tab is mounted again
 - `command-bar.test.ts`: `barButton` (`app/start.ts`), the off and disabled rule of the Import and Load buttons.
@@ -438,8 +438,8 @@ Specs:
   - The sample runs in the real engine at the editor's base to a table and a graph.
   - Where the browser keeps no storage, the sample's write brings no banner and the visitor's own change does.
 - `start-and-lock.spec.ts`: download counts, damaged cache, a worker that crashes twice while it starts (out of memory
-  is named and keeps the start files, another error drops them), restart without cache, tab lock take-over, no test hook,
-  seeds, `data-engine` or test module without the URL flag.
+  is named and keeps the start files, another error drops them), restart without cache, tab lock take-over (and what it does to
+  open tabs), no test hook, seeds, `data-engine` or test module without the URL flag.
 - `hook.ts` and `seed.ts` (no tests): the hook's type (`DofileHook`, from `src/app/test-hook.ts`) and the named helpers that
   put the page's state in a shape (an engine state, a banner, log items, ...); the tabs' helpers (`markDirty`, `showTabs`,
   `seedEditorBox`) call the page's `src/app/editor/seeds.ts` through the hook's `documents`, so a seeded tab has a document; `fixtures.ts` holds the helpers shared by

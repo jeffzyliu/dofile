@@ -9,14 +9,17 @@ import {
   bannerOf,
   expect,
   isPhone,
+  putFiles,
   retryFirstGoto,
   SAMPLE,
   settle,
   startEngine,
   statusBar,
+  storedText,
   test,
   toolbarOf,
 } from "./fixtures"; // storage kept by default (fixtures.ts)
+import { activateTab, markDirty, showPhoneTab } from "./seed";
 
 type StartFiles = {
   built: number;
@@ -476,4 +479,43 @@ test("tab lock: a second tab gets no engine and writes nothing; taking over ends
   await otherTab(page).getByRole("button", { name: "Close editor" }).click();
   await leaving;
   await expect(page.getByRole("heading", { level: 2, name: "Browsers that work" })).toBeVisible();
+});
+
+test("tab lock: after a take-over an open tab shows what the other tab saved; one with unsaved edits keeps them, with a banner, and saves nothing by itself", async ({
+  page,
+  context,
+}) => {
+  await page.goto("?test=manual");
+  await putFiles(page, { "clean.do": "display 1\n", "edited.do": "display 2\n" });
+  for (const name of ["clean.do", "edited.do"]) {
+    if (isPhone(page)) await showPhoneTab(page, "files");
+    await page.getByRole("tree", { name: "Files" }).getByRole("treeitem", { name }).click();
+    await expect(page.locator(".cm-content")).toHaveAttribute("aria-label", `Editor: ${name}`);
+  }
+  await markDirty(page, "edited.do");
+
+  const second = await context.newPage();
+  retryFirstGoto(second);
+  await second.goto("?test=manual");
+  const takeOver = (p: Page) => p.getByRole("button", { name: "Use dofile in this tab" }).click();
+  await takeOver(second);
+  await putFiles(second, { "clean.do": "display 10\n", "edited.do": "display 20\n" });
+  await takeOver(page);
+
+  await expect(bannerOf(page, "Another tab changed edited.do.").filter({ visible: true })).toHaveCount(1);
+  await expect
+    .poll(() => page.evaluate(() => window.__dofile.state.tabs.value.map((t) => [t.path, t.dirty])))
+    .toEqual([
+      ["clean.do", false],
+      ["edited.do", true],
+    ]);
+  await activateTab(page, "clean.do");
+  await expect(page.locator(".cm-content")).toHaveText("display 10");
+  await activateTab(page, "edited.do");
+  await expect(page.locator(".cm-content")).toContainText("display 2 ");
+  expect(await storedText(page, "edited.do")).toBe("display 20\n");
+
+  await bannerOf(page).filter({ visible: true }).getByRole("button", { name: "Reload the saved file" }).click();
+  await expect(page.locator(".cm-content")).toHaveText("display 20");
+  await expect(bannerOf(page, "Another tab changed")).toHaveCount(0);
 });

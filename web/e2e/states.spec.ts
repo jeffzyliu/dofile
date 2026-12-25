@@ -316,6 +316,11 @@ test("the editor's and the Files pane's banners hand the focus on too: save-fail
     { banner: { b: "save-failed", path: "a.do", message: "the disk is full" }, words: "a.do couldn't be saved" },
     { banner: { b: "run-changed", path: "t.csv" }, words: "The run changed t.csv." },
     { banner: { b: "run-changed", path: "t.csv" }, words: "The run changed t.csv.", button: "Reload from the run" },
+    {
+      banner: { b: "run-changed", path: "t.csv", by: "other-tab" },
+      words: "Another tab changed t.csv.",
+      button: "Reload the saved file",
+    },
     { banner: { b: "not-text", path: "s.xlsx" }, words: "s.xlsx can't be opened in the editor.", view: "files" },
   ];
   for (const { banner, words, button = "Dismiss", view = "editor" } of cases) {
