@@ -432,12 +432,11 @@ focusable (section 3.4).
 
 ### States and groups
 
-The states are also grouped by what they mean. Each group is written once, as a key object in `machine.ts` (`UP`,
-`RUN_ON`, `BREAK_ASKED`, `STARTING`, `LOADING`, `WORKER_LIVE`, `OTHER_TAB`); the views ask the guards made from them in
-`app/states/predicates.ts`. `x` marks a state in the group. A new state is an unmarked row here until its groups are decided;
-`test/machine.test.ts` compares this table with the code.
+The states are also grouped by what they mean. Each group is written once, in `GROUPS` in `machine.ts`; the views ask the
+predicates of the same names in `app/states/predicates.ts`. `x` marks a state in the group. `test/machine.test.ts` compares
+this table with the code, and each group with what the transition table does in its states.
 
-| State | `UP` | `RUN_ON` | `BREAK_ASKED` | `STARTING` | `LOADING` | `WORKER_LIVE` | `OTHER_TAB` |
+| State | `engineUp` | `runOn` | `breakAsked` | `engineStarting` | `engineLoading` | `workerReachable` | `otherTab` |
 |---|---|---|---|---|---|---|---|
 | `checking-lock` | · | · | · | · | · | · | · |
 | `checking-cache` | · | · | · | · | · | · | · |

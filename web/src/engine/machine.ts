@@ -56,54 +56,39 @@ export type RowName = State["s"];
 export type StateOf<R extends RowName> = Extract<State, { s: R }>;
 
 // ---- groups: rows by what they mean (SPEC section 5) ----
-// Each group is written once, as an object whose keys are its states: a misspelled name does not compile, and the
-// group's type is read off the keys. A bigger group spreads the smaller ones it contains. Views ask the guards made from
-// these in app/states/predicates.ts, never the names.
 
-/** A run is on: running, or Break asked for and not yet over. */
-export const RUN_ON = { running: true, breaking: true, waiting: true } satisfies Partial<Record<RowName, true>>;
-export type RunOn = keyof typeof RUN_ON;
-/** Break was asked for: the countdown, or the reset offered once it ran out. */
-export const BREAK_ASKED = { breaking: true, waiting: true } satisfies Partial<Record<RowName, true>>;
-/** An engine exists: it can be reset, and the graphics part is fetched for it. */
-export const UP = { ready: true, ...RUN_ON } satisfies Partial<Record<RowName, true>>;
-/** The start has the engine's files and a worker (no download left). */
-export const LOADING = { "starting-list": true, "starting-worker": true } satisfies Partial<Record<RowName, true>>;
-/** The engine is on its way: the download, or one of the two stages after it. */
-export const STARTING = { downloading: true, ...LOADING } satisfies Partial<Record<RowName, true>>;
-export type Starting = keyof typeof STARTING;
-/** A worker is there, or on its way, to answer a read (the client queues a call while the worker starts). */
-export const WORKER_LIVE = { "starting-worker": true, ...UP } satisfies Partial<Record<RowName, true>>;
-export type WorkerLive = keyof typeof WORKER_LIVE;
-/** Another tab holds the engine. */
-export const OTHER_TAB = { "other-tab-idle": true, "other-tab-taking": true } satisfies Partial<Record<RowName, true>>;
-export type OtherTab = keyof typeof OTHER_TAB;
+// checks each name against RowName, and keeps the literals (so `Grouped` knows which states a group has)
+const groups = <const G extends Record<string, readonly RowName[]>>(table: G): G => table;
+/** Each group is written here once. The views ask by the same names (app/states/predicates.ts); test/machine.test.ts
+ *  ties each group to what the table does. */
+export const GROUPS = groups({
+  /** An engine exists: it takes a run, or has one on. The graphics part is fetched for it. */
+  engineUp: ["ready", "running", "breaking", "waiting"],
+  /** A run is on: running, or Break asked for and not yet over. */
+  runOn: ["running", "breaking", "waiting"],
+  /** Break was asked for: the countdown, or the reset offered once it ran out. */
+  breakAsked: ["breaking", "waiting"],
+  /** The engine is on its way: the download, or one of the two stages after it. */
+  engineStarting: ["downloading", "starting-list", "starting-worker"],
+  /** The start has the engine's files (no download left): "You can edit and upload while it starts". */
+  engineLoading: ["starting-list", "starting-worker"],
+  /** A worker is there, or on its way, to answer a read (the client queues a call while the worker starts). */
+  workerReachable: ["starting-worker", "ready", "running", "breaking", "waiting"],
+  /** Another tab holds the engine: the toolbar's run controls keep their place, unseen. */
+  otherTab: ["other-tab-idle", "other-tab-taking"],
+});
+export type GroupName = keyof typeof GROUPS;
+/** The names of the states in group G. */
+export type Grouped<G extends GroupName> = (typeof GROUPS)[G][number];
 
-/**
- * A type guard for "this state is in the group": `member(RUN_ON)(st)` is true when `st.s` is a key of RUN_ON, and
- * narrows `st` to the members of its union that have those names (so their fields, such as `run` or `worker`, can be
- * read in the branch).
- *
- * It is generic twice, on purpose:
- * - `G`, the group's state names, is read off the key object passed in: `member(RUN_ON)` has G = "running" | "breaking"
- *   | "waiting", so the group is written once and nowhere else.
- * - `S`, the state union of whoever calls the guard, is read off the argument. The machine calls it on its `State`
- *   (with tickets), a view on its `EngineState` (without); `Extract<S, { s: G }>` keeps the caller's own fields.
- *
- * Why a factory, and not a hand-written `st is Named<"running" | "breaking">` beside a check against a table: the
- * annotation and the check are two statements of the same group, they compile when they disagree, and no test catches
- * the day they do. Here the check and the type come from one object.
- *
- * @example
- * const runOn = member(RUN_ON); // once, e.g. in predicates.ts
- * if (runOn(st)) st.run; // st: the running | breaking | waiting members of its union
- * @param group - a key object of the groups above (each value `true`)
- * @returns a guard on any state union whose `s` is a state name
- */
-export const member =
-  <G extends RowName>(group: Record<G, true>) =>
-  <S extends { s: RowName }>(st: S): st is Extract<S, { s: G }> =>
-    st.s in group;
+/** Whether `st` is in the group. Narrows `st` within its own union: the machine's State, or a view's EngineState. */
+export function isIn<G extends GroupName, S extends { s: RowName }>(
+  group: G,
+  st: S,
+): st is Extract<S, { s: Grouped<G> }> {
+  const names: readonly RowName[] = GROUPS[group];
+  return names.includes(st.s);
+}
 
 /** Whether the row of `s` has a cell for an event of this type: the event is valid there. A control that exists to send
  *  an event asks this, rather than spell the states that take it. */
@@ -326,9 +311,6 @@ export function initial(env: Env): Step {
 type In<R extends RowName> = Machine & { state: StateOf<R> };
 export type EventOf<T extends Event["type"]> = Extract<Event, { type: T }>;
 
-const runOn = member(RUN_ON);
-const workerLive = member(WORKER_LIVE);
-
 const step = (machine: Machine, effects: Effect[] = []): Step => ({ machine, effects, outcome: "taken" });
 const same = (machine: Machine, outcome: "stale" | "not-valid"): Step => ({ machine, effects: [], outcome });
 const firstStage = (env: Env): Stage => (env.snapshot ? "download" : "python");
@@ -385,7 +367,7 @@ function BREAK(m: In<"running">, at: number): Step {
 }
 
 /** END(result): the run ended and the worker stays; the result is passed on whatever its rc. */
-function END(m: In<RunOn>, result: RunResult): Step {
+function END(m: In<Grouped<"runOn">>, result: RunResult): Step {
   const effects: Effect[] = [];
   if (m.state.s === "breaking") effects.push({ do: "cancel-break-timer" });
   effects.push({ do: "end-run", result });
@@ -393,7 +375,7 @@ function END(m: In<RunOn>, result: RunResult): Step {
 }
 
 /** FAIL: the download, the list or the start failed. The crash count stays. */
-function FAIL(m: In<Starting>, reason: FailReason, detail: string): Step {
+function FAIL(m: In<Grouped<"engineStarting">>, reason: FailReason, detail: string): Step {
   const effects: Effect[] = [];
   if (m.state.s === "starting-worker")
     effects.push({ do: "end-worker", n: m.state.worker, ending: { kind: "failed", reason: detail } });
@@ -421,7 +403,13 @@ function TWICE(m: In<"starting-worker">, reason: FailReason, cause: string): Ste
 
 /** RESET: the worker is ended and a new start begins with the build's list, fetched fresh. A run in progress ends with
  *  rc 9998, as the last effect. The banner and "Engine reset" only when the engine being replaced had been ready. */
-function RESET(m: In<WorkerLive>, kind: ResetKind, reason: string, at: number, cause: CrashCause | null): Step {
+function RESET(
+  m: In<Grouped<"workerReachable">>,
+  kind: ResetKind,
+  reason: string,
+  at: number,
+  cause: CrashCause | null,
+): Step {
   const old = m.state;
   const next = issue(m);
   const effects: Effect[] = [];
@@ -430,13 +418,13 @@ function RESET(m: In<WorkerLive>, kind: ResetKind, reason: string, at: number, c
     { do: "end-worker", n: old.worker, ending: { kind: "reset", reset: kind, reason: lost(reason) } },
     { do: "fetch-list", n: next },
   );
-  if (old.s !== "starting-worker")
+  if (isIn("engineUp", old))
     effects.push(
-      { do: "add-reset-banner", reason, kind, cause, run: old.s === "ready" ? null : old.run },
+      { do: "add-reset-banner", reason, kind, cause, run: isIn("runOn", old) ? old.run : null },
       { do: "say", line: "reset" },
       { do: "engine-gone" },
     );
-  if (runOn(old)) effects.push({ do: "end-run", result: cutResult(lost(reason), kind) });
+  if (isIn("runOn", old)) effects.push({ do: "end-run", result: cutResult(lost(reason), kind) });
   return step(
     {
       ...m,
@@ -449,12 +437,12 @@ function RESET(m: In<WorkerLive>, kind: ResetKind, reason: string, at: number, c
 }
 
 /** LOST: another tab took the tab lock. Whatever this tab was doing ends. */
-function LOST(m: In<Exclude<RowName, OtherTab>>): Step {
+function LOST(m: In<Exclude<RowName, Grouped<"otherTab">>>): Step {
   const old = m.state;
   const effects: Effect[] = [];
   if (old.s === "downloading") effects.push({ do: "abort-download", n: old.download });
   if (old.s === "breaking") effects.push({ do: "cancel-break-timer" });
-  if (workerLive(old)) {
+  if (isIn("workerReachable", old)) {
     effects.push({
       do: "end-worker",
       n: old.worker,
@@ -462,7 +450,7 @@ function LOST(m: In<Exclude<RowName, OtherTab>>): Step {
     });
   }
   effects.push({ do: "block-store" }, { do: "engine-gone" }, { do: "show-dialog", dialog: "other-tab" });
-  if (runOn(old)) effects.push({ do: "end-run", result: cutResult(lost("another tab took over"), "stopped") });
+  if (isIn("runOn", old)) effects.push({ do: "end-run", result: cutResult(lost("another tab took over"), "stopped") });
   return step({ ...m, crashes: 0, state: { s: "other-tab-idle" } }, effects);
 }
 

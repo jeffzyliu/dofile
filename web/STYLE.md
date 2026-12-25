@@ -100,7 +100,7 @@ spelling; code translates them once. `URL` is spelt in capitals inside a name (`
   the test hook; `editorTab` anywhere else. Not `OpenTab`, bare `tab` outside those.
 - **A tab of the Output pane:** `outputTab`.
 - **The phone's bottom bar:** `phoneView` (SPEC's "Views tablist"). Not `phoneTab`.
-- **A browser tab:** `browserTab`; `otherTab`, `OTHER_TAB` and `other-tab-*` mean another browser tab (wire names,
+- **A browser tab:** `browserTab`; `otherTab` and `other-tab-*` mean another browser tab (wire names,
   kept). The words the visitor reads stay "another tab", "this tab". Not `page`, bare `tab`.
 - **The Web Lock `dofile-engine`:** `engineLock` (`engine/lock.ts`). Not `tabLock`, `engine/tab.ts`.
 - **A run:** `run` is the record (type `RunHead`); `runId` its number; `runHandlers` the controller's handlers; a count
