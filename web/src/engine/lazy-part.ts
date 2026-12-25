@@ -14,10 +14,6 @@ function nativeFits(w: PartWork, now: SeqRead<PartRead>): now is { seq: number; 
   return bytes === null || (bytes.length === w.file.size && bytes.length !== w.file.raw);
 }
 
-// The shared buffer the page hands the part over in (BootArgs.graphics.sab): an Int32 header [state, length, copy,
-// counter] of PART_HEADER bytes, then the compressed part (landed) or the reason it failed, as UTF-8 (failed). The page
-// writes it (client.ts), the worker reads it (worker.ts), each through the SeqRegion it wraps the buffer in.
-
 /** What a waiting graph does next. "wait": wait on the region's counter from the read's count, then answer "pending".
  *  A give-up carries the read's reason, the graph's answer. */
 type WaitStep = "break" | "write" | "unpack-more" | "unpack" | "say" | "ask-again" | "wait" | { giveUp: PartReason };
@@ -27,6 +23,10 @@ type WaitStep = "break" | "write" | "unpack-more" | "unpack" | "say" | "ask-agai
  *  read's bytes; "none": nothing (busy, not landed, or damage on the read's copy: the op `graphics` after the page's
  *  write comes back). */
 type IdleStep = "run" | "later" | "write" | "unpack-more" | "warm" | "native" | "unpack" | "none";
+
+// The shared buffer the page hands the part over in (BootArgs.graphics.sab): an Int32 header [state, length, copy,
+// counter] of PART_HEADER bytes, then the compressed part (landed) or the reason it failed, as UTF-8 (failed). The page
+// writes it (client.ts), the worker reads it (worker.ts), each through the SeqRegion it wraps the buffer in.
 
 /** The part's state in the header. */
 export const PART_PENDING = 0,
@@ -136,12 +136,14 @@ export type PartEvent =
   | { type: "again" | "damaged"; copy: number };
 
 /** Page: the effect, and the facts after it. "fetch": a fetch for `facts.fetch`; "land", "fail": the fetch's result
- *  written; "retry": `retryPart`, then a fetch for the next copy; "fail-damaged": two damaged copies in a row, so `failPart` on
- *  the damaged copy and no fetch; "none": the event is dropped. `listening` turned on: the `online` listener is added. */
+ *  written; "retry": `retryPart`, then a fetch for the next copy; "fail-damaged": two damaged copies in a row, so
+ *  `failPart` on the damaged copy and no fetch; "none": the event is dropped. `listening` turned on: the `online`
+ *  listener is added. */
 export type PartStep = { effect: "none" | "fetch" | "land" | "fail" | "retry" | "fail-damaged"; facts: PartFacts };
 
 /** Page: the part's machine, one row per event. A message is about one copy, so it acts only on the region's copy, and
- *  only in the state it implies (again: failed; damaged: landed, since a second damaged copy is failed while still landed, under its own number).
+ *  only in the state it implies (again: failed; damaged: landed, since a second damaged copy is failed while still
+ *  landed, under its own number).
  *  @param now - the region's state and copy (readOwnPart) */
 export function partStep(now: Pick<PartRead, "state" | "copy">, facts: PartFacts, event: PartEvent): PartStep {
   const none: PartStep = { effect: "none", facts };

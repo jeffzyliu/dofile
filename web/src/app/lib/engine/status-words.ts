@@ -8,10 +8,10 @@ import { baseName } from "#app/lib/files/tree.ts";
 import { linesWords } from "#app/lib/run/words.ts";
 import type { Line } from "#engine/machine.ts";
 
-/** Which action each failed reason gets, in the order shown (S 6: "other reasons, other first action"). */
 type FailedAction = "browsers" | "try-again" | "reload" | "download-all";
 
-/** BREAK_GRACE_MS in seconds. The page's words count from it ("In 4 s the engine is reset"); the machine decides, not these words. */
+/** BREAK_GRACE_MS in seconds. The page's words count from it ("In 4 s the engine is reset"); the machine decides, not
+ *  these words. */
 export const GRACE_S = BREAK_GRACE_MS / 1000;
 /** The stopping banner's "Don't reset: wait for it" (S 9) and its focus come once the Break has been pending this
  *  long. */
@@ -130,6 +130,7 @@ export const FAILED_HEAD = "The engine didn't start.";
 /** S 6's second sentence, after the reason: what still works. */
 export const FILES_SAFE = "Your files are safe: you can still edit and download them.";
 
+/** Which action each failed reason gets, in the order shown (S 6: "other reasons, other first action"). */
 export function failedActions(reason: FailReason): FailedAction[] {
   switch (reason) {
     case "no-wasm":

@@ -146,8 +146,8 @@ export async function openCache(caches: CacheStorage, built: number): Promise<Ca
   return caches.open(name);
 }
 
-// Writes the files of a graphics part (snapshot-build.ts, packGraphics) into Pyodide's file system; Python finds them at the next import.
-// Returns the number of files written. Throws on a part that does not add up.
+// Writes the files of a graphics part (snapshot-build.ts, packGraphics) into Pyodide's file system; Python finds them at
+// the next import. Returns the number of files written. Throws on a part that does not add up.
 export function writeGraphics(py: PyodideAPI, raw: Uint8Array): number {
   const n = new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getUint32(0, true);
   const index: BundleIndex = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + n)));

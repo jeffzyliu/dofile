@@ -1,5 +1,5 @@
-// A file's bytes from base64, and how the page writes a size. Three ways, each as its visitors saw it: the files' sizes in decimal units (the tree, a
-// .dta file, the clash dialog), the engine's memory in binary units (Data), and a plain count of megabytes (a download).
+// A file's bytes from base64, and a size in words: the files' in decimal units (the tree, a .dta file, the clash
+// dialog), the engine's memory in binary units (Data), a download as a plain count of megabytes.
 
 /** The bytes a base64 string holds. */
 export const fromBase64 = (base64: string): Uint8Array<ArrayBuffer> =>

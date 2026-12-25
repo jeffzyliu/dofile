@@ -1,6 +1,7 @@
 """Web demo: what the browser's Web Worker calls through Pyodide. One Engine per worker, in the working folder `root`.
 
-Plain values in, JSON text out. File names written for someone's computer are mapped into `root` (pathshim).
+Plain values in, JSON text out: the worker needs one `JSON.parse` and no Python-to-JS conversion. File names written
+for someone's computer are mapped into `root` (pathshim).
 """
 
 from __future__ import annotations
