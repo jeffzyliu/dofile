@@ -774,7 +774,7 @@ interface LifecycleOps {                         // sent only by the transport's
 // heap (the snapshot's Cache, else the network), unpacks and writes it before it answers; a part that will not unpack or
 // write is deleted from the Cache (not after a RangeError: the browser refused the memory) and fails the start, as a
 // damaged heap does. No {graphics} message is sent then. With
-// `sab`, only a graph waits for the part. Nothing of it happens in the worker before `startup` is answered; then the browser's own decoder (off the thread) unpacks it once it is there,
+// `sab`, only a graph waits for the part, or a change to a workbook with pictures (browser.py, `_keep_pictures`). Nothing of it happens in the worker before `startup` is answered; then the browser's own decoder (off the thread) unpacks it once it is there,
 // and a brotli-wasm unpack, the write and the import of what a first graph needs run only once the engine has been idle
 // (no run sent or running) for 1 s, one short step per task.
 type BootArgs = { wheel: Wheel; extraWheels?: Wheel[]; interruptBuffer?: Int32Array | null;
@@ -1130,7 +1130,8 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     renames and activates tabs through `editor/documents.ts`; opens `dialog`s (its four kinds, `openDialog`) and closes them (`closeDialog`), writes `banners` (not-text); `openFile` calls `showPhone("editor")` on
     a phone when a text or .dta tab opens, and for a .png `outputTab` "graph" (desktop) or `showFullSize()` (phone); the phone's
     `FileSwitcher` calls `showPhone("files")` ("Show all files"). Calls `store.*`, `downloadAll`, `saveAs`,
-    `editor/documents.ts` `save(path)` and `focusNow("editor")` (after a tab closes), `addFileGraph`,
+    `editor/documents.ts` `save(path)`, `focusAfterClose()` (`files/close-focus.ts`: after a tab closes the selected tab takes
+    the focus, else the tree, and only when neither can `ask("editor")`), `addFileGraph`,
     `runCommand` (Import), `addBanner`, `dismiss`, `showToast`, `say`. Its "Download all (.zip)" is disabled while
     `hasFiles` is false. In the file list at 700 to 1199 px, Esc folds the list: a handler of 4a's that uses Esc itself (the
     inline rename) calls `preventDefault()`. The Node tests of the close-tab and reload paths make

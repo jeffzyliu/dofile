@@ -3,7 +3,8 @@
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { test } from "node:test";
@@ -80,4 +81,26 @@ test("the cache key fails, with a message, outside a git checkout: never a const
   assert.notEqual(r.status, 0);
   assert.equal(r.stdout, "", "no hash printed");
   assert.match(r.stderr, /not a git checkout/);
+});
+
+test("the cache key hashes each file's sha256sum line; a file that cannot be hashed fails it: never a key without that file", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "dofile-key-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(`${dir}/web/scripts`, { recursive: true });
+  copyFileSync(`${web}/scripts/snapshot-inputs.sh`, `${dir}/web/scripts/snapshot-inputs.sh`);
+  writeFileSync(`${dir}/web/scripts/snapshot-inputs.txt`, "[build]\na.txt\nb.txt\n");
+  for (const f of ["a.txt", "b.txt"]) writeFileSync(`${dir}/${f}`, f);
+  const noHooks = ["-c", "core.hooksPath=/dev/null"]; // the developer's own would run here too
+  execFileSync("git", [...noHooks, "init", "-q"], { cwd: dir });
+  execFileSync("git", [...noHooks, "add", "."], { cwd: dir });
+  const key = () => spawnSync("sh", [`${dir}/web/scripts/snapshot-inputs.sh`, "key"], { encoding: "utf8" });
+  const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+
+  assert.equal(key().stdout, `${sha256(["a.txt", "b.txt"].map((f) => `${sha256(f)}  ${f}\n`).join(""))}\n`);
+
+  rmSync(`${dir}/b.txt`); // still tracked
+  const r = key();
+  assert.notEqual(r.status, 0);
+  assert.equal(r.stdout, "", "no hash printed");
+  assert.match(r.stderr, /b\.txt/);
 });

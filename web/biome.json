@@ -59,15 +59,7 @@
               ":BLANK_LINE:",
               ["**/state/**"],
               ":BLANK_LINE:",
-              [
-                "**/engine/**",
-                "**/engine.ts",
-                "**/run.ts",
-                "**/store.ts",
-                "**/files.ts",
-                "**/start.ts",
-                "**/files/actions*"
-              ],
+              ["**/engine/**", "**/engine.ts", "**/run.ts", "**/store.ts", "**/files.ts", "**/start.ts"],
               ":BLANK_LINE:",
               ["**/ui/**"],
               ":BLANK_LINE:",
