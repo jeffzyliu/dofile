@@ -309,7 +309,7 @@ const writables = Object.entries(S).filter(([, v]) => {
 }) as [string, Signal<unknown>][];
 for (const [name, signal] of writables) initial.set(name, structuredClone(signal.peek()));
 
-/** Every writable signal of the state modules back to its value at load, the controllers' own state, the stand-ins and the drop
+/** Every writable signal of `S` (src/app/hook-state.ts says what it leaves out) back to its value at load, the controllers' own state, the stand-ins and the drop
  *  record: a new wiring that nothing of an earlier test can reach. A signal added to one of them is reset too. */
 export function resetState() {
   stored.clear();

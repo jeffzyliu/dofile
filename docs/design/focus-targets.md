@@ -51,7 +51,7 @@ rules, only who holds the handles.
 | `focusAfterClose`, `closeAsked`, `tabAsked` | `files/EditorTabs.tsx` | `files/dialogs.tsx` (close-tab), Delete on a tab |
 | `openFind`, `findAsked`, `findReturn` | `log/find.ts`, taken by `FindBar` (`log/LogView.tsx`) | `log/LogActions.tsx`: the Log head's Find (passes its button), `logMenuItems` (passes `null`) |
 | `filesToggle`, `foldFiles`, `onFilesKey` | `App.tsx` (a module `let` holding the Files button) | the Files button, Esc in the folded list |
-| `fullOpener` | `state/output.ts`, set by `output/GraphTab.tsx`, read by `output/FullSize.tsx` | the full-size view's opener (Safari focuses no pressed button) |
+| `fullOpener` | `output/view.ts` (now `state/output.ts`), set by `output/GraphTab.tsx`, read by `output/FullSize.tsx` | the full-size view's opener (Safari focuses no pressed button) |
 | `leaving` | `ui/Dialog.tsx` (module `let`) | a dialog that follows another (rule 4) |
 | the hooks and predicates | `ui/focus-hooks.ts` (`useFocusRequest`, `useFocusOnMount`, `useFocusOnLeave`, `useFocusTarget`: each takes `{ get?: Get<T> }` from `ui/element.ts` and returns the ref to attach); `state/focus-targets.ts` (`fromNothing`, `fromAnywhere`, `register`, `ask`, `focusNow`, `focusStable`) | every taker above; banners; `RenameField` |
 
@@ -90,7 +90,7 @@ becomes `focusNow("editor") || focusNow("more-actions")`, and `editorAsked` keep
   `useFocusTarget`; its `get` is the optional getter of the shared contract (`web/STYLE.md`, "UI helpers"): it receives the hook's own
   element, and without it the hook acts on that element. Every one of these hooks returns the ref to attach, and
   `useFocusRequest`, `useFocusOnMount` and `useFocusOnLeave` take `{ get? }` the same way (`useFocusRequest` also
-  `{ asked, end, from? }`). `useFocusOnLeave` and `focusStable` live in `ui/` (`ui/focus-hooks.ts`, `state/focus-targets.ts`), so
+  `{ asked, end, from? }`). `useFocusOnLeave` is in `ui/focus-hooks.ts` and `focusStable` in `state/focus-targets.ts`, so
   `ui/` imports nothing from `states/`. `useModalTrap` (section 5) takes `{ first, onEscape?, onKey?, get? }` and returns its root's ref.
 - The test hook keeps its `focusWanted` key, as a computed: the waiting request when it is for `tree`, else `null`
   (same values, so no e2e read changes; plan rule 9 applies only if S6 changes what it means).

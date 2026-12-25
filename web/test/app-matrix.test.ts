@@ -16,7 +16,7 @@ import { client, readyEngine, S, tick, useWiring, writable } from "./wiring.ts";
 
 useWiring();
 beforeEach(() => {
-  openMatrices.value = {}; // state/output.ts's signals are not the state modules': resetState() leaves them
+  openMatrices.value = {}; // `S` does not hold these signals of state/output.ts: resetState() leaves them
   copiedRow.value = null;
 });
 

@@ -359,7 +359,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   `snapshot-inputs.test.ts` read the import graph through it.
 - `test-hook.test.ts`: only `main.tsx`'s flagged dynamic import reaches `app/test-hook.ts` (the seeds and `hook-state.ts` are imported by it alone), and nothing else writes `data-engine` or `window.__dofile`. The built page is checked in `start-and-lock.spec.ts`.
 - `hook-state.test.ts`: `hookState()` (`src/app/hook-state.ts`, which `app/test-hook.ts` gives the e2e hook and `state-all.ts` gives the tests as `S`) has every name the specs read as `state.<name>`.
-- `signals.types.ts` (not run: `npm run check` compiles it): the writable signals the state modules export (`state/*.ts`) are the views' own.
+- `signals.types.ts` (not run: `npm run check` compiles it): the writable signals the state modules export are the views' own (not yet in the join: `clock.ts`, `focus-targets.ts`, and `output.ts` but for `pickedVar`).
 - `seqlock.types.ts` (not run: `npm run check` compiles it): `writeSeq` refuses an asynchronous write and one that
   returns a value; `readSeq` refuses an asynchronous or thenable result; `failPart` refuses a plain string as its
   `PartReason`.
