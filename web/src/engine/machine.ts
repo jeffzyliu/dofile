@@ -121,6 +121,9 @@ export interface Step {
 
 // ---- Event ----
 
+/** Why a download or a fetch of the build's list failed. */
+export type FetchFailReason = Extract<FailReason, "download" | "updated" | "unknown">;
+
 type Happening =
   // the visitor's actions (no ticket)
   | { type: "start" }
@@ -139,9 +142,9 @@ type Happening =
   // the download and the build's list
   | { type: "download-progress"; ticket: Ticket; received: number; total: number }
   | { type: "download-done"; ticket: Ticket; build: Build | null }
-  | { type: "download-failed"; ticket: Ticket; reason: "download" | "updated" | "unknown"; detail: string }
+  | { type: "download-failed"; ticket: Ticket; reason: FetchFailReason; detail: string }
   | { type: "list-checked"; ticket: Ticket; build: Build | null }
-  | { type: "list-failed"; ticket: Ticket; reason: "download" | "updated" | "unknown"; detail: string }
+  | { type: "list-failed"; ticket: Ticket; reason: FetchFailReason; detail: string }
   // the worker
   | { type: "stage"; ticket: Ticket; stage: Stage }
   | { type: "started"; ticket: Ticket; storeFailed?: StoreCause } // storeFailed: the worker has no file store, and why

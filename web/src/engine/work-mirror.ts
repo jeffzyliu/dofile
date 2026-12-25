@@ -4,16 +4,14 @@
 import type { FileInfo, PageError, SavedRun, StoreCause, StoreError } from "./types.ts";
 
 import type { AppliedRun, FileStore, RunChange, StoreCopy } from "./store.ts";
+import { HIDDEN, within } from "./store.ts";
 
-const HIDDEN = ".dofile";
 const QUOTA = "QuotaExceededError";
 
 const AHEAD_MS = 10;
 const WAIT_MS = 200;
 
 type Stored = Pick<FileInfo, "dir" | "size"> | null;
-
-const within = (path: string, top: string) => path === top || path.startsWith(`${top}/`);
 
 /** What the mirror uses of Pyodide's `py.PATH`. */
 interface MirrorPath {

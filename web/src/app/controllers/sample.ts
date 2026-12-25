@@ -2,6 +2,8 @@
 // made by web/sample/make_sample.py. Their bytes are in sample-files.ts (generated: `npm run sample`). Plain
 // TypeScript, tested in Node (test/sample.test.ts).
 
+import { fromBase64 } from "#app/lib/files/bytes.ts";
+
 import { showToast } from "#app/state/notices.ts";
 import { saved } from "#app/state/saved.ts";
 
@@ -12,8 +14,6 @@ import { SAMPLE } from "./sample-files.ts";
 import { store } from "./store.ts";
 
 const MARK = "dofile.sample";
-
-const fromBase64 = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 
 /** The first visit's write of the sample's files, in one turn with the list that finds the store empty: false, writing
  *  nothing, when it is not. */

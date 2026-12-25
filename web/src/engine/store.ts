@@ -11,7 +11,6 @@ import type { FileChange, FileInfo, PendingRow } from "./types.ts";
 
 import { zipParts } from "./zip.ts";
 
-const HIDDEN = ".dofile"; // never listed, copied or zipped
 const ALL = ["info", "data", "pending"];
 
 const req = <T>(r: IDBRequest<T>) =>
@@ -23,7 +22,6 @@ const req = <T>(r: IDBRequest<T>) =>
 const under = (path: string) => IDBKeyRange.bound(`${path}/`, `${path}0`, false, true);
 const exact = (data: Uint8Array): ArrayBuffer =>
   data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
-const within = (path: string, top: string) => path === top || path.startsWith(`${top}/`); // `path` is `top` or under it
 
 function parents(path: string): string[] {
   const out: string[] = [];
@@ -87,6 +85,11 @@ function checkPath(path: string): string {
     throw new Error(`not in the working folder: ${path}`);
   return path;
 }
+
+/** The folder of dofile's own files in the working folder: never listed, copied or zipped. */
+export const HIDDEN = ".dofile";
+/** Whether `path` is `top` or under it. */
+export const within = (path: string, top: string) => path === top || path.startsWith(`${top}/`);
 
 /** What a run did to one path in /work, for applyRun. `data`: a file's bytes, unless removed. */
 export interface RunChange {

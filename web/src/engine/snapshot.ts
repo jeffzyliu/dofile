@@ -51,6 +51,26 @@ function replaceAll(src: string, pairs: readonly (readonly string[])[]): string 
 
 // A snapshot that cannot be used (damaged, cut short, made for another Pyodide). The page decides from the name.
 const snapshotError = (message: string) => Object.assign(new Error(message), { name: "SnapshotError" });
+const tooLarge = (rawSize: number) =>
+  snapshotError(`snapshot: the decompressed data is larger than the ${rawSize} bytes expected`);
+const truncated = (at: number, rawSize: number) =>
+  snapshotError(`snapshot: decompressed ${at} bytes of ${rawSize} expected (a truncated or damaged file)`);
+const wrongSize = (got: number, size: number) =>
+  snapshotError(`snapshot: a file is ${got} bytes, the manifest says ${size}; run \`npm run snapshot\` again`);
+
+/** Writes the files `index` lists, which lie in `blob` in its order. */
+function writeFiles(
+  fs: { mkdirTree(path: string): void; writeFile(path: string, data: Uint8Array): void },
+  index: BundleIndex,
+  blob: Uint8Array,
+) {
+  let at = 0;
+  for (const { path, size } of index) {
+    fs.mkdirTree(path.slice(0, path.lastIndexOf("/")));
+    fs.writeFile(path, blob.subarray(at, at + size));
+    at += size;
+  }
+}
 
 // Pyodide writes the pointer of a WebAssembly trampoline function into the Python runtime (in the heap) at start,
 // except on iOS, where it writes 0 (getPyEMTrampolinePtr tests the user agent). A snapshot restores the heap of the
@@ -131,14 +151,10 @@ export async function openCache(caches: CacheStorage, built: number): Promise<Ca
 export function writeGraphics(py: PyodideAPI, raw: Uint8Array): number {
   const n = new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getUint32(0, true);
   const index: BundleIndex = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + n)));
-  let at = 4 + n;
+  const at = 4 + n;
   if (at + index.reduce((s, f) => s + f.size, 0) !== raw.length)
     throw snapshotError("snapshot: the graphics part's files do not add up to its size");
-  for (const { path, size } of index) {
-    py.FS.mkdirTree(path.slice(0, path.lastIndexOf("/")));
-    py.FS.writeFile(path, raw.subarray(at, at + size));
-    at += size;
-  }
+  writeFiles(py.FS, index, raw.subarray(at));
   py.runPython("import importlib; importlib.invalidate_caches()");
   return index.length;
 }
@@ -160,12 +176,7 @@ export function restoreOptions(
     const m = await create(cfg);
     lap("start the wasm module");
     m.growMemory(image);
-    let at = 0;
-    for (const { path, size } of index) {
-      m.FS.mkdirTree(path.slice(0, path.lastIndexOf("/")));
-      m.FS.writeFile(path, blob.subarray(at, at + size));
-      at += size;
-    }
+    writeFiles(m.FS, index, blob);
     lap("write site-packages");
     // The recorded addresses come from the original heap's malloc; here malloc doesn't know them, so a library's
     // start-up allocations could land on another library's range. Reserve the whole span first.
@@ -231,8 +242,7 @@ export function* unpackWasmSteps(
     let used = 0;
     do {
       const r = stream.decompress(chunk.subarray(used), outStep);
-      if (at + r.buf.length > rawSize)
-        throw snapshotError(`snapshot: the decompressed data is larger than the ${rawSize} bytes expected`);
+      if (at + r.buf.length > rawSize) throw tooLarge(rawSize);
       out.set(r.buf, at);
       at += r.buf.length;
       used += r.input_offset;
@@ -242,8 +252,7 @@ export function* unpackWasmSteps(
       throw snapshotError(`snapshot: brotli decompression failed (code ${code})`);
     if (inAt + inStep < input.length) yield at;
   }
-  if (code !== Code.ResultSuccess || at !== rawSize)
-    throw snapshotError(`snapshot: decompressed ${at} bytes of ${rawSize} expected (a truncated or damaged file)`);
+  if (code !== Code.ResultSuccess || at !== rawSize) throw truncated(at, rawSize);
   return out;
 }
 
@@ -269,13 +278,11 @@ export async function unpackNative(input: Uint8Array<ArrayBuffer>, rawSize: numb
   for (;;) {
     const r = await reader.read();
     if (r.done) break;
-    if (at + r.value.length > rawSize)
-      throw snapshotError(`snapshot: the decompressed data is larger than the ${rawSize} bytes expected`);
+    if (at + r.value.length > rawSize) throw tooLarge(rawSize);
     out.set(r.value, at);
     at += r.value.length;
   }
-  if (at !== rawSize)
-    throw snapshotError(`snapshot: decompressed ${at} bytes of ${rawSize} expected (a truncated or damaged file)`);
+  if (at !== rawSize) throw truncated(at, rawSize);
   return out;
 }
 
@@ -287,10 +294,7 @@ export function unpack(
   file: Pick<SnapshotFile, "raw" | "size">,
 ): Uint8Array {
   if (bytes.length === file.raw) return bytes;
-  if (bytes.length !== file.size)
-    throw snapshotError(
-      `snapshot: a file is ${bytes.length} bytes, the manifest says ${file.size}; run \`npm run snapshot\` again`,
-    );
+  if (bytes.length !== file.size) throw wrongSize(bytes.length, file.size);
   return unpackWasm(brotli, bytes, file.raw);
 }
 
@@ -302,10 +306,7 @@ export function* unpackSteps(
   inStep: number,
 ): Generator<number, Uint8Array, void> {
   if (bytes.length === file.raw) return bytes;
-  if (bytes.length !== file.size)
-    throw snapshotError(
-      `snapshot: a file is ${bytes.length} bytes, the manifest says ${file.size}; run \`npm run snapshot\` again`,
-    );
+  if (bytes.length !== file.size) throw wrongSize(bytes.length, file.size);
   return yield* unpackWasmSteps(brotli, bytes, file.raw, { inStep });
 }
 

@@ -15,6 +15,7 @@ import type {
   AnyAnswer,
   Effect,
   Env,
+  FetchFailReason,
   Machine,
   MachineEvent,
   PlainEvent,
@@ -260,7 +261,7 @@ function view(state: State): EngineState {
 /** Whether a download or a list fetch failed because the site was updated: from the error's kind, never its text. */
 const isUpdated = (e: ClientError): boolean => e?.kind === "updated";
 /** Why a download or a list fetch failed, from the error's kind and reason. */
-const failReason = (e: ClientError): "download" | "updated" | "unknown" =>
+const failReason = (e: ClientError): FetchFailReason =>
   isUpdated(e) ? "updated" : e?.reason === "download" ? "download" : "unknown";
 
 const ENDINGS = new Set<ClientError["kind"] | undefined>(["reset", "stopped", "failed", "failed-twice"]);

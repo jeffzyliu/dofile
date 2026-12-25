@@ -5,6 +5,8 @@ import type { CrashCause, EngineStateName, FailReason, ResetKind, RunHead, Stage
 import { BREAK_GRACE_MS } from "#engine/types.ts";
 
 import { megabytes } from "#app/lib/files/bytes.ts";
+import { baseName } from "#app/lib/files/tree.ts";
+import { linesWords } from "#app/lib/run/words.ts";
 import type { Line } from "#engine/machine.ts";
 
 /** Which action each failed reason gets, in the order shown (S 6: "other reasons, other first action"). */
@@ -118,10 +120,9 @@ export const rerunPath = (kind: ResetKind, run: RunHead | null): string | null =
 /** What the running banner (E?r) calls the run: "lines 14–15", "analysis.do", "a command". */
 export function runningWhat(run: RunHead): string {
   if (run.kind === "selection" && run.lines) {
-    const [a, b] = run.lines;
-    return a === b ? `line ${a}` : `lines ${a}–${b}`;
+    return linesWords(run.lines);
   }
-  if (run.kind === "file" && run.path) return run.path.split("/").pop() ?? run.path;
+  if (run.kind === "file" && run.path) return baseName(run.path);
   return "a command";
 }
 
