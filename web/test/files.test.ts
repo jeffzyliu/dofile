@@ -821,6 +821,30 @@ test("a run's files are kept but /work cannot take the page's version afterwards
   eng.worker!.terminate();
 });
 
+test("the page renames, then deletes, the folder a do-file has cd'd into: the engine stays, with its data", {
+  timeout: 120_000,
+}, async () => {
+  const store = openStore({ indexedDB: new IDBFactory() });
+  await store.write("proj/in.txt", bytes("in"));
+  const eng = new EngineClient({ createWorker: () => nodeWorker({ store }), wheel, extraWheels, store });
+  const said: Answer<"start-worker">[] = [];
+  await startWorker(eng, null, said);
+  assert.equal((await runOn(eng, "cd proj\nset obs 3")).rc, 0);
+  await store.rename("proj", "new");
+  assert.deepEqual(await same(store, eng), ["new", "new/in.txt"]);
+  assert.match((await runOn(eng, 'cd new\ndisplay "obs " _N')).log, /^obs 3$/m);
+  await store.remove("new");
+  assert.deepEqual(await same(store, eng), []);
+  const r = await runOn(eng, `display "obs " _N\n${writes("out.txt", "x")}`);
+  assert.match(r.log, /^obs 3$/m);
+  assert.deepEqual(
+    r.files!.map((f) => f.name),
+    ["out.txt"],
+  );
+  assert.ok(!said.some((a) => a.type === "crashed"));
+  eng.end(live(eng), { reason: "done", kind: "reset" } as Parameters<EngineClient["end"]>[1]);
+});
+
 test("the browser deletes the database under a live worker: the transport says `crashed`, cause storage; a new worker copies the store as it is now", {
   timeout: 120_000,
 }, async () => {

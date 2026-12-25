@@ -17,8 +17,14 @@ const errno = (n: number) => Object.assign(new Error(`errno ${n}`), { errno: n }
 function memfs() {
   const nodes = new Map<string, Node>([["/", { dir: true, data: new Uint8Array(), mtime: 0 }]]);
   const parentIsDir = (p: string) => nodes.get(posix.dirname(p))?.dir === true;
+  let cwd = "/";
   const fs: MirrorFS & { failWrites: boolean } = {
     failWrites: false,
+    cwd: () => cwd,
+    chdir(p) {
+      if (!nodes.get(p)?.dir) throw errno(44);
+      cwd = p;
+    },
     readdir: (p) => [
       ".",
       "..",
@@ -37,6 +43,7 @@ function memfs() {
     },
     rmdir(p) {
       if (fs.readdir(p).length > 2) throw errno(55);
+      if (p === cwd) throw errno(10); // EBUSY
       nodes.delete(p);
     },
     mkdirTree(p) {
@@ -75,11 +82,14 @@ function fakeStore(copy: StoreCopy = { infos: [], data: [] }) {
   const store = {
     runs: [] as RunChange[][],
     refuse: null as Error | null,
+    quota: Number.POSITIVE_INFINITY, // the most bytes one transaction may write
     resync: noResync(),
     takeAll: async () => copy,
     async applyRun(changes: RunChange[]): Promise<AppliedRun> {
       store.runs.push(changes);
       if (store.refuse) throw store.refuse;
+      if (changes.reduce((n, c) => n + (c.data?.length ?? 0), 0) > store.quota)
+        throw Object.assign(new Error("quota"), { name: "QuotaExceededError" });
       const resync = store.resync;
       store.resync = noResync();
       return { files: changes.map((c) => ({ name: c.path, status: c.status, bytes: c.size })), skipped: [], resync };
@@ -213,12 +223,12 @@ test("a write the store refused is tried again by the next run, until the page r
   write("out.csv", "1");
   write("a.do", "changed");
   store.refuse = Object.assign(new Error("quota"), { name: "QuotaExceededError" });
-  assert.deepEqual(await mirror.saveRun(before), { files: [], skipped: [], store_error: "quota" });
+  assert.deepEqual(await mirror.saveRun(before), { files: [], skipped: [], store_error: "a.do, out.csv (quota)" });
 
   store.refuse = null;
   before = mirror.beforeRun();
   await mirror.saveRun(before); // this run changed nothing: the refused writes go again
-  assert.deepEqual(changed(store.runs[1]), ["created out.csv", "modified a.do"]);
+  assert.deepEqual(changed(store.runs.at(-1)), ["created out.csv", "modified a.do"]);
 
   store.refuse = new Error("quota");
   before = mirror.beforeRun();
@@ -231,6 +241,102 @@ test("a write the store refused is tried again by the next run, until the page r
   await mirror.sync(); // the page wrote out.csv: /work has its version, and the run's is not owed any more
   await mirror.saveRun(mirror.beforeRun());
   assert.deepEqual(changed(store.runs.at(-1)), ["modified a.do"]);
+});
+
+test("a file over the quota does not keep the run's other files, or a later run's, from being saved", async () => {
+  const { mirror, store, write } = await mirrorOf();
+  store.quota = 10;
+  let before = mirror.beforeRun();
+  write("big.dta", "x".repeat(50));
+  write("small.csv", "1");
+  let result = await mirror.saveRun(before);
+  assert.deepEqual(
+    result.files.map((f) => f.name),
+    ["small.csv"],
+  );
+  assert.equal(result.store_error, "big.dta (quota)");
+
+  before = mirror.beforeRun();
+  write("later.csv", "2");
+  result = await mirror.saveRun(before);
+  assert.deepEqual(
+    result.files.map((f) => f.name),
+    ["later.csv"],
+  );
+  assert.equal(result.store_error, "big.dta (quota)");
+
+  store.quota = 100;
+  result = await mirror.saveRun(mirror.beforeRun());
+  assert.deepEqual(changed(store.runs.at(-1)), ["created big.dta"]);
+  assert.equal(result.store_error, undefined);
+});
+
+test("a run's deletions wait until all its files are kept: the store never loses the old copy to a refused new one", async () => {
+  const old = record("old.dta", "12345", 1);
+  const { mirror, store, fs, write } = await mirrorOf({ infos: [old.info], data: [old.data] });
+  store.quota = 10;
+  const before = mirror.beforeRun();
+  fs.unlink("/work/old.dta");
+  fs.mkdirTree("/work/out");
+  fs.mkdirTree("/work/empty");
+  write("out/new.dta", "x".repeat(50));
+  write("small.csv", "1");
+  const result = await mirror.saveRun(before);
+  assert.deepEqual(
+    result.files.map((f) => f.name),
+    ["small.csv", "empty"],
+  );
+  assert.equal(result.store_error, "out/new.dta (quota); the files it deleted stay stored until these are kept");
+  const kept = store.runs.slice(1).filter((r) => !r.some((c) => c.path === "out/new.dta"));
+  assert.deepEqual(kept.flatMap(changed), ["created small.csv", "created empty"], "no deletion, and no folder of it");
+
+  store.quota = 100;
+  assert.equal((await mirror.saveRun(mirror.beforeRun())).store_error, undefined);
+  assert.deepEqual(changed(store.runs.at(-1)), ["created out", "created out/new.dta", "removed old.dta"]);
+});
+
+test("files saved apart: one under a folder the page removed meanwhile is skipped, not written again", async () => {
+  const { mirror, store, fs, write, file } = await mirrorOf();
+  store.quota = 10;
+  const before = mirror.beforeRun();
+  fs.mkdirTree("/work/out");
+  write("out/x.csv", "12345");
+  write("a.csv", "1");
+  write("big.dta", "x".repeat(50));
+  const applyRun = store.applyRun;
+  store.applyRun = async (changes) => {
+    // the page's removal of out/ is in the journal: the first call that succeeds takes it
+    if (store.runs.length === 1) store.resync = { paths: ["out"], infos: [], data: [], dirs: [] };
+    return applyRun(changes);
+  };
+  const result = await mirror.saveRun(before);
+  assert.deepEqual(result.skipped, ["out/x.csv"]);
+  assert.equal(result.store_error, "big.dta (quota)");
+  assert.equal(file("out/x.csv"), undefined);
+  assert.ok(!store.runs.slice(1).some((r) => r.some((c) => c.path === "out/x.csv")));
+});
+
+test("the page renames, removes or replaces the folder a do-file has cd'd into", async () => {
+  const { mirror, store, fs, write, file } = await mirrorOf();
+  fs.mkdirTree("/work/proj/code");
+  write("proj/code/a.do", "a");
+  fs.chdir("/work/proj/code");
+  const moved = record("new/code/a.do", "a", 5);
+  store.resync = { paths: ["proj", "new"], infos: [moved.info], data: [moved.data], dirs: [] };
+  await mirror.sync();
+  assert.equal(file("proj"), undefined);
+  assert.equal(text(file("new/code/a.do")!.data), "a");
+  assert.equal(fs.cwd(), "/work");
+
+  fs.chdir("/work/new/code");
+  store.resync = { paths: ["new/code"], infos: [], data: [], dirs: [] };
+  await mirror.sync();
+  assert.equal(fs.cwd(), "/work/new", "the nearest folder that is left");
+
+  const back = record("new/b.do", "b", 6);
+  store.resync = { paths: ["new"], infos: [back.info], data: [back.data], dirs: [] };
+  await mirror.sync();
+  assert.equal(fs.cwd(), "/work/new", "a folder that is there again is still the current one");
 });
 
 test("where the store has a folder, a file /work has there (a run's the store refused) goes and is not owed", async () => {

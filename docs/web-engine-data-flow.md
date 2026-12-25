@@ -347,7 +347,8 @@ After every run (`applyRun(changes)`) it writes the run's changes and takes the 
 3. It returns `resync`, the page's version of those paths, which the worker copies into `/work`; the `sync` ops queued
    behind the run then find the journal empty.
 4. `RunResult` gains `files` (what was written), `skipped` (run output lost under a folder the page renamed or removed), and
-   `store_error` (the store refused; the worker remembers the paths in `unsaved` and tries again after the next run). If
+   `store_error` (what the store refused, by name: when it refuses the changes together, they are saved one file at a
+   time, the smallest first, and the run's deletions wait until all are kept; the worker remembers the refused paths in `unsaved` and tries again after the next run). If
   `/work` then cannot take `resync`, the run's files are kept and its result says nothing of it; the worker posts
   `{folderError}` right after the run's answer, and the transport says `crashed` with cause `folder`.
 
