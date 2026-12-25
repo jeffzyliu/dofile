@@ -30,12 +30,11 @@ type Current = {
   done: (result: RunResult) => void;
 };
 
-let runs = 0; // runs so far in this page: each run's items carry its number
-let current: Current | null = null;
+const progress: { lastId: number; current: Current | null } = { lastId: 0, current: null };
 
 /** A run started: its items go into the log. `theme` is what the run is sent as plot_theme. */
 function began(head: RunHead, theme: "light" | "dark") {
-  const id = ++runs;
+  const id = ++progress.lastId; // the run's items carry it
   if (head.kind !== "command" && layout.value === "phone") showPhone("log"); // Run opens the Log tab
   const add: LogItem[] = head.kind === "command" ? [] : [{ t: "runhead", run: head, first: W.engineRuns.value === 0 }];
   // now, not after the run: a reset that cuts it starts the count again, and the next run is first
@@ -47,11 +46,12 @@ function began(head: RunHead, theme: "light" | "dark") {
   const promise = new Promise<RunResult>((ok) => {
     done = ok;
   });
-  current = { id, head, theme, t0: performance.now(), streamed: "", promise, done };
+  progress.current = { id, head, theme, t0: performance.now(), streamed: "", promise, done };
 }
 
 /** A chunk of the running run's log. */
 function streamed(chunk: string) {
+  const { current } = progress;
   if (!current) return;
   current.streamed += chunk;
   setText(current.id, current.streamed);
@@ -60,9 +60,9 @@ function streamed(chunk: string) {
 /** The run ended, with the engine's result, or with the machine's own (rc 9998) when it was cut. When a reset or
  *  another tab cut it, engineGone came first, in the same step. */
 function ended(r: RunResult) {
-  const run = current;
+  const run = progress.current;
   if (!run) return;
-  current = null;
+  progress.current = null;
   const { id } = run;
   const seconds = (performance.now() - run.t0) / 1000;
   const own = engine.fromClient(r); // no log of its own
@@ -164,6 +164,7 @@ export type Requested = { how: "started"; done: Promise<RunResult> } | { how: "r
 export function requestRun(code: string, head: RunHead): Requested {
   if (!engine.run(code, head)) return { how: "refused", done: Promise.resolve(null) };
   // began() ran in the step that run() made, so the run is `current`, unless connectRun got other handlers
+  const { current } = progress;
   if (!current)
     throw new Error(
       "a run started and run.ts's began() was not called: the engine controller is not connected to run.ts's handlers (connectRun(handlers))",

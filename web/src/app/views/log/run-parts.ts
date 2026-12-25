@@ -42,15 +42,17 @@ interface RunText {
 
 // by text item: an item is replaced when it changes
 const runTexts = new WeakMap<TextItem, RunText>();
-let streaming: RunText | null = null; // the run in progress, whose next item is this one's text and more
+// the run in progress, whose next item is this one's text and more
+const streaming: { runText: RunText | null } = { runText: null };
 
 function runTextOf(item: TextItem): RunText {
   const known = runTexts.get(item);
   if (known) return known;
 
   let runText: RunText;
-  if (streaming && streaming.item.run === item.run && item.text.startsWith(streaming.growing.text)) {
-    runText = streaming;
+  const last = streaming.runText;
+  if (last && last.item.run === item.run && item.text.startsWith(last.growing.text)) {
+    runText = last;
     runTexts.delete(runText.item);
     runText.sameLines = Math.min(runText.sameLines, growText(runText.growing, item.text));
     runText.item = item;
@@ -61,7 +63,7 @@ function runTextOf(item: TextItem): RunText {
   }
 
   runTexts.set(item, runText);
-  streaming = item.streaming ? runText : null;
+  streaming.runText = item.streaming ? runText : null;
   return runText;
 }
 

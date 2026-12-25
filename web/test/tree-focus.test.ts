@@ -10,6 +10,7 @@ import type { TargetName } from "#app/state/focus-targets.ts";
 import { filesOpen } from "#app/controllers/file-fold.ts";
 
 const D = await import("#app/controllers/documents.ts");
+D.startDocuments();
 const { focusAfterClose } = await import("#app/controllers/close-focus.ts");
 const TS = await import("#app/controllers/file-tree.ts");
 const { findOpen, openFind } = await import("#app/controllers/log-find.ts");

@@ -10,7 +10,7 @@ import { useElement } from "#app/ui/dom/element.ts";
 // the opener of a modal that has closed and not yet given the focus back (its microtask below), for a modal opened
 // meanwhile (the next clash, other-tab over a dialog) to take as its own; <body> is never an opener (a modal opened
 // with the focus on nothing gives it to focusStable)
-let leaving: HTMLElement | null = null;
+const leaving: { opener: HTMLElement | null } = { opener: null };
 
 const shown = (el: HTMLElement) => el.getClientRects().length > 0; // Previous and Next are hidden on a desktop
 
@@ -58,7 +58,7 @@ export function useModalTrap<T extends HTMLElement = HTMLElement>(options: Modal
     const el = read()!;
     const native = el instanceof HTMLDialogElement;
     const active = document.activeElement;
-    const opener = active instanceof HTMLElement && active !== document.body ? active : leaving;
+    const opener = active instanceof HTMLElement && active !== document.body ? active : leaving.opener;
     if (native) {
       opener?.blur();
       if (!el.open) el.showModal();
@@ -81,9 +81,9 @@ export function useModalTrap<T extends HTMLElement = HTMLElement>(options: Modal
       if (!native) document.removeEventListener("keydown", onKey);
       if (el.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
       if (native && el.open) el.close();
-      leaving = opener;
+      leaving.opener = opener;
       queueMicrotask(() => {
-        if (leaving === opener) leaving = null;
+        if (leaving.opener === opener) leaving.opener = null;
         if (document.activeElement && document.activeElement !== document.body) return;
         if (opener?.isConnected) opener.focus();
         // an opener that cannot take it (the head's "Clear…", disabled by the answer) leaves the focus on nothing

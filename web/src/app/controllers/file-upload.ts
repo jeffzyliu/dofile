@@ -19,8 +19,8 @@ import { followStored, openUnsaved, replaceStored } from "./file-follow.ts";
 import type { Io, Turn } from "./file-turns.ts";
 import { fileTurn } from "./file-turns.ts";
 
-let askedClash: ClashFacts | null = null;
-let answerWith: ((a: ClashAnswer) => void) | null = null;
+/** The clash being asked; `answer` is null once it was given. */
+let asked: { facts: ClashFacts; answer: ((a: ClashAnswer) => void) | null } | null = null;
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
@@ -186,10 +186,9 @@ async function askClash(
   clashCount: number,
   facts: ClashFacts,
 ): Promise<{ answer: ClashAnswer; shown: Dialog }> {
-  askedClash = facts;
   const shown: Dialog = { d: "clash", path: clash.path, index: index + 1, total: clashCount };
   const answer = await new Promise<ClashAnswer>((resolve) => {
-    answerWith = resolve;
+    asked = { facts, answer: resolve };
     openDialog(shown);
     // another dialog put in its place (another tab took the engine), with no answer: Esc's meaning. Here, not only
     // in the view, so an upload never waits for an answer that cannot come (the uploads after it would wait too).
@@ -197,11 +196,11 @@ async function askClash(
       if (dialog.value === shown) return;
       queueMicrotask(() => {
         stop();
-        if (answerWith === resolve) answerClash("stop");
+        if (asked?.answer === resolve) answerClash("stop");
       });
     });
   });
-  askedClash = null;
+  asked = null;
   return { answer, shown };
 }
 
@@ -264,12 +263,12 @@ export interface ClashFacts {
 export type ClashAnswer = { replace: boolean; isForRest: boolean } | "stop";
 
 /** The clash the dialog is asking about, or null. */
-export const clashNow = () => askedClash;
+export const clashNow = () => asked?.facts ?? null;
 
 /** The clash dialog's answer (Esc and an unmount with no answer give "stop"). A second answer does nothing. */
 export function answerClash(a: ClashAnswer) {
-  const give = answerWith;
-  answerWith = null;
+  const give = asked?.answer;
+  if (asked) asked.answer = null;
   give?.(a);
 }
 

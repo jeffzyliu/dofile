@@ -61,8 +61,9 @@ function FindBar({ total, pre }: { total: number; pre: RefObject<HTMLPreElement 
   const close = () => {
     findOpen.value = false;
     findText.value = "";
+    const back = findReturn();
     // back to what opened Find (the Log head's button, or the phone's ⋯); else the log itself, never the page
-    (findReturn?.isConnected && findReturn.getClientRects().length ? findReturn : pre.current)?.focus();
+    (back?.isConnected && back.getClientRects().length ? back : pre.current)?.focus();
   };
   return (
     <div class="findbar">

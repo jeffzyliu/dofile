@@ -22,8 +22,10 @@ import { pastePlan, putBack, runOne } from "./paste-run.ts";
 
 // the command line's text; a signal, as the pane may be drawn again when the layout changes
 const field = signal("");
-let recall = -1; // the history entry ↑ ↓ show, or -1 for the text being typed
-let typed = ""; // what was being typed before ↑
+const recalled = {
+  index: -1, // the history entry ↑ ↓ show, or -1 for the text being typed
+  typed: "", // what was being typed before ↑
+};
 
 async function runPasted(lines: string[]) {
   const r = await runInTurn(lines, runOne);
@@ -44,7 +46,7 @@ function sayRefused() {
 function submit() {
   if (runCommand(field.value).how === "started") {
     field.value = "";
-    recall = -1;
+    recalled.index = -1;
   } else if (field.value.trim()) {
     sayRefused();
   }
@@ -75,21 +77,21 @@ export function CommandLine() {
       if (!e.repeat) submit();
     } else if (e.key === "ArrowUp" && list.length) {
       e.preventDefault();
-      if (recall === -1) {
-        typed = field.value;
-        recall = list.length;
+      if (recalled.index === -1) {
+        recalled.typed = field.value;
+        recalled.index = list.length;
       }
 
-      recall = Math.max(0, recall - 1);
-      field.value = list[recall];
-    } else if (e.key === "ArrowDown" && recall !== -1) {
+      recalled.index = Math.max(0, recalled.index - 1);
+      field.value = list[recalled.index];
+    } else if (e.key === "ArrowDown" && recalled.index !== -1) {
       e.preventDefault();
-      recall++;
-      if (recall >= list.length) {
-        recall = -1;
-        field.value = typed;
+      recalled.index++;
+      if (recalled.index >= list.length) {
+        recalled.index = -1;
+        field.value = recalled.typed;
       } else {
-        field.value = list[recall];
+        field.value = list[recalled.index];
       }
     }
   };
@@ -109,7 +111,7 @@ export function CommandLine() {
     }
 
     field.value = el.value;
-    recall = -1;
+    recalled.index = -1;
   };
 
   const keepFocus = (e: Event) => e.preventDefault();
@@ -134,7 +136,7 @@ export function CommandLine() {
     }
 
     field.value = "";
-    recall = -1;
+    recalled.index = -1;
     if (plan.lines.length) runPasted(plan.lines);
   };
 

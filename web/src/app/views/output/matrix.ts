@@ -52,7 +52,7 @@ async function copyMatrix(name: string, done: string): Promise<boolean> {
   return false;
 }
 
-let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+const copiedTimer: { id?: ReturnType<typeof setTimeout> } = {};
 
 export const NO_ENGINE = "the engine isn't running";
 export const COPIED_MS = 2000; // as the landing page's Copy (src/site/site.ts)
@@ -91,8 +91,8 @@ export async function copyRow(row: ResultRow) {
     row.matrix !== undefined ? copyMatrix(row.matrix, copiedNote(row)) : copyText(full(row.value), copiedNote(row));
   if (!(await done)) return;
   copiedRow.value = copied;
-  clearTimeout(copiedTimer);
-  copiedTimer = setTimeout(() => {
+  clearTimeout(copiedTimer.id);
+  copiedTimer.id = setTimeout(() => {
     copiedRow.value = null;
   }, COPIED_MS);
 }

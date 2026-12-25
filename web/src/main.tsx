@@ -10,7 +10,7 @@ import { startClock } from "#app/state/clock.ts";
 import * as Layout from "#app/state/layout.ts";
 import { startTheme } from "#app/state/theme.ts";
 
-import { tabs } from "#app/controllers/documents.ts";
+import { startDocuments, tabs } from "#app/controllers/documents.ts";
 import { connectEngine, connectRun, lost, open } from "#app/controllers/engine.ts";
 import { connectFiles } from "#app/controllers/files.ts";
 import { handlers } from "#app/controllers/run.ts";
@@ -45,6 +45,7 @@ console.info(capLine(memcap));
 
 startTheme();
 startClock();
+startDocuments();
 const narrow = matchMedia("(max-width: 699.98px)");
 const fit = () => {
   Layout.setLayout(narrow.matches ? "phone" : "desktop");

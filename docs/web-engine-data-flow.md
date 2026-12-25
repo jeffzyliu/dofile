@@ -116,7 +116,7 @@ What each file owns and talks to: section 2.2.
 
 | Layer | File | Owns | Talks to |
 |---|---|---|---|
-| Wiring | `main.tsx` | nothing durable; builds the one transport and tab lock, connects the controllers (`connectFiles`, `connectRun`, `connectEngine`), starts the page's effects (`startTheme()`, `startClock()`) and calls `open()`. Nothing else constructs or connects | everything, once, at load |
+| Wiring | `main.tsx` | nothing durable; builds the one transport and tab lock, connects the controllers (`connectFiles`, `connectRun`, `connectEngine`), starts the page's effects (`startTheme()`, `startClock()`, `startDocuments()`) and calls `open()`. Nothing else constructs or connects | everything, once, at load |
 | Views | `app/**/*.tsx` | nothing durable | controllers, `state/`, `store` |
 | State | `app/state/` | all signals | nobody |
 | Run controller | `app/controllers/run.ts`: runs code, stores what a run leaves; reads no engine state | `log`, `lastRun`, `results`, `macros`, `data`, `rows`, `memory`, `graphs`, `history` | engine controller (`run`, `call`), `files.ts` |
@@ -467,7 +467,7 @@ What Part 3 listed before step 3.5 was answered by its steps A to D. What remain
    parsed, and held as base64 in page state (up to 20).
 8. **The controller reaches into the UI.** The effects `show-dialog` and `close-dialog` write the `dialog` signal, and
    `close-dialog` asks the editor for focus through the focus registry's `ask("editor")` (`app/state/focus-targets.ts`).
-9. **Module-level state in the controllers.** `connectEngine`, `connectRun` and `connectFiles` set module variables; the tests
-   reconnect them (a second `connectEngine` replaces the wiring, one record that holds the performer and its handles, and
-   clears the machine, the queue and the drop record). One engine per page is held by a
+9. **Module-level state in the controllers.** `connectEngine` and `connectFiles` set one module variable each, a
+   record, and `connectRun` fills one; the tests reconnect them (a second `connectEngine` replaces the wiring: the performer
+   and its handles, the machine, the queue and the drop record). One engine per page is held by a
    test that only `main.tsx` constructs or connects.
