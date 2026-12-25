@@ -2,8 +2,11 @@
 handler for the whole process, so each case runs in a fresh subprocess. The Pyodide side: web/test/."""
 
 import json
+import os
 import subprocess
 import sys
+
+import pytest
 
 PRELUDE = """
 import json, os, signal, sys, threading
@@ -92,6 +95,7 @@ print(browser.run('display 1', True, JsNull(), JsNull(), JsNull()))
     assert r["rc"] == 0
 
 
+@pytest.mark.skipif(os.name == "nt", reason="after a cd, pathshim (the browser's, so POSIX only) loses Windows paths")
 def test_describe_file_after_cd(tmp_path):
     """A path is the page's, under the working folder, wherever a do-file's cd left the session."""
     _, top, sub, missing, r = browser(
