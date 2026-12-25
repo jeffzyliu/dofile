@@ -825,3 +825,29 @@ def test_same_treats_nan_as_unchanged_and_names_match_whole_files():
     assert _refusal_for("file data.png could not be opened") is None  # a.png is not inside data.png
     assert _refusal_for("file ../a.png could not be opened").endswith("a.png")
     sandbox.refusals.clear()
+
+
+def test_exit_ends_the_code_without_an_error(eng, tmp_path):
+    """exit at the top level, and exit, clear anywhere, ask OpenDTA's console to close: here the code just stops there."""
+    for last in ("exit", "exit, clear", "exit 0", "quietly exit"):
+        r = eng.run(f"clear\nset obs 3\n{last}\ndisplay 42")
+        assert (r.rc, r.error, r.nobs) == (0, None, 3), (last, r.log)
+        assert "42" not in r.log and "Traceback" not in r.log
+    (tmp_path / "a.do").write_text("display 6*7\nexit, clear\n")
+    r = eng.run("do a.do\ndisplay 43")
+    assert r.rc == 0 and "\n42\n" in r.log and "43" not in r.log
+    assert "\n5\n" in eng.run("display 5").log  # quietly's and the do-file's state ended with them
+
+
+def test_exit_with_a_code_is_that_return_code(eng):
+    r = eng.run('display "all good"\nexit 5\ndisplay 42')
+    assert (r.rc, r.error, r.error_command, r.error_line) == (5, "exit 5", "exit 5", 2)
+    assert r.log.endswith("r(5);\n") and "Traceback" not in r.log
+    assert eng.run("capture exit 7").rc == 7
+    assert "\n5\n" in eng.run("display 5").log
+
+
+def test_continue_outside_a_loop_is_rc_198(eng):
+    for code in ("continue", "continue, break"):
+        r = eng.run(code)
+        assert (r.rc, r.error) == (198, "continue outside loop"), r.log

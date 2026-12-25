@@ -94,3 +94,9 @@ def test_dollar_and_backquote_in_the_path_are_not_macros(tmp_path):
         p = dofile("run", d / "a.do", cwd=tmp_path)
         assert p.returncode == 0 and "ran" in p.stdout, p.stdout[-1500:]
         assert p.stdout.startswith(f'. do "{d / "a.do"}"')
+
+
+def test_run_of_a_file_that_ends_in_exit_clear_exits_0(tmp_path):
+    (tmp_path / "a.do").write_text("display 6*7\nexit, clear\n")
+    p = dofile("run", "a.do", cwd=tmp_path)
+    assert p.returncode == 0 and "42" in p.stdout and "Traceback" not in p.stdout, p.stdout

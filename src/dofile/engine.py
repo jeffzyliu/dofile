@@ -19,6 +19,7 @@ from typing import Any
 
 from . import sandbox
 from ._vendor.opendta.core import brk, missing
+from ._vendor.opendta.core.errors import ExitRequest, LoopControl, StataError
 from ._vendor.opendta.core.output import Capture
 from ._vendor.opendta.lang.programs import Scope
 from ._vendor.opendta.session import Session
@@ -584,6 +585,18 @@ class Engine:
                 rc, error = RC_FILE, f"file could not be opened: {e.strerror or e}"
                 self._tee(f"{error}\nr({rc});\n", "error")
                 self._recover(rc)
+            except (
+                ExitRequest
+            ) as e:  # `exit` outside a do-file or program, or `exit, clear`: the code ends here, data kept
+                rc = e.rc
+                if rc:
+                    error = f"exit {rc}"  # Stata prints only the code
+                    self._tee(f"r({rc});\n", "error")
+                    self.session.set_rc(rc)
+            except LoopControl:  # as `do` reports it
+                rc = 198
+                self.session.report_error(StataError(rc, "continue outside loop"))
+                self.session.set_rc(rc)
             except Exception as e:  # noqa: BLE001 - any engine bug becomes an error result, not a crash
                 if _out_of_memory(
                     e
