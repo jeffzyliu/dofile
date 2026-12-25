@@ -1,7 +1,9 @@
 # How web/src is laid out: design note for phase 3 (item 3.0)
 
-**Status (2026-12-24).** Decided by the maintainer: (a) exports, (b) state modules and (c) layout, each as its addendum at the
-end says; where an addendum and the text above it differ, the addendum holds. **Open: (d) file names.** Nothing is built yet.
+**Status (2026-12-25).** Decided by the maintainer: (a) exports, (b) state modules and (c) layout, each as its addendum at
+the end says, and (d) file names: kebab-case for `.ts` files and folders, PascalCase for `.tsx`, `index.tsx` for a view
+folder's entry. Where an addendum and the text above it differ, the addendum holds. Nothing is built yet; the order of the
+work is "Building it", at the end.
 Written 2026-11-24 on the code at 3dcf8f3: re-check paths, line numbers and counts before building. "You" is the
 maintainer, "I" the writer. The scripts and copies behind "verified" were not kept.
 
@@ -535,3 +537,27 @@ Not in `editor/` or `output/`: it is the content of a `.dta` tab, which `App.tsx
 - Biome's layer rules (`#app/lib/**`, `#app/ui/**`) are unchanged by groups.
 
 The maintainer's guiding principle for (c) and (d): descriptive paths and file names together, so the tree itself gives context beyond the code.
+
+---
+
+## Building it (added 2026-12-25; proposed)
+
+Pull requests into `audit/3-close`, in series, each reviewed in a fresh context. None changes what the page does.
+
+| # | Pull request | Holds |
+|---|---|---|
+| 1 | Named roots | `package.json` `"imports"` (`#app/*`, `#views/*`, `#engine/*`, `#stata/*`, `#site/*`); every import that leaves its folder uses them; the Biome patterns follow |
+| 2 | `lib/` and `state/` | the files of both layers at their final path and name |
+| 3 | `controllers/` and `dev/` | the same |
+| 4 | `ui/` and `views/` | the same, with the view folders of (c) addendum 2 and `cardTheme` moved to `lib/`; then `useFilenamingConvention` and one import rule per layer, as errors |
+| 5 | Exports last | `useExportsLast` as an error, with the marked exceptions of (a)'s addendum |
+| 6 | State modules | shapes W and A of (b), no loose top-level `let`, effects started from `main.tsx`, and the guard test that every writable signal is in `S` |
+| 7 | The glossary | `web/STYLE.md`'s words applied across `web/` and SPEC section 6 |
+
+- **A file moves once, to its final path and name.** This replaces the separate rename step of the summary's order: two
+  passes would rewrite every importer twice. A move's commit changes only paths, specifiers and the docs that name them,
+  so `git log --follow` and `git blame -C` still work.
+- **The map is re-made first,** from the code of the day: ten files under `src/app` changed after the note was written.
+- **Checks for each:** `npm run check`, `lint:strict`, `npm test`, CI's browsers, and the screenshot run with no pixel
+  changed. After 4 and after 7: `npm run phone`.
+- **One merge to `main` after 4 and one after 7,** so that no long branch drifts from `main`.

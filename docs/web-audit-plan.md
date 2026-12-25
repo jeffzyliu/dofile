@@ -215,8 +215,8 @@ every difference accounted for.
 
 - **Named roots (decided).** Imports use `#app/`, `#engine/`, `#stata/` and `#site/` through `package.json`
   `"imports"`.
-- **Layout, exports, state modules, file names:** [`design/web-layout.md`](design/web-layout.md). Exports, state and
-  layout are decided; file names are not yet.
+- **Layout, exports, state modules, file names:** [`design/web-layout.md`](design/web-layout.md). All four are
+  decided; the order of the work is its last section.
 - **Biome drift risk.** The `ui/` overrides repeat the `app/**/*.ts` and `app/**/*.tsx` patterns, because a later
   override replaces an earlier one's patterns; a change to those patterns must be made in both places.
 - **Small items left open in phase 2** (checked on `main` at c695b62):
