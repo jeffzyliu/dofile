@@ -742,8 +742,8 @@ def cmd_expandcl(s: "Session", args: str) -> None:
     exp = (p.exp or p.varlist.lstrip("=")).strip()
     if not exp:
         raise StataError(198, "invalid syntax")
+    mask = touse(s, p)   # dofile patch (ODT-40): the if first, for a regexs() in the expression
     times = np.broadcast_to(np.asarray(eval_vector(s, exp), dtype=float), (ds.nobs,)).copy()
-    mask = touse(s, p)
     cl = s.expand_varlist(str(o["cluster"]))
     keys = [tuple((ds.get(c).raw[i] if ds.get(c).is_string else float(ds.get(c).data[i])) for c in cl)
             for i in range(ds.nobs)]

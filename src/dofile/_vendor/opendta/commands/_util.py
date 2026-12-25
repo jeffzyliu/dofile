@@ -48,11 +48,11 @@ def eval_vector(s: "Session", text: str) -> Any:
         n = s.data.nobs
         m = int(mask.sum()) if mask is not None and len(mask) == n else n
         s._rng_block = [rng.RNG.uniform(m * k).reshape(m, k), 0]
-        try:
-            return evaluate_vec(node, VectorContext(s, groups(s)))
-        finally:
-            s._rng_block = None
-    return evaluate_vec(node, VectorContext(s, groups(s)))
+    try:
+        return evaluate_vec(node, VectorContext(s, groups(s)))
+    finally:
+        s._rng_block = None
+        F.tell_bad_pattern(s.output)   # dofile patch (ODT-40)
 
 
 def eval_sample(s: "Session", text: str, mask: np.ndarray) -> Any:
@@ -67,6 +67,7 @@ def eval_sample(s: "Session", text: str, mask: np.ndarray) -> Any:
 
 
 def touse(s: "Session", p: Parsed) -> np.ndarray:
+    F.new_command()   # dofile patch (ODT-38, ODT-40)
     n = s.data.nobs
     mask = np.ones(n, dtype=bool)
     if p.in_:
@@ -109,6 +110,14 @@ class ObsContext:
         self.s = s
         self.g = g
         self.i = 0
+        # dofile patch (ODT-40): the if's matches, one per observation, and this command's last match so far
+        self.if_matches = {name: ms for name in F.last_match if (ms := F.row_matches(name, [0], s.data.nobs)) is not None}
+        self.match: dict[str, Any] = {}
+
+    def start_row(self, i: int) -> None:
+        """Stata evaluates the if for the observation just before the expression."""
+        self.i = i
+        self.match.update({name: ms[i] for name, ms in self.if_matches.items()})
 
     def resolve_name(self, name: str) -> Any:
         ds = self.s.data
@@ -183,7 +192,13 @@ class ObsContext:
         return self.s.context.resolve_result(kind, raw)
 
     def call_function(self, name: str, args: list[Any]) -> Any:
-        return F.call(name, args)
+        if name in self.match and len(args) == 1:   # dofile patch (ODT-40)
+            return F.row_group(name, self.match[name], args[0])
+        v = F.call(name, args)
+        if name in F.MATCH_READER:
+            self.match[F.MATCH_READER[name]] = F.last_match[F.MATCH_READER[name]]
+        F.tell_bad_pattern(self.s.output)
+        return v
 
 
 def check_kind(value: Any, want_string: bool) -> None:

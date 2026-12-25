@@ -184,8 +184,17 @@ class VectorContext:
             return self._running_sum(args[0])
         if name in _RANDOM:
             return self._random(name, args)
+        matches = F.row_matches(name, args, self.n)
+        if matches is not None:
+            return np.array([F.row_group(name, m, k) for m, k in zip(matches, broadcast(args[0], self.n))],
+                            dtype=object)
         if not any(is_vec(a) for a in args):
-            return F.call(name, args)
+            v = F.call(name, args)
+            if name in F.MATCH_READER and self.n:   # dofile patch (ODT-40): every observation made this match
+                F.last_match[F.MATCH_READER[name]] = [F.last_match[F.MATCH_READER[name]]] * self.n
+            return v
+        if name in F.MATCH_READER:
+            return self._regex_match(name, args)
         fast = _FAST.get(name)
         if fast is not None:
             out = fast(*args)
@@ -198,6 +207,16 @@ class VectorContext:
         if any(isinstance(r, str) for r in results):
             return np.array(results, dtype=object)
         return np.array(results, dtype=np.float64)
+
+    def _regex_match(self, name: str, args: list[Any]) -> np.ndarray:
+        """dofile patch (ODT-38, ODT-40): regexm() or ustrregexm(), keeping every observation's match. Stata evaluates a
+        command row by row, so the regexs() of `gen t = regexs(1) if regexm(s, "...")' reads the match of its own row."""
+        out, matches, reader = np.zeros(self.n), [], F.MATCH_READER[name]
+        for i, row in enumerate(zip(*(broadcast(a, self.n) for a in args))):
+            out[i] = F.call(name, list(row))
+            matches.append(F.last_match[reader])
+        F.last_match[reader] = matches
+        return out
 
     def _random(self, name: str, args: list[Any]) -> np.ndarray:
         """One draw per observation (only those in the sample in generate/replace)."""
@@ -246,7 +265,7 @@ class VectorContext:
 
 # functions whose result depends on earlier calls (regexs reads the last regexm match): they are
 # evaluated observation by observation, in order
-_STATEFUL = {"regexm", "regexs"}
+_STATEFUL = {"regexm", "regexs", "ustrregexm", "ustrregexs"}
 
 
 def _elementwise(name: str, cols: list[np.ndarray], n: int) -> list:

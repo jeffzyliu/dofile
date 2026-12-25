@@ -150,7 +150,9 @@ class EvalContext:
     def call_function(self, name: str, args: list[Value]) -> Value:
         if name == "scalar" and len(args) == 1:
             raise StataError(198, "invalid syntax")
-        return F.call(name, args)
+        v = F.call(name, args)
+        F.tell_bad_pattern(self.s.output)   # dofile patch (ODT-40)
+        return v
 
 
 class Session:

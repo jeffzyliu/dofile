@@ -922,3 +922,302 @@ def test_odt37_margins_with_fweights_is_margins_on_the_expanded_data(eng, model,
     assert all(abs(a - b) < 1e-6 * max(1, abs(b)) for a, b in zip(got, want)), (got, want)
     at = lambda text: [ln for ln in text.splitlines() if "(mean)" in ln]
     assert at(log) == at(log_want)
+
+
+def _shown(eng, *exps):
+    """What display prints for each expression, in brackets so that an empty string shows."""
+    r = eng.run("\n".join(f'display "<" {e} ">"' for e in exps))
+    assert r.rc == 0, r.log
+    return [ln[1:-1] for ln in r.log.splitlines() if ln.startswith("<")]
+
+
+def test_odt38_ustrregexm_and_ustrregexs(eng):
+    """ODT-38: the Unicode regex functions were unknown, rc 133."""
+    assert _shown(
+        eng,
+        'ustrregexm("abc", "b")',
+        'ustrregexm("abc", "z")',
+        'ustrregexm("ABC", "b")',
+        'ustrregexm("ABC", "b", 0)',
+        'ustrregexm("ABC", "b", 1)',
+        'ustrregexm("TRÈS près", "RÈS$", 1)',
+        'ustrregexm("日本語 text", "^\\w{3}\\s")',
+    ) == ["1", "0", "0", "0", "1", "1", "1"]
+    groups = [f"ustrregexs({k})" for k in (0, 1, 2, 3, 4, -1, ".")]
+    got = _shown(eng, 'ustrregexm("né 12 mai", "(\\w+) (\\d+)(x)?")', *groups)
+    assert got == ["1", "né 12", "né", "12", "", "", "", ""]
+    # a failed match leaves nothing to read, and regexm() has captures of its own
+    assert _shown(eng, 'ustrregexm("abc", "z")', "ustrregexs(0)") == ["0", ""]
+    assert _shown(eng, 'ustrregexm("abc", "b")', 'regexm("abc", "c")', "ustrregexs(0)", "regexs(0)")[2:] == ["b", "c"]
+
+
+def test_odt38_ustrregex_replacement(eng):
+    assert _shown(
+        eng,
+        'ustrregexrf("été été", "é", "e")',
+        'ustrregexra("été été", "é", "e")',
+        'ustrregexra("Été été", "é", "e")',
+        'ustrregexra("Été été", "é", "e", 1)',
+        'ustrregexrf("abc", "z", "$")',
+        'ustrregexra("ab12 cd34", "([a-z]+)([0-9]+)", "$2-$1")',
+        'ustrregexra("ab", "(?<x>a)(z)?", "[\\${x}$2$10]")',
+        'ustrregexrf("5 USD", "USD", "\\\\$")',
+        'ustrregexra("abc", "", "-")',
+    ) == ["eté été", "ete ete", "Éte ete", "ete ete", "abc", "12-ab 34-cd", "[aa0]b", "5 $", "-a-b-c-"]
+
+
+def test_odt38_ustrregex_errors(eng):
+    """Documented: a negative integer from ustrregexm() and an empty string from the others."""
+    got = _shown(
+        eng,
+        'ustrregexm("a", "(") < 0',
+        "ustrregexs(0)",
+        'ustrregexrf("a", "(", "b")',
+        'ustrregexra("a", "[", "b")',
+        'ustrregexra("a", "a", "$1")',
+        'ustrregexra("a", "a", "\\${x}")',
+    )
+    assert got == ["1", "", "", "", "", ""]
+    for code in ('ustrregexm(1, "a")', 'ustrregexm("a", "a", "i")', 'ustrregexs("a")'):
+        assert eng.run(f"display {code}").rc == 109, code
+    # valid in Stata's ICU, read otherwise or refused by Python: an error, not a wrong answer
+    for p in ("\\p{L}", "[[:alpha:]]", "[a-z&&[^b]]", "[a-z--b]", "\\h", "\\Qa.b\\E", "a(?i)b", "(?<=a+)b", "\\x{61}"):
+        r = eng.run(f'display ustrregexm("ab", "{p}")')
+        assert r.rc == 198 and "ICU" in r.log, r.log
+    assert _shown(eng, 'ustrregexm("a[&&--", "\\[&&--\\z")', 'ustrregexm("aa", "(?<c>a)\\k<c>\\Z")') == ["1", "1"]
+
+
+@pytest.mark.parametrize("n", [4, 200])  # below and above the size from which the engine caches repeated arguments
+def test_odt38_ustrregexs_reads_the_match_of_its_own_observation(eng, n):
+    r = eng.run(
+        f'clear\nset obs {n}\ngen k = mod(_n, 4)\ngen s = "é" + string(k) + "b" if k\nreplace s = "none" if !k\n'
+        'gen a = ustrregexs(1) if ustrregexm(s, "é([0-9])")\n'
+        'gen b = cond(ustrregexm(s, "([0-9])(b)"), ustrregexs(2) + ustrregexs(1), "no")\n'
+        'gen c = "x"\nreplace c = ustrregexs(0) + substr(c[_n-1], 1, 0) if ustrregexm(s, "[0-9]")\n'
+        'gen d = ustrregexra(s, "[0-9]", "$0$0")\n'
+        "gen e = ustrregexm(s, s)\n"
+        'by k, sort: gen f = ustrregexs(1) if ustrregexm(s, "(.)$")\n'
+        'gen str5 want = string(k) if k\nassert a == want\nassert b == cond(k, "b" + want, "no")\n'
+        'assert c == cond(k, want, "x")\nassert d == cond(k, "é" + want + want + "b", "none")\nassert e == 1\n'
+        'assert f == cond(k, "b", "e")'
+    )
+    assert r.rc == 0, r.log
+    # a later command reads the match of the last observation, as after any other sequence of matches
+    r = eng.run(
+        'sort k\ngen g = ustrregexm(s, "([0-9])")\ngen h = ustrregexs(1)\nassert h == "3"\n'
+        'display "<" ustrregexs(1) ">"\ndrop in 1/2\ngen i = ustrregexs(1)\nassert i == "3"'
+    )
+    assert r.rc == 0 and "<3>" in r.log, r.log
+
+
+def test_odt38_ustrregex_in_mata(eng):
+    r = eng.run(
+        'mata: ustrregexm(("é1", "b"), "[0-9]")\nmata: ustrregexm("ab", "a(b)")\nmata: ustrregexs(1)\n'
+        'mata: ustrregexra("aa", "A", "x", 1)\nmata: ustrregexrf("aa", "a", "x")'
+    )
+    assert r.rc == 0, r.log
+    out = [ln.strip() for ln in r.log.splitlines()]
+    assert "1 |  1   0  |" in out and "b" in out and "xx" in out and "xa" in out, r.log
+
+
+def test_odt39_quotes_inside_an_inline_expression(eng):
+    """ODT-39: the ' of a compound quote's end, or of an apostrophe in a string, ended `=exp'."""
+    eng.run('local v "19920"\nlocal q `"say "hi""\'\nlocal n 2\nlocal w2 "it\'s"\nlocal i n')
+    for code, want in {
+        '`=(`"`v\'"\' == "19920")\'': "1",
+        "`=strlen(`\"`q'\"')'": "8",
+        '`=`"a"\' + `"b"\'\'': "ab",
+        '`=`"x `"y"\' z"\'\'': 'x `"y"\' z',
+        "`=strlen(`\"it's\"')'": "4",
+        "`=strlen(\"it's\")'": "4",
+        "`=strlen(\"`w`n''\")'": "4",
+        "`=`\"`=`\"`v'\"' + \"'\"'\"''": "19920'",
+        "`=`=`\"1\"''+1'": "2",
+        "[`=1+1'] [`=``i''*3'] `=\"`v'\"' it's": "[2] [6] 19920 it's",
+        '`="a"\' `="b"\'': "a b",
+        "it's `=\"a\"'": "it's a",
+    }.items():
+        r = eng.run(f'local out `"{code}"\'\ndisplay `"<`out\'>"\'')
+        assert r.rc == 0 and f"<{want}>" in r.log, (code, r.log)
+    r = eng.run('display `=(`"`v\'"\' == "19920")\'\nif `=`"`v\'"\' == "19920"\' display "yes"')
+    assert r.rc == 0 and "\n1\n" in r.log and "\nyes\n" in r.log, r.log
+
+
+def test_odt39_an_unclosed_string_in_an_inline_expression_is_an_error(eng):
+    assert "<`x>" in eng.run('display "<`=substr("it\'s", 9, 1)\'`x>"').log
+    for code in ("`=strlen(\"abc)'", "`=strlen(`\"abc)'", "`=\"a'  `=1'", "`=\"a' `=strlen(\"it's\")'"):
+        r = eng.run(f"local t = 1\nlocal t {code}")
+        assert (r.rc, r.error) == (198, "unmatched quote"), r.log
+
+
+ODT40_DATA = (
+    'clear\nset obs {n}\ngen id = _n\ngen k = mod(_n, 4)\ngen s = "a" + string(k) + "b" + string(9 - k) if k\n'
+    'replace s = "none" if !k\ngen want = string(k) if k\n'
+)
+
+
+@pytest.mark.parametrize(
+    "n", [4, 7, 203]
+)  # the last row matches in 7 and 203; the engine caches repeated arguments from 64
+@pytest.mark.parametrize(
+    "code",
+    [
+        'gen t = regexs(1) if regexm(s, "([0-9])")\nassert t == want',
+        'gen t = regexs(0) if regexm(s, "[0-9]")\nassert t == want',
+        'gen t = "x"\nreplace t = regexs(1) if regexm(s, "([0-9])")\nassert t == cond(k, want, "x")',
+        'gen t = "x"\nreplace t = regexs(1) + substr(t[_n-1], 1, 0) if regexm(s, "([0-9])")\nassert t == cond(k, want, "x")',
+        'by k, sort: gen t = regexs(1) + string(_n) if regexm(s, "([0-9])")\nby k: assert t == cond(k, want + string(_n), "")',
+        'gen t = cond(regexm(s, "([0-9])"), regexs(1), "")\nassert t == want',
+        (
+            'gen t = cond(regexm(s, "([0-9])b([0-9])"), regexs(2) + regexs(1), "no")\n'
+            'assert t == cond(k, string(9 - k) + want, "no")'
+        ),
+        'gen t = regexs(1) if regexm(s, "([0-9])") in 2/3\nassert t == cond(inrange(id, 2, 3), want, "")',
+        'gen t = regexs(1) if regexm(s, "([0-9])") & k > 1\nassert t == cond(k > 1, want, "")',
+        'gen t = real(regexs(1)) if regexm(s, "([0-9])")\nassert t == cond(k, k, .)',
+        (
+            'gen i = mod(id, 2) + 1\ngen t = regexs(i) if regexm(s, "([0-9])b([0-9])")\n'
+            'assert t == cond(k == 0, "", cond(i == 1, want, string(9 - k)))'
+        ),
+        # each family reads its own matches
+        (
+            'gen t = regexs(1) + ustrregexs(1) if regexm(s, "([0-9])") & ustrregexm(s, "b([0-9])")\n'
+            'assert t == cond(k, want + string(9 - k), "")'
+        ),
+    ],
+)
+def test_odt40_regexs_reads_the_match_of_its_own_observation(eng, code, n):
+    """ODT-40: every observation got the last observation's match."""
+    r = eng.run(ODT40_DATA.format(n=n) + code)
+    assert r.rc == 0, r.log
+
+
+def test_odt40_a_later_command_reads_the_last_regexm(eng):
+    r = eng.run(
+        ODT40_DATA.format(n=7) + 'gen m = regexm(s, "([0-9])")\ndisplay "<" regexs(1) ">"\n'
+        'gen u = ustrregexm(s, "b([0-9])")\ngen a = regexs(1)\nassert a == "3"\ngen b = ustrregexs(1)\nassert b == "6"\n'
+        'display regexm("x5", "[0-9]")\ngen c = regexs(0)\nassert c == "5"\ngen d = ustrregexs(1)\nassert d == "6"\n'
+        'display ustrregexm("y8", "[0-9]")\ngen e = regexs(0) + ustrregexs(0)\nassert e == "58"\n'
+        'if regexm("a-b", "(.)-(.)") local x = regexs(2)\nassert "`x\'" == "b"'
+    )
+    assert r.rc == 0 and "<3>" in r.log, r.log
+    for code in ('regexm("abc", "z")', 'regexm("abc", "b")'):  # as before: nothing to read
+        assert eng.run(f"display {code}\ndisplay regexs(1)").rc == 198, code
+
+
+def test_odt40_an_invalid_regexm_pattern_is_no_match_with_a_message(eng):
+    """ODT-40: a Python exception, rc 9999. Stata prints "regexp: ..." and goes on with _rc 0."""
+    r = eng.run('display "<" regexm("a(", "(") ">"')
+    assert r.rc == 0 and "<0>" in r.log and "regexp: " in r.log, r.log
+    assert "<a(>" in eng.run('display "<" regexr("a(", "(", "b") ">"').log
+    r = eng.run(
+        ODT40_DATA.format(n=200)
+        + 'gen t = 1 if regexm(s, "[")\nassert t == .\ngen v = regexr(s, "*", "")\nassert v == s'
+    )
+    assert r.rc == 0 and r.log.count("regexp: ") == 2, r.log
+    r = eng.run('gen w = "x"\nreplace w = w[_n-1] + "y" if regexm(s, "a**")\nassert w == "x"\nmata: regexm("a", "(")')
+    assert r.rc == 0 and r.log.count("regexp: ") == 2, r.log
+    r = eng.run('capture gen z = regexm(s, "(")\ndisplay _rc\ncapture display regexm("a", "\\y")\ndisplay _rc')
+    assert r.rc == 0 and "regexp: " not in r.log and "\n0\n" in r.log and "\n198\n" in r.log, r.log
+
+
+SEQ = 'clear\nset obs 5\ngen str10 s = cond(_n == {miss}, "none", "a" + string(_n) + "x")\ngen str10 t = ""\ngen g = _n > 2\n'
+
+
+@pytest.mark.parametrize("miss", [0, 3, 5])
+@pytest.mark.parametrize("u", ["", "u"], ids=["regexm", "ustrregexm"])
+def test_odt40_sequential_replace_reads_the_ifs_match_of_its_own_row(eng, u, miss):
+    """ODT-40: a replace that reads its own variable's lags runs row by row, and a regexm() on the right-hand side
+    replaced the if's matches of all rows: the next rows read the previous row's right-hand match."""
+    m, s = ("ustrregexm", "ustrregexs") if u else ("regexm", "regexs")
+    data = SEQ.format(miss=miss)
+    r = eng.run(
+        data + f'replace t = {s}(1) + cond({m}(s[_n-1] + t[_n-1] + "q", "(q)"), "!", "") if {m}(s, "([0-9])")\n'
+        f'assert t == cond(_n == {miss}, "", string(_n) + "!")'
+    )
+    assert r.rc == 0, r.log
+    # the right-hand match is the one read after it, in its row only; by groups; L.
+    r = eng.run(
+        data + f'replace t = {s}(1) + cond({m}(t[_n-1] + "q", "(q)"), {s}(1), "") if {m}(s, "([0-9])")\n'
+        f'assert t == cond(_n == {miss}, "", string(_n) + "q")\n'
+        f'gen b = ""\nby g, sort: replace b = {s}(1) + cond({m}(b[_n-1] + "q", "^(q)"), "+", "-") if {m}(s, "([0-9])")\n'
+        f'assert b == cond(_n == {miss}, "", string(_n) + cond(b[_n-1] == "" | _n == 3, "+", "-"))\n'
+        f"gen n = _n\ntsset n\ngen v = 0\n"
+        f'replace v = real({s}(1)) + 0*{m}("z" + string(L.v), "(z)") if {m}(s, "([0-9])")\nassert v == cond(_n == {miss}, 0, n)'
+    )
+    assert r.rc == 0, r.log
+
+
+@pytest.mark.parametrize("f", ["regex", "ustrregex"])
+def test_odt40_a_row_that_does_not_match_reads_an_empty_string_however_it_is_evaluated(eng, f):
+    data = SEQ.format(miss=3)
+    for rhs in (
+        f'cond({f}m(s, "([0-9])"), {f}s(1), substr(t[_n-1], 1, 0))',  # sequential
+        f'cond({f}m(s, "([0-9])"), {f}s(1), "")',
+        f'cond({f}m("none", "([0-9])"), "", {f}s(1)) + cond({f}m(s, "([0-9])"), {f}s(1), "")',
+    ):
+        r = eng.run(f'{data}replace t = {rhs}\nassert t == cond(_n == 3, "", string(_n))')
+        assert r.rc == 0, (rhs, r.log)
+
+
+def test_odt40_the_message_belongs_to_the_command_with_the_pattern(eng):
+    eng.run('clear\nset obs 3\ngen s = "a"')
+    for bad in (
+        'gen r = runiform() + runiform() + regexm(s, "(")',  # two random functions take a path of their own
+        'capture noisily gen r2 = regexm(s, "(") + "a"',
+        'capture noisily display regexr("a", "(", 1)',
+        'capture noisily mata: regexr(("a", "b"), "(", ("c", "d"))',
+    ):
+        log = eng.run(bad).log
+        assert log.count("regexp: ") == (0 if 'regexr("a"' in bad else 1), log
+        after = eng.run('display regexm("a", "a")')
+        assert after.rc == 0 and "regexp" not in after.log, (bad, after.log)
+
+
+def test_odt40_commands_that_take_an_expression_and_an_if(eng):
+    """The if is read before the expression, as in generate."""
+    r = eng.run(
+        'clear\nset obs 6\ngen s = "a" + string(_n)\ngen c = _n\n'
+        'local m if regexm(s, "([1-5])")\n'
+        'gen junk = regexm("b9", "([0-9])")\n'
+        "egen e = total(real(regexs(1))) `m'\nassert e == 15 if _n < 6\n"
+        "pctile p = real(regexs(1)) `m', nq(2)\nassert p[1] == 3\n"
+        "xtile x = real(regexs(1)) `m', nq(5)\nassert x == cond(_n < 6, _n, .)\n"
+        "expandcl =real(regexs(1)) `m', cluster(c) generate(c2)\ncount\nassert r(N) == 16"
+    )
+    assert r.rc == 0, r.log
+
+
+def test_odt38_braces_that_are_no_interval_are_invalid(eng):
+    """ICU's grammar needs a number after {, and { } quoted to be literal; Python reads the text or {0,3}."""
+    for p in ("a{,3}", "a{", "a}", "{", "a{x}"):
+        assert _shown(eng, f'ustrregexm("ab{{x}}", "{p}")', f'ustrregexra("a", "{p}", "b")') == ["-1", ""], p
+    ok = ["a{2}", "a{1,}", "a{1,2}?", "[{,}]a", "\\{a\\}|aa"]
+    assert _shown(eng, *(f'ustrregexm("{{aa", "{p}")' for p in ok)) == ["1"] * 5
+
+
+@pytest.mark.parametrize("letter", ["x", "u", "U", "N", "p", "P", "X", "c"])
+@pytest.mark.parametrize("rest", ["{e9}", "{00E9}", "{61}", "{Lu}", "{", "{e9 "])
+def test_odt38_an_escape_with_a_brace_is_refused_not_invalid(eng, letter, rest):
+    """The { of a hexadecimal escape such as {e9} was read as a stray brace: ustrregexm() was -1, true in an if, and
+    ustrregexra() emptied the text."""
+    esc = "\\" + letter + rest
+    for p in (esc, "a" + esc + "b", "[" + esc + "]", "[^a" + esc):
+        for call in (
+            f'ustrregexm("café", "{p}")',
+            f'ustrregexra("café", "{p}", "e")',
+            f'ustrregexrf("café", "{p}", "e", 1)',
+        ):
+            r = eng.run(f"display {call}")
+            assert r.rc == 198 and "ICU" in r.error, (call, r.log)
+    r = eng.run(f'clear\nset obs 2\ngen s = "café"\ngen f = 1 if ustrregexm(s, "{esc}")')
+    assert r.rc == 198 and r.nvars == 1, r.log
+
+
+def test_odt38_escapes_that_only_look_like_a_refused_one(eng):
+    b = "\\"
+    # an escaped backslash, then a stray brace (invalid) or escaped ones; the forms that re and ICU share
+    assert _shown(eng, f'ustrregexm("a", "{b}{b}x{{e9}}")') == ["-1"]
+    assert _shown(eng, f'ustrregexm("{b}x{{e9}}", "{b}{b}x{b}{{e9{b}}}")') == ["1"]
+    for p in (b + "xe9", b + "u" + "00e9", b + "U" + "000000E9", "[" + b + "xe9]{1}$"):
+        assert _shown(eng, f'ustrregexm("café", "{p}")') == ["1"], p

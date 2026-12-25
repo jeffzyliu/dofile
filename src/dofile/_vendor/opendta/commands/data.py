@@ -173,7 +173,7 @@ def _replace_sequential(s: "Session", var: Variable, node, rows: np.ndarray) -> 
     out = []
     try:
         for i in rows:
-            ctx.i = int(i)
+            ctx.start_row(int(i))   # dofile patch (ODT-40)
             v = evaluate(node, ctx)
             check_kind(v, var.is_string)
             if not var.is_string:

@@ -47,6 +47,8 @@ def _elementwise(fname: str):
             if e.rc == 109:
                 raise type_mismatch()
             raise
+        finally:
+            vexpr.F.tell_bad_pattern(eng.s.output)   # dofile patch (ODT-40)
         if isinstance(out[0], str):
             return MV(np.array(out, dtype=object).reshape(shape), "string")
         return real(np.array(out, dtype=np.float64).reshape(shape))
@@ -61,7 +63,7 @@ for _name in ["abs", "sqrt", "exp", "ln", "log", "log10", "sin", "cos", "tan", "
               "ibeta", "betaden", "gammap", "logit", "invlogit", "strlen", "ustrlen", "substr",
               "strupper", "strlower", "strproper", "strtrim", "strltrim", "strrtrim", "stritrim",
               "strpos", "subinstr", "subinword", "strreverse", "abbrev", "regexm", "regexr",
-              "regexs", "strmatch", "ustrupper", "ustrlower", "ustrtitle", "date", "mdy", "year",
+              "regexs", "ustrregexm", "ustrregexs", "ustrregexrf", "ustrregexra", "strmatch", "ustrupper", "ustrlower", "ustrtitle", "date", "mdy", "year",
               "month", "day", "dow", "doy", "quarter"]:
     _nargs = F.FUNCTIONS[_name][1:]
     lib(_name, _nargs[0], _nargs[1])(_elementwise(_name))

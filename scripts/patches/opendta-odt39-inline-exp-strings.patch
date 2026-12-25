@@ -1,0 +1,57 @@
+diff --git a/src/dofile/_vendor/opendta/lang/macros.py b/src/dofile/_vendor/opendta/lang/macros.py
+index a913326..6387dfd 100644
+--- a/src/dofile/_vendor/opendta/lang/macros.py
++++ b/src/dofile/_vendor/opendta/lang/macros.py
+@@ -82,6 +82,7 @@ def expand(text: str, store: MacroStore, *,
+     """
+     s = text
+     stack: list[int] = []
++    in_string: set[int] = set()   # the `=exp' in the stack with a ' inside a string
+     i = 0
+     while i < len(s):
+         c = s[i]
+@@ -99,6 +100,12 @@ def expand(text: str, store: MacroStore, *,
+         if c == "'" and stack:
+             p = stack.pop()
+             inner = s[p + 1:i]
++            if inner.lstrip().startswith("=") and _ends_in_string(inner):   # dofile patch (ODT-39): not `=exp's '
++                stack.append(p)
++                in_string.add(p)
++                i += 1
++                continue
++            in_string.discard(p)
+             value = _resolve_local(inner, store, eval_inline, extended, results, objects)
+             s = s[:p] + value + s[i + 1:]
+             i = p + len(value)
+@@ -119,9 +126,31 @@ def expand(text: str, store: MacroStore, *,
+                 i += len(value)
+                 continue
+         i += 1
++    if in_string:
++        raise StataError(198, "unmatched quote")
+     return s
+ 
+ 
++def _ends_in_string(exp: str) -> bool:
++    """dofile patch (ODT-39): whether the text stops inside a "..." or `"..."' string, read as expr.tokenize does."""
++    i, depth = 0, 0
++    while i < len(exp):
++        if exp.startswith('`"', i):
++            depth += 1
++            i += 2
++        elif depth:
++            closes = exp.startswith("\"'", i)
++            depth -= closes
++            i += 1 + closes
++        elif exp[i] == '"':
++            i = exp.find('"', i + 1) + 1
++            if not i:
++                return True
++        else:
++            i += 1
++    return depth > 0
++
++
+ _RESULT_REF = re.compile(r"^([recs])\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)$")
+ 
+ 

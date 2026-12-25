@@ -14,6 +14,7 @@ import datetime as _dt
 import fnmatch
 import math
 import re
+from functools import lru_cache
 from typing import Any, Callable
 
 import numpy as np
@@ -344,32 +345,177 @@ def _abbrev(s: Value, n: Value) -> str:
 
 
 # regular expressions: regexm keeps the captures for regexs()
-_last_match: list[re.Match[str] | None] = [None]
+# dofile patch (ODT-40): the last match of regexm() and of ustrregexm(), under the function that reads it. After a run
+# over the data it is a list, one match per observation
+last_match: dict[str, Any] = {"regexs": None, "ustrregexs": None}
+MATCH_READER = {"regexm": "regexs", "ustrregexm": "ustrregexs"}
+_bad_pattern: list[str] = []
 
 
-def _stata_regex(p: str) -> str:
-    return p
+def row_matches(name: str, args: list[Value], n: int) -> list | None:
+    """The matches a call of regexs() or ustrregexs() reads row by row; None: it reads a single one, or none."""
+    ms = last_match.get(name)
+    return ms if isinstance(ms, list) and len(ms) == n and len(args) == 1 else None
+
+
+def row_group(name: str, m: re.Match[str] | None, n: Value) -> str:
+    """The group of one observation's match. VERIFY: regexs() is "" where the observation did not match."""
+    return ustr_group(m, n) if name == "ustrregexs" else "" if m is None else _group(m, n)
+
+
+def _single_match(name: str) -> re.Match[str] | None:
+    """Outside the command that matched, the match of the last observation."""
+    ms = last_match[name]
+    if isinstance(ms, list):
+        ms = last_match[name] = ms[-1] if ms else None
+    return ms
+
+
+def new_command() -> None:
+    for name in last_match:
+        _single_match(name)
+    _bad_pattern.clear()
+
+
+def tell_bad_pattern(out: Any) -> None:
+    """Stata prints "regexp: ..." for an invalid pattern and goes on (its message comes once per observation)."""
+    if _bad_pattern:
+        out.ensure_line_start(force=True)
+        out.write(f"regexp: {_bad_pattern[0]}\n", "error", force=True)
+        _bad_pattern.clear()
+
+
+def _compile(p: str) -> re.Pattern[str] | None:
+    try:
+        return re.compile(p)
+    except (re.error, OverflowError, RecursionError) as e:
+        if "escape" in str(e):   # valid in Stata, where \\ makes any other character literal
+            raise StataError(198, f"regular expression: {e}: dofile does not support this escape") from None
+        _bad_pattern[:] = [str(e)]
+        return None
 
 
 @register("regexm", 2)
 def _regexm(s: Value, pattern: Value) -> float:
-    m = re.search(_stata_regex(_s(pattern)), _s(s))
-    _last_match[0] = m
+    """VERIFY: 0 for an invalid pattern."""
+    s, rx = _s(s), _compile(_s(pattern))
+    last_match["regexs"] = m = rx.search(s) if rx else None
     return 1.0 if m else 0.0
 
 
 @register("regexr", 3)
 def _regexr(s: Value, pattern: Value, repl: Value) -> str:
-    return re.sub(_stata_regex(_s(pattern)), _s(repl).replace("\\", "\\\\"), _s(s), count=1)
+    s, pattern, repl = _s(s), _s(pattern), _s(repl)
+    rx = _compile(pattern)
+    return rx.sub(repl.replace("\\", "\\\\"), s, count=1) if rx else s
 
 
-@register("regexs", 1)
-def _regexs(n: Value) -> str:
-    m = _last_match[0]
+def _group(m: re.Match[str] | None, n: Value) -> str:
     k = int(_n(n))
-    if m is None or k > (m.re.groups):
+    if m is None or not 0 <= k <= m.re.groups:
         raise StataError(198, "regexs(): subexpression out of range")
     return m.group(k) or ""
+
+
+register("regexs", 1)(lambda n: _group(_single_match("regexs"), n))
+
+
+# dofile patch (ODT-38): the Unicode regular expressions. Stata's are ICU's; Python's re reads the common syntax alike.
+# ICU syntax that re would misread or refuse is rc 198, so that a pattern valid in Stata never gives a wrong answer.
+_ICU_TOKEN = re.compile(r"\\k<|\\[xuU]\{|\\.|\(\?<(?![=!])|&&|--|\{\d+(?:,\d*)?\}|.", re.S)
+_ICU_SAME = {"\\k<": "(?P=", "(?<": "(?P<", "\\z": "\\Z", "\\Z": r"(?=\n?\Z)"}
+_ICU_ONLY = {"\\" + c for c in [*"pPXRhHvVNQEGc", "x{", "u{", "U{"]}
+
+
+def _icu_unsupported(what: str) -> StataError:
+    return StataError(198, f"regular expression: {what} is ICU syntax that dofile does not support")
+
+
+@lru_cache(maxsize=512)
+def _icu_compile(p: str, nocase: bool) -> re.Pattern[str] | None:
+    """The pattern for Python's re; None if it is invalid."""
+    out, in_set, in_ref = [], False, False
+    for t in _ICU_TOKEN.findall(p):
+        if t in _ICU_ONLY or (in_set and t in ("[", "&&", "--")):
+            raise _icu_unsupported(t + " in a set" if in_set else t)
+        if not in_set and t in ("{", "}"):   # not an interval: a syntax error in ICU, literal for re
+            return None
+        if in_ref and t == ">":
+            t, in_ref = ")", False
+        elif not in_set:
+            in_ref = in_ref or t == "\\k<"
+            t = _ICU_SAME.get(t, t)
+        in_set = t == "[" or (in_set and t != "]")
+        out.append(t)
+    try:
+        return re.compile("".join(out), re.IGNORECASE if nocase else 0)
+    except (re.error, OverflowError, RecursionError) as e:
+        if re.search("escape|look-behind|flag|unknown extension", str(e)):
+            raise _icu_unsupported(str(e)) from None
+        return None
+
+
+def _icu_pattern(p: Value, noc: Value) -> re.Pattern[str] | None:
+    return _icu_compile(_s(p), _n(noc) != 0)
+
+
+def _icu_expand(m: re.Match[str], repl: str) -> str:
+    """ICU's replacement text: $1 and ${name} are groups, \\ makes the next character literal.
+    ValueError if a $ names no group. VERIFY: that Stata passes the text to ICU as it is."""
+    out, i = [], 0
+    while i < len(repl):
+        c = repl[i]
+        i += 1
+        if c == "\\":
+            out.append(repl[i:i + 1])
+            i += 1
+        elif c != "$":
+            out.append(c)
+        elif g := re.compile(r"\{([A-Za-z][A-Za-z0-9]*)\}").match(repl, i):
+            if g[1] not in m.re.groupindex:
+                raise ValueError(g[1])
+            out.append(m[g[1]] or "")
+            i = g.end()
+        else:
+            j = i   # as many digits as still make the number of a group
+            while j < len(repl) and repl[j] in "0123456789" and int(repl[i:j + 1]) <= m.re.groups:
+                j += 1
+            if j == i:
+                raise ValueError(repl[i:])
+            out.append(m[int(repl[i:j])] or "")
+            i = j
+    return "".join(out)
+
+
+def ustr_group(m: re.Match[str] | None, n: Value) -> str:
+    """VERIFY: "" after a failed match."""
+    n = _n(n)
+    return (m[int(n)] or "") if m is not None and 0 <= n <= m.re.groups else ""
+
+
+@register("ustrregexm", 2, 3)
+def _ustrregexm(s: Value, p: Value, noc: Value = 0.0) -> float:
+    """VERIFY: the negative number for an invalid pattern."""
+    s, rx = _s(s), _icu_pattern(p, noc)
+    last_match["ustrregexs"] = m = rx.search(s) if rx else None
+    return -1.0 if rx is None else 1.0 if m else 0.0
+
+
+register("ustrregexs", 1)(lambda n: ustr_group(_single_match("ustrregexs"), n))
+
+
+def _ustrregexr(count: int) -> Impl:
+    def fn(s: Value, p: Value, repl: Value, noc: Value = 0.0) -> str:
+        s, repl, rx = _s(s), _s(repl), _icu_pattern(p, noc)
+        try:
+            return rx.sub(lambda m: _icu_expand(m, repl), s, count=count) if rx else ""
+        except ValueError:
+            return ""
+    return fn
+
+
+register("ustrregexrf", 3, 4)(_ustrregexr(1))
+register("ustrregexra", 3, 4)(_ustrregexr(0))
 
 
 # -- distributions ---------------------------------------------------------------
