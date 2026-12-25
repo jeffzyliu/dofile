@@ -351,12 +351,14 @@ export class FileStore {
    *  - Above something the page changed or made, the run can still make a folder, and its removal of a folder holds if
    *    nothing is left under it; a file the run put where the page has a folder is left out.
    * @param changes - what the run did to each path; status is "created", "modified" or "removed".
+   * @param refused - files of /work that an earlier call refused and `changes` leaves out: one where the page has a folder
+   * is in `resync.paths`, so that /work gets all the store has there.
    * @returns `files`: what was written (files only). `skipped`: files the run created or changed that were left out
    * because they are under a folder the page renamed or removed (a file the page saved, removed or renamed itself is
    * not listed: the page's version wins). `resync`: what the worker must put into /work to have the page's version:
    * `paths` to replace with the records in `infos` and `data`, and `dirs` to make.
    */
-  async applyRun(changes: RunChange[]): Promise<AppliedRun> {
+  async applyRun(changes: RunChange[], refused: string[] = []): Promise<AppliedRun> {
     return this.tx(ALL, "readwrite", async (t) => {
       const info = t.objectStore("info");
       const data = t.objectStore("data");
@@ -365,17 +367,19 @@ export class FileStore {
       const deep: string[] = [];
       const made: string[] = [];
       const gone: string[] = []; // what the page renamed (the old name) or removed
+      const put: string[] = []; // what it wrote, made or renamed something to
       for (const r of rows) {
         if (r.op === "mkdir") made.push(r.path);
         else deep.push(r.path, ...(r.to ? [r.to] : []));
         if (r.op === "rename" || r.op === "remove") gone.push(r.path);
+        if (r.op !== "remove") put.push(r.to ?? r.path);
       }
       const pageHas = (p: string) => deep.some((h) => within(p, h));
       const above = (p: string) => made.includes(p) || [...deep, ...made].some((h) => h.startsWith(`${p}/`));
       const written: FileChange[] = [];
       const skipped: string[] = [];
       const emptied: string[] = [];
-      const replace = [...deep];
+      const replace = [...deep, ...refused.filter((p) => !pageHas(p) && above(p))];
       for (const c of changes) {
         if (pageHas(c.path)) {
           // listed only when lost with a folder the page renamed or removed
@@ -412,7 +416,9 @@ export class FileStore {
         resync.infos.push(...infos);
         resync.data.push(...files);
       }
-      for (const p of made) if ((await req(info.get(p)))?.dir) resync.dirs.push(p);
+      // each makes the folders above it, and they stay when it has gone since
+      const kept = put.flatMap(parents).filter((p) => !resync.infos.some((i) => within(i.path, p)));
+      for (const p of new Set([...made, ...kept])) if ((await req(info.get(p)))?.dir) resync.dirs.push(p);
       return { files: written, skipped, resync };
     });
   }

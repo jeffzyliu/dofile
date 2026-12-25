@@ -92,6 +92,24 @@ print(browser.run('display 1', True, JsNull(), JsNull(), JsNull()))
     assert r["rc"] == 0
 
 
+def test_describe_file_after_cd(tmp_path):
+    """A path is the page's, under the working folder, wherever a do-file's cd left the session."""
+    _, top, sub, missing, r = browser(
+        tmp_path,
+        r"""
+browser.run('mkdir data\nset obs 3\ngen top = _n\nsave d\ncd data\nclear\nset obs 2\ngen sub = _n\nsave d\nsave only')
+print(browser.describe_file('d.dta'))
+print(browser.describe_file('data/d.dta'))
+print(browser.describe_file('only.dta'))
+print(browser.run('use only, clear'))
+""",
+    )
+    assert [v["name"] for v in top["variables"]] == ["top"] and top["filename"] == "d.dta"
+    assert [v["name"] for v in sub["variables"]] == ["sub"] and sub["filename"] == "data/d.dta"
+    assert missing == {"error": "file only.dta not found"}
+    assert r["rc"] == 0, "the session is still in the folder it changed to"
+
+
 def test_describe_file_macros_browse_memory(tmp_path):
     _, d, missing, m, rows, page, bad, mem = browser(
         tmp_path,

@@ -8,7 +8,7 @@ import "fake-indexeddb/auto";
 
 import { IDBFactory } from "fake-indexeddb";
 
-import type { BrowseRows, DataSummary, FileInfo } from "../src/engine/types.ts";
+import type { BrowseRows, ClientError, DataSummary, FileInfo } from "../src/engine/types.ts";
 
 import type { Answer } from "../src/engine/machine.ts";
 
@@ -826,6 +826,91 @@ test("a run's files are kept but /work cannot take the page's version afterwards
   eng.worker!.terminate();
 });
 
+test("a run whose op fails after it wrote a file: the file is kept, or is named and saved by the next run", {
+  timeout: 120_000,
+}, async (t) => {
+  const store = openStore({ indexedDB: new IDBFactory() });
+  const createWorker = () => nodeWorker({ store, failParse: "UNREADABLE" });
+  const eng = new EngineClient({ createWorker, wheel, extraWheels, store });
+  await startWorker(eng);
+  await assert.rejects(runOn(eng, `${writes("a.txt", "a")}\ndisplay "UNREADABLE"`), {
+    kind: "op",
+    name: "SyntaxError",
+    message: "unreadable result",
+    saved: { files: [{ name: "a.txt", status: "created", bytes: 1 }], skipped: [] },
+  });
+  assert.equal(text(await store.read("a.txt")), "a");
+
+  const undo = refuseWrites(t);
+  await assert.rejects(runOn(eng, `${writes("b.txt", "b")}\ndisplay "UNREADABLE"`), (e: ClientError) => {
+    assert.equal(e.message, "unreadable result");
+    assert.deepEqual(e.saved, { files: [], skipped: [], store_error: "b.txt (the quota has been exceeded)" });
+    return true;
+  });
+  undo();
+  const next = await runOn(eng, "display 1");
+  assert.deepEqual(
+    next.files!.map((f) => f.name),
+    ["b.txt"],
+  );
+  eng.worker!.terminate();
+});
+
+test("Python dies while a run's code runs: the store keeps what it had (a file being written, one emptied, one deleted), the answer says so, then the transport says `crashed`", {
+  timeout: 120_000,
+}, async () => {
+  const store = openStore({ indexedDB: new IDBFactory() });
+  for (const path of ["emptied.txt", "gone.txt", "over.txt"]) await store.write(path, bytes("the good copy"));
+  const had = await store.list();
+  const createWorker = () => nodeWorker({ store, dieOn: "DIES" });
+  const eng = new EngineClient({ createWorker, wheel, extraWheels, store });
+  const said: Answer<"start-worker">[] = [];
+  await startWorker(eng, null, said);
+  const run = runOn(
+    eng,
+    `erase gone.txt
+${writes("over.txt", "half")}
+file open f using emptied.txt, write replace
+${writes("new.txt", "x").replaceAll(" f ", " g ").replace(/ f$/, " g")}
+display "DIES"`,
+  );
+  const next = eng.query("files");
+  const synced = store.write("page.txt", bytes("the page's")); // the journal is still taken
+  await assert.rejects(run, {
+    kind: "op",
+    name: "RuntimeError",
+    message: "unreachable",
+    saved: {
+      files: [],
+      skipped: [],
+      store_error: "the engine crashed during the run, so your stored files are as they were before it",
+    },
+  });
+  assert.deepEqual(
+    (await next).map((f) => [f.path, f.size]).sort(),
+    [
+      ["emptied.txt", 0],
+      ["new.txt", 1],
+      ["over.txt", 4],
+    ],
+    "what the run had done to /work",
+  );
+  await synced;
+  for (let i = 0; i < 100 && said.at(-1)!.type !== "crashed"; i++) await sleep(5);
+  assert.deepEqual(said.at(-1), {
+    type: "crashed",
+    cause: "error",
+    reason: "unknown",
+    detail: "RuntimeError: unreachable",
+  });
+  assert.deepEqual(
+    (await store.list()).filter((f) => f.path !== "page.txt"),
+    had,
+  );
+  for (const { path } of had) assert.equal(text(await store.read(path)), "the good copy", path);
+  eng.worker!.terminate();
+});
+
 test("the page renames, then deletes, the folder a do-file has cd'd into: the engine stays, with its data", {
   timeout: 120_000,
 }, async () => {
@@ -1069,6 +1154,10 @@ test("the engine with its own database: the old /work database is left alone; Br
     assert.equal(((await eng.query("describe")) as Ok<DataSummary>).nobs, 0, "the data in memory is as it was");
     assert.ok(((await eng.query("describe_file", { path: "nothing.dta" })) as { error: string }).error);
     await assert.rejects(eng.query("describe_file", { path: "../etc/passwd" }), /not in the working folder/);
+
+    await runOn(eng, "mkdir sub\ncd sub\nset obs 2\ngenerate other = _n\nsave d.dta");
+    const after = (await eng.query("describe_file", { path: "d.dta" })) as Ok<DataSummary>;
+    assert.deepEqual([after.nobs, after.filename], [60, "d.dta"], "the file at that path, after a cd");
   });
 
   eng.worker!.terminate();

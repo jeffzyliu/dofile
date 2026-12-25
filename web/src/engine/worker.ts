@@ -3,7 +3,7 @@
 // client.ts. One op at a time; `boot` and `graphics` run outside the queue. A new op gets an entry in `table` (its type,
 // OpTable in worker-dispatch.ts, comes from Ops).
 
-import type { About, RunOptions, Stage, Startup, ToWorker } from "./types.ts";
+import type { About, FileInfo, RunOptions, RunResult, SavedRun, Stage, Startup, ToWorker } from "./types.ts";
 
 import { openStore } from "./store.ts";
 
@@ -23,6 +23,7 @@ declare global {
 declare const self: Window & typeof globalThis & { postMessage(message: unknown, transfer: Transferable[]): void };
 
 let py: SnapshotPy;
+let errnoCodes: Record<string, number> | undefined; // py's, read once: reading a name of a dead `py` throws
 let browser: Browser;
 let interrupt: Int32Array | null = null;
 let fromSnapshot = false;
@@ -31,7 +32,35 @@ let resultsRunId = 0; // the run that made the engine's results now: counted as 
 
 const stage = (id: Stage) => self.postMessage({ stage: id });
 
-const errorForPage = (e: unknown) => pageError(e, py?.ERRNO_CODES);
+const errorForPage = (e: unknown) => pageError(e, errnoCodes);
+
+/** After a fatal error (a WebAssembly trap, no memory for the interpreter) every public name of `py` throws when read. */
+function pythonDied(): boolean {
+  try {
+    void py?.ERRNO_CODES;
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/** Python died, by `e` or before it: thrown again outside any op, it reaches the page as a crash of the worker, which
+ *  the page then replaces. In a task of its own, so an op's answer goes first. */
+function crashIfDied(e: unknown): boolean {
+  const died = pythonDied();
+  if (died) {
+    setTimeout(() => {
+      throw e;
+    }, 0);
+  }
+  return died;
+}
+
+/** /work fell out of step with the store in a run: said after its answer, so the page keeps its result. */
+function sayOutOfStep() {
+  const outOfStep = mirror?.takeOutOfStep();
+  if (outOfStep) self.postMessage({ folderError: outOfStep });
+}
 
 // Starting is two steps so the page can show the user's files early. `mount` is an ordinary queued op, so every `sync`
 // posted after it waits for it. `boot` runs outside the queue, so `sync`, `files` and `read` are answered while it
@@ -47,7 +76,10 @@ const graphics = graphicsWorker({
   py: () => py,
   browser: () => browser,
   interrupt: () => interrupt,
-  errorOf: errorForPage,
+  errorOf(e) {
+    crashIfDied(e); // the idle steps run outside any op
+    return errorForPage(e);
+  },
   post: (message) => self.postMessage(message),
 });
 
@@ -63,6 +95,7 @@ export const table: OpTable = {
       fromSnapshot = Boolean(args.snapshot);
       const python = await startPython(args, stage, startup);
       py = python.py;
+      errnoCodes = py.ERRNO_CODES;
       // mount's `brotli`: "wasm" forces brotli-wasm
       graphics.mounted({
         snapshotURL: args.snapshot ?? "",
@@ -216,15 +249,20 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
     // Python reads the buffer only during a run: a Break pressed while an op ahead of the run was answered waits there
     // for it (Python would take it as no run's and drop it), and the page clears it when it sends a run
     readInterrupts(interrupt);
-    let text: string;
+    let result: RunResult;
     try {
-      text = browser.run(code, true, fresh_locals === true, plot_theme ?? undefined, (log) =>
-        self.postMessage({ id, log }),
-      );
-    } finally {
-      readInterrupts(null);
+      let text: string;
+      try {
+        text = browser.run(code, true, fresh_locals === true, plot_theme ?? undefined, (log) =>
+          self.postMessage({ id, log }),
+        );
+      } finally {
+        if (!pythonDied()) readInterrupts(null); // it would throw, in place of the error that ended Python
+      }
+      result = JSON.parse(text);
+    } catch (e) {
+      throw await saveFailedRun(before, e);
     }
-    const result = JSON.parse(text);
     const t1 = performance.now();
     Object.assign(result, await mirror!.saveRun(before));
     // The Python side gave engine and encode; save is writing the run's files to the store.
@@ -235,14 +273,30 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
   }
 }
 
+const CRASHED = "the engine crashed during the run, so your stored files are as they were before it";
+
+/** A run whose op failed: what it wrote is saved all the same, unless Python died. That may have been in the middle of a
+ *  write or between two (a file emptied, then filled), so a file in /work may be half of what the run meant to write.
+ *  @returns the error to answer with: `e`, with what was saved as its `saved` */
+async function saveFailedRun(before: FileInfo[], e: unknown): Promise<unknown> {
+  let saved: SavedRun = { files: [], skipped: [] };
+  try {
+    if (pythonDied()) saved.store_error = CRASHED;
+    else saved = await mirror!.saveRun(before);
+  } catch (why) {
+    saved.store_error = errorForPage(why).message;
+  }
+  return Object.assign(e instanceof Object ? e : new Error(String(e)), { saved });
+}
+
 const dispatch = dispatcher(table, {
   post(message, transfer) {
     self.postMessage(message, transfer);
   },
   errorOf: errorForPage,
-  afterResult() {
-    const outOfStep = mirror?.takeOutOfStep();
-    if (outOfStep) self.postMessage({ folderError: outOfStep }); // after the run's answer, so the page keeps its result
+  afterResult: sayOutOfStep,
+  afterError(e) {
+    if (!crashIfDied(e)) sayOutOfStep();
   },
 });
 self.onmessage = ({ data }: MessageEvent<ToWorker>) => dispatch(data);

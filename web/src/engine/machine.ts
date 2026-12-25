@@ -9,6 +9,7 @@ import type {
   ResetKind,
   RunHead,
   RunResult,
+  SavedRun,
   Stage,
   StoreCause,
 } from "./types.ts";
@@ -148,7 +149,7 @@ type Happening =
     }
   // a run's answer, and the Break timer
   | { type: "run-ended"; n: Ticket; result: RunResult }
-  | { type: "run-failed"; n: Ticket; message: string }
+  | { type: "run-failed"; n: Ticket; message: string; saved?: SavedRun } // saved: of the run's files, all the same
   | { type: "break-timeout"; n: Ticket };
 /** at: Date.now(), stamped once, where the controller queues the event. */
 export type Event = Happening & { at: number };
@@ -251,8 +252,9 @@ export type Reply<K extends Answered> = (answer: Answer<K>) => void;
 export const lost = (reason: string): string =>
   `session reset: ${reason}. Data in memory is lost; your files are kept.`;
 
-/** What a cut run ends with: a RunResult with no timing, plus `kind` (why). */
-export const cutResult = (error: string, kind: CutKind): RunResult => ({
+/** What a cut run ends with: a RunResult with no timing, plus `kind` (why) and, when its op failed, what was saved of its
+ *  files. */
+export const cutResult = (error: string, kind: CutKind, saved?: SavedRun): RunResult => ({
   rc: RC_RESET,
   error,
   error_command: null,
@@ -266,6 +268,7 @@ export const cutResult = (error: string, kind: CutKind): RunResult => ({
   graph_commands: [],
   graph_lines: [],
   kind,
+  ...saved,
 });
 
 /** The ticket this state waits on or uses; null when it has none. */
@@ -580,7 +583,7 @@ const TABLE: { [R in RowName]: Row<R> } = {
     crashed: (m, e) => RESET(m, "crash", crashReason(e), e.at, e.cause),
     break: (m, e) => BREAK(m, e.at),
     "run-ended": (m, e) => END(m, e.result),
-    "run-failed": (m, e) => END(m, cutResult(e.message, "run-failed")),
+    "run-failed": (m, e) => END(m, cutResult(e.message, "run-failed", e.saved)),
   },
   breaking: {
     reset: (m, e) => RESET(m, "user", "reset by you", e.at, null),
@@ -591,7 +594,7 @@ const TABLE: { [R in RowName]: Row<R> } = {
         { do: "cancel-break-timer" },
       ]),
     "run-ended": (m, e) => END(m, e.result),
-    "run-failed": (m, e) => END(m, cutResult(e.message, "run-failed")),
+    "run-failed": (m, e) => END(m, cutResult(e.message, "run-failed", e.saved)),
     "break-timeout": (m, e) => RESET(m, "break", "the code did not stop at Break", e.at, null),
   },
   waiting: {
@@ -599,7 +602,7 @@ const TABLE: { [R in RowName]: Row<R> } = {
     "lock-lost": LOST,
     crashed: (m, e) => RESET(m, "crash", crashReason(e), e.at, e.cause),
     "run-ended": (m, e) => END(m, e.result),
-    "run-failed": (m, e) => END(m, cutResult(e.message, "run-failed")),
+    "run-failed": (m, e) => END(m, cutResult(e.message, "run-failed", e.saved)),
   },
   failed: {
     start: (m, e) => DOWNLOAD(m, e.at),

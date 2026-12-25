@@ -625,7 +625,13 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       if ("log" in data) return p.onLog?.(data.log); // a chunk of a running run's log: the call stays pending
       live.pending.delete(data.id);
       if ("error" in data)
-        p.reject(fail(data.error, "op", { name: data.name ?? "Error", ...(data.type && { type: data.type }) }));
+        p.reject(
+          fail(data.error, "op", {
+            name: data.name ?? "Error",
+            ...(data.type && { type: data.type }),
+            ...(data.saved && { saved: data.saved }),
+          }),
+        );
       else p.resolve(data.result);
     };
     worker.onerror = (e: any) => {

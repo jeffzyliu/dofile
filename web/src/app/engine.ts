@@ -294,7 +294,8 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: Lock, handles: Ha
         (e: ClientError) => {
           // an ending (reset, stopped, failed, failed-twice) was made by the machine, which has cut the run already; any
           // other kind (op, no-engine) is the run failing, and the machine leaves `running`
-          if (!ENDINGS.has(e?.kind)) say({ type: "run-failed", message: String(e?.message ?? e) });
+          if (!ENDINGS.has(e?.kind))
+            say({ type: "run-failed", message: String(e?.message ?? e), ...(e?.saved && { saved: e.saved }) });
         },
       );
   }

@@ -66,7 +66,8 @@ tests (the "deselected" part is the slow Stata comparison; `-o addopts=` counts 
 **8. CLI** (`test_dofile_cli.py`): exit codes, log and JSON output, nested do-files, `$` and backquotes in paths.
 
 **9. Browser and Pyodide shims** (`test_browser.py`, `test_pathshim.py`, `test_linalgshim.py`)
-- The browser entry point's JSON API, and the ballast the memory cap relies on.
+- The browser entry point's JSON API (`describe_file` under the working folder after a `cd`), and the ballast the memory cap
+  relies on.
 - Break: a SIGINT while no run is busy (the top or the end of a run, between runs) is put back, not dropped, and stops
   nothing by itself.
 - Mapping of foreign paths, where a write prefers the path's own folder and a read any file of that name (also in commands
@@ -125,7 +126,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - Start, Break, reset, crash; the download dialog; the cross-tab lock; stale replies; the race scenarios; a second
     `connectEngine` releases the earlier wiring's handles (download, graphics subscription).
   - No engine: a run or command is refused.
-- `app-run.test.ts`: the run controller (`app/run.ts`): log, history, graphs, rows, toasts, banners; the shown graph (`graphIndex`, a computed of the picked graph's number: `selectGraph` keeps it when the oldest drop off, a number no longer kept falls back to the last, a cleared log's restarted numbers meet no old pick, `selectGraphAt` stops at both ends) and `showFullSize`/`closeFullSize`; `openDialog`/`closeDialog` (closes any, or only its own kind or object: a dialog that another replaced stays) and `showPhone`.
+- `app-run.test.ts`: the run controller (`app/run.ts`): the kept files of a failed run, log, history, graphs, rows, toasts, banners; the shown graph (`graphIndex`, a computed of the picked graph's number: `selectGraph` keeps it when the oldest drop off, a number no longer kept falls back to the last, a cleared log's restarted numbers meet no old pick, `selectGraphAt` stops at both ends) and `showFullSize`/`closeFullSize`; `openDialog`/`closeDialog` (closes any, or only its own kind or object: a dialog that another replaced stays) and `showPhone`.
   - "Clear log" and `canClearLog`; no engine: a command is refused and stays out of `history`; a run's promise settles when
     the after-run work throws.
 - `app-files.test.ts`: the files controller (`app/files.ts`): the storage banner, a run that rewrites an open file
@@ -146,13 +147,19 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   refused, late and pending requests, no API.
 - `files.test.ts`: store and engine worker together: the journal, what a run changed, a worker that cannot open its
   store (the error's name kept; a newer database is reason `updated`), a `/work` that cannot take the page's version
-  after a run (`crashed`, cause `folder`).
+  after a run (`crashed`, cause `folder`), the files of a run whose op fails, a run that ends Python (the stored files
+  as they were, its answer, then `crashed`).
 - `work-mirror.test.ts`: the worker's `/work` mirror (`engine/work-mirror.ts`) on a fake file system and store: mount's
   copy and a store that cannot be opened or copied; `sync` of a write, remove, rename and mkdir; a run's created,
-  deleted and renamed files, a same-size rewrite (time only) and an emptied file (size only), an untouched file not
+  deleted and renamed files, a same-size rewrite (time only; the wait before the run covers a time just ahead of the clock, and ends when the clock is set back)
+  and an emptied file (size only), an untouched file not
   read; a refused write tried again until the page replaces it; a file over the quota that keeps no other file out, and
-  the run's deletions waiting for it; the current folder renamed or removed; a file where the store has a folder; a
-  `/work` that cannot take the page's version (said once).
+  the run's deletions waiting for it, and the same for a file that cannot be read; the current folder renamed or removed; a
+  `/work` that cannot take the page's version (said once). Over the real store with a quota on all it holds: a file
+  refused twice still counts its stored bytes; a folder deleted and made again holds no file back;
+  a folder the page writes in between the separate saves stays; a refused file in the place of a stored folder the page
+  writes in goes, and `/work` has the whole folder again; a folder whose only file the page removed at once;
+  random sequences of runs, crashes in a run, refusals, other store errors and page edits (`FUZZ=20000`: that many; `FUZZ_SEED=7`: one, printed).
 - `worker-boot.test.ts`: the worker's start (`engine/worker-boot.ts`) without Pyodide: `fetchBytes` and `watchFetch`
   (the Cache first, a .wasm's type, a missing or failed fetch and a .wasm that breaks off a `DownloadError`, the real
   `fetch` put back), a refused or absent Cache, the snapshot start's stage order and errors (a missing file `DownloadError`, a broken Cache its own
@@ -161,8 +168,9 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   Cache, and kept after a `RangeError`).
 - `worker-dispatch.test.ts`: the worker's dispatch (`engine/worker-dispatch.ts`) over stand-in handlers: an unknown op
   (also a name every object has) and a throwing or rejecting handler answered `{id, error, name, type?}` (a
-  `PythonError`'s `type`, an errno named) with the queue going on; queued ops in order, `graphics` answered beside a
-  waiting run, `run` counted as it arrives; the folder check after a result only; boot's answer posted before it settles
+  `PythonError`'s `type`, an errno named) with the queue going on, also for an error that cannot be read or sent;
+  queued ops in order, `graphics` answered beside a waiting run, `run` counted as it arrives; the folder check after a
+  result only; boot's answer posted before it settles
   `booted`; a hook that throws after a result posts no second answer, calls `answered` once and leaves the queue going;
   a file's bytes moved.
 - `machine.test.ts`: the state machine.

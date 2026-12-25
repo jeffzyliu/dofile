@@ -142,7 +142,7 @@ The page posts `{ id, op, args }`. The worker posts back one of these shapes (`F
 | Message | Meaning |
 |---|---|
 | `{ id, result }` | the answer; the call resolves |
-| `{ id, error, name, type? }` | the op threw (`type`: a `PythonError`'s exception class); the call rejects with kind `op` (a failed `run` is ended by the machine with rc 9998, kind `run-failed`; the worker stays) |
+| `{ id, error, name, type?, saved? }` | the op threw (`type`: a `PythonError`'s exception class; `saved`: what was kept of a failed run's files); the call rejects with kind `op` (a failed `run` is ended by the machine with rc 9998, kind `run-failed`; the worker stays, unless Python died: section 2.7, "Crash") |
 | `{ id, log }` | a chunk of a running run's log; the call stays pending |
 | `{ stage }` | a start-up stage id (`download`, `unpack`, `python`, `files`, `packages`, `engine`), with no id |
 | `{ uncaught: { message, name, type? } }` | an error thrown outside any op: the worker crashed. The worker says it because the page's `ErrorEvent` has no name and `error` null |
@@ -349,7 +349,10 @@ After every run (`applyRun(changes)`) it writes the run's changes and takes the 
    behind the run then find the journal empty.
 4. `RunResult` gains `files` (what was written), `skipped` (run output lost under a folder the page renamed or removed), and
    `store_error` (what the store refused, by name: when it refuses the changes together, they are saved one file at a
-   time, the smallest first, and the run's deletions wait until all are kept; the worker remembers the refused paths in `unsaved` and tries again after the next run). If
+   time, the smallest first, and the run's deletions wait until all are kept; a file that cannot be read is left out and
+   named in the same way; the worker remembers these paths in `unsaved` and tries again after the next run). A run whose
+   op fails has its files saved too; the three fields go with its error (`saved`) into the machine's rc 9998 result. Not
+   when Python died, perhaps in the middle of a write: then nothing is saved or deleted, and `store_error` says so. If
   `/work` then cannot take `resync`, the run's files are kept and its result says nothing of it; the worker posts
   `{folderError}` right after the run's answer, and the transport says `crashed` with cause `folder`.
 
@@ -396,7 +399,9 @@ if it ended before a safe point. Without cross-origin isolation there is no `Sha
 
 One event gives the cut result and the new state together, so no ordering between a callback and a promise must be kept.
 
-**Crash.** The worker's `{ uncaught }`, or `worker.onerror` for what it could not say itself (cause `error`), a closed database (cause `storage`) or a `/work` out of step with the store
+**Crash.** The worker's `{ uncaught }`, or `worker.onerror` for what it could not say itself (cause `error`; when an op's
+error ended Python, the worker throws it again right after the op's answer, so that it comes here too), a closed database
+(cause `storage`) or a `/work` out of step with the store
 (cause `folder`) says `crashed`. From `ready`, `running`,
 `breaking` or `waiting` it is a reset of kind `crash`. During a start the first crash is a reset too (no banner, since the
 engine had not been ready); a second before any start has finished is `failed-twice`, so a phone does not loop through

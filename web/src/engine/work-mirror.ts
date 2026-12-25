@@ -1,7 +1,7 @@
 // The worker's copy of the files in /work, an in-memory folder: filled from the store at mount, given the page's changes
 // through the journal (`sync`), and a run's changes written back to the store. Contract: SPEC section 7.
 
-import type { FileChange, FileInfo, PageError, StoreCause, StoreError } from "./types.ts";
+import type { FileInfo, PageError, SavedRun, StoreCause, StoreError } from "./types.ts";
 
 import type { AppliedRun, FileStore, RunChange, StoreCopy } from "./store.ts";
 
@@ -31,7 +31,11 @@ export interface MirrorPath {
 }
 /** What the worker uses of the file store: the page's FileStore, or in the Node tests a stand-in. */
 export type MirrorStore = Pick<FileStore, "takeAll" | "applyRun">;
-export type SavedRun = { files: FileChange[]; skipped: string[]; store_error?: string };
+
+const AHEAD_MS = 10;
+const WAIT_MS = 200;
+
+type Stored = Pick<FileInfo, "dir" | "size"> | null;
 
 const within = (path: string, top: string) => path === top || path.startsWith(`${top}/`);
 
@@ -42,8 +46,9 @@ export class WorkMirror {
   #store: MirrorStore | null = null;
   #storeError: StoreError | null = null;
   #outOfStep: string | null = null;
-  // path -> { status, dir }: what a run did to /work that the store refused to take. The next run tries it again.
-  #unsaved = new Map<string, { status: FileChange["status"]; dir: boolean }>();
+  // What the store has (null: nothing) at each path where a run changed /work and the store refused to take it. The next
+  // run tries it again.
+  #unsaved = new Map<string, Stored>();
 
   /** @param errorOf - turns a thrown value into the error the page is told (the worker's errorForPage). */
   constructor(fs: MirrorFS, path: MirrorPath, errorOf: (e: unknown) => PageError) {
@@ -107,20 +112,23 @@ export class WorkMirror {
   // With no store (mount could not open it) there is no journal to read, and the transport attaches no `sync`: one that
   // arrives before it knows that does nothing.
   async sync(): Promise<void> {
-    if (this.#store) this.#takePageVersion(await this.#store.applyRun([]));
+    if (this.#store) this.#takePageVersion(await this.#store.applyRun([], this.#refusedFiles()));
   }
 
   /**
    * Lists /work before a run (saveRun's `before`). A file's time has 1 ms steps: it waits until the clock is past the
    * newest file, so that anything the run writes gets a later time than any file had before (saveRun tells a same-size
-   * rewrite by it). A time after now (a clock that was ahead) is left out: any rewrite changes it anyway.
+   * rewrite by it). The page's writes can be stamped a few ms ahead (store.ts, write). A time further ahead (a clock that
+   * was wrong) is left out: any rewrite changes it anyway.
    */
   beforeRun(): FileInfo[] {
     const before = this.walk();
     const now = Date.now();
-    const newest = before.reduce((m, f) => (f.mtime <= now ? Math.max(m, f.mtime) : m), 0);
+    const newest = before.reduce((m, f) => (f.mtime <= now + AHEAD_MS ? Math.max(m, f.mtime) : m), 0);
+    const until = performance.now() + WAIT_MS;
     while (Date.now() <= newest) {
       /* one clock step (up to 100 ms with a clamped clock) */
+      if (performance.now() > until) break; // the system clock was set back meanwhile
     }
     return before;
   }
@@ -134,48 +142,49 @@ export class WorkMirror {
    * run that empties a file changes only its size.
    * @param before - beforeRun()'s list.
    * @returns RunResult's `files` and `skipped`, and `store_error` naming what the store refused (the next run then tries
-   * those again).
+   * those again). A file that cannot be read is named and tried again in the same way.
    * If /work then cannot take the page's version, takeOutOfStep() says why.
    */
   async saveRun(before: FileInfo[]): Promise<SavedRun> {
     const was = new Map(before.map((f) => [f.path, f]));
+    const stored = (path: string): Stored => {
+      const owed = this.#unsaved.get(path);
+      return owed !== undefined ? owed : (was.get(path) ?? null);
+    };
     const now = new Set<string>();
     const changes: RunChange[] = [];
+    const unread: RunChange[] = [];
+    let readError: unknown;
     for (const f of this.walk()) {
       now.add(f.path);
       const old = was.get(f.path);
-      const failed = this.#unsaved.get(f.path);
-      const what = failed
-        ? failed.status === "created"
-          ? "created"
-          : "modified"
-        : !old
-          ? "created"
-          : old.dir !== f.dir || (!f.dir && (old.size !== f.size || old.mtime !== f.mtime))
-            ? "modified"
-            : null;
-      if (what) changes.push({ ...f, status: what, data: f.dir ? undefined : this.#fs.readFile(`${ROOT}/${f.path}`) });
+      const touched = !old || old.dir !== f.dir || (!f.dir && (old.size !== f.size || old.mtime !== f.mtime));
+      if (!touched && !this.#unsaved.has(f.path)) continue;
+      const has = stored(f.path);
+      if (f.dir && has?.dir) continue; // deleted and made again
+      const status = has ? "modified" : "created";
+      try {
+        changes.push({ ...f, status, data: f.dir ? undefined : this.#fs.readFile(`${ROOT}/${f.path}`) });
+      } catch (e) {
+        unread.push({ ...f, status }); // no memory for its copy, say
+        readError = e;
+      }
     }
-    for (const f of before)
-      if (!now.has(f.path) && !this.#unsaved.has(f.path)) changes.push({ ...f, status: "removed" });
-    for (const [path, failed] of this.#unsaved) {
-      // gone now; if the store never had it, there is nothing to delete
-      if (!now.has(path) && failed.status !== "created")
-        changes.push({ path, dir: failed.dir, size: 0, mtime: 0, status: "removed" });
+    for (const path of new Set([...was.keys(), ...this.#unsaved.keys()])) {
+      const has = stored(path); // null: the store never had it, so there is nothing to delete
+      if (has && !now.has(path)) changes.push({ path, dir: has.dir, size: 0, mtime: 0, status: "removed" });
     }
-    if (!changes.length) return { files: [], skipped: [] };
+    if (!changes.length && !unread.length) return { files: [], skipped: [] };
     if (!this.#store) return { files: [], skipped: [], store_error: this.#storeError!.message };
     let saved: AppliedRun;
     try {
+      if (unread.length) throw readError;
       saved = await this.#store.applyRun(changes);
     } catch (e) {
-      const owed = this.#unsaved;
-      this.#unsaved = new Map(changes.map((c) => [c.path, { status: c.status, dir: c.dir }]));
+      this.#unsaved = new Map([...changes, ...unread].map((c) => [c.path, stored(c.path)]));
       const refusal = this.#errorOf(e);
-      if (refusal.name !== QUOTA) return { files: [], skipped: [], store_error: refusal.message };
-      // what the store has of an owed file is not known: none of it, at worst
-      const stored = (path: string) => (owed.has(path) ? 0 : (was.get(path)?.size ?? 0));
-      return this.#saveApart(changes, stored, refusal);
+      if (!unread.length && refusal.name !== QUOTA) return { files: [], skipped: [], store_error: refusal.message };
+      return this.#saveApart(changes, unread, refusal);
     }
     this.#unsaved = new Map();
     this.#takeAfterRun(saved);
@@ -186,13 +195,13 @@ export class WorkMirror {
    * The store refused `changes` together for want of room: saves the files that fit, each with the folders it needs, so
    * that one file over the quota does not keep the others (and every later run's) out. What takes a stored file away (a
    * deletion, a folder where a file was or a file where a folder was) waits until all the other files are saved: it may
-   * be the only stored copy of what a refused one was to replace.
-   * @param stored - the bytes the store has of a file, as far as /work tells.
-   * @param refusal - why the store refused them together.
+   * be the only stored copy of what a refused one was to replace. The same when files could not be read (`unread`, which
+   * count as refused), but then the store has not been asked yet.
+   * @param refusal - why the store refused them together, or why the `unread` could not be read.
    */
-  async #saveApart(changes: RunChange[], stored: (path: string) => number, refusal: PageError): Promise<SavedRun> {
+  async #saveApart(changes: RunChange[], unread: RunChange[], refusal: PageError): Promise<SavedRun> {
     const saved: SavedRun = { files: [], skipped: [] };
-    let why = refusal;
+    let why = unread.length ? null : refusal; // the store's last refusal
     const removed = changes.filter((c) => c.status === "removed");
     const swapped = changes.filter(
       (c) => c.status !== "removed" && (c.dir ? c.status === "modified" : removed.some((r) => within(r.path, c.path))),
@@ -200,7 +209,7 @@ export class WorkMirror {
     const waits = (c: RunChange) => c.status === "removed" || swapped.some((s) => within(c.path, s.path));
     const free = changes.filter((c) => !waits(c));
     const folders = free.filter((c) => c.dir);
-    const growth = (c: RunChange) => c.size - stored(c.path);
+    const growth = (c: RunChange) => c.size - (this.#unsaved.get(c.path)?.size ?? 0);
     const files = free.filter((c) => c.data).sort((a, b) => growth(a) - growth(b));
     const save = async (batch: RunChange[]) => {
       // an earlier batch took the journal: what the page replaced meanwhile is not owed any more
@@ -208,7 +217,7 @@ export class WorkMirror {
       if (!owed.length) return true;
       let applied: AppliedRun;
       try {
-        applied = await this.#store!.applyRun(owed);
+        applied = await this.#store!.applyRun(owed, this.#refusedFiles());
       } catch (e) {
         why = this.#errorOf(e);
         return false;
@@ -219,29 +228,42 @@ export class WorkMirror {
       saved.files.push(...applied.files);
       saved.skipped.push(...applied.skipped);
       // as applyRun lists them: files lost with a folder the page renamed or removed
-      for (const { path, data } of changes)
-        if (data && owedBefore.has(path) && !this.#unsaved.has(path) && !applied.resync.paths.includes(path))
+      for (const { path, dir, status } of [...changes, ...unread])
+        if (
+          !dir &&
+          status !== "removed" &&
+          owedBefore.has(path) &&
+          !this.#unsaved.has(path) &&
+          !applied.resync.paths.includes(path)
+        )
           saved.skipped.push(path);
       return true;
     };
 
+    const above = (some: RunChange[]) => folders.filter((d) => some.some((f) => within(f.path, d.path)));
+    const quotaOnly = () => !why || why.name === QUOTA;
+    if (unread.length) await save([...above(files), ...files]);
     // the first one refused ends it: the rest needs more room (or the store has another fault)
-    for (const f of files) if (!(await save([...folders.filter((d) => within(f.path, d.path)), f]))) break;
-    const refused = files.filter((c) => this.#unsaved.has(c.path));
+    if (quotaOnly()) for (const f of files) if (!(await save([...above([f]), f]))) break;
+    const owed = (c: RunChange) => this.#unsaved.has(c.path);
+    const refused = [...files, ...unread].filter(owed);
     if (!refused.length) {
       if (this.#unsaved.size < changes.length) await save(changes); // else it is what was refused
-    } else if (why.name === QUOTA) {
+    } else if (quotaOnly()) {
       // a folder goes with all the folders above it, or the store would have it under none
-      const short = folders.filter((d) => refused.some((f) => within(f.path, d.path)));
+      const short = above(refused);
       await save(folders.filter((d) => !short.some((s) => within(d.path, s.path))));
     }
     if (!this.#unsaved.size) return saved;
-    const left = changes.filter((c) => c.data && this.#unsaved.has(c.path)).map((c) => c.path);
+    const left = [...changes.filter((c) => c.data), ...unread].filter(owed).map((c) => c.path);
     const names = (left.length ? left : [...this.#unsaved.keys()]).sort();
     const more = names.length > 3 ? ` and ${names.length - 3} more` : "";
+    const reasons = new Set<string>();
+    if (unread.some(owed)) reasons.add(refusal.message);
+    if (why && changes.some((c) => c.data && owed(c))) reasons.add(why.message);
     const held = left.length && removed.some((r) => this.#unsaved.has(r.path));
     saved.store_error =
-      `${names.slice(0, 3).join(", ")}${more} (${why.message})` +
+      `${names.slice(0, 3).join(", ")}${more} (${[...reasons].join("; ") || (why ?? refusal).message})` +
       (held ? "; the files it deleted stay stored until these are kept" : "");
     return saved;
   }
@@ -289,11 +311,9 @@ export class WorkMirror {
       if (this.#exists(`${ROOT}/${path}`)) this.#removeTree(`${ROOT}/${path}`);
       this.#forget(path); // /work has the store's version there now: a run's refused write to it is not owed any more
     }
-    // Where the store has a folder (above each record it gives, and at each folder the page made), /work may have a
-    // file: a run's that the store refused. mkdirTree would pass over it (it ignores EEXIST) and the write under it
-    // would fail.
-    for (const i of resync.infos) this.#foldersAt(i.path, i.dir);
-    for (const path of resync.dirs) this.#foldersAt(path, true);
+    // a run's deletion of a folder the page has something in, or made, is not owed any more
+    for (const path of [...resync.infos.map((i) => i.path), ...resync.dirs])
+      for (let p = path; p !== "."; p = this.#path.dirname(p)) this.#unsaved.delete(p);
     this.#putRecords(resync);
     for (const path of resync.dirs) this.#fs.mkdirTree(`${ROOT}/${path}`);
     if (within(cwd, ROOT)) this.#fs.chdir(this.#nearestFolder(cwd));
@@ -306,18 +326,12 @@ export class WorkMirror {
     return full;
   }
 
-  // The folders above `path` (and `path` itself, with `self`) are folders in the store: a file /work has at one of them
-  // goes, and is not owed any more.
-  #foldersAt(path: string, self: boolean): void {
-    const parts = path.split("/");
-    for (let n = 1; n <= parts.length - (self ? 0 : 1); n++) {
-      const p = parts.slice(0, n).join("/");
+  // The files a run left in /work that the store has not taken.
+  #refusedFiles(): string[] {
+    return [...this.#unsaved.keys()].filter((p) => {
       const full = `${ROOT}/${p}`;
-      if (this.#exists(full) && !this.#fs.isDir(this.#fs.stat(full).mode)) {
-        this.#fs.unlink(full);
-        this.#forget(p);
-      }
-    }
+      return this.#exists(full) && !this.#fs.isDir(this.#fs.stat(full).mode);
+    });
   }
 
   // A run's refused write is owed to the store until the page moves or replaces the file.

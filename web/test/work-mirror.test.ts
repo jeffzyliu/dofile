@@ -1,11 +1,15 @@
 // The worker's /work mirror (src/engine/work-mirror.ts) on an in-memory file system and a fake store; files.test.ts runs
-// it in the real worker over IndexedDB.
+// it in the real worker over IndexedDB. The last tests here use the real store with a quota on all it holds.
 
 import assert from "node:assert/strict";
 import { posix } from "node:path";
 import { test } from "node:test";
+import "fake-indexeddb/auto";
+
+import { IDBFactory } from "fake-indexeddb";
 
 import type { AppliedRun, RunChange, StoreCopy } from "../src/engine/store.ts";
+import { openStore } from "../src/engine/store.ts";
 import type { MirrorFS, MirrorStore } from "../src/engine/work-mirror.ts";
 import { WorkMirror } from "../src/engine/work-mirror.ts";
 
@@ -217,6 +221,15 @@ test("a run: created, a same-size rewrite (time only), emptied (size only), dele
   assert.equal(store.runs.length, 1, "a run that changed nothing does not call the store");
 });
 
+test("a file the page saved twice in one ms is stamped ahead of the clock: beforeRun waits past it too", async () => {
+  const { mirror, nodes, write } = await mirrorOf();
+  write("a.do", "1");
+  const ahead = Date.now() + 3;
+  nodes.get("/work/a.do")!.mtime = ahead;
+  mirror.beforeRun();
+  assert.ok(Date.now() > ahead);
+});
+
 test("a write the store refused is tried again by the next run, until the page replaces the file", async () => {
   const a = record("a.do", "a", 1);
   const { mirror, store, write } = await mirrorOf({ infos: [a.info], data: [a.data] });
@@ -370,6 +383,46 @@ test("a store that fails for another reason than the quota is asked once", async
   assert.equal(store.runs.length, 1);
 });
 
+test("a file that cannot be read keeps no other out: it is named, holds the run's deletions, and is saved by a later run", async () => {
+  const old = record("old.dta", "12345", 1);
+  const { mirror, store, fs, write } = await mirrorOf({ infos: [old.info], data: [old.data] });
+  const readFile = fs.readFile;
+  fs.readFile = (p) => {
+    if (p === "/work/out/huge.dta") throw new RangeError("Array buffer allocation failed");
+    return readFile(p);
+  };
+  let before = mirror.beforeRun();
+  fs.unlink("/work/old.dta");
+  fs.mkdirTree("/work/out");
+  write("out/huge.dta", "xxx");
+  write("small.csv", "1");
+  let result = await mirror.saveRun(before);
+  assert.deepEqual(
+    result.files.map((f) => f.name),
+    ["small.csv"],
+  );
+  const why = "out/huge.dta (Array buffer allocation failed); the files it deleted stay stored until these are kept";
+  assert.equal(result.store_error, why);
+
+  store.quota = 10;
+  before = mirror.beforeRun();
+  write("big.dta", "x".repeat(50));
+  result = await mirror.saveRun(before);
+  assert.match(result.store_error!, /^big\.dta, out\/huge\.dta \(Array buffer allocation failed; quota\)/);
+  assert.ok(!store.runs.flat().some((c) => c.status === "removed"));
+
+  store.quota = 100;
+  fs.readFile = readFile;
+  result = await mirror.saveRun(mirror.beforeRun());
+  assert.equal(result.store_error, undefined);
+  assert.deepEqual(changed(store.runs.at(-1)), [
+    "created big.dta",
+    "created out",
+    "created out/huge.dta",
+    "removed old.dta",
+  ]);
+});
+
 test("files saved apart: one under a folder the page removed meanwhile is skipped, not written again", async () => {
   const { mirror, store, fs, write, file } = await mirrorOf();
   store.quota = 10;
@@ -414,23 +467,6 @@ test("the page renames, removes or replaces the folder a do-file has cd'd into",
   assert.equal(fs.cwd(), "/work/new", "a folder that is there again is still the current one");
 });
 
-test("where the store has a folder, a file /work has there (a run's the store refused) goes and is not owed", async () => {
-  const { mirror, store, file, write } = await mirrorOf();
-  const before = mirror.beforeRun();
-  write("d", "a run's file");
-  store.refuse = new Error("quota");
-  await mirror.saveRun(before);
-  store.refuse = null;
-  const page = record("d/x.do", "page's", 9);
-  store.resync = { paths: ["d/x.do"], infos: [page.info], data: [page.data], dirs: [] };
-  await mirror.sync();
-  assert.equal(file("d")?.dir, true);
-  assert.equal(text(file("d/x.do")!.data), "page's");
-  const runs = store.runs.length;
-  await mirror.saveRun(mirror.beforeRun());
-  assert.equal(store.runs.length, runs, "nothing owed: no call");
-});
-
 test("a /work that cannot take the page's version after a run keeps the run's result and says why once", async () => {
   const { mirror, store, fs, write } = await mirrorOf();
   const before = mirror.beforeRun();
@@ -450,3 +486,428 @@ test("inRoot refuses a path outside /work", async () => {
   assert.equal(mirror.inRoot("a/../b.dta"), "/work/b.dta");
   assert.throws(() => mirror.inRoot("../etc/x"), /not in the working folder/);
 });
+
+// ---- over the real store ----
+
+/** A mirror over the real store, which holds `files` and, as a browser's, at most `quota` bytes (now.quota changes it).
+ *  `run` is one run of a do-file; `now.beforeSave` is called before each of its transactions (the page's edits meanwhile;
+ *  what it throws, the store throws). `restart` is a new worker: an empty /work, and a mirror that copies the store. */
+async function overStore(quota: number, files: Record<string, number> = {}) {
+  const store = openStore({ indexedDB: new IDBFactory() });
+  const now = { quota, beforeSave: async (_nth: number) => {} };
+  const { tx, applyRun } = store;
+  store.tx = (stores, mode, fn) =>
+    tx.call(store, stores, mode, async (t) => {
+      const out = await fn(t);
+      if (mode === "readwrite") {
+        const used = await new Promise<number>((ok) => {
+          const r = t.objectStore("info").getAll();
+          r.onsuccess = () => ok(r.result.reduce((n: number, i: { size: number }) => n + i.size, 0));
+        });
+        if (used > now.quota) throw Object.assign(new Error("quota"), { name: "QuotaExceededError" });
+      }
+      return out;
+    }) as ReturnType<typeof tx<any>>;
+  for (const [path, size] of Object.entries(files)) await store.write(path, new Uint8Array(size));
+  store.attach(() => {}); // from here a page change is journalled; the tests call mirror.sync() themselves
+
+  const errorOf = (e: unknown) => ({ message: (e as Error).message, name: (e as Error).name });
+  let { fs, nodes } = memfs();
+  let mirror = new WorkMirror(fs, posix, errorOf);
+  await mirror.copyStore(() => store);
+  const restart = async () => {
+    ({ fs, nodes } = memfs());
+    mirror = new WorkMirror(fs, posix, errorOf);
+    await mirror.copyStore(() => store);
+    assert.equal(mirror.storeError, null, "the store can be copied");
+  };
+
+  let nth = 0;
+  store.applyRun = async (...args) => {
+    await now.beforeSave(++nth);
+    return applyRun.apply(store, args);
+  };
+  const remove = (path: string) => {
+    const full = `/work/${path}`;
+    for (const p of [...nodes.keys()]) if (p === full || p.startsWith(`${full}/`)) nodes.delete(p);
+  };
+  const write = (path: string, size: number, fill = 0) => {
+    fs.mkdirTree(posix.dirname(`/work/${path}`));
+    fs.writeFile(`/work/${path}`, new Uint8Array(size).fill(fill));
+  };
+  const run = async (code: () => void) => {
+    nth = 0;
+    const before = mirror.beforeRun();
+    code();
+    return mirror.saveRun(before);
+  };
+  // path -> bytes, or "dir"
+  const kept = async () =>
+    Object.fromEntries((await store.list()).map((i) => [i.path, i.dir ? "dir" : i.size])) as Record<string, unknown>;
+  const inWork = () => Object.fromEntries(mirror.walk().map((i) => [i.path, i.dir ? "dir" : i.size]));
+  // fs, nodes and mirror are read when asked for: restart() replaces them
+  return {
+    store,
+    now,
+    write,
+    remove,
+    run,
+    kept,
+    inWork,
+    restart,
+    get fs() {
+      return fs;
+    },
+    get nodes() {
+      return nodes;
+    },
+    get mirror() {
+      return mirror;
+    },
+  };
+}
+
+test("a file refused twice still counts the bytes the store has of it: it shrinks first and makes room", async () => {
+  const { write, run, kept } = await overStore(100, { big: 90 });
+  await run(() => {
+    write("big", 150);
+    write("huge", 200);
+  });
+  const result = await run(() => {
+    write("big", 60);
+    write("new", 20);
+  });
+  assert.equal(result.store_error, "huge (quota)");
+  assert.deepEqual(await kept(), { big: 60, new: 20 });
+});
+
+test("files in a folder a run deleted and a later one made again are saved while another file is over the quota", async () => {
+  const { write, remove, run, kept } = await overStore(100, { "out/a": 5 });
+  await run(() => {
+    remove("out");
+    write("huge", 200);
+  });
+  for (const path of ["out/r2", "out/r3"]) {
+    const { store_error } = await run(() => write(path, 3));
+    assert.equal(store_error, "huge (quota); the files it deleted stay stored until these are kept");
+  }
+  assert.deepEqual(await kept(), { out: "dir", "out/a": 5, "out/r2": 3, "out/r3": 3 });
+});
+
+test("a folder the page writes in while a run's files are saved apart stays, though the run deleted it", async () => {
+  for (const pageEdits of ["write", "mkdir"]) {
+    const { store, now, write, remove, run, kept } = await overStore(100, { huge: 20, "out/a": 5 });
+    now.beforeSave = async (nth) => {
+      if (nth !== 2) return;
+      await store.remove("huge");
+      if (pageEdits === "write") await store.write("out/n", new Uint8Array(3));
+      else await store.mkdir("out/n");
+    };
+    await run(() => {
+      remove("out");
+      write("huge", 200);
+      write("small", 1);
+    });
+    assert.deepEqual(await kept(), { out: "dir", "out/n": pageEdits === "write" ? 3 : "dir", small: 1 });
+  }
+});
+
+test("a refused file in the place of a stored folder the page writes in goes, and /work has the whole folder again", async () => {
+  const { store, mirror, write, remove, run, kept, inWork } = await overStore(100, { "d/e/f": 5 });
+  await run(() => {
+    remove("d");
+    write("d", 200);
+  });
+  await store.write("d/y", new Uint8Array(3));
+  await mirror.sync();
+  const all = { d: "dir", "d/e": "dir", "d/e/f": 5, "d/y": 3 };
+  assert.deepEqual(inWork(), all);
+  assert.deepEqual(await run(() => {}), { files: [], skipped: [] }, "nothing is owed");
+
+  await run(() => {
+    remove("d/e");
+    write("d/e", 1);
+  });
+  assert.deepEqual(await kept(), { d: "dir", "d/e": 1, "d/y": 3 });
+  const { mirror: next } = {
+    mirror: new WorkMirror(memfs().fs, posix, (e) => ({ message: String(e), name: "Error" })),
+  };
+  await next.copyStore(() => store);
+  assert.equal(next.storeError, null, "the next start can copy it");
+});
+
+test("a folder the page's write or mkdir made is in /work too when what it was made for has gone again before the worker heard", async () => {
+  const { store, mirror, inWork } = await overStore(100);
+  await store.write("out/n", new Uint8Array(3));
+  await store.remove("out/n");
+  await store.mkdir("a/b");
+  await store.remove("a/b");
+  await mirror.sync();
+  assert.deepEqual(inWork(), { a: "dir", out: "dir" });
+});
+
+for (const pageEdit of ["remove", "rename"] as const)
+  test(`a refused deletion of a folder is made by the next run also when the page has emptied the folder meanwhile (${pageEdit})`, async () => {
+    const { store, mirror, write, remove, run, kept, inWork, now } = await overStore(100, { "out/a": 5 });
+    await run(() => {
+      remove("out");
+      write("huge", 200);
+    });
+    if (pageEdit === "remove") await store.remove("out/a");
+    else await store.rename("out/a", "a2");
+    await mirror.sync();
+    now.quota = Number.POSITIVE_INFINITY;
+    await run(() => {});
+    const all = { huge: 200, ...(pageEdit === "rename" && { a2: 5 }) };
+    assert.deepEqual(await kept(), all);
+    assert.deepEqual(inWork(), all);
+  });
+
+test("the wait before a run ends when the system clock is set back meanwhile", async () => {
+  const { write, mirror } = await overStore(100);
+  write("a", 1);
+  const real = Date.now;
+  const [start, newest] = [performance.now(), mirror.walk()[0].mtime];
+  let read = 0;
+  Date.now = () => {
+    if (performance.now() - start > 3000) throw new Error("still waiting");
+    return newest - (read++ ? 3_600_000 : 0);
+  };
+  try {
+    mirror.beforeRun();
+  } finally {
+    Date.now = real;
+  }
+});
+
+/** Numbers from 0 to n - 1, the same ones for a seed (mulberry32). */
+function dice(seed: number) {
+  let a = seed * 0x9e3779b1;
+  return (n: number) => {
+    a = (a + 0x6d2b79f5) | 0;
+    let x = Math.imul(a ^ (a >>> 15), 1 | a);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) % n;
+  };
+}
+
+// FUZZ=20000: that many sequences; FUZZ_SEED=7: only the seventh, with its steps printed
+const SEQUENCES = Number(process.env.FUZZ ?? 500);
+
+test("random runs, refusals and page edits: no page edit or stored file is lost, and at the end the store is /work", async () => {
+  const only = process.env.FUZZ_SEED;
+  for (let seed = only ? Number(only) : 1; seed <= (only ? Number(only) : SEQUENCES); seed++) {
+    const steps: string[] = [];
+    try {
+      await sequence(seed, steps);
+    } catch (e: any) {
+      throw new Error(`FUZZ_SEED=${seed}\n${steps.join("\n")}\n${e?.message}`);
+    }
+    if (only) console.log(steps.join("\n"));
+  }
+});
+
+async function sequence(seed: number, steps: string[]) {
+  const roll = dice(seed);
+  const pick = <T>(from: readonly T[]): T => from[roll(from.length)];
+  const PATHS = ["a", "b", "a/a", "a/b", "b/a", "a/a/a", "a/a/b", "b/a/a"] as const;
+  const at = await overStore(100, seed % 3 ? { "a/a/a": 5, b: 30 } : { a: 90 });
+  const { store, now } = at;
+  const under = (path: string, top: string) => path === top || path.startsWith(`${top}/`);
+  let fill = 0; // each write's bytes differ from all others
+  const bodies = async () => {
+    const out = new Map<string, string>();
+    for (const i of await store.list()) out.set(i.path, i.dir ? "dir" : `${await store.read(i.path)}`);
+    return out;
+  };
+  const work = () =>
+    new Map(at.mirror.walk().map((i) => [i.path, i.dir ? "dir" : `${at.nodes.get(`/work/${i.path}`)!.data}`]));
+  const same = (stored: Map<string, string>, why: string) =>
+    assert.deepEqual([...stored].sort(), [...work()].sort(), `the store (first) is /work: ${why}`);
+
+  const runEdits = () => {
+    for (let n = 1 + roll(3); n > 0; n--) {
+      const path = pick(PATHS);
+      const what = roll(5);
+      if (what < 2) {
+        steps.push(`  rm ${path}`);
+        at.remove(path);
+        continue;
+      }
+      // in the way: files above it, and what is there
+      const parts = path.split("/");
+      for (let k = 1; k < parts.length; k++) {
+        const up = parts.slice(0, k).join("/");
+        if (at.nodes.get(`/work/${up}`)?.dir === false) at.remove(up);
+      }
+      const there = at.nodes.get(`/work/${path}`);
+      if (what === 2) {
+        if (there?.dir === false) at.remove(path);
+        steps.push(`  mkdir ${path}`);
+        at.fs.mkdirTree(`/work/${path}`);
+        continue;
+      }
+      if (there?.dir) at.remove(path);
+      const size = pick([0, 1, 3, 20, 60, 150]);
+      steps.push(`  write ${path} ${size}`);
+      if (!size && there?.dir === false)
+        there.data = new Uint8Array(); // MEMFS stamps no time on a truncation
+      else at.write(path, size, ++fill % 256);
+    }
+  };
+
+  // the page changes what its list shows
+  let edited: string[] = [];
+  let placed: string[] = []; // what it wrote, made or renamed to
+  const saved = new Map<string, string>(); // what it wrote and has not itself changed since
+  const forget = () => {
+    edited = [];
+    placed = [];
+    saved.clear();
+  };
+  const pageEdit = async () => {
+    const list = await store.list();
+    const there = pick(list.length ? list.map((i) => i.path) : ["a"]);
+    const path = pick(PATHS);
+    const size = pick([0, 1, 3, 20, 60]);
+    const what = pick(["write", "write", "mkdir", "remove", "rename"]);
+    try {
+      if (what === "write") await store.write(path, new Uint8Array(size).fill(++fill % 256));
+      else if (what === "mkdir") await store.mkdir(path);
+      else if (what === "remove") await store.remove(there);
+      else await store.rename(there, path);
+    } catch {
+      return; // refused: nothing changed
+    }
+    steps.push(
+      `  page ${what} ${what === "write" || what === "mkdir" ? path : there} ${what === "rename" ? path : size}`,
+    );
+    const touched = what === "rename" ? [there, path] : what === "remove" ? [there] : [path];
+    edited.push(...touched);
+    if (what !== "remove") placed.push(path);
+    for (const p of [...saved.keys()]) if (touched.some((t) => under(p, t))) saved.delete(p);
+    if (what === "write") saved.set(path, (await bodies()).get(path)!);
+  };
+  const pageEdits = async () => {
+    for (let n = 1 + roll(3); n > 0; n--) await pageEdit();
+  };
+
+  /** /work has what the run `left` there, but for what the page changed, the folders above what it put somewhere, and a
+   *  file the run left where the page has a folder and changed something in it. */
+  const workKeeps = (left: Map<string, string>) => {
+    const abovePlaced = (path: string) => placed.some((p) => p !== path && under(p, path));
+    const replaced = [...left]
+      .filter(([path, body]) => body !== "dir" && edited.some((e) => e !== path && under(e, path)))
+      .map(([path]) => path);
+    const inWork = work();
+    for (const path of new Set([...left.keys(), ...inWork.keys()])) {
+      if (edited.some((e) => under(path, e)) || abovePlaced(path) || replaced.some((r) => under(path, r))) continue;
+      assert.equal(inWork.get(path), left.get(path), `/work keeps ${path} as the run left it`);
+    }
+  };
+
+  let owing = false; // the last run said that something was not saved
+  for (let n = 3 + roll(4); n > 0; n--) {
+    forget();
+    if (roll(3) === 0) {
+      steps.push("between runs");
+      const left = work();
+      await pageEdits();
+      await at.mirror.sync();
+      const has = await bodies();
+      check(has);
+      workKeeps(left);
+      if (!owing) same(has, "after a sync");
+      forget();
+    }
+    const had = await bodies();
+    const used = [...had.values()].reduce((sum, body) => sum + bytesOf(body), 0);
+    now.quota = Math.max(used, pick([60, 100, 100, 140]));
+
+    if (roll(8) === 0) {
+      steps.push("run, and a crash in it");
+      at.mirror.beforeRun();
+      runEdits();
+      if (roll(2)) await pageEdits();
+      const stored = await bodies();
+      // the op was in the queue; it may fail where the run left a file in the place of a folder: the worker ends anyway
+      if (roll(2)) await at.mirror.sync().catch(() => {});
+      assert.deepEqual(await bodies(), stored, "a run that is cut changes nothing in the store");
+      await at.restart();
+      same(stored, "after a restart");
+      owing = false;
+      continue;
+    }
+
+    const failsAt = roll(6) === 0 ? 1 + roll(3) : 0;
+    let failed = false;
+    now.beforeSave = async (nth) => {
+      if (roll(6) === 0) await pageEdits();
+      if (nth !== failsAt) return;
+      failed = true;
+      throw new Error("disk");
+    };
+    const unreadable = roll(8) === 0 ? pick(PATHS) : null;
+    const { fs } = at;
+    const { readFile } = fs;
+    fs.readFile = (path) => {
+      if (path === `/work/${unreadable}`) throw new RangeError("no memory");
+      return readFile(path);
+    };
+    steps.push(
+      `run, quota ${now.quota}${unreadable ? `, ${unreadable} cannot be read` : ""}${failsAt ? `, save ${failsAt} fails` : ""}`,
+    );
+    let left!: Map<string, string>;
+    const result = await at.run(() => {
+      runEdits();
+      left = work();
+    });
+    fs.readFile = readFile;
+    now.beforeSave = async () => {};
+    owing = Boolean(result.store_error);
+    steps.push(`  = ${JSON.stringify(result)}`);
+    assert.equal(at.mirror.takeOutOfStep(), null);
+    await at.mirror.sync();
+    const has = await bodies();
+    check(has);
+    workKeeps(left);
+    if (!owing) same(has, "nothing is owed");
+
+    for (const [path, body] of saved) assert.equal(has.get(path), body, `the page's ${path}`);
+    const inWork = work();
+    const owes = [...inWork].some(([path, body]) => body !== "dir" && has.get(path) !== body);
+    for (const [path, body] of had) {
+      if (body === "dir" || has.get(path) === body || edited.some((e) => under(path, e))) continue;
+      assert.equal(has.get(path), inWork.get(path), `${path} is the old file or the new one`);
+      if (!has.has(path)) assert.ok(!owes, `${path} was deleted while a file is owed`);
+    }
+    if (edited.length) continue;
+    if (failed) assert.ok(result.store_error, "the store's error is said");
+    else assert.equal(owing, owes, "store_error says whether a file is owed");
+    if (failed) continue;
+    const full = [...has.values()].reduce((sum, body) => sum + bytesOf(body), 0);
+    for (const [path, body] of inWork) {
+      const waits = [...has].some(([p, b]) => (b === "dir" ? under(p, path) : p !== path && under(path, p)));
+      if (body === "dir" || has.get(path) === body || waits || path === unreadable) continue;
+      assert.ok(full - bytesOf(has.get(path)) + bytesOf(body) > now.quota, `${path} fits but is not saved`);
+    }
+  }
+
+  now.quota = Number.POSITIVE_INFINITY;
+  steps.push("room for all");
+  const last = await at.run(() => {});
+  assert.equal(last.store_error, undefined);
+  const stored = await bodies();
+  same(stored, "at the end");
+  await at.restart();
+  same(stored, "in the next worker");
+}
+
+const bytesOf = (body: string | undefined) => (!body || body === "dir" ? 0 : body.split(",").length);
+
+/** Each record is in a folder that is stored as one. */
+function check(stored: Map<string, string>) {
+  for (const path of stored.keys())
+    for (let up = posix.dirname(path); up !== "."; up = posix.dirname(up))
+      assert.equal(stored.get(up), "dir", `${path} is stored, and ${up} above it as a folder`);
+}
