@@ -151,13 +151,15 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   answer, then `crashed`).
 - `work-mirror.test.ts`: the worker's `/work` mirror (`engine/work-mirror.ts`) on a fake file system and store: mount's
   copy and a store that cannot be opened or copied; `sync` of a write, remove, rename and mkdir; a run's created,
-  deleted and renamed files, a same-size rewrite (time only; the wait before the run covers a time just ahead of the clock) and an emptied file (size only), an untouched file not
+  deleted and renamed files, a same-size rewrite (time only; the wait before the run covers a time just ahead of the clock)
+  and an emptied file (size only), an untouched file not
   read; a refused write tried again until the page replaces it; a file over the quota that keeps no other file out, and
   the run's deletions waiting for it, and the same for a file that cannot be read; the current folder renamed or removed; a
   `/work` that cannot take the page's version (said once). Over the real store with a quota on all it holds: a file
   refused twice still counts its stored bytes; a folder deleted and made again holds no file back;
   a folder the page writes in between the separate saves stays; a refused file in the place of a stored folder the page
-  writes in goes, and `/work` has the whole folder again; a folder whose only file the page removed at once.
+  writes in goes, and `/work` has the whole folder again; a folder whose only file the page removed at once;
+  random sequences of runs, refusals and page edits (`FUZZ=20000`: that many; `FUZZ_SEED=7`: one, printed).
 - `worker-boot.test.ts`: the worker's start (`engine/worker-boot.ts`) without Pyodide: `fetchBytes` and `watchFetch`
   (the Cache first, a .wasm's type, a missing or failed fetch and a .wasm that breaks off a `DownloadError`, the real
   `fetch` put back), a refused or absent Cache, the snapshot start's stage order and errors (a missing file `DownloadError`, a broken Cache its own
@@ -167,7 +169,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
 - `worker-dispatch.test.ts`: the worker's dispatch (`engine/worker-dispatch.ts`) over stand-in handlers: an unknown op
   (also a name every object has) and a throwing or rejecting handler answered `{id, error, name, type?}` (a
   `PythonError`'s `type`, an errno named) with the queue going on, also for an error that cannot be read or sent;
-  queued ops in order, `graphics` answered beside a waiting run, `run` counted as it arrives; the folder check after a result only; boot's answer posted before it settles
+  queued ops in order, `graphics` answered beside a waiting run, `run` counted as it arrives; the folder check after a
+  result only; boot's answer posted before it settles
   `booted`; a hook that throws after a result posts no second answer, calls `answered` once and leaves the queue going;
   a file's bytes moved.
 - `machine.test.ts`: the state machine.
