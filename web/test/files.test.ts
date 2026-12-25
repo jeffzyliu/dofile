@@ -1069,6 +1069,10 @@ test("the engine with its own database: the old /work database is left alone; Br
     assert.equal(((await eng.query("describe")) as Ok<DataSummary>).nobs, 0, "the data in memory is as it was");
     assert.ok(((await eng.query("describe_file", { path: "nothing.dta" })) as { error: string }).error);
     await assert.rejects(eng.query("describe_file", { path: "../etc/passwd" }), /not in the working folder/);
+
+    await runOn(eng, "mkdir sub\ncd sub\nset obs 2\ngenerate other = _n\nsave d.dta");
+    const after = (await eng.query("describe_file", { path: "d.dta" })) as Ok<DataSummary>;
+    assert.deepEqual([after.nobs, after.filename], [60, "d.dta"], "the file at that path, after a cd");
   });
 
   eng.worker!.terminate();

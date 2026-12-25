@@ -10,6 +10,7 @@ button sets Pyodide's interrupt buffer, which runs our SIGINT handler: the engin
 from __future__ import annotations
 
 import base64
+import contextlib
 import importlib
 import json
 import signal
@@ -42,6 +43,7 @@ TEMPFILE_HINT = "a tempfile lasts one run: save it under a name to use it in a l
 BALLAST = 20_000_000
 
 _eng: Engine | None = None
+_root = "/work"  # start()'s
 _busy = False
 _put_back = None  # keep_breaks
 _ballast: bytearray | None = None
@@ -78,7 +80,8 @@ def keep_breaks(put_back) -> None:
 
 def start(root: str = "/work") -> str:
     """Set up the engine in `root` (once per worker). Returns the versions as JSON."""
-    global _eng
+    global _eng, _root
+    _root = root
     linalgshim.install()  # numpy.linalg in WebAssembly returns NaN instead of raising LinAlgError (before any fit)
     sandbox.deny_commands(DENIED)
     # Console hints on: a person reads this log. A run's log keeps its first and last LOG_KEEP characters (1 M each, as
@@ -154,8 +157,10 @@ def describe(vars: str | None = None, offset: int = 0, limit: int | None = None)
 
 
 def describe_file(path: str) -> str:
-    """The variables of a .dta in the working folder, without loading it (data in memory, r() and the log unchanged)."""
-    return json.dumps(_eng.describe_file(path))
+    """The variables of a .dta in the working folder, without loading it (data in memory, r() and the log unchanged).
+    `path` is under `root`, wherever a do-file's `cd` left the session: the engine reads it against the current folder."""
+    with contextlib.chdir(_root):
+        return json.dumps(_eng.describe_file(path))
 
 
 def matrix(name: str) -> str:

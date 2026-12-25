@@ -66,7 +66,8 @@ tests (the "deselected" part is the slow Stata comparison; `-o addopts=` counts 
 **8. CLI** (`test_dofile_cli.py`): exit codes, log and JSON output, nested do-files, `$` and backquotes in paths.
 
 **9. Browser and Pyodide shims** (`test_browser.py`, `test_pathshim.py`, `test_linalgshim.py`)
-- The browser entry point's JSON API, and the ballast the memory cap relies on.
+- The browser entry point's JSON API (`describe_file` under the working folder after a `cd`), and the ballast the memory cap
+  relies on.
 - Break: a SIGINT while no run is busy (the top or the end of a run, between runs) is put back, not dropped, and stops
   nothing by itself.
 - Mapping of foreign paths, where a write prefers the path's own folder and a read any file of that name (also in commands
