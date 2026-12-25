@@ -137,8 +137,9 @@ def test_a_refused_read_names_the_file_and_says_why(work, tmp_path, cmd):
     reason = f"dofile sandbox: cannot read {real}"
     (r,) = sandboxed(work, f'{cmd} "{secret}"')
     assert r["rc"] == 603 and "TOP-SECRET-VALUE" not in r["log"]
-    assert r["error"] == f"file {real} could not be opened ({reason})"
-    assert f"file {real} could not be opened\n{reason}\n" in r["log"]
+    shown = Path(real).as_posix()  # OpenDTA's messages write a path with "/" on Windows too, as Stata's do
+    assert r["error"] == f"file {shown} could not be opened ({reason})"
+    assert f"file {shown} could not be opened\n{reason}\n" in r["log"]
 
 
 def test_the_file_functions_cannot_leave_the_workdir(work, tmp_path):
