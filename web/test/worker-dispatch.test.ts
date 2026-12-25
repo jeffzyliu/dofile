@@ -6,7 +6,7 @@ import { mock, test } from "node:test";
 
 import type { Op, ToWorker } from "../src/engine/types.ts";
 
-import type { OpEntry, OpTable } from "../src/engine/worker-dispatch.ts";
+import type { DispatchHooks, OpEntry, OpTable } from "../src/engine/worker-dispatch.ts";
 import { dispatcher, errorForPage } from "../src/engine/worker-dispatch.ts";
 
 const OPS: Op[] = [
@@ -30,8 +30,8 @@ const ERRNO = { ENOENT: 44, EISDIR: 31 };
 /** A stand-in entry: its result need not be the op's. */
 type Stand = Partial<Omit<OpEntry<Op>, "handle">> & { handle?: (args: unknown, id: number) => unknown };
 
-/** Every op answers undefined in the queue, but those given. */
-function setup(entries: Partial<Record<Op, Stand>> = {}, afterResult?: () => void) {
+/** Every op answers undefined in the queue, but those given. A post fails as a browser's does on what it cannot clone. */
+function setup(entries: Partial<Record<Op, Stand>> = {}, hooks: Partial<DispatchHooks> = {}) {
   const posted: { message: unknown; transfer: Transferable[] }[] = [];
   const events: string[] = [];
   const table = Object.fromEntries(
@@ -39,15 +39,15 @@ function setup(entries: Partial<Record<Op, Stand>> = {}, afterResult?: () => voi
   ) as unknown as OpTable;
   const dispatch = dispatcher(table, {
     post: (message, transfer) => {
+      structuredClone(message);
       posted.push({ message, transfer });
       events.push(`post ${JSON.stringify(message)}`);
     },
     errorOf: (e) => errorForPage(e, ERRNO),
-    afterResult:
-      afterResult ??
-      (() => {
-        events.push("after result");
-      }),
+    afterResult: () => {
+      events.push("after result");
+    },
+    ...hooks,
   });
   const send = (id: number, op: string, args?: unknown) => dispatch({ id, op, args } as ToWorker);
   return { posted, events, send, messages: () => posted.map((p) => p.message) };
@@ -104,6 +104,42 @@ test("a handler that throws or rejects is answered {id, error, name, type?}, and
   ]);
   assert.deepEqual(answered, [[true, python]]);
   assert.equal(events.filter((e) => e === "after result").length, 1, "afterResult follows a result, not an error");
+});
+
+test("an error that cannot be read or sent as it is still gets one answer, and the next op runs", async () => {
+  const cyclic: Record<string, unknown> = { name: "RangeError" };
+  cyclic.self = cyclic;
+  const unclonable = { message: "x", name: () => {} };
+  for (const thrown of [cyclic, unclonable]) {
+    const { send, messages } = setup({ matrix: { handle: () => Promise.reject(thrown) } });
+    send(1, "matrix");
+    send(2, "memory");
+    await tick();
+    assert.equal(messages().length, 2);
+    const [first, second] = messages() as { id: number; error?: string; name?: string }[];
+    assert.equal(first.id, 1);
+    assert.equal(typeof first.error, "string");
+    if (thrown === cyclic) assert.equal(first.name, "RangeError", "its kind is kept");
+    assert.deepEqual(second, { id: 2, result: undefined });
+  }
+});
+
+test("errorOf that throws, as Pyodide's names do after a fatal error: the answer keeps the error's message and kind", async () => {
+  const { send, messages } = setup(
+    { matrix: { handle: () => Promise.reject(new RangeError("no memory")) } },
+    {
+      errorOf() {
+        throw new Error("Pyodide already fatally failed and can no longer be used.");
+      },
+    },
+  );
+  send(1, "matrix");
+  send(2, "memory");
+  await tick();
+  assert.deepEqual(messages(), [
+    { id: 1, error: "no memory", name: "RangeError", type: undefined },
+    { id: 2, result: undefined },
+  ]);
 });
 
 test("queued ops are answered one at a time in order; an op outside the queue is answered at once", async () => {
@@ -182,10 +218,12 @@ test("a hook that throws after a good result posts no second answer, calls answe
           memory: { handle: () => ({ heap_bytes: 1 }) },
         },
         hook === "afterResult"
-          ? () => {
-              throw boom;
+          ? {
+              afterResult() {
+                throw boom;
+              },
             }
-          : undefined,
+          : {},
       );
       send(1, "matrix", {});
       send(2, "memory");

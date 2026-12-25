@@ -14,6 +14,10 @@ import { parentPort, workerData } from "node:worker_threads";
 globalThis.self = globalThis as typeof globalThis.self;
 globalThis.postMessage = ((message: unknown, transfer: NodeTransferable[]) =>
   parentPort!.postMessage(message, transfer)) as typeof globalThis.postMessage;
+// as a Web Worker's: an uncaught error goes to `onerror`, and ends the thread only when that does not handle it
+process.on("uncaughtException", (e) => {
+  if (globalThis.onerror?.(e?.message, "", 0, 0, e) !== true) throw e;
+});
 
 const OLD = {
   name: "/work",
@@ -109,6 +113,19 @@ if (workerData.failParse) {
     if (typeof text === "string" && text.includes(workerData.failParse)) throw new SyntaxError("unreadable result");
     return parse(text, reviver);
   };
+}
+if (workerData.dieOn) {
+  // a log chunk with this in it ends Python as a WebAssembly trap does: Pyodide reads the thrown value's
+  // `pyodide_fatal_error` while Python waits, and what that read throws leaves Python by no way it knows (fatal)
+  const post = globalThis.postMessage as (message: unknown, transfer: Transferable[]) => void;
+  globalThis.postMessage = ((message: { log?: string }, transfer: Transferable[]) => {
+    if (!message.log?.includes(workerData.dieOn)) return post(message, transfer);
+    throw {
+      get pyodide_fatal_error() {
+        throw new WebAssembly.RuntimeError("unreachable");
+      },
+    };
+  }) as typeof globalThis.postMessage;
 }
 if (workerData.waits) {
   // each Atomics.wait that ran to its time limit is counted in word 0 of this buffer: a graph waiting for the part

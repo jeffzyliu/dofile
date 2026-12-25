@@ -142,7 +142,7 @@ The page posts `{ id, op, args }`. The worker posts back one of these shapes (`F
 | Message | Meaning |
 |---|---|
 | `{ id, result }` | the answer; the call resolves |
-| `{ id, error, name, type? }` | the op threw (`type`: a `PythonError`'s exception class); the call rejects with kind `op` (a failed `run` is ended by the machine with rc 9998, kind `run-failed`; the worker stays) |
+| `{ id, error, name, type? }` | the op threw (`type`: a `PythonError`'s exception class); the call rejects with kind `op` (a failed `run` is ended by the machine with rc 9998, kind `run-failed`; the worker stays, unless Python died: section 2.7, "Crash") |
 | `{ id, log }` | a chunk of a running run's log; the call stays pending |
 | `{ stage }` | a start-up stage id (`download`, `unpack`, `python`, `files`, `packages`, `engine`), with no id |
 | `{ uncaught: { message, name, type? } }` | an error thrown outside any op: the worker crashed. The worker says it because the page's `ErrorEvent` has no name and `error` null |
@@ -398,7 +398,9 @@ if it ended before a safe point. Without cross-origin isolation there is no `Sha
 
 One event gives the cut result and the new state together, so no ordering between a callback and a promise must be kept.
 
-**Crash.** The worker's `{ uncaught }`, or `worker.onerror` for what it could not say itself (cause `error`), a closed database (cause `storage`) or a `/work` out of step with the store
+**Crash.** The worker's `{ uncaught }`, or `worker.onerror` for what it could not say itself (cause `error`; when an op's
+error ended Python, the worker throws it again right after the op's answer, so that it comes here too), a closed database
+(cause `storage`) or a `/work` out of step with the store
 (cause `folder`) says `crashed`. From `ready`, `running`,
 `breaking` or `waiting` it is a reset of kind `crash`. During a start the first crash is a reset too (no banner, since the
 engine had not been ready); a second before any start has finished is `failed-twice`, so a phone does not loop through

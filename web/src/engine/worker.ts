@@ -23,6 +23,7 @@ declare global {
 declare const self: Window & typeof globalThis & { postMessage(message: unknown, transfer: Transferable[]): void };
 
 let py: SnapshotPy;
+let errnoCodes: Record<string, number> | undefined; // py's, read once: reading a name of a dead `py` throws
 let browser: Browser;
 let interrupt: Int32Array | null = null;
 let fromSnapshot = false;
@@ -31,7 +32,29 @@ let resultsRunId = 0; // the run that made the engine's results now: counted as 
 
 const stage = (id: Stage) => self.postMessage({ stage: id });
 
-const errorForPage = (e: unknown) => pageError(e, py?.ERRNO_CODES);
+const errorForPage = (e: unknown) => pageError(e, errnoCodes);
+
+/** After a fatal error (a WebAssembly trap, no memory for the interpreter) every public name of `py` throws when read. */
+function pythonDied(): boolean {
+  try {
+    void py?.ERRNO_CODES;
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/** Python died, by `e` or before it: thrown again outside any op, it reaches the page as a crash of the worker, which
+ *  the page then replaces. In a task of its own, so an op's answer goes first. */
+function crashIfDied(e: unknown): boolean {
+  const died = pythonDied();
+  if (died) {
+    setTimeout(() => {
+      throw e;
+    }, 0);
+  }
+  return died;
+}
 
 /** /work fell out of step with the store in a run: said after its answer, so the page keeps its result. */
 function sayOutOfStep() {
@@ -53,7 +76,10 @@ const graphics = graphicsWorker({
   py: () => py,
   browser: () => browser,
   interrupt: () => interrupt,
-  errorOf: errorForPage,
+  errorOf(e) {
+    crashIfDied(e); // the idle steps run outside any op
+    return errorForPage(e);
+  },
   post: (message) => self.postMessage(message),
 });
 
@@ -69,6 +95,7 @@ export const table: OpTable = {
       fromSnapshot = Boolean(args.snapshot);
       const python = await startPython(args, stage, startup);
       py = python.py;
+      errnoCodes = py.ERRNO_CODES;
       // mount's `brotli`: "wasm" forces brotli-wasm
       graphics.mounted({
         snapshotURL: args.snapshot ?? "",
@@ -230,7 +257,7 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
           self.postMessage({ id, log }),
         );
       } finally {
-        readInterrupts(null);
+        if (!pythonDied()) readInterrupts(null); // it would throw, in place of the error that ended Python
       }
       result = JSON.parse(text);
     } catch (e) {
@@ -266,7 +293,9 @@ const dispatch = dispatcher(table, {
   },
   errorOf: errorForPage,
   afterResult: sayOutOfStep,
-  afterError: sayOutOfStep,
+  afterError(e) {
+    if (!crashIfDied(e)) sayOutOfStep();
+  },
 });
 self.onmessage = ({ data }: MessageEvent<ToWorker>) => dispatch(data);
 

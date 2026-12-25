@@ -147,7 +147,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   refused, late and pending requests, no API.
 - `files.test.ts`: store and engine worker together: the journal, what a run changed, a worker that cannot open its
   store (the error's name kept; a newer database is reason `updated`), a `/work` that cannot take the page's version
-  after a run (`crashed`, cause `folder`), the files of a run whose op fails.
+  after a run (`crashed`, cause `folder`), the files of a run whose op fails, a run that ends Python (its files, its
+  answer, then `crashed`).
 - `work-mirror.test.ts`: the worker's `/work` mirror (`engine/work-mirror.ts`) on a fake file system and store: mount's
   copy and a store that cannot be opened or copied; `sync` of a write, remove, rename and mkdir; a run's created,
   deleted and renamed files, a same-size rewrite (time only) and an emptied file (size only), an untouched file not
@@ -162,8 +163,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   Cache, and kept after a `RangeError`).
 - `worker-dispatch.test.ts`: the worker's dispatch (`engine/worker-dispatch.ts`) over stand-in handlers: an unknown op
   (also a name every object has) and a throwing or rejecting handler answered `{id, error, name, type?}` (a
-  `PythonError`'s `type`, an errno named) with the queue going on; queued ops in order, `graphics` answered beside a
-  waiting run, `run` counted as it arrives; the folder check after a result only; boot's answer posted before it settles
+  `PythonError`'s `type`, an errno named) with the queue going on, also for an error that cannot be read or sent;
+  queued ops in order, `graphics` answered beside a waiting run, `run` counted as it arrives; the folder check after a result only; boot's answer posted before it settles
   `booted`; a hook that throws after a result posts no second answer, calls `answered` once and leaves the queue going;
   a file's bytes moved.
 - `machine.test.ts`: the state machine.

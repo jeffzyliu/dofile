@@ -708,7 +708,9 @@ As built:
   through `reply`: `stage` as each stage begins, then `started` (with `storeFailed`, `storeError.cause`, when it is set);
   `start-failed` when there is no WebAssembly, the worker cannot be made, `mount`, `boot` or `startup` fails in the worker,
   or the store is of a newer version (`storeError.name` `VersionError`: reason `updated`); `crashed` when the worker errors
-  (cause `error`; the reason from the worker's `{uncaught}` as for a failed start, `unknown` from `worker.onerror`), the browser closes the file storage (cause `storage`), or `/work` cannot take a change of the page's
+  (cause `error`; the reason from the worker's `{uncaught}` as for a failed start, `unknown` from `worker.onerror`; an op's
+  error that ended Python is thrown again after the op's answer, so it comes as `{uncaught}`), the browser closes the file
+  storage (cause `storage`), or `/work` cannot take a change of the page's
   (cause `folder`: a `sync` the worker failed, or the worker's `{folderError}`, posted right after the answer of a run whose
   files the store kept but whose `/work` could not then take the page's version), now or at any time while it is live. The worker is made before `start()`
   returns, so calls made right after it queue behind `mount`. A worker that failed is not ended by the transport: the machine

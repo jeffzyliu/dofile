@@ -854,6 +854,33 @@ test("a run whose op fails after it wrote a file: the file is kept, or is named 
   eng.worker!.terminate();
 });
 
+test("Python dies at the end of a run: the file it wrote is kept, the run is answered with the cause, then the transport says `crashed`", {
+  timeout: 120_000,
+}, async () => {
+  const store = openStore({ indexedDB: new IDBFactory() });
+  const createWorker = () => nodeWorker({ store, dieOn: "DIES" });
+  const eng = new EngineClient({ createWorker, wheel, extraWheels, store });
+  const said: Answer<"start-worker">[] = [];
+  await startWorker(eng, null, said);
+  const run = runOn(eng, `${writes("out.txt", "x")}\ndisplay "DIES"`);
+  const next = eng.query("files");
+  await assert.rejects(run, { kind: "op", name: "RuntimeError", message: "unreachable" });
+  assert.deepEqual(
+    (await next).map((f) => f.path),
+    ["out.txt"],
+    "the next op is answered",
+  );
+  assert.equal(text(await store.read("out.txt")), "x");
+  for (let i = 0; i < 100 && said.at(-1)!.type !== "crashed"; i++) await sleep(5);
+  assert.deepEqual(said.at(-1), {
+    type: "crashed",
+    cause: "error",
+    reason: "unknown",
+    detail: "RuntimeError: unreachable",
+  });
+  eng.worker!.terminate();
+});
+
 test("the page renames, then deletes, the folder a do-file has cd'd into: the engine stays, with its data", {
   timeout: 120_000,
 }, async () => {

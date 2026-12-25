@@ -31,6 +31,7 @@ export const endWorkers = () => {
 // without it the thread has its own database, and `oldDatabase` puts an IDBFS-style "/work" database there first;
 // `noDatabase`: the thread has no IndexedDB at all; `failParse`: a JSON text with that string in it fails to parse. port.harness("databases") asks the thread what its IndexedDB holds.
 // `onConsole`: gets each of the thread's console lines (worker.ts's `[dofile]` lines, Pyodide's), which then are not printed.
+// `dieOn`: a log chunk with that string in it kills Python (a fatal error of Pyodide's).
 // `served`: a folder (`dir`, a file: URL) the test serves over HTTP at `url`, whose modules the thread imports from disk.
 // `waits`: word 0 counts the thread's Atomics.wait calls that ran to their time limit.
 export function nodeWorker({
@@ -38,6 +39,7 @@ export function nodeWorker({
   oldDatabase = false,
   noDatabase = false,
   failParse,
+  dieOn,
   onConsole,
   served,
   waits,
@@ -46,6 +48,7 @@ export function nodeWorker({
   oldDatabase?: boolean;
   noDatabase?: boolean;
   failParse?: string;
+  dieOn?: string;
   onConsole?: (line: ConsoleLine) => void;
   served?: { url: string; dir: string };
   waits?: SharedArrayBuffer;
@@ -74,6 +77,7 @@ export function nodeWorker({
       oldDatabase,
       noDatabase,
       failParse,
+      dieOn,
       console: Boolean(onConsole),
       served,
       waits,
