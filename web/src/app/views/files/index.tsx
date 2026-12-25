@@ -1,84 +1,25 @@
-// The file panel (docs/design/SPEC.md, section 3.1): the head menu and the body (tree, dropzone). Files change through the
-// store (file-ops.ts, file-upload.ts), never the worker.
+// The Files pane (docs/design/SPEC.md, section 3.1): the tree and the dropzone. Files change through the store
+// (file-ops.ts, file-upload.ts), never the worker.
+import type { ComponentChildren } from "preact";
 
 import { treeRows } from "#app/lib/files/tree.ts";
 
 import { files, hasFiles } from "#app/state/files.ts";
-import { openDialog } from "#app/state/notices.ts";
 
 import { activeTab } from "#app/controllers/documents.ts";
+import { onFilesKey } from "#app/controllers/file-fold.ts";
+import { pickUpload, setPicker } from "#app/controllers/file-picker.ts";
 import { renaming, startDraft } from "#app/controllers/file-rename.ts";
 import { currentDir, folded, newFileDir, rovingPath } from "#app/controllers/file-tree.ts";
 import { downloadAll } from "#app/controllers/files.ts";
-import { restoreSample } from "#app/controllers/sample.ts";
 
-import { Icon } from "#app/ui/controls/Icon.tsx";
-import type { MenuItem } from "#app/ui/controls/Menu.tsx";
-import { MenuButton } from "#app/ui/controls/Menu.tsx";
-import { useFocusTarget } from "#app/ui/focus/hooks.ts";
+import { Pane } from "#app/ui/controls/Pane.tsx";
 
 import { send, useDrop } from "./drop.ts";
 import { fromFileList } from "./intake.ts";
 import { TreeRow } from "./TreeRow.tsx";
 
-let pickFiles: HTMLInputElement | null = null; // the hidden file inputs
-let pickFolder: HTMLInputElement | null = null;
-
-/** The head menu "File actions". */
-export const fileMenuItems = (): MenuItem[] => [
-  { label: "New .do file", onSelect: () => startDraft("file", newFileDir()) },
-  { label: "New folder", onSelect: () => startDraft("folder", newFileDir()) },
-  { label: "Upload files", onSelect: () => pickFiles?.click() },
-  { label: "Upload a folder", onSelect: () => pickFolder?.click() },
-  {
-    label: "Download all (.zip)",
-    disabled: !hasFiles.value,
-    onSelect: () => {
-      downloadAll();
-    },
-  },
-  "rule",
-  {
-    label: "Restore the sample",
-    onSelect: () => {
-      restoreSample();
-    },
-  },
-  {
-    label: "Delete all files…",
-    danger: true,
-    disabled: !hasFiles.value,
-    onSelect: () => {
-      openDialog({ d: "delete-all", count: files.value.filter((f) => !f.dir).length });
-    },
-  },
-];
-
-export function FilesHead() {
-  // with no rows a request for the row in the tab order comes here, File actions
-  const button = useFocusTarget<HTMLButtonElement>("tree", { get: (own) => (files.value.length ? null : own) });
-  return (
-    <>
-      <NewFileButton class="head-link icon" />
-      <MenuButton ref={button} label="File actions" class="head-link icon" items={fileMenuItems}>
-        <Icon name="more" />
-      </MenuButton>
-    </>
-  );
-}
-
-/** The "+": a new file in the current folder (newFileDir). */
-export function NewFileButton({ class: cls }: { class: string }) {
-  const dir = newFileDir();
-  const label = dir ? `New file in ${dir}/` : "New file";
-  return (
-    <button type="button" class={cls} aria-label={label} onClick={() => startDraft("file", dir)}>
-      <Icon name="plus" />
-    </button>
-  );
-}
-
-export function FilesBody() {
+function FilesBody() {
   const ref = useDrop<HTMLDivElement>();
   const draft = renaming.value?.draft ? renaming.value : null;
   // a draft is a row of its own before anything is written; a real file at its path hides it (treeRows keeps the last)
@@ -122,7 +63,7 @@ export function FilesBody() {
       <div class="dropzone">
         Drop files or folders
         <br />
-        <button type="button" class="files-link" onClick={() => pickFiles?.click()}>
+        <button type="button" class="files-link" onClick={() => pickUpload("files")}>
           Upload
         </button>
         {" · "}
@@ -149,7 +90,7 @@ export function FilesBody() {
         data-upload="files"
         tabIndex={-1}
         ref={(el) => {
-          pickFiles = el;
+          setPicker("files", el);
         }}
         onChange={picked}
       />
@@ -159,11 +100,28 @@ export function FilesBody() {
         data-upload="folder"
         tabIndex={-1}
         ref={(el) => {
-          pickFolder = el;
+          setPicker("folder", el);
           el?.setAttribute("webkitdirectory", ""); // a folder, its paths kept (webkitRelativePath)
         }}
         onChange={picked}
       />
     </div>
+  );
+}
+
+/** The Files pane: its head (`actions` at the right end), its `banners`, the tree and the dropzone. */
+export function FilesPane({ actions, banners }: { actions: ComponentChildren; banners: ComponentChildren }) {
+  return (
+    <Pane view="files" class="files-pane" label="Files" id="files-pane" tabIndex={-1} onKeyDown={onFilesKey}>
+      <div class="pane-head">
+        <span class="pane-title">Files</span>
+        <span class="spacer" />
+        {actions}
+      </div>
+      {banners}
+      <div class="pane-body">
+        <FilesBody />
+      </div>
+    </Pane>
   );
 }

@@ -5,8 +5,9 @@ import type { ComponentChildren } from "preact";
 import type { StatusPart } from "#app/lib/engine/status.ts";
 
 import { editorCommands } from "#app/controllers/editor-commands.ts";
+import { statusNow } from "#app/controllers/status-now.ts";
 
-import { GraphsLoading, statusNow } from "#app/views/status-bar/index.tsx";
+import { GraphsLoading } from "#app/ui/controls/GraphsLoading.tsx";
 
 function StripPart({ p }: { p: StatusPart }) {
   switch (p.t) {

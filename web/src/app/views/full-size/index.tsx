@@ -12,10 +12,9 @@ import { closeFullSize, graphFull, graphIndex, graphs, selectGraphAt } from "#ap
 
 import { canCopyImage, copyImage, exportPng } from "#app/controllers/clip.ts";
 
+import { GraphCard, Thumbs } from "#app/ui/controls/GraphCard.tsx";
 import { Key } from "#app/ui/controls/Icon.tsx";
 import { useModalTrap } from "#app/ui/focus/modal-trap.ts";
-
-import { GraphCard, Thumbs } from "#app/views/output/GraphTab.tsx";
 
 function Viewer() {
   const [said, say] = useState("");

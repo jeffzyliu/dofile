@@ -1,26 +1,22 @@
-// The editor's tabs (docs/design/SPEC.md, section 3.2) in the Editor pane's head, and the phone's file switcher
-// (FileSwitcher). Ctrl/Cmd+W is the browser's: not bound. The tabs are controllers/documents.ts's.
+// The editor's tabs (docs/design/SPEC.md, section 3.2) in the Editor pane's head. Ctrl/Cmd+W is the browser's:
+// not bound. The tabs are controllers/documents.ts's.
 import { signal } from "@preact/signals";
 import { useRef } from "preact/hooks";
 
 import type { OpenTab } from "#app/types.ts";
 
-import { baseName, tabLabels } from "#app/lib/files/tree.ts";
+import { tabLabels } from "#app/lib/files/tree.ts";
 
 import { fromNothing } from "#app/state/focus-targets.ts";
-import { showPhone } from "#app/state/layout.ts";
 
 import { focusAfterClose } from "#app/controllers/close-focus.ts";
-import { activate, activeTab, askClose, save, tabs } from "#app/controllers/documents.ts";
+import { activate, activeTab, askClose, tabs } from "#app/controllers/documents.ts";
 
-import { Icon } from "#app/ui/controls/Icon.tsx";
-import type { MenuItem } from "#app/ui/controls/Menu.tsx";
-import { closeMenu, openMenu, openMenuState } from "#app/ui/controls/Menu.tsx";
+import { UnsavedDot } from "#app/ui/controls/UnsavedDot.tsx";
 import { useFocusRequest, useFocusTarget } from "#app/ui/focus/hooks.ts";
 import { roveKey } from "#app/ui/focus/keys.ts";
 
 const tabId = (i: number) => `file-tab-${i}`;
-const Unsaved = () => <span class="dot" role="img" aria-label="unsaved changes" />;
 
 // the tab a key moved to, or the tab selected after a close: it takes the focus when it is drawn (FileTab)
 const tabAsked = signal<string | null>(null);
@@ -105,7 +101,7 @@ function FileTab({
       <span class="tl" data-label={label}>
         {label}
       </span>
-      {t.dirty && <Unsaved />}
+      {t.dirty && <UnsavedDot />}
       <span
         class="x"
         aria-hidden="true"
@@ -118,71 +114,5 @@ function FileTab({
         ×
       </span>
     </div>
-  );
-}
-
-const switcherItems = (): MenuItem[] => {
-  const list = tabs.value;
-  const labels = tabLabels(list.map((t) => t.path));
-  const active = activeTab.value;
-  return [
-    {
-      label: "Save",
-      disabled: tabs.value.find((t) => t.path === active)?.kind !== "text", // as the toolbar's Save
-      onSelect: () => {
-        save();
-      },
-    },
-    "rule",
-    // the tab list scrolls (many open files); Save above and Close below stay in reach
-    {
-      scroll: list.map(
-        (t, i): MenuItem => ({
-          label: (
-            <span class="switch-item">
-              {labels[i]}
-              {t.dirty && <Unsaved />}
-            </span>
-          ),
-          hint: t.path === active ? "open" : undefined,
-          current: t.path === active,
-          onSelect: () => {
-            activate(t.path);
-          },
-        }),
-      ),
-    },
-    ...(list.length ? ["rule" as const] : []),
-    ...(active ? [{ label: `Close ${baseName(active)}`, onSelect: () => askClose(active) }] : []),
-    {
-      label: "Show all files",
-      onSelect: () => {
-        showPhone("files");
-      },
-    },
-  ];
-};
-
-/** The phone's top bar title on the Editor view: the open file's name (or "Editor" with none) and ▾; a tap opens the
- *  menu. One button in every case, as wide as the title, so the top bar's boxes never move (e2e/shell.spec.ts). */
-export function FileSwitcher() {
-  const active = tabs.value.find((t) => t.path === activeTab.value);
-  const label = active ? tabLabels(tabs.value.map((t) => t.path))[tabs.value.indexOf(active)] : "Editor";
-  const open = openMenuState.value?.label === "Open files";
-  return (
-    <button
-      type="button"
-      class="file-switcher"
-      aria-haspopup="menu"
-      aria-expanded={open}
-      aria-label={`${label}${active?.dirty ? ", unsaved changes" : ""}. Open files`}
-      onClick={(e) =>
-        open ? closeMenu() : openMenu({ label: "Open files", items: switcherItems, anchor: e.currentTarget })
-      }
-    >
-      <span class="name">{label}</span>
-      {active?.dirty && <span class="dot" aria-hidden="true" />}
-      <Icon name="down" />
-    </button>
   );
 }

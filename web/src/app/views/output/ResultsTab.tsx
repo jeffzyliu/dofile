@@ -23,7 +23,7 @@ const EMPTY_2 = ", with the locals and globals your runs set.";
 const MAX_ROWS = 100; // a matrix grid shows this many rows and columns at most; Copy has them all
 const MAX_COLS = 30;
 
-export const EmptyResults = () => (
+const EmptyResults = () => (
   <div class="empty">
     <b>No results yet</b>
     {EMPTY}

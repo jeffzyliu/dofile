@@ -6,6 +6,7 @@ import { Fragment } from "preact";
 import type { Graph } from "#app/types.ts";
 
 import { hintParts } from "#app/lib/log/classify.ts";
+import { cardTheme } from "#app/lib/output/card-theme.ts";
 import { graphOpenName } from "#app/lib/output/format.ts";
 import { refusedRunWords } from "#app/lib/run/words.ts";
 
@@ -21,8 +22,6 @@ import { startFirst, startOffer } from "#app/controllers/start.ts";
 
 import { Icon } from "#app/ui/controls/Icon.tsx";
 import { ignoreHeldEnter } from "#app/ui/focus/keys.ts";
-
-import { cardTheme } from "#app/views/output/GraphTab.tsx";
 
 import type { RunPart } from "./run-parts.ts";
 

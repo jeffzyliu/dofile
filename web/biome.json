@@ -283,6 +283,7 @@
                       "**/main",
                       "**/main.tsx",
                       "#site/**",
+                      "#app/views/**",
                       "#app/dev/**"
                     ],
                     "message": "A view reads signals and calls the controllers; it never reaches the transport, the machine, main.tsx, dev/ or src/site/, and takes another view only by its entry (#views/...)"
@@ -452,6 +453,36 @@
                   "window": "machine.ts is pure: no clock, timer, console or global (the time comes in the event)",
                   "document": "machine.ts is pure: no clock, timer, console or global (the time comes in the event)"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/**/*.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useFilenamingConvention": {
+              "level": "error",
+              "options": {
+                "filenameCases": ["kebab-case"]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/**/*.tsx", "!src/main.tsx", "!src/app/views/**/index.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useFilenamingConvention": {
+              "level": "error",
+              "options": {
+                "filenameCases": ["PascalCase"]
               }
             }
           }

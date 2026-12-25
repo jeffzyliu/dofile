@@ -25,7 +25,7 @@ const EMPTY_RESET = "The engine was reset, so no data is in memory";
 type Summary = Exclude<DataSummary, { error: string }>;
 type Rows = Exclude<BrowseRows, { error: string }>;
 
-export const EmptyData = () => {
+const EmptyData = () => {
   const reset = banners.value.some((b) => b.b === "reset");
   return (
     <div class="empty">

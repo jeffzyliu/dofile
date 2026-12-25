@@ -2,60 +2,23 @@
 // graph and the actions. `graphIndex` is always in range, so a "Clear log" or a drop of the oldest graph never leaves
 // the tab on nothing.
 
-import type { ComponentChildren } from "preact";
+import { graphTitle } from "#app/lib/output/format.ts";
 
-import type { Graph } from "#app/types.ts";
-
-import { graphAlt, graphSubject, graphTitle } from "#app/lib/output/format.ts";
-
-import { graphIndex, graphs, selectGraph, showFullSize } from "#app/state/run.ts";
+import { graphIndex, graphs, showFullSize } from "#app/state/run.ts";
 
 import { exportPng } from "#app/controllers/clip.ts";
+
+import { GraphCard, Thumbs } from "#app/ui/controls/GraphCard.tsx";
 
 const NO_GRAPHS = "Graphs drawn by a run appear here, for example ";
 const FILE_HINT = ". A .png from the file list opens here too.";
 
-export const EmptyGraph = () => (
+const EmptyGraph = () => (
   <div class="empty">
     <b>No graphs yet</b>
     {NO_GRAPHS}
     <code>scatter wage educ</code>
     {FILE_HINT}
-  </div>
-);
-
-/** The data URL of a graph's PNG. */
-export const src = (g: Graph) => `data:image/png;base64,${g.png}`;
-
-/** A thumbnail for each graph: a button that shows that graph (the tab's foot, and the full-size view's strip). */
-export function Thumbs({ list, current, label }: { list: Graph[]; current: number; label: string }) {
-  return (
-    <fieldset class="thumbs" aria-label={label}>
-      {list.map((g, i) => (
-        <button
-          type="button"
-          key={g.n}
-          class={`thumb${i === current ? " on" : ""}`}
-          style={{ backgroundImage: `url(${src(g)})` }}
-          aria-label={`Show graph ${g.n}${graphSubject(g) ? `: ${graphSubject(g)}` : ""}`}
-          aria-current={i === current ? "true" : undefined}
-          onClick={() => {
-            selectGraph(g.n);
-          }}
-        />
-      ))}
-    </fieldset>
-  );
-}
-
-/** The card the graph is drawn on: its own background when the run drew the plot dark (the card follows the run's
- *  theme). A .png from the files has its own colors, which are not known: it is always on the light card. */
-export const cardTheme = (g: Graph) => (g.from === "run" ? g.theme : "light");
-
-export const GraphCard = ({ g, list, children }: { g: Graph; list: Graph[]; children?: ComponentChildren }) => (
-  <div class="graph-card" data-theme={cardTheme(g)}>
-    <img src={src(g)} alt={graphAlt(g, list)} />
-    {children}
   </div>
 );
 

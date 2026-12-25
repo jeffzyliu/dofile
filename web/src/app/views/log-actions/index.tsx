@@ -1,6 +1,6 @@
 // The Log head's actions (docs/design/SPEC.md, section 3.5): three links (.log-link) and one "Log actions" ⋯ menu
 // button (.log-more); ui.css shows one by a container query on the head's width (the unsplit head only), so the tabs
-// are never clipped. The phone hides the Log head, so the same logMenuItems() are the "Log ⋯" button in its strip.
+// are never clipped. The phone hides the Log head, so the same menu is the "Log ⋯" button in its strip.
 
 import { saveAs } from "#app/lib/files/save-as.ts";
 import { plainLog } from "#app/lib/log/classify.ts";
@@ -24,7 +24,14 @@ const askClearLog = () => {
   openDialog({ d: "clear-log" });
 };
 
-export const LogActions = () => (
+/** The Log head's actions as menu items, in the head's order. */
+const logMenuItems = (): MenuItem[] => [
+  { label: "Find", onSelect: () => openFind(null) },
+  { label: "Download log", onSelect: downloadLog },
+  { label: "Clear log…", danger: true, disabled: !canClearLog(), onSelect: askClearLog },
+];
+
+const HeadActions = () => (
   <>
     <button type="button" class="head-link log-link" onClick={(e) => openFind(e.currentTarget as HTMLElement)}>
       Find
@@ -47,9 +54,12 @@ export const LogActions = () => (
   </>
 );
 
-/** The Log head's actions as menu items, in the head's order. */
-export const logMenuItems = (): MenuItem[] => [
-  { label: "Find", onSelect: () => openFind(null) },
-  { label: "Download log", onSelect: downloadLog },
-  { label: "Clear log…", danger: true, disabled: !canClearLog(), onSelect: askClearLog },
-];
+const StripActions = () => (
+  <MenuButton label="Log actions" class="head-link strip-actions" items={logMenuItems}>
+    <span class="strip-word">Log</span>
+    <Icon name="more" />
+  </MenuButton>
+);
+
+export const LogActions = ({ place }: { place: "head" | "strip" }) =>
+  place === "head" ? <HeadActions /> : <StripActions />;

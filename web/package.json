@@ -4,6 +4,7 @@
   "type": "module",
   "imports": {
     "#app/*": "./src/app/*",
+    "#views/*": "./src/app/views/*/index.tsx",
     "#engine/*": "./src/engine/*",
     "#stata/*": "./src/stata/*",
     "#site/*": "./src/site/*"
