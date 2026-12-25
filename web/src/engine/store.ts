@@ -351,12 +351,14 @@ export class FileStore {
    *  - Above something the page changed or made, the run can still make a folder, and its removal of a folder holds if
    *    nothing is left under it; a file the run put where the page has a folder is left out.
    * @param changes - what the run did to each path; status is "created", "modified" or "removed".
+   * @param refused - files of /work that an earlier call refused and `changes` leaves out: one where the page has a folder
+   * is in `resync.paths`, so that /work gets all the store has there.
    * @returns `files`: what was written (files only). `skipped`: files the run created or changed that were left out
    * because they are under a folder the page renamed or removed (a file the page saved, removed or renamed itself is
    * not listed: the page's version wins). `resync`: what the worker must put into /work to have the page's version:
    * `paths` to replace with the records in `infos` and `data`, and `dirs` to make.
    */
-  async applyRun(changes: RunChange[]): Promise<AppliedRun> {
+  async applyRun(changes: RunChange[], refused: string[] = []): Promise<AppliedRun> {
     return this.tx(ALL, "readwrite", async (t) => {
       const info = t.objectStore("info");
       const data = t.objectStore("data");
@@ -375,7 +377,7 @@ export class FileStore {
       const written: FileChange[] = [];
       const skipped: string[] = [];
       const emptied: string[] = [];
-      const replace = [...deep];
+      const replace = [...deep, ...refused.filter((p) => !pageHas(p) && above(p))];
       for (const c of changes) {
         if (pageHas(c.path)) {
           // listed only when lost with a folder the page renamed or removed

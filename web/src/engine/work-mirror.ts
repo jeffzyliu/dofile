@@ -110,7 +110,7 @@ export class WorkMirror {
   // With no store (mount could not open it) there is no journal to read, and the transport attaches no `sync`: one that
   // arrives before it knows that does nothing.
   async sync(): Promise<void> {
-    if (this.#store) this.#takePageVersion(await this.#store.applyRun([]));
+    if (this.#store) this.#takePageVersion(await this.#store.applyRun([], this.#refusedFiles()));
   }
 
   /**
@@ -212,7 +212,7 @@ export class WorkMirror {
       if (!owed.length) return true;
       let applied: AppliedRun;
       try {
-        applied = await this.#store!.applyRun(owed);
+        applied = await this.#store!.applyRun(owed, this.#refusedFiles());
       } catch (e) {
         why = this.#errorOf(e);
         return false;
@@ -306,11 +306,9 @@ export class WorkMirror {
       if (this.#exists(`${ROOT}/${path}`)) this.#removeTree(`${ROOT}/${path}`);
       this.#forget(path); // /work has the store's version there now: a run's refused write to it is not owed any more
     }
-    // Where the store has a folder (above each record it gives, and at each folder the page made), /work may have a
-    // file: a run's that the store refused. mkdirTree would pass over it (it ignores EEXIST) and the write under it
-    // would fail.
-    for (const i of resync.infos) this.#foldersAt(i.path, i.dir);
-    for (const path of resync.dirs) this.#foldersAt(path, true);
+    // a run's deletion of a folder the page has something in, or made, is not owed any more
+    for (const path of [...resync.infos.map((i) => i.path), ...resync.dirs])
+      for (let p = path; p !== "."; p = this.#path.dirname(p)) this.#unsaved.delete(p);
     this.#putRecords(resync);
     for (const path of resync.dirs) this.#fs.mkdirTree(`${ROOT}/${path}`);
     if (within(cwd, ROOT)) this.#fs.chdir(this.#nearestFolder(cwd));
@@ -323,19 +321,12 @@ export class WorkMirror {
     return full;
   }
 
-  // The folders above `path` (and `path` itself, with `self`) are folders in the store: a file /work has at one of them
-  // goes, and is not owed any more.
-  #foldersAt(path: string, self: boolean): void {
-    const parts = path.split("/");
-    for (let n = 1; n <= parts.length - (self ? 0 : 1); n++) {
-      const p = parts.slice(0, n).join("/");
+  // The files a run left in /work that the store has not taken.
+  #refusedFiles(): string[] {
+    return [...this.#unsaved.keys()].filter((p) => {
       const full = `${ROOT}/${p}`;
-      if (this.#exists(full) && !this.#fs.isDir(this.#fs.stat(full).mode)) {
-        this.#fs.unlink(full);
-        this.#forget(p);
-      }
-      this.#unsaved.delete(p); // a run's deletion of the folder is not owed: the page has it
-    }
+      return this.#exists(full) && !this.#fs.isDir(this.#fs.stat(full).mode);
+    });
   }
 
   // A run's refused write is owed to the store until the page moves or replaces the file.

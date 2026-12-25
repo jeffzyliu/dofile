@@ -153,10 +153,11 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   copy and a store that cannot be opened or copied; `sync` of a write, remove, rename and mkdir; a run's created,
   deleted and renamed files, a same-size rewrite (time only) and an emptied file (size only), an untouched file not
   read; a refused write tried again until the page replaces it; a file over the quota that keeps no other file out, and
-  the run's deletions waiting for it, and the same for a file that cannot be read; the current folder renamed or removed; a file where the store has a folder; a
+  the run's deletions waiting for it, and the same for a file that cannot be read; the current folder renamed or removed; a
   `/work` that cannot take the page's version (said once). Over the real store with a quota on all it holds: a file
   refused twice still counts its stored bytes; a folder deleted and made again holds no file back;
-  a folder the page writes in between the separate saves stays.
+  a folder the page writes in between the separate saves stays; a refused file in the place of a stored folder the page
+  writes in goes, and `/work` has the whole folder again.
 - `worker-boot.test.ts`: the worker's start (`engine/worker-boot.ts`) without Pyodide: `fetchBytes` and `watchFetch`
   (the Cache first, a .wasm's type, a missing or failed fetch and a .wasm that breaks off a `DownloadError`, the real
   `fetch` put back), a refused or absent Cache, the snapshot start's stage order and errors (a missing file `DownloadError`, a broken Cache its own

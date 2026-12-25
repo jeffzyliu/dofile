@@ -458,23 +458,6 @@ test("the page renames, removes or replaces the folder a do-file has cd'd into",
   assert.equal(fs.cwd(), "/work/new", "a folder that is there again is still the current one");
 });
 
-test("where the store has a folder, a file /work has there (a run's the store refused) goes and is not owed", async () => {
-  const { mirror, store, file, write } = await mirrorOf();
-  const before = mirror.beforeRun();
-  write("d", "a run's file");
-  store.refuse = new Error("quota");
-  await mirror.saveRun(before);
-  store.refuse = null;
-  const page = record("d/x.do", "page's", 9);
-  store.resync = { paths: ["d/x.do"], infos: [page.info], data: [page.data], dirs: [] };
-  await mirror.sync();
-  assert.equal(file("d")?.dir, true);
-  assert.equal(text(file("d/x.do")!.data), "page's");
-  const runs = store.runs.length;
-  await mirror.saveRun(mirror.beforeRun());
-  assert.equal(store.runs.length, runs, "nothing owed: no call");
-});
-
 test("a /work that cannot take the page's version after a run keeps the run's result and says why once", async () => {
   const { mirror, store, fs, write } = await mirrorOf();
   const before = mirror.beforeRun();
@@ -592,4 +575,28 @@ test("a folder the page writes in while a run's files are saved apart stays, tho
     });
     assert.deepEqual(await kept(), { out: "dir", "out/n": pageEdits === "write" ? 3 : "dir", small: 1 });
   }
+});
+
+test("a refused file in the place of a stored folder the page writes in goes, and /work has the whole folder again", async () => {
+  const { store, mirror, write, remove, run, kept, inWork } = await overStore(100, { "d/e/f": 5 });
+  await run(() => {
+    remove("d");
+    write("d", 200);
+  });
+  await store.write("d/y", new Uint8Array(3));
+  await mirror.sync();
+  const all = { d: "dir", "d/e": "dir", "d/e/f": 5, "d/y": 3 };
+  assert.deepEqual(inWork(), all);
+  assert.deepEqual(await run(() => {}), { files: [], skipped: [] }, "nothing is owed");
+
+  await run(() => {
+    remove("d/e");
+    write("d/e", 1);
+  });
+  assert.deepEqual(await kept(), { d: "dir", "d/e": 1, "d/y": 3 });
+  const { mirror: next } = {
+    mirror: new WorkMirror(memfs().fs, posix, (e) => ({ message: String(e), name: "Error" })),
+  };
+  await next.copyStore(() => store);
+  assert.equal(next.storeError, null, "the next start can copy it");
 });
