@@ -1,13 +1,13 @@
-// What the log draws after a run's lines (log/run-parts.ts): graph links, the unsaved-do note, a phone's hint block and
+// What the log draws after a run's lines (views/log/run-parts.ts): graph links, the unsaved-do note, a phone's hint block and
 // wide-table hint, Go to line, the end notes. No DOM: the view that draws the parts is LogParts.tsx.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { Graph, LastRun } from "../src/app/types.ts";
+import type { Graph, LastRun } from "#app/types.ts";
 
-import type { RunPart, RunPartsInput, TextItem } from "../src/app/log/run-parts.ts";
-import { runParts } from "../src/app/log/run-parts.ts";
+import type { RunPart, RunPartsInput, TextItem } from "#app/views/log/run-parts.ts";
+import { runParts } from "#app/views/log/run-parts.ts";
 
 const desktop: RunPartsInput = { head: null, phone: false, graphs: [], mac: false, sentCode: () => undefined };
 const phone: RunPartsInput = { ...desktop, phone: true };

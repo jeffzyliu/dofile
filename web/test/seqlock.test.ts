@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Worker } from "node:worker_threads";
 
-import type { SeqReader, SeqWriter } from "../src/engine/seqlock.ts";
-import { readSeq, seqRegion, waitSeq, writeSeq } from "../src/engine/seqlock.ts";
+import type { SeqReader, SeqWriter } from "#engine/seqlock.ts";
+import { readSeq, seqRegion, waitSeq, writeSeq } from "#engine/seqlock.ts";
 
 const WORDS = 4; // three words, then the counter
 const SEQLOCK_URL = new URL("../src/engine/seqlock.ts", import.meta.url).href;

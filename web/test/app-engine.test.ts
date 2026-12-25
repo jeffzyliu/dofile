@@ -1,17 +1,17 @@
-// The engine controller (src/app/engine.ts): the page load, the download, the start, failures, the tab lock, Break and
+// The engine controller (src/app/controllers/engine.ts): the page load, the download, the start, failures, the tab lock, Break and
 // resets, on the stand-in transport.
 
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
-import type { EngineStateName, RunHead } from "../src/app/types.ts";
-import type { FileInfo, Results, RunResult } from "../src/engine/types.ts";
+import type { EngineStateName, RunHead } from "#app/types.ts";
+import type { FileInfo, Results, RunResult } from "#engine/types.ts";
 
-import { EngineClient } from "../src/engine/client.ts";
+import { FAILED, FAILED_TWICE, UPDATED } from "#app/lib/engine/status-words.ts";
 
-import { focusRequest } from "../src/app/ui/focus-targets.ts";
+import { focusRequest } from "#app/state/focus-targets.ts";
 
-import { FAILED, FAILED_TWICE, UPDATED } from "../src/app/states/words.ts";
+import { EngineClient } from "#engine/client.ts";
 
 import { fakeWorker, sleep, starts } from "./harness.ts";
 import {
@@ -878,7 +878,7 @@ test('say(): what is said in one tick is heard together; a reset says "Engine re
 });
 
 test("the page's store is blocked until the tab lock answers", async () => {
-  const { store } = await import("../src/app/store.ts");
+  const { store } = await import("#app/controllers/store.ts");
   assert.equal(store.blocked, true);
   await assert.rejects(store.write("a.do", new Uint8Array(1)), /another tab/);
 });

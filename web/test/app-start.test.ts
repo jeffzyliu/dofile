@@ -1,4 +1,4 @@
-// Pasting lines and the Start engine action (src/app/start.ts), in each engine state.
+// Pasting lines and the Start engine action (src/app/controllers/start.ts), in each engine state.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -28,8 +28,8 @@ import {
 useWiring();
 
 test("J1: pasted lines: a line cut because another tab took the engine stops the rest; after a take-over and a later run, no leftover line runs", async () => {
-  const { runOne } = await import("../src/app/log/pasterun.ts");
-  const { runInTurn, inTurnWords } = await import("../src/app/log/paste.ts");
+  const { runOne } = await import("#app/views/log/paste-run.ts");
+  const { runInTurn, inTurnWords } = await import("#app/views/log/paste.ts");
   await readyEngine();
   let ended: unknown = "not yet";
   const pasted = runInTurn(["display 1", "erase results.csv"], runOne).then((r) => {
@@ -63,13 +63,13 @@ test("J1: pasted lines: a line cut because another tab took the engine stops the
 });
 
 test("a paste is decided before anything changes (pastePlan): with no engine an ordinary paste (no line runs, no prompt, the machine hears nothing); with an engine that is not ready, refused whole with the toast's words; ready, the lines run; no line is put back into an off field", async () => {
-  const { pastePlan, putBack, runOne } = await import("../src/app/log/pasterun.ts");
+  const { pastePlan, putBack, runOne } = await import("#app/views/log/paste-run.ts");
   const linesToRun = (before: string, pasted: string, after: string) => {
     const plan = pastePlan(before, pasted, after);
     return plan.do === "run" ? plan.lines : plan.do === "refused" ? plan.words : null;
   };
   const REFUSED = "3 of 3 pasted lines not run: the engine can't take a command now";
-  const { runInTurn } = await import("../src/app/log/paste.ts");
+  const { runInTurn } = await import("#app/views/log/paste.ts");
   const TEXT = "use wages\nsummarize\nregress y x";
   await load(); // nothing cached: the prompt
   engine.decline();
@@ -120,7 +120,7 @@ test("a paste is decided before anything changes (pastePlan): with no engine an 
 });
 
 test("Start engine: what each engine state offers (start.ts startOffer), every state named; the words of the off controls and the hint", async () => {
-  const { startOffer, startFirst, startHint } = await import("../src/app/start.ts");
+  const { startOffer, startFirst, startHint } = await import("#app/controllers/start.ts");
   const run = { kind: "file", fresh_locals: true } as const;
   const stage = { stage: "download", t0: 0, done: {} } as const;
   const failed = (reason: "no-wasm" | "download" | "memory" | "updated" | "unknown") =>

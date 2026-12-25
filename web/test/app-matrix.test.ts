@@ -1,20 +1,22 @@
-// The Results tab's matrix protocol (src/app/output/matrix.ts): a read's answer, the answer that is stale, an error,
+// The Results tab's matrix protocol (src/app/views/output/matrix.ts): a read's answer, the answer that is stale, an error,
 // Copy of an open and a closed matrix, and the copied check's timer.
 
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
-import type { Results } from "../src/app/types.ts";
+import type { Results } from "#app/types.ts";
 
-import type { ResultRow } from "../src/app/output/format.ts";
-import { COPIED_MS, closeMatrix, copyRow, matrixFor, NO_ENGINE, readMatrix } from "../src/app/output/matrix.ts";
-import { copiedRow, openMatrices } from "../src/app/output/view.ts";
+import type { ResultRow } from "#app/lib/output/format.ts";
+
+import { copiedRow, openMatrices } from "#app/state/output.ts";
+
+import { COPIED_MS, closeMatrix, copyRow, matrixFor, NO_ENGINE, readMatrix } from "#app/views/output/matrix.ts";
 
 import { client, readyEngine, S, tick, useWiring, writable } from "./wiring.ts";
 
 useWiring();
 beforeEach(() => {
-  openMatrices.value = {}; // view.ts's signals are not the state modules': resetState() leaves them
+  openMatrices.value = {}; // `S` does not hold these signals of state/output.ts: resetState() leaves them
   copiedRow.value = null;
 });
 

@@ -104,7 +104,7 @@ button {
   --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='3' cy='8' r='1.5'/%3E%3Ccircle cx='8' cy='8' r='1.5'/%3E%3Ccircle cx='13' cy='8' r='1.5'/%3E%3C/svg%3E");
 }
 /* the theme button's icon says the choice: a screen for System (no data-theme), a sun for Light, a moon for Dark. Both
-   pages' scripts (app/theme.ts, site/site.ts) set <html data-theme>, so the icon follows it with no script of its own. */
+   pages' scripts (app/state/theme.ts, site/site.ts) set <html data-theme>, so the icon follows it with no script of its own. */
 .i-theme {
   --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1.7' y='2.2' width='12.6' height='8.8' rx='1.2' fill='none' stroke='black' stroke-width='1.4'/%3E%3Cpath d='M7.3 11h1.4v2.2H7.3zM4.8 13h6.4v1.4H4.8z'/%3E%3C/svg%3E");
 }
@@ -280,7 +280,7 @@ button {
 .spacer {
   flex: 1;
 }
-/* a control's labels in one cell (app/ui/Icon.tsx Labels): it keeps the size of its widest label, so a change of state
+/* a control's labels in one cell (app/ui/controls/Icon.tsx Labels): it keeps the size of its widest label, so a change of state
    moves nothing around it; only the current label is seen and named */
 .labels {
   display: inline-grid;
@@ -362,7 +362,7 @@ button {
 }
 /* the Log pane's head (the Output tabs unsplit, or the Log title) is a size container. As it narrows: first the three log
    links give way to one "Log actions" ⋯ menu button (LogActions; both are drawn, one is display: none), then Split's word
-   goes and its icon stays (App.tsx: aria-label and title keep the word). The tabs are never clipped. */
+   goes and its icon stays (views/log/index.tsx: aria-label and title keep the word). The tabs are never clipped. */
 .log-pane > .pane-head {
   container-type: inline-size;
 }
@@ -1499,7 +1499,7 @@ dialog.dialog.sheet {
   cursor: default;
   background: none;
 }
-/* the page's open menu (app/ui/Menu.tsx): placed by script at its trigger, in the top layer where the popover API is */
+/* the page's open menu (app/ui/controls/Menu.tsx): placed by script at its trigger, in the top layer where the popover API is */
 .menu.floating {
   position: fixed;
   inset: auto;

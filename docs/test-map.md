@@ -134,28 +134,28 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   the state modules (`state-all.ts` joins them as `S`) back to its value at load (found by shape, so a new signal is reset too), the controllers' own state, a new
   wiring, and the drop record checked at the end of each test. It makes the localStorage stand-in before it imports the
   controllers.
-- `app-engine.test.ts`: the engine controller (`app/engine.ts`).
+- `app-engine.test.ts`: the engine controller (`app/controllers/engine.ts`).
   - Start, Break, reset, crash; the download dialog; the cross-tab lock; stale replies; the race scenarios; a second
     `connectEngine` releases the earlier wiring's handles (download, graphics subscription).
   - No engine: a run or command is refused.
-- `app-run.test.ts`: the run controller (`app/run.ts`): the kept files of a failed run, log, history, graphs, rows, toasts, banners; the shown graph (`graphIndex`, a computed of the picked graph's number: `selectGraph` keeps it when the oldest drop off, a number no longer kept falls back to the last, a cleared log's restarted numbers meet no old pick, `selectGraphAt` stops at both ends) and `showFullSize`/`closeFullSize`; `openDialog`/`closeDialog` (closes any, or only its own kind or object: a dialog that another replaced stays) and `showPhone`.
+- `app-run.test.ts`: the run controller (`app/controllers/run.ts`): the kept files of a failed run, log, history, graphs, rows, toasts, banners; the shown graph (`graphIndex`, a computed of the picked graph's number: `selectGraph` keeps it when the oldest drop off, a number no longer kept falls back to the last, a cleared log's restarted numbers meet no old pick, `selectGraphAt` stops at both ends) and `showFullSize`/`closeFullSize`; `openDialog`/`closeDialog` (closes any, or only its own kind or object: a dialog that another replaced stays) and `showPhone`.
   - "Clear log" and `canClearLog`; no engine: a command is refused and stays out of `history`; a run's promise settles when
     the after-run work throws.
-- `app-files.test.ts`: the files controller (`app/files.ts`): the storage banner, a run that rewrites an open file
+- `app-files.test.ts`: the files controller (`app/controllers/files.ts`): the storage banner, a run that rewrites an open file
   (`ranOver`, the run-changed banner), a take-over's reread of the open tabs, Download all, `persisted`.
 - `app-theme-tabs.test.ts`: the theme button and `applyTheme`; strict UTF-8 (`decodeText`).
-- `app-dta.test.ts`: `readDta` (`app/output/dta.ts`): one describe_file per .dta file and version, even when its tab is mounted again
-- `command-bar.test.ts`: `barButton` (`app/start.ts`), the off and disabled rule of the Import and Load buttons.
+- `app-dta.test.ts`: `readDta` (`app/controllers/dta.ts`): one describe_file per .dta file and version, even when its tab is mounted again
+- `command-bar.test.ts`: `barButton` (`app/controllers/start.ts`), the off and disabled rule of the Import and Load buttons.
   while the first is pending; a failed call is asked again.
-- `app-matrix.test.ts`: the Results tab's matrix protocol (`app/output/matrix.ts`): a read's loading entry and answer, an error,
+- `app-matrix.test.ts`: the Results tab's matrix protocol (`app/views/output/matrix.ts`): a read's loading entry and answer, an error,
   the answer dropped when the results were replaced, the matrix hidden or read again meanwhile; the request names the
   results' run, and a refused answer (or results replaced before it) opens and copies nothing and says so; Copy of an
   open and a closed matrix; the copied check's timer.
-- `app-viewport.test.ts`: the phone keyboard (`app/viewport.ts`): Safari's pan, the caret revealed, the drag guard.
-- `app-start.test.ts`: "Start engine" (`app/start.ts`): `startOffer` in each of the sixteen states, `startEngine` on the
-  real controllers; pasted lines (`log/pasterun.ts`): `pastePlan`, `putBack`, `startFirst`'s toasts, another tab taking the
+- `app-viewport.test.ts`: the phone keyboard (`app/controllers/viewport.ts`): Safari's pan, the caret revealed, the drag guard.
+- `app-start.test.ts`: "Start engine" (`app/controllers/start.ts`): `startOffer` in each of the sixteen states, `startEngine` on the
+  real controllers; pasted lines (`views/log/paste-run.ts`): `pastePlan`, `putBack`, `startFirst`'s toasts, another tab taking the
   engine.
-- `wakelock.test.ts`: the screen wake lock (`app/wakelock.ts`) with fakes: the policy per state, taken for a run,
+- `wakelock.test.ts`: the screen wake lock (`app/controllers/wakelock.ts`) with fakes: the policy per state, taken for a run,
   refused, late and pending requests, no API.
 - `files.test.ts`: store and engine worker together: the journal, what a run changed, a worker that cannot open its
   store (the error's name kept; a newer database is reason `updated`), a `/work` that cannot take the page's version
@@ -191,38 +191,38 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - Start engine's event `ask` in each state.
   - `accepts()` and each group of states (`GROUPS`) matching what the transition table does; SPEC section 5's states x groups
     table matching `GROUPS`.
-- `files-ui.test.ts`: the file panel's and tabs' logic (step 4a, `src/app/files/*.ts`) over fake-indexeddb, with the real
-  open documents (`editor/documents.ts`, no view).
+- `files-ui.test.ts`: the file panel's and tabs' logic (step 4a, `src/app/controllers/file-*.ts` and `src/app/lib/files/`) over fake-indexeddb, with the real
+  open documents (`controllers/documents.ts`, no view).
   - The tree and the current folder; opening each kind of file (SPEC 3.11), closing, renaming, deleting with open tabs.
   - A folder's .zip; upload and its name clashes; `newPathProblem`; paths in `use` and `import delimited`.
   - An upload against the other file changes (each write a turn): a new file of the same name, a clash whose file
     changed while asked or after "Do the same" (asked again), one deleted while asked (written; asked when its tab has
     unsaved edits), one edited before its write's turn (asked in the unsaved words), a dialog opened while a clash's file
     is read (the clash waits), a Replace against `openFile`'s read.
-  - Text typed after the visitor agreed to drop a tab's text (`app/files/follow.ts`): during an upload's write, between
+  - Text typed after the visitor agreed to drop a tab's text (`app/controllers/file-follow.ts`): during an upload's write, between
     a clash's answer and its write, and during a banner's Reload (one the store never answers too); a Save pressed before that typing. An upload or a new
     file over an open tab whose file is gone, and a rename onto one (set aside while it is written, put back when it fails).
-- `rename.test.ts`: the inline rename and the draft rows (`app/files/rename.ts`, with the tree's state in
-  `tree-state.ts`) over fake-indexeddb, as the focus request and the tree's state show them.
+- `rename.test.ts`: the inline rename and the draft rows (`app/controllers/file-rename.ts`, with the tree's state in
+  `file-tree.ts`) over fake-indexeddb, as the focus request and the tree's state show them.
   - A field starting (the row in the tab order, the draft's free default, a blocked store), Enter, Esc and leaving a
     rename (a usable name, one in use, one the store refuses, a list that was not current), Enter then the blur (one
     rename), another field started meanwhile.
   - A draft: Esc, Enter with a typed name, an empty one, a path, one in use; leaving it (writes the typed name or the free
     default with a toast; opens nothing); a failed write; another field started meanwhile.
-- `documents.test.ts`: the open tabs and their documents (`app/editor/documents.ts`), no view or a stand-in one: open,
+- `documents.test.ts`: the open tabs and their documents (`app/controllers/documents.ts`), no view or a stand-in one: open,
   activate, close and ask, close under a folder, a move, a retype, a reload, a run over a tab, the dot and `selection`
   derived, a view attached after a file opened.
-- `save.test.ts`: Save (`app/editor/documents.ts` `save`) over fake-indexeddb with the real file actions: its form and
+- `save.test.ts`: Save (`app/controllers/documents.ts` `save`) over fake-indexeddb with the real file actions: its form and
   the keystroke typed while it waits, a refusal's banner, a rename or a delete before it, a rename while it writes, a
   rename that retypes its tab, and the Save rule (an upload's Replace, "Reload from the run", a run's text shown cancel a
   pending Save; a run that keeps the edits does not), a Save pressed while a reload's or a run's read waits (cancelled: the
   read's turn comes first, 03-F5) or before it (it writes, and the read takes its text), and an upload's Replace answered
   while a Save waits (the Save writes first; the upload asks again, and Replace leaves the upload, clean).
-- `turns.test.ts`: the order of the page's file changes (`app/files/turns.ts`) over fake-indexeddb: a turn body's store
+- `turns.test.ts`: the order of the page's file changes (`app/controllers/file-turns.ts`) over fake-indexeddb: a turn body's store
   calls and errors (one thrown at once too), a yield that is not a store operation and a turn started inside a body refused, the time limit
   (`TurnTimeout`; the late write still applied, before the next turn's calls), the store's own order (02-F10), Delete
   all's list taken in its turn.
-- `sequential-promise-queue.test.ts`: the queue behind turns and uploads (`app/files/sequential-promise-queue.ts`): one
+- `promise-queue.test.ts`: the queue behind turns and uploads (`app/lib/async/promise-queue.ts`): one
   task at a time in order, each call's value, a failed task rejects its call and the queue goes on, two queues
   independent.
 - `client.test.ts`: engine client and worker transport: downloading start files into the Cache (size checks, abort,
@@ -301,19 +301,19 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
     of 4 or less.
   - `?memcap=<MB>` wins both ways, 0 is none, a bad value is ignored and said.
   - The loader patch applies to `pyodide.asm.mjs` once and throws on other text.
-- `run-parts.test.ts`: what the log draws after a run's lines (`log/run-parts.ts`, no DOM): graph links, the unsaved-do
+- `run-parts.test.ts`: what the log draws after a run's lines (`views/log/run-parts.ts`, no DOM): graph links, the unsaved-do
   note in each layout's words, a phone's hint block and wide-table hint, Go to line, the end notes; a text drawn chunk by
   chunk has the parts it has drawn at once, and a chunk's work is counted (patterns tried, parts made).
 - `layout.test.ts`: the layout's actions (`state/layout.ts`, no DOM): Wrap lines flips the signal and keeps "1" in localStorage
   only while on; Split and Unsplit keep the choice and leave the Output tab the pane can show (Unsplit: the Log; Split:
   Graph instead of the Log tab, Data and Results as they were).
-- `fold.test.ts`: the folded file list's moves (`files/fold.ts`, a stand-in registered as the `files-toggle` target; the list's focus move is read from
+- `fold.test.ts`: the folded file list's moves (`controllers/file-fold.ts`, a stand-in registered as the `files-toggle` target; the list's focus move is read from
   `focusWanted`): opening focuses the list from anywhere, folding focuses the button, Esc folds only an open list whose button
   is drawn and only when no handler used the key.
-- `focus-targets.test.ts`: the focus registry (`ui/focus-targets.ts`, stand-in elements): `focusNow` for a target that is there, absent, gone, hidden, shown but not taking the focus or one of several, `focusStable`'s order (editor, else More actions, else nothing), an entry's own focus function and key (a request with no key reaches only the entries with none, so the tree's tab-order row is found among keyed rows); the one waiting request (`ask`, `takeRequest`, `cancel`: waits for a later registration, ends taken or not, is replaced, obeys `from`); and a source scan that every target name is registered by a component and no component registers another.
-- `tree-focus.test.ts`: the requests of the file tree, Find and the close of a tab (`files/tree-state.ts`, `files/close-focus.ts`, `log/find.ts`, stand-in elements): `focusRow` and `focusTree` and the values the test hook reads (`focusWanted`), the tab-order row taking a keyless request among keyed rows, a tree request's `from` (nothing or the tree, or anywhere), `rove` ending the other requests, `treeShown` for a row and for File actions alone, `openFind` asking the field once, and `focusAfterClose` choosing the selected tab, the tree or the editor (not a tab on a phone).
-- `run-gate.test.ts`: the Run gate (`src/app/editor/runnable.ts`): `runRefusal` per path kind, `activeRunRefusal` following the active tab, `canRunFile` combining the engine's `takesRun`.
-- `editor.test.ts`: the editor's and the log's logic (step 4b, `src/app/log/*.ts`, `src/app/editor/*.ts`); the page's key rules in `src/app/ui/keys.ts` (held Enter, `roveKey`: the axis and wrap rows, Alt, Ctrl or Cmd, keys not its own, no places; which row each component passes is pinned by e2e, not here).
+- `focus-targets.test.ts`: the focus registry (`state/focus-targets.ts`, stand-in elements): `focusNow` for a target that is there, absent, gone, hidden, shown but not taking the focus or one of several, `focusStable`'s order (editor, else More actions, else nothing), an entry's own focus function and key (a request with no key reaches only the entries with none, so the tree's tab-order row is found among keyed rows); the one waiting request (`ask`, `takeRequest`, `cancel`: waits for a later registration, ends taken or not, is replaced, obeys `from`); and a source scan that every target name is registered by a component and no component registers another.
+- `tree-focus.test.ts`: the requests of the file tree, Find and the close of a tab (`controllers/file-tree.ts`, `controllers/close-focus.ts`, `controllers/log-find.ts`, stand-in elements): `focusRow` and `focusTree` and the values the test hook reads (`focusWanted`), the tab-order row taking a keyless request among keyed rows, a tree request's `from` (nothing or the tree, or anywhere), `rove` ending the other requests, `treeShown` for a row and for File actions alone, `openFind` asking the field once, and `focusAfterClose` choosing the selected tab, the tree or the editor (not a tab on a phone).
+- `run-gate.test.ts`: the Run gate (`src/app/controllers/runnable.ts`): `runRefusal` per path kind, `activeRunRefusal` following the active tab, `canRunFile` combining the engine's `takesRun`.
+- `editor.test.ts`: the editor's and the log's logic (step 4b, `src/app/views/log/*.ts`, `src/app/views/editor/keys.ts`, `src/app/lib/`); the page's key rules in `src/app/ui/focus/keys.ts` (held Enter, `roveKey`: the axis and wrap rows, Alt, Ctrl or Cmd, keys not its own, no places; which row each component passes is pinned by e2e, not here).
   - The .log tokenizer, Download log's text, Find's matches, `runError`, a .csv's columns, the run-head words.
   - Where each code line is echoed (blank lines, comments, loops, `///`, nested do-files, `quietly` and `capture`
     blocks).
@@ -322,12 +322,12 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - A file's form that Save keeps (`formOf`, `lineBreakOf`, `dropsBom`, `savedForm`); a run's version of an open file.
 - `straighten.test.ts`: straight quotes for typed text (`src/stata/straighten.ts`): which `inputType`s count, the caret
   kept.
-- `output.test.ts`: the Output tabs' logic (`app/output/format.ts`, and sizes: `app/bytes.ts`): number formats, missing values, a matrix as text,
+- `output.test.ts`: the Output tabs' logic (`app/lib/output/format.ts`, and sizes: `app/lib/files/bytes.ts`): number formats, missing values, a matrix as text,
   the
   Results sections, the copy toast, a long Browse cell cut short, a graph's label and alt text.
-- `states.test.ts`: step 4d's plain logic (`app/states/words.ts`, and `predicates.ts` over all sixteen states): `resetAsks`, `rerunPath`, the stopping countdown, the
+- `states.test.ts`: step 4d's plain logic (`app/lib/engine/status-words.ts`, and `predicates.ts` over all sixteen states): `resetAsks`, `rerunPath`, the stopping countdown, the
   banners' words, the action for each failed reason, the two drafted log notes (OQ-10; none for a tempfile).
-- `status.test.ts`: what the status bar and the phone's strip say (`editor/status.ts`, no DOM): each engine state's words in the
+- `status.test.ts`: what the status bar and the phone's strip say (`lib/engine/status.ts`, no DOM): each engine state's words in the
   bar's full form and the strip's short form (the run's timer only in the bar; Break's timer beside the words in the bar,
   after them in the strip), the start's step count, the last run's words in both forms and Go to line (strip only), the
   memory, "Graphs loading" and its percent, the parts only the bar has (affiliation, the files note), and the order of
@@ -351,7 +351,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - The filter; the theme button equals the editor's.
   - The clean-room greps: trademark line kept, no "CDN", no Stata example dataset, manual, `.sthlp`, `.ado` or
     stata.com.
-- `sample.test.ts`: the sample project's page logic (`src/app/sample.ts`) on the real store module.
+- `sample.test.ts`: the sample project's page logic (`src/app/controllers/sample.ts`) on the real store module.
   - The generated `sample-files.ts` is current.
   - A first visit writes the sample and opens `analysis.do`, once; never over a visitor's files; not after a delete-all.
   - Restore: writes what is missing, says "already here", asks in the clash dialog about a changed file.
@@ -361,17 +361,23 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
 - `imports.test.ts`: the architecture rules that Biome (`biome.json`, `biome/architecture.grit`) and the compiler cannot hold,
   checked on source text and the import graph (the path rules are in `biome.json` and the plugin; see `web/CLAUDE.md`).
   - No view reaches the transport through value imports (transitive).
-  - `ui/` imports nothing from `states/` or `files/` (types included).
-  - A state module (`src/app/state/`) imports values only from the signals package, `app/paths.ts` and other state modules.
+  - Another folder's code is imported by its named root (`#app/`, `#engine/`, ...), in the whole of `web/`.
+  - Each file of `src/` has exactly one of `biome.json`'s import rules; `src/app/` has `types.ts`, `env.ts` and the six layers, with `.tsx` only in `ui/` and `views/`.
+  - `dev/` is imported statically by nothing outside it.
+  - `ui/` imports nothing from `views/` or `dev/`, and of `controllers/` only `clip.ts` and `start.ts` (types included).
+  - A folder in `src/app/views/` is a boundary: `index.tsx` is its one entry and exports one component; a view takes only its direct children.
+  - A state module (`src/app/state/`) imports values only from the signals package, `lib/`, `engine/types.ts` and other state modules.
   - `machine.ts`: two casts, no top-level `let` or `var`; the cast to `Ticket` occurs once in `web/`.
   - The transport names no state; `run.ts` imports no value of `state/engine.ts` and subscribes to nothing.
   - The pages' HTML and CSS: `src/site/` apart from the editor's.
   - No CSS reads `data-engine`; no `.tsx` spells a set of engine state names; every `:hover` rule is inside `@media (hover: hover)` (SPEC).
 - `cycles.test.ts`: no import cycle in `src/`, type-only imports included (the files that reach one another are named in
   the failure); a cycle finder on a small graph.
-- `test-hook.test.ts`: only `main.tsx`'s flagged dynamic import reaches `app/test-hook.ts` (the seeds and `hook-state.ts` are imported by it alone), and nothing else writes `data-engine` or `window.__dofile`. The built page is checked in `start-and-lock.spec.ts`.
-- `hook-state.test.ts`: `hookState()` (`src/app/hook-state.ts`, which `app/test-hook.ts` gives the e2e hook and `state-all.ts` gives the tests as `S`) has every name the specs read as `state.<name>`.
-- `signals.types.ts` (not run: `npm run check` compiles it): the writable signals the state modules export (`state/*.ts`, `theme.ts`, `pickedVar` in `output/view.ts`) are the views' own.
+- `resolve-import.ts` (a helper): the file an import leads to, by relative path or named root; `imports`, `cycles` and
+  `snapshot-inputs.test.ts` read the import graph through it.
+- `test-hook.test.ts`: only `main.tsx`'s flagged dynamic import reaches `app/dev/test-hook.ts` (the seeds and `hook-state.ts` are imported by it alone), and nothing else writes `data-engine` or `window.__dofile`. The built page is checked in `start-and-lock.spec.ts`.
+- `hook-state.test.ts`: `hookState()` (`src/app/dev/hook-state.ts`, which `app/dev/test-hook.ts` gives the e2e hook and `state-all.ts` gives the tests as `S`) has every name the specs read as `state.<name>`.
+- `signals.types.ts` (not run: `npm run check` compiles it): the writable signals the state modules export are the views' own (not yet in the join: `clock.ts`, `focus-targets.ts`, and `output.ts` but for `pickedVar`).
 - `seqlock.types.ts` (not run: `npm run check` compiles it): `writeSeq` refuses an asynchronous write and one that
   returns a value; `readSeq` refuses an asynchronous or thenable result; `failPart` refuses a plain string as its
   `PartReason`.
@@ -402,7 +408,7 @@ Specs:
   - Panes never remounted; banners; the phone toast 8 px above the command line or tab bar, or the keyboard, in four cases (Log and Editor views, keyboard closed and open; iPhone project); no key names on a phone.
   - The status bar's "Not affiliated with StataCorp" (at 1440 px, not at 1199 px, not on the iPhone).
   - A stale snapshot, and a file store of a newer version, fail with reason `updated` (a real start).
-- `keyboard.spec.ts`: the phone's on-screen keyboard (`app/viewport.ts`) and the `?kblog` overlay, at 390 by 844 px:
+- `keyboard.spec.ts`: the phone's on-screen keyboard (`app/controllers/viewport.ts`) and the `?kblog` overlay, at 390 by 844 px:
   layout while it is open and after, a tap on the command line (touch profiles only), a new file's name field, the
   drag guard.
 - `files.spec.ts`: files, tabs and the file panel.
@@ -468,9 +474,9 @@ Specs:
 - `start-and-lock.spec.ts`: download counts, damaged cache, a worker that crashes twice while it starts (out of memory
   is named and keeps the start files, another error drops them), restart without cache, tab lock take-over (and what it does to
   open tabs), no test hook, seeds, `data-engine` or test module without the URL flag.
-- `hook.ts` and `seed.ts` (no tests): the hook's type (`DofileHook`, from `src/app/test-hook.ts`) and the named helpers that
+- `hook.ts` and `seed.ts` (no tests): the hook's type (`DofileHook`, from `src/app/dev/test-hook.ts`) and the named helpers that
   put the page's state in a shape (an engine state, a banner, log items, ...); the tabs' helpers (`markDirty`, `showTabs`,
-  `seedEditorBox`) call the page's `src/app/editor/seeds.ts` through the hook's `documents`, so a seeded tab has a document; `fixtures.ts` holds the helpers shared by
+  `seedEditorBox`) call the page's `src/app/dev/seeds.ts` through the hook's `documents`, so a seeded tab has a document; `fixtures.ts` holds the helpers shared by
   several specs (`isPhone`, `ready`, `settled`, `settle`, `putFiles`, `storedText`, `SAMPLE`, and the locators `toastOf`, `bannerOf`, `statusBar`, `toolbarOf`).
   `settle(page)` replaces a fixed sleep that asserts "nothing moved after this" (a late focus, a late write, a key's late
   effect): three frames, each followed by a task, and with `{ store: true }` a read of the store between them. Use it after
@@ -507,7 +513,7 @@ Specs:
     fetches it again and a graph draws.
 - `output.spec.ts` (step 4c): the Output tabs; Copy image twice in the full-size view (fake clock: the first "Copied" timer
   does not clear the second).
-  - The full-size view's modal trap (`ui/modal-trap.ts`): a Space that opened it leaves the focus on the view, not on Close; Tab and
+  - The full-size view's modal trap (`ui/focus/modal-trap.ts`): a Space that opened it leaves the focus on the view, not on Close; Tab and
     Shift+Tab wrap inside; Esc gives the focus back to Open full size; an opener that has left the page (the Graph tab
     gone while it is open) gives the focus to the editor; a dialog over it (the other-tab dialog) has the keys: Esc and the
     arrows leave the view alone, and closing the dialog gives the focus back to the view.

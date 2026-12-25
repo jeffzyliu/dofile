@@ -1,12 +1,12 @@
-// The Run gate (src/app/editor/runnable.ts): which tabs Run is offered for, by their path, and how it combines with the
+// The Run gate (src/app/controllers/runnable.ts): which tabs Run is offered for, by their path, and how it combines with the
 // engine's state. No DOM.
 
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
 const { S } = await import("./state-all.ts");
-const D = await import("../src/app/editor/documents.ts");
-const G = await import("../src/app/editor/runnable.ts");
+const D = await import("#app/controllers/documents.ts");
+const G = await import("#app/controllers/runnable.ts");
 
 beforeEach(() => {
   for (const t of D.tabs.value) D.close(t.path);

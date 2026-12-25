@@ -5,9 +5,8 @@
 
 import type { About, FileInfo, RunOptions, RunResult, SavedRun, Stage, Startup, ToWorker } from "./types.ts";
 
-import { openStore } from "./store.ts";
-
 import type { SnapshotPy } from "./snapshot.ts";
+import { openStore } from "./store.ts";
 import type { MirrorStore } from "./work-mirror.ts";
 import { WorkMirror } from "./work-mirror.ts";
 import type { Browser } from "./worker-boot.ts";

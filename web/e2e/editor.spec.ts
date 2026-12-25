@@ -1,5 +1,5 @@
 // The editor, Run, Break, the log, the run-head, the command line, the status bar and the phone's strip in real browsers
-// (docs/design/SPEC.md, sections 3.3 to 3.6 and 4; src/app/editor/, src/app/log/). Tests with no engine use `?test=manual`
+// (docs/design/SPEC.md, sections 3.3 to 3.6 and 4; src/app/views/editor/, src/app/views/log/). Tests with no engine use `?test=manual`
 // (the log's formatting is measured as computed styles from log items written through state.runWriter); those with an
 // engine start one per test.
 import { readFileSync } from "node:fs";
@@ -19,8 +19,8 @@ import {
   test,
   toastOf,
   toolbarOf,
-} from "./fixtures"; // storage kept by default (fixtures.ts)
-import type { LastRun } from "./seed";
+} from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+import type { LastRun } from "./seed.ts";
 import {
   activateTab,
   addBanner,
@@ -33,7 +33,7 @@ import {
   showEngine,
   showTheme,
   showUnsplitOutput,
-} from "./seed";
+} from "./seed.ts";
 
 const views = (page: Page) => page.getByRole("tablist", { name: "Views" });
 const view = (page: Page, name: string) => views(page).getByRole("tab", { name }).click();
@@ -113,7 +113,7 @@ test("the editor: typing marks the tab unsaved, Ctrl/Cmd+S saves it with a toast
       return e.defaultPrevented;
     };
     const prevented = [fire(false), fire(true), fire(true)];
-    await new Promise((ok) => setTimeout(ok)); // a Save issues its write in its turn (files/turns.ts fileTurn)
+    await new Promise((ok) => setTimeout(ok)); // a Save issues its write in its turn (controllers/file-turns.ts fileTurn)
     s.write = real;
     return { writes, prevented };
   });
@@ -874,7 +874,7 @@ test("the Output tabs by keyboard: each key moves the focus to the tab it select
   await expect(tab("Results")).toBeFocused();
 });
 
-// "Clear log…" asks first (SPEC 3.5, 3.10; log/ClearLogDialog.tsx): the head's "Clear…" button, and on a phone the strip's
+// "Clear log…" asks first (SPEC 3.5, 3.10; views/dialogs/ClearLogDialog.tsx): the head's "Clear…" button, and on a phone the strip's
 // "Log ⋯" menu item.
 test("Clear log asks first: Cancel and Esc keep the log and the graphs, Clear log removes them and the head stays", async ({
   page,
@@ -1011,7 +1011,7 @@ test("the error line keeps to its text when the tab is left and shown again", as
   await open(page, "a.do");
   await expect(err).toHaveText("line 3");
 
-  // the mark is the file's last run's (editor/errormark.ts): a command and a run of another file leave it
+  // the mark is the file's last run's (lib/editor/error-mark.ts): a command and a run of another file leave it
   const lastRun = (v: LastRun) => seedLastRun(page, v);
   await lastRun({ kind: "command", fresh_locals: false, rc: 111, line: 1, seconds: 0.1 });
   await lastRun({ kind: "file", path: "b.do", fresh_locals: true, rc: 0, line: null, seconds: 0.1 });

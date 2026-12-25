@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import zlib from "node:zlib";
 
-import type { SnapshotPy } from "../src/engine/snapshot.ts";
+import type { SnapshotPy } from "#engine/snapshot.ts";
 import {
   hasNativeBrotli,
   inflate,
@@ -21,7 +21,7 @@ import {
   writeGraphics,
   zeroFreeMemory,
   zeroLibraryCopies,
-} from "../src/engine/snapshot.ts";
+} from "#engine/snapshot.ts";
 
 const brotli = createRequire(import.meta.url)("brotli-wasm");
 const compress = (data: Uint8Array, quality = 5) =>

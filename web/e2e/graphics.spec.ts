@@ -12,7 +12,7 @@ import { inflateRawSync } from "node:zlib";
 
 import type { Page } from "@playwright/test";
 
-import { expect, keepFiles, putFiles, ready, retryFirstGoto, startEngine, test } from "./fixtures";
+import { expect, keepFiles, putFiles, ready, retryFirstGoto, startEngine, test } from "./fixtures.ts";
 
 declare global {
   interface Window {

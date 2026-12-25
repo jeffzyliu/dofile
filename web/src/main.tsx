@@ -6,23 +6,23 @@ import "./styles/app.css";
 import { effect } from "@preact/signals";
 import { render } from "preact";
 
-import * as Layout from "./app/state/layout.ts";
+import * as Layout from "#app/state/layout.ts";
+import { applyTheme } from "#app/state/theme.ts";
 
-import { connectEngine, connectRun, lost, open } from "./app/engine.ts";
-import { connectFiles } from "./app/files.ts";
-import { handlers } from "./app/run.ts";
-import { store } from "./app/store.ts";
-import { EngineClient } from "./engine/client.ts";
-import { capLine } from "./engine/memcap.ts";
-import { tabLock } from "./engine/tab.ts";
+import { tabs } from "#app/controllers/documents.ts";
+import { connectEngine, connectRun, lost, open } from "#app/controllers/engine.ts";
+import { connectFiles } from "#app/controllers/files.ts";
+import { handlers } from "#app/controllers/run.ts";
+import { store } from "#app/controllers/store.ts";
+import { watchViewport } from "#app/controllers/viewport.ts";
+import { watchWakeLock } from "#app/controllers/wakelock.ts";
+import { EngineClient } from "#engine/client.ts";
+import { capLine } from "#engine/memcap.ts";
+import { tabLock } from "#engine/tab.ts";
 
-import { tabs } from "./app/editor/documents.ts";
+import { App } from "#app/views/App.tsx";
 
-import { App } from "./app/App";
-import { brotli, kbLog, memcap, snapshotStart, testMode } from "./app/env";
-import { applyTheme } from "./app/theme.ts";
-import { watchViewport } from "./app/viewport.ts";
-import { watchWakeLock } from "./app/wakelock.ts";
+import { brotli, kbLog, memcap, snapshotStart, testMode } from "#app/env.ts";
 
 const here = (path: string) => new URL(`${import.meta.env.BASE_URL}${path}`, location.href).href;
 
@@ -56,7 +56,7 @@ effect(() => {
   viewport.update();
 });
 // Without ?kblog the overlay's module is not loaded.
-if (kbLog) void import("./app/kblog.ts").then((m) => m.showKbLog());
+if (kbLog) void import("#app/dev/keyboard-log.ts").then((m) => m.showKbLog());
 
 watchWakeLock();
 addEventListener("beforeunload", (e) => {
@@ -69,7 +69,7 @@ connectEngine({ client, lock: tabLock({ onLost: lost }), snapshot: snapshotStart
 
 // The test hook and what only it needs (the tab seeds, <html data-engine>): a module loaded only with ?test in the URL.
 // With ?test=manual the page starts no engine until the test calls start().
-if (testMode !== null) (await import("./app/test-hook.ts")).installTestHook(client);
+if (testMode !== null) (await import("#app/dev/test-hook.ts")).installTestHook(client);
 
 render(<App />, document.getElementById("app")!);
 open();

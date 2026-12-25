@@ -31,10 +31,10 @@ Written from the code. Paths are relative to `web/src/app/` unless they start wi
 
 1. **A hand-off moves only a focus left on nothing** (`document.activeElement` is `<body>` or null). The dialog's
    hand-back and `useFocusOnLeave` check this first, so whoever places the focus first wins and the focus moves once.
-2. **The fallback is `ui/focus-targets.ts` `focusStable()`:** first the registry's `editor` target (`focusNow`,
-   `ui/focus-targets.ts`), then, if that moved the focus nowhere, the first shown `more-actions` target (the "More actions"
+2. **The fallback is `state/focus-targets.ts` `focusStable()`:** first the registry's `editor` target (`focusNow`,
+   `state/focus-targets.ts`), then, if that moved the focus nowhere, the first shown `more-actions` target (the "More actions"
    button). It is never `<body>`.
-3. **The `editor` target** (`editor/Editor.tsx` `focusTarget`; `focusNow("editor")` focuses at once) focuses without
+3. **The `editor` target** (`views/editor/Editor.tsx` `focusTarget`; `focusNow("editor")` focuses at once) focuses without
    changing the active tab or the phone's view:
    - a text tab shown: CodeMirror's content (`[data-editor]`);
    - no tab, or a text tab with no editor state yet: the empty view ("No file is open", `[data-editor]` then);
@@ -43,15 +43,15 @@ Written from the code. Paths are relative to `web/src/app/` unless they start wi
    - the Editor pane hidden (a phone on another view): the element is not shown, so `focusNow` moves nothing and returns
      false, and `focusStable` goes on to "More actions".
 4. **A modal gives the focus back to its opener** (what had the focus when it opened: a dialog, and the full-size graph
-   view, through `ui/modal-trap.ts` `useModalTrap`). When the opener has left the page, or it had none, the trap calls
+   view, through `ui/focus/modal-trap.ts` `useModalTrap`). When the opener has left the page, or it had none, the trap calls
    `focusStable()`. `<body>` is never an opener. A modal that opens while another one is still handing the focus back
    takes that one's opener as its own (the module variable `leaving`). The Graph tab's "Open full size" focuses itself
    when pressed, because Safari focuses no pressed button.
 5. **A view that takes the focus when it appears takes it in a layout effect:** a modal (`useModalTrap`), the
-   stopping banner's "Don't reset: wait for it", the waiting banner itself (`states/banners.tsx`), and the inline
-   rename field (`files/TreeRow.tsx`), the last three through `ui/focus-hooks.ts` `useFocusOnMount`. So a hand-off
+   stopping banner's "Don't reset: wait for it", the waiting banner itself (`views/banners/EngineBanners.tsx`), and the inline
+   rename field (`views/files/TreeRow.tsx`), the last three through `ui/focus/hooks.ts` `useFocusOnMount`. So a hand-off
    that waits for a microtask finds the focus already taken.
-6. **After a tab closes** (`files/close-focus.ts` `focusAfterClose`) the focus goes to the selected tab (`ask("open-file-tab")`),
+6. **After a tab closes** (`controllers/close-focus.ts` `focusAfterClose`) the focus goes to the selected tab (`ask("open-file-tab")`),
    else the file tree's row in the tab order when the tree is shown (`focusTree`), else the editor (`ask("editor")`). The
    choice is made in the handler, from the tabs as they stand and whether the strip is drawn; the target takes the request
    in its next render, after the closed tab has left the page. When that moves nothing, the close-tab dialog's own
@@ -59,7 +59,7 @@ Written from the code. Paths are relative to `web/src/app/` unless they start wi
 7. **A focus request is taken by the render of the component that draws the target.** The action sets a request: the
    registry's one `focusRequest` (`ask(name)`: the tree, Find's field, the editor, the selected tab after a close; a
    newer request replaces an older one, whatever its target) or a tablist's own signal (`tabAsked`, `Tablist`'s). The
-   target takes it in a layout effect of its own render (`ui/focus-hooks.ts` `useFocusTarget`, `useFocusRequest` for
+   target takes it in a layout effect of its own render (`ui/focus/hooks.ts` `useFocusTarget`, `useFocusRequest` for
    the tablists, or a plain layout effect where taking it is more than a focus: Go to line), and the request ends there,
    taken or not. No timer stands in for that render: Preact renders the queued components
    shallowest first, so `App` shows a pane, and the dialog host closes its dialog, before a deeper target takes its
@@ -73,7 +73,7 @@ Written from the code. Paths are relative to `web/src/app/` unless they start wi
      File actions with no key while the list is empty). A row with its rename field open is not a target. The test hook
      reads the request as `focusWanted` (`{ path }`, `{ path: null, anywhere }` or `null`). It is set once its action has succeeded (a rename, a delete once the list has been read
      again). It also ends when a new one replaces it, a rename starts, or the visitor focuses or clicks another row.
-   - **A tablist's request is set by a key, never by a click:** Safari does not focus a tapped button (`ui/Menu.tsx`
+   - **A tablist's request is set by a key, never by a click:** Safari does not focus a tapped button (`ui/controls/Menu.tsx`
      focuses a `keepOpen` item itself for that reason), so a request from a click would move the focus where a click
      alone moves none. The other requests follow an action that may be a click (the Files button, a dialog's answer,
      "Go to line", Find), and so does a rename that a click elsewhere ends: the field's blur ends it and `focusRow` asks
@@ -87,7 +87,7 @@ Written from the code. Paths are relative to `web/src/app/` unless they start wi
      folder is written when the field is left (Enter or blur; Esc writes nothing), and `startRename` and `startDraft`
      are synchronous.
    - **The current folder** (what it does: SPEC 3.1, "Folders and the current folder", and OQ-21): `currentDir` in
-     `files/tree-state.ts`, kept apart from the roving focus (`rovingPath`); arrow keys select nothing; the caret is a span,
+     `controllers/file-tree.ts`, kept apart from the roving focus (`rovingPath`); arrow keys select nothing; the caret is a span,
      `aria-hidden`, not a tab stop, and it folds and unfolds and selects nothing; a tap on the rest of the row selects and
      unfolds, never folds; folding it or a folder above it makes the parent current; it is drawn as an accent outline, no
      fill. The "+" (and the head
@@ -109,25 +109,25 @@ Written from the code. Paths are relative to `web/src/app/` unless they start wi
 
 | Who | When | Timing | Where to |
 |---|---|---|---|
-| `ui/modal-trap.ts` `useModalTrap`, opening (`ui/Dialog.tsx`, `output/FullSize.tsx`) | it mounts | layout effect | A dialog: it blurs the opener, then calls `showModal()`; then `[data-autofocus]`, else the first enabled button, link or input. The full-size view: the view itself (so a Space that opened it cannot press Close). The view also keeps Tab and Shift+Tab inside its buttons, takes Esc and the arrow keys, and leaves every key to a `dialog[open]` over it. |
+| `ui/focus/modal-trap.ts` `useModalTrap`, opening (`ui/controls/Dialog.tsx`, `views/full-size/index.tsx`) | it mounts | layout effect | A dialog: it blurs the opener, then calls `showModal()`; then `[data-autofocus]`, else the first enabled button, link or input. The full-size view: the view itself (so a Space that opened it cannot press Close). The view also keeps Tab and Shift+Tab inside its buttons, takes Esc and the arrow keys, and leaves every key to a `dialog[open]` over it. |
 | `useModalTrap`, closing | it unmounts | cleanup (blur inside, a dialog's `close()`), then a microtask, after the render's other layout effects; only a focus on nothing | the opener if it is still in the page, else `focusStable()` |
-| `ui/focus-hooks.ts` `useFocusOnLeave` | a banner unmounts with the focus inside | layout cleanup, then a microtask; only a focus on nothing | `focusStable()` |
-| `KeepWaitingButton` (in `StoppingBanner`), `WaitingBanner` (`states/banners.tsx`) | the button appears (1 s after the Break press), the waiting banner mounts | layout effect (`useFocusOnMount`) | "Don't reset: wait for it"; the waiting banner's box (`tabindex=-1`) |
-| `DeclinedBanner` (`states/banners.tsx`) | "Start engine" | synchronous, before `eng.ask()` | `focusStable()`, so the prompt takes the editor as its opener |
+| `ui/focus/hooks.ts` `useFocusOnLeave` | a banner unmounts with the focus inside | layout cleanup, then a microtask; only a focus on nothing | `focusStable()` |
+| `KeepWaitingButton` (in `StoppingBanner`), `WaitingBanner` (`views/banners/EngineBanners.tsx`) | the button appears (1 s after the Break press), the waiting banner mounts | layout effect (`useFocusOnMount`) | "Don't reset: wait for it"; the waiting banner's box (`tabindex=-1`) |
+| `DeclinedBanner` (`views/banners/EngineBanners.tsx`) | "Start engine" | synchronous, before `eng.ask()` | `focusStable()`, so the prompt takes the editor as its opener |
 | `engine.ts`, effect `close-dialog` with `focusEditor` | `started` closes the download dialog, if it is still open (no other cell sets `focusEditor`) | `ask("editor")` in the step; the Editor takes it in a layout effect of the render that removes the dialog (`useFocusTarget`) | the `editor` target |
-| `files/close-focus.ts` `focusAfterClose` | Delete on a tab (no dialog); close-tab's Save or "Don't save" | `ask` for the selected tab, the tree or the editor (rule 6) | rule 6 |
-| `files/dialogs.tsx` `DeleteDialog` | Delete's store change is done and the list read again (`files.ts` `refresh`) | `focusTree()`, taken by the tree's render; only a focus on nothing or in the tree | the tree's row in the tab order; with no rows, the head's File actions (`FilesHead`) |
-| `files/fold.ts` `foldFiles` (the Files button in `App.tsx`) | the Files button (700 to 1199 px) opens the list | `focusTree(true)`, taken by the render that shows the pane; from anywhere | as `DeleteDialog` |
-| `ui/Menu.tsx` `closeMenu(true)` | Esc, Tab, a picked item (before its `onSelect`) | synchronous | the trigger (`restore`, else `anchor`). A click outside, a resize or the window's blur close it with no focus move. |
-| `ui/Menu.tsx` `MenuEntry` | the menu opens and is placed; an arrow, Home or End changes the active item (a position among all its items, disabled ones included, so an item that turns enabled or disabled while it is open does not move the focus) | layout effect, from the item's own render | the active item; the open file's item (`current`) is scrolled into view the same way |
-| `files/TreeRow.tsx` `RenameField` | F2, New .do file, New folder: the field mounts (a New's field is a draft, `renaming.draft`, rule 8) | layout effect (`useFocusOnMount`), then the name without its extension selected | the field |
-| `files/rename.ts` `endDraft` | Esc in a draft's field | `focusTree()`, as `DeleteDialog` | as `DeleteDialog` (File actions is hidden on a phone) |
-| `ui/Tablist.tsx` `Tab`, `files/EditorTabs.tsx` `FileTab` | an arrow, Home or End in the tablist | `useFocusRequest` (rule 7) | the tab moved to, only while the focus is inside that tablist |
-| `files/TreeRow.tsx` `TreeRow` (`useFocusTarget("tree")`, twice) | `focusRow` (after a rename, a new file or folder is written, the arrow keys) sets the roving path and asks `tree` with the path as key; `focusTree` asks with no key | rule 7 | the row, only while the focus is on the page body or inside the tree (the tree's `role`) |
-| `log/LogView.tsx` `FindBar` open | `openFind` (`log/find.ts`) asks `find-field` | `useFocusTarget`; once per `openFind`, so the Log drawn again with Find open takes no focus | the field |
-| `log/LogView.tsx` `FindBar` close | Esc or Close | synchronous | what opened Find (`openFind`'s `from`, kept as `findReturn` in `log/find.ts`, else the focus at that time), if it is visible; else the log `<pre>` |
-| `editor/Editor.tsx` `goToLine` | "Go to line N" | sets `editorAsked` (`{ path, line }`) after `openFile`; the Editor takes it in a layout effect of its next render, after the render that shows its pane | CodeMirror, at the line, if that file is shown |
-| `output/clip.ts` `fallbackCopy` | a copy without the clipboard API (plain HTTP): Results, Copy on a .dta tab or a file's bar | synchronous: the hidden field takes the focus to copy, then gives it back only to an element that had keyboard focus (`:focus-visible`) | that element; after a click the focus stays off (the page body), so no ring shows. The Results tab moves no other focus: every value is a Tab stop, no arrow keys (SPEC 3.9) |
+| `controllers/close-focus.ts` `focusAfterClose` | Delete on a tab (no dialog); close-tab's Save or "Don't save" | `ask` for the selected tab, the tree or the editor (rule 6) | rule 6 |
+| `views/dialogs/FileDialogs.tsx` `DeleteDialog` | Delete's store change is done and the list read again (`files.ts` `refresh`) | `focusTree()`, taken by the tree's render; only a focus on nothing or in the tree | the tree's row in the tab order; with no rows, the head's File actions (`views/file-actions/`) |
+| `controllers/file-fold.ts` `foldFiles` (the Files button, `views/editor/FilesToggle.tsx`) | the Files button (700 to 1199 px) opens the list | `focusTree(true)`, taken by the render that shows the pane; from anywhere | as `DeleteDialog` |
+| `ui/controls/Menu.tsx` `closeMenu(true)` | Esc, Tab, a picked item (before its `onSelect`) | synchronous | the trigger (`restore`, else `anchor`). A click outside, a resize or the window's blur close it with no focus move. |
+| `ui/controls/Menu.tsx` `MenuEntry` | the menu opens and is placed; an arrow, Home or End changes the active item (a position among all its items, disabled ones included, so an item that turns enabled or disabled while it is open does not move the focus) | layout effect, from the item's own render | the active item; the open file's item (`current`) is scrolled into view the same way |
+| `views/files/TreeRow.tsx` `RenameField` | F2, New .do file, New folder: the field mounts (a New's field is a draft, `renaming.draft`, rule 8) | layout effect (`useFocusOnMount`), then the name without its extension selected | the field |
+| `controllers/file-rename.ts` `endDraft` | Esc in a draft's field | `focusTree()`, as `DeleteDialog` | as `DeleteDialog` (File actions is hidden on a phone) |
+| `ui/controls/Tablist.tsx` `Tab`, `views/editor/EditorTabs.tsx` `FileTab` | an arrow, Home or End in the tablist | `useFocusRequest` (rule 7) | the tab moved to, only while the focus is inside that tablist |
+| `views/files/TreeRow.tsx` `TreeRow` (`useFocusTarget("tree")`, twice) | `focusRow` (after a rename, a new file or folder is written, the arrow keys) sets the roving path and asks `tree` with the path as key; `focusTree` asks with no key | rule 7 | the row, only while the focus is on the page body or inside the tree (the tree's `role`) |
+| `views/log/LogView.tsx` `FindBar` open | `openFind` (`controllers/log-find.ts`) asks `find-field` | `useFocusTarget`; once per `openFind`, so the Log drawn again with Find open takes no focus | the field |
+| `views/log/LogView.tsx` `FindBar` close | Esc or Close | synchronous | what opened Find (`openFind`'s `from`, kept as `findReturn` in `controllers/log-find.ts`, else the focus at that time), if it is visible; else the log `<pre>` |
+| `views/editor/Editor.tsx` `goToLine` | "Go to line N" | sets `editorAsked` (`{ path, line }`) after `openFile`; the Editor takes it in a layout effect of its next render, after the render that shows its pane | CodeMirror, at the line, if that file is shown |
+| `controllers/clip.ts` `fallbackCopy` | a copy without the clipboard API (plain HTTP): Results, Copy on a .dta tab or a file's bar | synchronous: the hidden field takes the focus to copy, then gives it back only to an element that had keyboard focus (`:focus-visible`) | that element; after a click the focus stays off (the page body), so no ring shows. The Results tab moves no other focus: every value is a Tab stop, no arrow keys (SPEC 3.9) |
 
 A mouse click on a tab's × that closes a clean tab calls no `focusAfterClose` (`EditorTabs` passes `keyboard: false`).
 
@@ -138,9 +138,9 @@ The Reset dialog, opened from the ⋯ menu:
 ```mermaid
 sequenceDiagram
   participant V as Visitor
-  participant M as ui/Menu.tsx
+  participant M as ui/controls/Menu.tsx
   participant S as dialog signal
-  participant D as ui/Dialog.tsx
+  participant D as ui/controls/Dialog.tsx
   V->>M: picks Reset in More actions
   M->>M: closeMenu focuses the trigger (synchronous)
   M->>S: onSelect, askReset sets dialog to reset when it asks
@@ -164,15 +164,15 @@ sample's words and follow the clash rules below ("Keep mine" focused, the focus 
 ### A dialog that follows another (the clash chain)
 
 An upload with two clashes; the visitor presses "Keep mine" on the first. The same chain runs when the download prompt
-becomes the progress dialog (`states/DownloadDialog.tsx`: two `<Dialog>`s with different keys), and when the other-tab
+becomes the progress dialog (`views/dialogs/DownloadDialog.tsx`: two `<Dialog>`s with different keys), and when the other-tab
 dialog replaces any dialog (the host keys each view on the whole `dialog` value).
 
 ```mermaid
 sequenceDiagram
   participant V as Visitor
   participant C1 as clash 1 view
-  participant U as files/upload.ts uploadNow
-  participant D as ui/Dialog.tsx
+  participant U as controllers/file-upload.ts uploadNow
+  participant D as ui/controls/Dialog.tsx
   participant C2 as clash 2 view
   V->>C1: Keep mine
   C1->>U: dialog = null, then answerClash
@@ -198,7 +198,7 @@ sequenceDiagram
   participant E as engine.ts and the machine
   participant SB as stopping banner
   participant D as other-tab dialog
-  participant F as ui/focus-targets.ts
+  participant F as state/focus-targets.ts
   Note over SB: the focus is on Don't reset, taken in its layout effect
   O->>E: lock-lost
   E->>E: one step, engine = other-tab-idle, effects cancel-break-timer, end-worker, block-store, engine-gone, show-dialog, end-run
@@ -224,7 +224,7 @@ sequenceDiagram
   participant E as engine.ts
   participant SB as stopping banner
   participant WB as waiting banner
-  participant F as ui/focus-hooks.ts
+  participant F as ui/focus/hooks.ts
   V->>E: Don't reset, wait for it (keepWaiting)
   E->>E: engine = waiting
   Note over SB,WB: microtask, LogStateBanners draws WaitingBanner in place of the stopping one
@@ -248,16 +248,16 @@ The banners that hold no control (running, memory) do not use it, nor does the d
 sequenceDiagram
   participant V as Visitor
   participant CT as CloseTabDialog
-  participant Ed as editor/Editor.tsx
-  participant A as editor/documents.ts
-  participant ET as files/EditorTabs.tsx
-  participant D as ui/Dialog.tsx
+  participant Ed as views/editor/Editor.tsx
+  participant A as controllers/documents.ts
+  participant ET as views/editor/EditorTabs.tsx
+  participant D as ui/controls/Dialog.tsx
   alt Save
     V->>CT: Save
     CT->>Ed: await documents.ts save(path), the dialog stays open
     Ed-->>CT: true
     CT->>CT: dialog = null
-    CT->>A: close(path) (editor/documents.ts): the record, the active tab, its banners
+    CT->>A: close(path) (controllers/documents.ts): the record, the active tab, its banners
     CT->>ET: focusAfterClose(): ask("open-file-tab"), or the tree, or ask("editor")
   else Do not save
     V->>CT: Don't save
@@ -287,9 +287,9 @@ On a phone one view shows at a time, so the Editor pane is often hidden and `foc
 | Close-tab's Save or "Don't save" | the selected tab in "Open files" | the editor: "Open files" is not shown, and neither is the tree on the Editor view |
 | The engine's dialog closes itself (`started`) | the editor | the editor on the Editor view. On any other view nothing moves, and the dialog's hand-back gives the focus to its opener. With no engine the page offers only "Start engine", which opened the prompt, so no run takes the focus from the Log view. |
 | A dialog opened from a menu (Reset, Delete all, Clear log) | the menu's trigger: ⋯ for Reset, "File actions" for Delete all, "Log actions" for Clear log | the ⋯ trigger for Reset; the strip's "Files ⋯" ("File actions") for Delete all; the strip's "Log ⋯" ("Log actions") for Clear log |
-| The Clear log dialog opened from the Log head's "Clear…" | the button, back on Cancel and Esc | after "Clear log" the button is disabled (nothing is left to clear), so the trap (`ui/modal-trap.ts`) hands the focus to `focusStable()` |
+| The Clear log dialog opened from the Log head's "Clear…" | the button, back on Cancel and Esc | after "Clear log" the button is disabled (nothing is left to clear), so the trap (`ui/focus/modal-trap.ts`) hands the focus to `focusStable()` |
 | Find opened from the phone strip's "Log ⋯" | (desktop: the Log head's Find button) | `openFind(null)` takes the focused element, the "Log ⋯" button that `closeMenu` just focused |
-| A tap on the command line while it does not have the focus | the browser's own focus | `log/CommandLine.tsx` takes the tap (`touchend`) and focuses the field itself with `preventScroll`, the caret at the end: the browser's focus would scroll the page up to the field, which iOS does before the page can stop it (`app/viewport.ts`, `docs/phone-keyboard-experiment.md`) |
+| A tap on the command line while it does not have the focus | the browser's own focus | `views/log/CommandLine.tsx` takes the tap (`touchend`) and focuses the field itself with `preventScroll`, the caret at the end: the browser's focus would scroll the page up to the field, which iOS does before the page can stop it (`app/controllers/viewport.ts`, `docs/phone-keyboard-experiment.md`) |
 
 ### Tests that hold this
 
@@ -366,7 +366,7 @@ On a phone one view shows at a time, so the Editor pane is often hidden and `foc
 ### With no engine: "Start engine"
 
 What the page shows with no engine is in SPEC 3.4 (Run), 3.5 (the command line) and section 5 (the states). In the
-code, `app/start.ts` is the one statement of it: `startOffer(state)` says what "Start engine" does in a state, or null
+code, `app/controllers/start.ts` is the one statement of it: `startOffer(state)` says what "Start engine" does in a state, or null
 when the state is not "no engine"; `startEngine()` does it (the toolbar's button, the command line's button and
 Ctrl/Cmd+Enter all call it); `noEngine()` is `startOffer() !== null`. It runs nothing, and nothing runs when the engine
 becomes ready.
@@ -396,18 +396,18 @@ becomes ready.
   not come back with the engine. The field's text is never changed.
 - **A held Enter acts once.** A button that keeps the focus through "Start engine", "Starting…" and "Run" (the
   toolbar's Run, the phone's Run and Break pill, the command line's three buttons: one element each) ignores a held
-  Enter's repeats (`ui/keys.ts` `ignoreHeldEnter`): it starts nothing twice, toasts once, and runs nothing when the
+  Enter's repeats (`ui/focus/keys.ts` `ignoreHeldEnter`): it starts nothing twice, toasts once, and runs nothing when the
   engine is ready. A hint's `help x` link held during a run or a start toasts once, and held in `ready` runs `help x`
   once. Ctrl/Cmd+Enter (one window listener in `Editor.tsx`;
   not with a dialog open, nor in another text field, which keeps it) ignores the key's repeats, and a dialog ignores a
-  repeated Enter (`ui/Dialog.tsx`), so the repeats do not press the prompt's "Download", which has the focus.
+  repeated Enter (`ui/controls/Dialog.tsx`), so the repeats do not press the prompt's "Download", which has the focus.
 - **An off control that is pressed is not silent**, except Run while a run is on: Enter in the field with text, and a
-  press of the off "Run command" or the off Run, show the toast Ctrl/Cmd+Enter shows in that state (`editor/words.ts`
+  press of the off "Run command" or the off Run, show the toast Ctrl/Cmd+Enter shows in that state (`lib/run/words.ts`
   `refusedRunWords`); Enter in the off field and a press of the off "Start engine" show the field's hint. So a second
   click where "Start engine" was is answered: "The engine is starting. Try again when it is ready."
-- **The toolbar does not move**: "Start engine" is one of the labels in the Run button's one cell (`ui/Icon.tsx`
+- **The toolbar does not move**: "Start engine" is one of the labels in the Run button's one cell (`ui/controls/Icon.tsx`
   `Labels`; `e2e/shell.spec.ts`, "the toolbar does not move"). The command line's button reserves no width (SPEC 3.5).
-- **A paste** into the command line is decided before anything changes (`log/pasterun.ts` `pastePlan`). With no engine
+- **A paste** into the command line is decided before anything changes (`views/log/paste-run.ts` `pastePlan`). With no engine
   it is an ordinary paste (the field is read-only then; this guards the instant before it is drawn so). With an engine
   that is there or on its way but not `ready`, a paste of lines is refused whole (the table under "Three pasted lines").
 - **Load, Import and the log's `help x` links** are off with no engine (`aria-disabled` and `.off`, still focusable). A
@@ -425,17 +425,17 @@ becomes ready.
 
 | Control | Calls | When it can be pressed |
 |---|---|---|
-| Run (`editor/RunControls.tsx`) | `editorCommands.runFile()`: the active text tab's whole text, `kind: "file"`, fresh locals; with no text tab, the toast "No file is open to run" | enabled in `ready`; off (`aria-disabled`, never `disabled`) in every other state with an engine or one on its way, so a focused Run keeps the focus and a second Enter cannot reach Break. With no engine, the table above. |
+| Run (`views/toolbar/RunControls.tsx`) | `editorCommands.runFile()`: the active text tab's whole text, `kind: "file"`, fresh locals; with no text tab, the toast "No file is open to run" | enabled in `ready`; off (`aria-disabled`, never `disabled`) in every other state with an engine or one on its way, so a focused Run keeps the focus and a second Enter cannot reach Break. With no engine, the table above. |
 | Run selection | `runSelection()`: the selected whole lines, `kind: "selection"`, locals kept | enabled in `ready` with a selection; `disabled` (not `aria-disabled`) in every other state, `running` too |
 | Ctrl/Cmd+Enter (anywhere on the page) | `runEither()`: with no engine `startEngine()`; else Run selection with a selection, else Run; held, it acts once | any state: with no engine as "Start engine"; in `ready` it runs; in the other states the run is refused (`run.ts` `requestRun`) with a toast by the state (`refusedRunWords`) |
 | Break | `running`: `breakRun()` ("Break", or "Break (reset)" with no cross-origin isolation); `waiting`: "Reset now", `eng.reset()` with no question | disabled in `breaking` ("Stopping…") and when no run is on |
 | The phone's pill | replaces the phone's Run in `running`, `breaking` and `waiting`; does what Break does, then sets `phoneTab` to `"log"` | a tap within 600 ms of the run's `t0` is ignored, so a double tap on Run does not break the run |
 | "Run the file again" (the reset banner) | `editorCommands.runFile(path)` for the file whose run the reset cut (`rerunPath`), then the banner is dismissed | drawn only for a Break or a crash that cut a file run (not after a Reset the visitor asked for); enabled in `ready` with that file open as a text tab |
 | The command line | `runCommand(text)` | in `ready` it runs. With an engine not ready, or on its way, the field is on and the command is refused with a toast (the button is off). Off with no engine |
-| A hint's `help x` link (`log/LogParts.tsx`) | `runCommand(text)` | in `ready` it runs; during a run or a start the machine refuses it with the command line's toast (`refusedRunWords`). Off with no engine |
-| Load (`output/DtaView.tsx`), Import (`files/FileBar.tsx`) | `runCommand(text)` | enabled in `ready`; off with no engine (`aria-disabled`, a toast); `disabled` in the other states |
+| A hint's `help x` link (`views/log/LogParts.tsx`) | `runCommand(text)` | in `ready` it runs; during a run or a start the machine refuses it with the command line's toast (`refusedRunWords`). Off with no engine |
+| Load (`views/dta/index.tsx`), Import (`views/editor/FileBar.tsx`) | `runCommand(text)` | enabled in `ready`; off with no engine (`aria-disabled`, a toast); `disabled` in the other states |
 
-The error mark's hooks are signal effects in `editor/Editor.tsx`: `followRuns` on `engine`, `followErrors` on
+The error mark's hooks are signal effects in `views/editor/Editor.tsx`: `followRuns` on `engine`, `followErrors` on
 `lastRun`. Both run inside a step.
 
 ### One command's fate
@@ -455,7 +455,7 @@ The error mark's hooks are signal effects in `editor/Editor.tsx`: `followRuns` o
 
 ```mermaid
 sequenceDiagram
-  participant CL as log/CommandLine.tsx
+  participant CL as views/log/CommandLine.tsx
   participant R as run.ts
   participant E as engine.ts
   participant T as machine.ts
@@ -501,8 +501,8 @@ ahead, in the worker's queue, of any run started after the step.
 ```mermaid
 sequenceDiagram
   participant CL as CommandLine onPaste
-  participant P as log/paste.ts runInTurn
-  participant O as log/pasterun.ts runOne
+  participant P as views/log/paste.ts runInTurn
+  participant O as views/log/paste-run.ts runOne
   participant R as run.ts
   participant E as the end step
   CL->>P: lines a, b, c (pastedLines)
@@ -591,7 +591,7 @@ the line.
   - "pasted lines stop before a block's, a comment's or a /// line, …"
   - "pasted lines: the next starts only once the one before has ended"
   - "a paste with no line break is an ordinary paste; …"
-  - "a dialog's held-Enter rule (ui/keys.ts isHeldEnter): …"
+  - "a dialog's held-Enter rule (ui/focus/keys.ts isHeldEnter): …"
   - "a refused Ctrl/Cmd+Enter's toast: …"
 - `web/biome/architecture.grit` (a Biome plugin, run by `npm run check`): the controller's queue has one way in (`enqueue()`, called from `dispatch()` and `reply()`); each signal's writer object is named only by its `state/` module and its owner
 - `web/e2e/editor.spec.ts`:
@@ -625,7 +625,7 @@ the line.
 
 ## 3. An open file's state in the editor
 
-`editor/documents.ts` keeps one record per open tab (its path and its content: a text tab's document, or nothing for a
+`controllers/documents.ts` keeps one record per open tab (its path and its content: a text tab's document, or nothing for a
 .dta tab), with no DOM. A text tab's document has:
 
 - `state`: the `EditorState`, always current. While it is shown the view's changes reach it through `edited()`.
@@ -637,10 +637,10 @@ A reload, a rename's retype and a run's text shown put a new document in the rec
 (`documents.ts` `save`) holds the record and the document it took when pressed: it writes under the record's path when
 its turn comes, so a Save that answers after a rename leaves its outcome on the renamed tab, and it writes nothing (and
 applies no answer) when the record was closed or holds another document by then (the Save rule: the later action wins,
-SPEC 4b). A Save writes in its turn (`files/turns.ts` `fileTurn`): a rename or a delete keeps the turn until the tabs have followed
+SPEC 4b). A Save writes in its turn (`controllers/file-turns.ts` `fileTurn`): a rename or a delete keeps the turn until the tabs have followed
 it, so a Save pressed meanwhile writes under the new name, or nothing when its tab was closed; a Save's turn ends once
 its write is issued, and the store applies changes in the order they are called, so a rename after it moves the bytes it
-wrote. The file code (`files/open.ts`, `files/ops.ts`, `files/upload.ts`, `files.ts`) calls the owner's functions; the view attaches to
+wrote. The file code (`controllers/file-open.ts`, `controllers/file-ops.ts`, `controllers/file-upload.ts`, `controllers/files.ts`) calls the owner's functions; the view attaches to
 it when the Editor mounts (`attachView`).
 
 ### The three text forms
@@ -662,7 +662,7 @@ flowchart LR
   Doc -->|"as it is: runFile, or the selected lines"| Run
 ```
 
-- `editorText` (`editor/ranover.ts`) drops a leading BOM and turns `\r\n` and `\r` into `\n`.
+- `editorText` (`lib/editor/ran-over.ts`) drops a leading BOM and turns `\r\n` and `\r` into `\n`.
 - `formOf` notes `lineBreakOf` (`\r\n` when it outnumbers lone `\n`; else `\n`, also on a tie, for an empty file and
   for lone `\r`) and whether the text starts with a BOM.
 - `fileText` writes the editor's text with the noted break, and with the BOM unless `dropsBom(path)` (a `.do` or
@@ -674,7 +674,7 @@ flowchart LR
 | Event | Editor's text | Saved text | Noted form | Unsaved dot | Error mark | run-changed, save-failed | The store |
 |---|---|---|---|---|---|---|---|
 | **Open** (`openFile` → `addText`) | `editorText` of the file | the same | `formOf` the file | off (the tab is added clean) | none (the mark lives in the tab's state, which a close drops) | none (`openFile` dismisses any not-text banner) | read only |
-| **Edit** | changed | unchanged | unchanged | on when the text differs from the saved text (the document's computed `dirty`) | moves with the text; gone when its line is deleted (`cm.ts` `lineMarksField`, `errormark.ts` `lineDeleted`) | unchanged | unchanged |
+| **Edit** | changed | unchanged | unchanged | on when the text differs from the saved text (the document's computed `dirty`) | moves with the text; gone when its line is deleted (`codemirror.ts` `lineMarksField`, `error-mark.ts` `lineDeleted`) | unchanged | unchanged |
 | **Undo back to the saved text** | equals the saved text | unchanged | unchanged | off | mapped as any edit | unchanged | unchanged |
 | **Save succeeds** (`save`) | unchanged | the text Save wrote | `savedForm`: a `.do` or `.ado` loses its BOM, by the name it was written under | off, unless the text changed while it was written | unchanged | both dismissed for the tab's path; toast "Saved name". A tab renamed while it was written gets all of this under its new path. | `fileText` bytes |
 | **Save cancelled** (a reload, "Reload from the run" or a run's text shown before its turn; its tab closed or retyped) | as the later action left it | as the later action left it | as the later action left it | as the later action left it | unchanged | unchanged; no toast | not written (also when pressed while "Reload from the run"'s or a run's store read waits: that read's turn comes first; an upload's Replace takes a turn too: one whose turn comes first cancels the Save, and one that comes after finds the file changed and asks again) |
@@ -706,7 +706,7 @@ What "the run changed" means: the worker compares `/work` before and after the r
 writes the changes in `store.applyRun` (`engine/store.ts`), leaving out any path the page changed during the run (the
 page's version wins). `RunResult.files` lists only what it wrote. `files.ts` `afterRun` calls `followOpen` for each
 listed path open in a text tab; `followOpen` reads it, decodes it strictly (BOM kept, null when not UTF-8), and calls
-`ranOver` (`editor/documents.ts`), which applies `ranover.ts` `followRun`.
+`ranOver` (`controllers/documents.ts`), which applies `ran-over.ts` `followRun`.
 
 ### Rules a change must keep
 
@@ -715,19 +715,19 @@ listed path open in a text tab; `followOpen` reads it, decodes it strictly (BOM 
   clean.
 - **Save is the editor's only write to the store.** Run sends the text and writes nothing. The Download in save-failed
   gives the browser a file and writes nothing. The editor follows the other writers through
-  `files/follow.ts` only (a Biome rule): `replaceStored` when the visitor agreed to drop the tab's text, `followStored`
+  `controllers/file-follow.ts` only (a Biome rule): `replaceStored` when the visitor agreed to drop the tab's text, `followStored`
   when nobody was asked. What was typed after they agreed is never dropped.
 - **A `.do` or `.ado` file is written without its BOM,** by the name it is saved under (`savedForm`). After a Save,
   the noted form is the one written.
-- **One record per tab, changed only by `editor/documents.ts`.** `tabs`, `activeTab`, `selection` and the dot are
+- **One record per tab, changed only by `controllers/documents.ts`.** `tabs`, `activeTab`, `selection` and the dot are
   computed from the records; a new field written as a plain value would leave them stale.
 - **A null `saved` means "the store's version is not text".** Keep it null when the tab moves (`moved`), and keep
   `?? null` where it is read.
 
 ### Tests that hold this
 
-- `web/test/editor.test.ts`: "a run's version of an open file (editor/ranover.ts): …"; "a file's form
-  (editor/ranover.ts): …"; "the error mark's rule (editor/errormark.ts): …"
+- `web/test/editor.test.ts`: "a run's version of an open file (lib/editor/ran-over.ts): …"; "a file's form
+  (lib/editor/ran-over.ts): …"; "the error mark's rule (lib/editor/error-mark.ts): …"
 - `web/test/app-*.test.ts`: "a run that rewrites an open file: the editor follows it (ranOver); …"; "decodeText takes
   strict UTF-8 only"
 - `web/test/files-ui.test.ts`: "openFile: a text file gets a tab with its document, made active; …"; "closing
@@ -763,7 +763,7 @@ listed path open in a text tab; `followOpen` reads it, decodes it strictly (BOM 
 - **A Save holds its record and the document it took** (`documents.ts` `save`), never a path. Code that awaits between
   taking a tab and writing to its document holds the record and compares the document with `content` after the await,
   or it writes under the old name or over a reload.
-- **A change that tabs follow takes a turn** (`fileTurn`, a generator body over `Io`: `files/turns.ts`; the page writes
+- **A change that tabs follow takes a turn** (`fileTurn`, a generator body over `Io`: `controllers/file-turns.ts`; the page writes
   the store nowhere else, a Biome rule). A store read whose answer a tab takes shares that turn. A new action that renames, moves or removes files and then
   updates the tabs must hold a turn until the tabs have followed it, or a Save pressed in between writes under the old
   name (and brings a deleted file back).
@@ -775,17 +775,17 @@ listed path open in a text tab; `followOpen` reads it, decodes it strictly (BOM 
 ### The problem
 
 The log is plain text that the engine prints, with no marks. The engine reports, for each graph, only the line number
-in the code it was sent (`RunResult.graph_lines`), not where in the log that line ran. `log/align.ts` `echoLines`
+in the code it was sent (`RunResult.graph_lines`), not where in the log that line ran. `views/log/align.ts` `echoLines`
 walks the log's echoes beside the code to find, for each code line, the index of its echo.
 
 ### The pieces
 
-- **Line kinds** (`log/classify.ts` `classify`). The walk uses:
+- **Line kinds** (`lib/log/classify.ts` `classify`). The walk uses:
   - `echo`: `. cmd`; a loop's or program's body line `  2. cmd` and a continued `> ` line, but only right after another
     echo;
   - the text `end of do-file`, which is classed `out`.
 - **`runError(lines)`:** the last `err` line that is not `r(N);`.
-- **The code** (`editor/commands.ts` `codeOf`): a `WeakMap` from the run's `RunHead` to the code sent, which
+- **The code** (`controllers/editor-commands.ts` `codeOf`): a `WeakMap` from the run's `RunHead` to the code sent, which
   `Editor.tsx` `start` fills before `runCode`. A command has no run-head: `runParts` takes its first echo's text as
   the code. A run started from elsewhere (the test hook) has no code, so its links go to the run's end.
 - **Per code line** (`blocks`, `comments`):
@@ -884,7 +884,7 @@ matching `end of do-file` is passed over. A `do` echoed inside that file raises 
 
 ### Where `LogView` uses the result
 
-`log/run-parts.ts` `runParts` (LogView draws its parts: `log/LogParts.tsx`), for each text item:
+`views/log/run-parts.ts` `runParts` (LogView draws its parts: `views/log/LogParts.tsx`), for each text item:
 
 - **Graph links.** Each graph of this run (`graphs` with `from: "run"` and this `run`) goes after
   `commandEnd(lines, echoes.get(g.line))`, the last `> ` line of that command. When the line has no echo, or the graph
@@ -897,7 +897,7 @@ matching `end of do-file` is passed over. A `do` echoed inside that file raises 
   unsaved file with that name. A loop's or program's body is echoed once, where it is defined, so a `do` there gets
   one note after that echo, however many passes run the file (for a program, at its definition, not its call). A `do`
   whose file name is on a continued `> ` line gets none.
-- **OQ-10's note.** When the run ended with rc above 1, `log/notes.ts` `noteFor(end.rc, runError(lines))` picks
+- **OQ-10's note.** When the run ended with rc above 1, `views/log/notes.ts` `noteFor(end.rc, runError(lines))` picks
   the note, which goes at the run's end, after "Go to line" when that is there (Break's note is rc 1's, so never with
   it).
 - **Caches.** A chunk costs what it changed. `runTexts` is a `WeakMap` keyed by the text item: its lines, its echoes

@@ -1,12 +1,14 @@
 // The import graph of src has no cycle, type-only imports included: a module that imports back a module that
-// imports it can be loaded half-made, and a type that lives in the registry (dialogs.tsx, banners.tsx) pulls every view
+// imports it can be loaded half-made, and a type that lives in the registry (views/dialogs/, views/banners/) pulls every view
 // into the cycle. A file lists what it imports from; a cycle is a group of files that each reach the others.
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+
+import { resolveImport } from "./resolve-import.ts";
 
 const src = fileURLToPath(new URL("../src", import.meta.url));
 
@@ -15,19 +17,20 @@ const sources = (dir: string): string[] =>
     e.isDirectory() ? sources(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : [],
   );
 
-/** The files of src each file imports or re-exports from (a view may leave the extension out). */
+/** The files of src each file imports or re-exports from. */
 function graph(files: string[]): Map<string, string[]> {
   const known = new Set(files);
   return new Map(
     files.map((f) => {
       const text = readFileSync(f, "utf8");
-      const specs = [...text.matchAll(/^\s*(?:import|export)\b[^;'"]*?\sfrom\s+["'](\.[^"']*)["']/gm)].map((m) => m[1]);
+      const specs = [...text.matchAll(/^\s*(?:import|export)\b[^;'"]*?\sfrom\s+["']([.#][^"']*)["']/gm)].map(
+        (m) => m[1],
+      );
       const to = specs
         .filter((s) => !/\.(json|css)$/.test(s))
         .map((s) => {
-          const base = resolve(dirname(f), s);
-          const hit = [base, `${base}.ts`, `${base}.tsx`].find((p) => known.has(p));
-          assert.ok(hit, `${relative(src, f)}: cannot resolve ${s}`);
+          const hit = resolveImport(f, s);
+          assert.ok(hit && known.has(hit), `${relative(src, f)}: ${s} is not a file of src`);
           return hit;
         });
       return [f, to];
@@ -78,6 +81,11 @@ test("the cycle finder finds a cycle and leaves a chain alone", () => {
 
 test("src has no import cycle, type-only imports included", () => {
   const files = sources(src);
-  assert.ok(files.length > 50 && statSync(join(src, "app/engine.ts")).isFile(), "the walk found src");
-  assert.deepEqual(cycles(graph(files)), []);
+  assert.ok(files.length > 50 && statSync(join(src, "app/controllers/engine.ts")).isFile(), "the walk found src");
+  const g = graph(files);
+  assert.ok(
+    g.get(join(src, "main.tsx"))!.includes(join(src, "app/controllers/engine.ts")),
+    "the graph follows an import through a named root",
+  );
+  assert.deepEqual(cycles(g), []);
 });

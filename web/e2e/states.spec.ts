@@ -1,4 +1,4 @@
-// The dialogs and states in real browsers (docs/design/SPEC.md, sections 3.10 and 5; src/app/states/). With
+// The dialogs and states in real browsers (docs/design/SPEC.md, sections 3.10 and 5; src/app/views/dialogs/, src/app/views/banners/). With
 // `?test=manual` the machine is in `none` and takes no step by itself, so a test sets the `engine` signal through the
 // hook to show a state that is hard to reach (a failed start of each reason, Break pending, ...); that is a view test, not
 // a machine test (test/machine.test.ts decides the states). The real machine is used where it is cheap: the prompt's
@@ -20,9 +20,18 @@ import {
   test,
   toastOf,
   toolbarOf,
-} from "./fixtures"; // storage kept by default (fixtures.ts)
-import type { Banner, EngineSeed, PhoneTab } from "./seed";
-import { addBanner, clearToast, closeDialog, dismissBanner, seedLog, showEngine, showPhoneTab, showTabs } from "./seed";
+} from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+import type { Banner, EngineSeed, PhoneTab } from "./seed.ts";
+import {
+  addBanner,
+  clearToast,
+  closeDialog,
+  dismissBanner,
+  seedLog,
+  showEngine,
+  showPhoneTab,
+  showTabs,
+} from "./seed.ts";
 
 /** The focus is in the editor: on `[data-editor]` or inside it (4b's CodeMirror focuses its `.cm-content`). */
 const inEditor = (page: Page) => page.evaluate(() => Boolean(document.activeElement?.closest("[data-editor]")));
@@ -484,7 +493,7 @@ test("the banners above the log: running, stopping (focus on Don't reset), waiti
   await expect(waiting).toHaveAttribute("tabindex", "-1");
 });
 
-// A fake clock, so the page's one clock (editor/clock.ts) is read between its ticks, not across them. The Break pill (a
+// A fake clock, so the page's one clock (state/clock.ts) is read between its ticks, not across them. The Break pill (a
 // phone) or the status bar (else) and the banner must show the same time at every tick, with the same rounding.
 test("one clock: the Break pill, the status bar and the banners agree, and Stopping… shows from the press", async ({
   page,

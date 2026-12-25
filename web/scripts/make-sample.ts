@@ -1,4 +1,4 @@
-// Writes src/app/sample-files.ts from the sample project's files (web/sample/), so the page has them in its own bundle
+// Writes src/app/controllers/sample-files.ts from the sample project's files (web/sample/), so the page has them in its own bundle
 // and "Restore the sample" works offline. `npm run sample` runs this; test/sample.test.ts fails when the module is
 // not what this makes. The data file is made by sample/make_sample.py.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -23,6 +23,6 @@ ${entries.join("\n")}
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  writeFileSync(fileURLToPath(new URL("../src/app/sample-files.ts", import.meta.url)), moduleText());
-  console.log("wrote src/app/sample-files.ts");
+  writeFileSync(fileURLToPath(new URL("../src/app/controllers/sample-files.ts", import.meta.url)), moduleText());
+  console.log("wrote src/app/controllers/sample-files.ts");
 }

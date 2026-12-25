@@ -1,11 +1,11 @@
-// The engine's state: what the page knows of the engine and of its graphics part. Its writers are app/engine.ts's, through
+// The engine's state: what the page knows of the engine and of its graphics part. Its writers are app/controllers/engine.ts's, through
 // `engineWriter` and `graphicsWriter`; everything else reads.
 
 import type { ReadonlySignal } from "@preact/signals-core";
 import { signal } from "@preact/signals-core";
 
-import type { GraphicsProgress } from "../../engine/types.ts";
-import type { EngineState } from "../types.ts";
+import type { EngineState } from "#app/types.ts";
+import type { GraphicsProgress } from "#engine/types.ts";
 
 export const engineWriter = {
   engine: signal<EngineState>({ s: "checking-lock" }),

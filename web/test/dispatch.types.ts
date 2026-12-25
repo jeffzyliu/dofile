@@ -1,10 +1,10 @@
 // Compile-time only (npm run check): the worker's dispatch table (worker.ts) has one entry for each op of Ops, and each
 // handler's arguments and result are its op's own. Each @ts-expect-error below fails the check if the type let it pass.
 
-import type { Op } from "../src/engine/types.ts";
+import type { Op } from "#engine/types.ts";
 
-import type { table } from "../src/engine/worker.ts";
-import type { OpTable } from "../src/engine/worker-dispatch.ts";
+import type { table } from "#engine/worker.ts";
+import type { OpTable } from "#engine/worker-dispatch.ts";
 
 type Same<A, B> = (<X>() => X extends A ? 1 : 2) extends <X>() => X extends B ? 1 : 2 ? true : false;
 type Expect<T extends true> = T;

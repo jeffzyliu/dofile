@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import "./wiring.ts";
 
-const { hookState } = await import("../src/app/hook-state.ts");
+const { hookState } = await import("#app/dev/hook-state.ts");
 const e2e = join(dirname(fileURLToPath(import.meta.url)), "..", "e2e");
 
 // Two specs name a local engine state `state` and read its `s` and `message`.

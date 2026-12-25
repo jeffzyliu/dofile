@@ -8,10 +8,10 @@ import "fake-indexeddb/auto";
 
 import { IDBFactory } from "fake-indexeddb";
 
-import type { AppliedRun, RunChange, StoreCopy } from "../src/engine/store.ts";
-import { openStore } from "../src/engine/store.ts";
-import type { MirrorFS, MirrorStore } from "../src/engine/work-mirror.ts";
-import { WorkMirror } from "../src/engine/work-mirror.ts";
+import type { AppliedRun, RunChange, StoreCopy } from "#engine/store.ts";
+import { openStore } from "#engine/store.ts";
+import type { MirrorFS, MirrorStore } from "#engine/work-mirror.ts";
+import { WorkMirror } from "#engine/work-mirror.ts";
 
 const DIR = 0o040000;
 const FILE = 0o100000;

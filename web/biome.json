@@ -12,7 +12,7 @@
       "!.phone",
       "!playwright-report",
       "!src/stata/commands.json",
-      "!src/app/sample-files.ts",
+      "!src/app/controllers/sample-files.ts",
       "!src/styles/fonts"
     ]
   },
@@ -31,7 +31,12 @@
         "noNonNullAssertion": "off",
         "noDescendingSpecificity": "off",
         "useSingleVarDeclarator": "error",
-        "useImportType": { "level": "error", "options": { "style": "separatedType" } }
+        "useImportType": {
+          "level": "error",
+          "options": {
+            "style": "separatedType"
+          }
+        }
       },
       "suspicious": {
         "noExplicitAny": "off",
@@ -56,15 +61,17 @@
               ":BLANK_LINE:",
               ["**/types.ts"],
               ":BLANK_LINE:",
-              ["**/paths.ts", "**/stata/**", "**/engine/machine.ts"],
+              ["#app/lib/**", "#stata/**", "#engine/machine.ts"],
               ":BLANK_LINE:",
-              ["**/state/**"],
+              ["#app/state/**"],
               ":BLANK_LINE:",
-              ["**/engine/**", "**/engine.ts", "**/run.ts", "**/store.ts", "**/files.ts", "**/start.ts"],
+              ["#engine/**", "#app/controllers/**"],
               ":BLANK_LINE:",
-              ["**/ui/**"],
+              ["#app/ui/**"],
               ":BLANK_LINE:",
-              ["**/editor/**", "**/files/**", "**/log/**", "**/output/**", "**/states/**"],
+              ["#views/**", "#app/views/**"],
+              ":BLANK_LINE:",
+              ":ALIAS:",
               ":BLANK_LINE:",
               ":PATH:"
             ]
@@ -76,7 +83,7 @@
   "plugins": ["./biome/architecture.grit"],
   "overrides": [
     {
-      "includes": ["src/app/**/*.tsx"],
+      "includes": ["src/app/*.ts"],
       "linter": {
         "rules": {
           "style": {
@@ -86,14 +93,16 @@
                 "patterns": [
                   {
                     "group": [
-                      "**/engine/client*",
-                      "**/engine/worker*",
-                      "**/engine/machine*",
-                      "**/main",
-                      "**/main.tsx",
-                      "**/site/**"
+                      "**/*.tsx",
+                      "#site/**",
+                      "#views/**",
+                      "#app/state/**",
+                      "#app/controllers/**",
+                      "#app/ui/**",
+                      "#app/views/**",
+                      "#app/dev/**"
                     ],
-                    "message": "A view reads signals and calls the controllers; it never reaches the transport, the machine or main.tsx, nor src/site/"
+                    "message": "types.ts and env.ts sit below every layer: they import none (nor a .tsx, nor src/site/)"
                   }
                 ]
               }
@@ -103,7 +112,7 @@
       }
     },
     {
-      "includes": ["src/main.tsx"],
+      "includes": ["src/app/lib/**"],
       "linter": {
         "rules": {
           "style": {
@@ -112,8 +121,23 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/site/**", "**/engine/machine*"],
-                    "message": "The editor imports nothing of src/site/; main.tsx never imports the machine: the controller does"
+                    "group": [
+                      "**/*.tsx",
+                      "#site/**",
+                      "#views/**",
+                      "#app/state/**",
+                      "#app/controllers/**",
+                      "#app/ui/**",
+                      "#app/views/**",
+                      "#app/dev/**",
+                      "preact",
+                      "preact/**",
+                      "@preact/**",
+                      "#engine/**",
+                      "!#engine/types.ts",
+                      "!#engine/machine.ts"
+                    ],
+                    "message": "lib/ is code with no state: it imports only lib/, the types, #engine/machine.ts and #stata/"
                   }
                 ]
               }
@@ -123,7 +147,7 @@
       }
     },
     {
-      "includes": ["src/app/**/*.ts"],
+      "includes": ["src/app/state/**"],
       "linter": {
         "rules": {
           "style": {
@@ -132,8 +156,36 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/*.tsx", "**/site/**"],
-                    "message": "A .ts file never imports a .tsx; the editor imports nothing of src/site/"
+                    "group": [
+                      "**/*.tsx",
+                      "#site/**",
+                      "#views/**",
+                      "#app/controllers/**",
+                      "#app/ui/**",
+                      "#app/views/**",
+                      "#app/dev/**"
+                    ],
+                    "message": "state/ imports nothing from the layers above it: controllers/, ui/, views/, dev/"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/app/controllers/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/*.tsx", "#site/**", "#views/**", "#app/ui/**", "#app/views/**", "#app/dev/**"],
+                    "message": "controllers/ imports nothing from the layers above it: ui/, views/, dev/. A .ts file never imports a .tsx"
                   }
                 ]
               }
@@ -152,8 +204,17 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/*.tsx", "**/site/**", "**/states/**", "**/files/**"],
-                    "message": "ui/ imports nothing from states/ or files/: they import ui/. A .ts file never imports a .tsx; the editor imports nothing of src/site/"
+                    "group": [
+                      "**/*.tsx",
+                      "#site/**",
+                      "#views/**",
+                      "#app/views/**",
+                      "#app/dev/**",
+                      "#app/controllers/**",
+                      "!#app/controllers/clip.ts",
+                      "!#app/controllers/start.ts"
+                    ],
+                    "message": "ui/ imports nothing from views/ or dev/, and of controllers/ only clip.ts and start.ts: the shared pieces sit below the views. A .ts file never imports a .tsx"
                   }
                 ]
               }
@@ -173,16 +234,109 @@
                 "patterns": [
                   {
                     "group": [
-                      "**/engine/client*",
-                      "**/engine/worker*",
-                      "**/engine/machine*",
+                      "#engine/client*",
+                      "#engine/worker*",
+                      "#engine/machine*",
                       "**/main",
                       "**/main.tsx",
-                      "**/site/**",
-                      "**/states/**",
-                      "**/files/**"
+                      "#site/**",
+                      "#views/**",
+                      "#app/views/**",
+                      "#app/dev/**",
+                      "#app/controllers/**",
+                      "!#app/controllers/clip.ts",
+                      "!#app/controllers/start.ts"
                     ],
-                    "message": "ui/ imports nothing from states/ or files/: they import ui/. A view never reaches the transport, the machine or main.tsx, nor src/site/"
+                    "message": "ui/ imports nothing from views/ or dev/, and of controllers/ only clip.ts and start.ts: the shared pieces sit below the views. It never reaches the transport, the machine or main.tsx, nor src/site/"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/app/views/**/*.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/*.tsx", "#site/**", "#views/**", "#app/views/**", "#app/dev/**"],
+                    "message": "A view's .ts file never imports a .tsx, another view or dev/: what two views need moves down a layer"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/app/views/**/*.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "#engine/client*",
+                      "#engine/worker*",
+                      "#engine/machine*",
+                      "**/main",
+                      "**/main.tsx",
+                      "#site/**",
+                      "#app/views/**",
+                      "#app/dev/**"
+                    ],
+                    "message": "A view reads signals and calls the controllers; it never reaches the transport, the machine, main.tsx, dev/ or src/site/, and takes another view only by its entry (#views/...)"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/app/dev/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/*.tsx", "#site/**", "#views/**", "#app/views/**", "#app/ui/**"],
+                    "message": "dev/ never imports a view, ui/ or src/site/"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/main.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["#site/**", "#engine/machine*"],
+                    "message": "The editor imports nothing of src/site/; main.tsx never imports the machine: the controller does"
                   }
                 ]
               }
@@ -201,7 +355,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/*.tsx", "**/app/**", "**/site/**"],
+                    "group": ["**/*.tsx", "#app/**", "#site/**"],
                     "message": "engine/ never imports app/ (nor a .tsx, nor src/site/)"
                   }
                 ]
@@ -221,7 +375,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/*.tsx", "**/site/**"],
+                    "group": ["**/*.tsx", "#site/**"],
                     "message": "A .ts file never imports a .tsx; the editor imports nothing of src/site/"
                   }
                 ]
@@ -272,7 +426,16 @@
       }
     },
     {
-      "includes": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts", "tools/**/*.ts"],
+      "includes": [
+        "src/**/*.ts",
+        "src/**/*.tsx",
+        "test/**/*.ts",
+        "e2e/**/*.ts",
+        "screenshots/**/*.ts",
+        "phone/**/*.ts",
+        "scripts/**/*.ts",
+        "tools/**/*.ts"
+      ],
       "linter": {
         "rules": {
           "correctness": {
@@ -300,6 +463,36 @@
                   "window": "machine.ts is pure: no clock, timer, console or global (the time comes in the event)",
                   "document": "machine.ts is pure: no clock, timer, console or global (the time comes in the event)"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/**/*.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useFilenamingConvention": {
+              "level": "error",
+              "options": {
+                "filenameCases": ["kebab-case"]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/**/*.tsx", "!src/main.tsx", "!src/app/views/**/index.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useFilenamingConvention": {
+              "level": "error",
+              "options": {
+                "filenameCases": ["PascalCase"]
               }
             }
           }

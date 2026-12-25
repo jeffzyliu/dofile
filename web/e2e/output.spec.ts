@@ -1,5 +1,5 @@
 // The Output tabs (Graph, Data, Results), the full-size graph view and a .dta file's tab in real browsers
-// (src/app/output/). The tests reach the page through its test hook: `run` runs code through the run controller, `state`
+// (src/app/views/output/). The tests reach the page through its test hook: `run` runs code through the run controller, `state`
 // holds the signals (a test sets `tabs` and `activeTab` itself, and the phone's view and the full-size view through `showPhone` and `showFullSize`). The
 // clipboard is replaced by a recorder in every page (reading the real one needs a permission each browser handles its own
 // way), so a test reads what the page copied.
@@ -9,8 +9,8 @@
 //    show in the log), so only the full-size view is checked there, opened through `showFullSize`.
 import type { Page } from "@playwright/test";
 
-import { engineState, expect, isPhone, putFiles, ready, startEngine, test, toastOf } from "./fixtures"; // storage kept by default (fixtures.ts)
-import type { PhoneTab } from "./seed";
+import { engineState, expect, isPhone, putFiles, ready, startEngine, test, toastOf } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+import type { PhoneTab } from "./seed.ts";
 import {
   addBanner,
   closeDialog,
@@ -20,7 +20,7 @@ import {
   showPhoneTab,
   showTabs,
   showTheme,
-} from "./seed";
+} from "./seed.ts";
 
 declare global {
   interface Window {

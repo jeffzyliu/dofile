@@ -1,12 +1,12 @@
-// What the status bar and the phone's strip say (editor/status.ts): each engine state's words in both forms, the last
+// What the status bar and the phone's strip say (lib/engine/status.ts): each engine state's words in both forms, the last
 // run's words, the memory, the graphics ring, and which parts only the desktop's bar has. No DOM.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { EngineState, LastRun, RunHead } from "../src/app/types.ts";
+import type { EngineState, LastRun, RunHead } from "#app/types.ts";
 
-import type { StatusForm, StatusInput, StatusPart } from "../src/app/editor/status.ts";
-import { statusParts } from "../src/app/editor/status.ts";
+import type { StatusForm, StatusInput, StatusPart } from "#app/lib/engine/status.ts";
+import { statusParts } from "#app/lib/engine/status.ts";
 
 const NOW = 100_000;
 const AGO = NOW - 3400;

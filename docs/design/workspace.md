@@ -187,7 +187,7 @@ whole operation.**
    exceptions.
 8. The later action wins, and typing is an action (added 2026-12-25). The chain orders the store calls, not the
    keystrokes. So a turn that puts the store's text in a tab names the text the visitor agreed to drop
-   (`documents.ts` `seenText`), and a tab that has another text by then keeps it, with the banner. `files/follow.ts` is
+   (`documents.ts` `seenText`), and a tab that has another text by then keeps it, with the banner. `controllers/file-follow.ts` is
    the only caller of `reload` and `ranOver`; a Biome rule holds it. The exception is Delete, which closes the tab
    with whatever it holds (`docs/icebox.md`).
 9. A tab can stay open on a file the store no longer has: a run erased it, or another browser tab did before a

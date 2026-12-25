@@ -2,6 +2,13 @@
   "name": "dofile-web",
   "private": true,
   "type": "module",
+  "imports": {
+    "#app/*": "./src/app/*",
+    "#views/*": "./src/app/views/*/index.tsx",
+    "#engine/*": "./src/engine/*",
+    "#stata/*": "./src/stata/*",
+    "#site/*": "./src/site/*"
+  },
   "scripts": {
     "commands": "cd .. && uv run python -c \"import json; from dofile import browser; from dofile._vendor.opendta.session import Session; from dofile._vendor.opendta.commands.registry import REGISTRY as R; print(json.dumps({'commands': {k: v.min_abbrev for k, v in sorted(R.items())}, 'prefixes': sorted(k for k, v in R.items() if v.prefix), 'denied': list(browser.DENIED)}, indent=0))\" > web/src/stata/commands.json.tmp && mv web/src/stata/commands.json.tmp web/src/stata/commands.json || { rm -f web/src/stata/commands.json.tmp; exit 1; }",
     "sample": "cd .. && uv run python web/sample/make_sample.py && cd web && node scripts/make-sample.ts",

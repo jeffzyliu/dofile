@@ -10,19 +10,11 @@ import { mock, test } from "node:test";
 import { format } from "node:util";
 import { brotliCompressSync } from "node:zlib";
 
-import type { FromWorker } from "../src/engine/types.ts";
+import type { FromWorker } from "#engine/types.ts";
 
-import {
-  failPart,
-  IDLE_MS,
-  landPart,
-  PART_HEADER,
-  partReason,
-  partRegion,
-  retryPart,
-} from "../src/engine/lazy-part.ts";
-import { packGraphics } from "../src/engine/snapshot.ts";
-import { graphicsWorker } from "../src/engine/worker-graphics.ts";
+import { failPart, IDLE_MS, landPart, PART_HEADER, partReason, partRegion, retryPart } from "#engine/lazy-part.ts";
+import { packGraphics } from "#engine/snapshot.ts";
+import { graphicsWorker } from "#engine/worker-graphics.ts";
 
 const brotliWasm = createRequire(import.meta.url)("brotli-wasm");
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));

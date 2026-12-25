@@ -1,20 +1,16 @@
-// The editor's and the log's logic with no DOM: the .log tokenizer (log/classify.ts), where a code line is echoed
-// (log/align.ts), pasted lines (log/paste.ts), .csv columns (editor/csv.ts), what a run does to an open tab
-// (editor/ranover.ts), and the run-head, status bar and Break pill words (editor/words.ts).
+// The editor's and the log's logic with no DOM: the .log tokenizer (lib/log/classify.ts), where a code line is echoed
+// (views/log/align.ts), pasted lines (views/log/paste.ts), .csv columns (lib/editor/csv.ts), what a run does to an open tab
+// (lib/editor/ran-over.ts), and the run-head, status bar and Break pill words (lib/run/words.ts).
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { ChangeSet, Text } from "@codemirror/state";
 
-import type { LastRun, RunHead } from "../src/app/types.ts";
+import type { LastRun, RunHead } from "#app/types.ts";
 
-import type { RoveAxis } from "../src/app/ui/keys.ts";
-import { ignoreHeldEnter, isHeldEnter, roveKey } from "../src/app/ui/keys.ts";
-
-import { CSV_COLORS, csvFields } from "../src/app/editor/csv.ts";
-import { lineDeleted, onLastRun, onRunStart } from "../src/app/editor/errormark.ts";
-import { isRunKey, isSaveKey } from "../src/app/editor/keys.ts";
+import { CSV_COLORS, csvFields } from "#app/lib/editor/csv.ts";
+import { lineDeleted, onLastRun, onRunStart } from "#app/lib/editor/error-mark.ts";
 import {
   dropsBom,
   editorText,
@@ -24,7 +20,8 @@ import {
   lineBreakOf,
   PLAIN,
   savedForm,
-} from "../src/app/editor/ranover.ts";
+} from "#app/lib/editor/ran-over.ts";
+import { classify, hintParts, plainLog, runError } from "#app/lib/log/classify.ts";
 import {
   jumpLine,
   lastRunWords,
@@ -35,12 +32,17 @@ import {
   runheadWords,
   seconds,
   ticking,
-} from "../src/app/editor/words.ts";
-import { commandEnd, echoed, echoLines, inBlocks, nestedTarget, unsavedTarget } from "../src/app/log/align.ts";
-import { classify, hintParts, plainLog, runError } from "../src/app/log/classify.ts";
-import { matches } from "../src/app/log/find.ts";
-import type { RunOne } from "../src/app/log/paste.ts";
-import { inTurnWords, opensBlock, pastedLines, runInTurn } from "../src/app/log/paste.ts";
+} from "#app/lib/run/words.ts";
+
+import { matches } from "#app/controllers/log-find.ts";
+
+import type { RoveAxis } from "#app/ui/focus/keys.ts";
+import { ignoreHeldEnter, isHeldEnter, roveKey } from "#app/ui/focus/keys.ts";
+
+import { isRunKey, isSaveKey } from "#app/views/editor/keys.ts";
+import { commandEnd, echoed, echoLines, inBlocks, nestedTarget, unsavedTarget } from "#app/views/log/align.ts";
+import type { RunOne } from "#app/views/log/paste.ts";
+import { inTurnWords, opensBlock, pastedLines, runInTurn } from "#app/views/log/paste.ts";
 
 // a log as the engine writes it (the engine's own text: hints on, as browser.py runs it)
 const LOG = `. clear
@@ -782,7 +784,7 @@ test("the words: run-heads, lines, times, the last run, memory", () => {
   assert.equal(memoryWords({ heap_bytes: 1612e6, data_bytes: 0 }, true), "Engine 1,612 MB");
 });
 
-test("the error mark's rule (editor/errormark.ts): the file's last run sets it, a new run of that file, a reset or the line's deletion clears it; a command or another file leaves it", () => {
+test("the error mark's rule (lib/editor/error-mark.ts): the file's last run sets it, a new run of that file, a reset or the line's deletion clears it; a command or another file leaves it", () => {
   const file = (path: string, rc: number, line: number | null, kind: "file" | "selection" = "file"): LastRun => ({
     kind,
     path,
@@ -842,7 +844,7 @@ test("runError: the error a run ended with is its last error line, not one captu
   assert.equal(runError(classify(". sleep 5000\n--Break--\nr(1);\n")), "--Break--");
 });
 
-test("a run's version of an open file (editor/ranover.ts): compared with line breaks as the editor holds them; one change where a clean tab differs; kept with edits or not text; clean again when the run wrote the editor's text", () => {
+test("a run's version of an open file (lib/editor/ran-over.ts): compared with line breaks as the editor holds them; one change where a clean tab differs; kept with edits or not text; clean again when the run wrote the editor's text", () => {
   // the change, applied to the document as CodeMirror would apply it
   const apply = (doc: string, r: ReturnType<typeof followRun>) =>
     r.t === "shown" ? doc.slice(0, r.from) + r.insert + doc.slice(r.to) : doc;
@@ -870,7 +872,7 @@ test("a run's version of an open file (editor/ranover.ts): compared with line br
   assert.deepEqual(followRun("a\n", null, "b\n"), { t: "kept", dirty: true });
 });
 
-test("a file's form (editor/ranover.ts): its line break, the more common one, \\n on a tie or with none, and its BOM; noted when it opens; Save writes it back, byte for byte", () => {
+test("a file's form (lib/editor/ran-over.ts): its line break, the more common one, \\n on a tie or with none, and its BOM; noted when it opens; Save writes it back, byte for byte", () => {
   assert.equal(lineBreakOf("a\r\nb\r\n"), "\r\n");
   assert.equal(lineBreakOf("a\nb\n"), "\n");
   // mixed: the more common one; a tie is "\n"
@@ -917,7 +919,7 @@ test("a file's form (editor/ranover.ts): its line break, the more common one, \\
   assert.deepEqual(savedForm({ br: "\r\n", bom: true }, "t.csv"), { br: "\r\n", bom: true });
 });
 
-test("Save's key (editor/keys.ts): Ctrl or Cmd with S on any layout, the key that types s or, typing no Latin letter, the key in S's place; never with Alt (AltGr) or Shift", () => {
+test("Save's key (views/editor/keys.ts): Ctrl or Cmd with S on any layout, the key that types s or, typing no Latin letter, the key in S's place; never with Alt (AltGr) or Shift", () => {
   const press = (key: string, code: string, mods: { ctrl?: boolean; meta?: boolean; alt?: boolean; shift?: boolean }) =>
     isSaveKey({
       key,
@@ -950,7 +952,7 @@ test("Save's key (editor/keys.ts): Ctrl or Cmd with S on any layout, the key tha
   assert.equal(press("d", "KeyD", { ctrl: true }), false);
 });
 
-test("a dialog's held-Enter rule (ui/keys.ts isHeldEnter): only a repeat of Enter, with or without modifiers; the first press, and a held Space, Tab or Escape, are left alone", () => {
+test("a dialog's held-Enter rule (ui/focus/keys.ts isHeldEnter): only a repeat of Enter, with or without modifiers; the first press, and a held Space, Tab or Escape, are left alone", () => {
   assert.equal(isHeldEnter({ key: "Enter", repeat: true }), true);
   const withCtrl = { key: "Enter", repeat: true, ctrlKey: true, metaKey: false };
   assert.equal(isHeldEnter(withCtrl), true, "Ctrl/Cmd+Enter held: the key that opened the prompt");
@@ -959,7 +961,7 @@ test("a dialog's held-Enter rule (ui/keys.ts isHeldEnter): only a repeat of Ente
     assert.equal(isHeldEnter({ key, repeat: true }), false, key);
 });
 
-test("the Run buttons' held-Enter rule (ui/keys.ts ignoreHeldEnter): a repeat of Enter is cancelled, so the click that goes with it does not happen; the first press and the other keys are not", () => {
+test("the Run buttons' held-Enter rule (ui/focus/keys.ts ignoreHeldEnter): a repeat of Enter is cancelled, so the click that goes with it does not happen; the first press and the other keys are not", () => {
   const press = (key: string, repeat: boolean) => {
     let cancelled = false;
     ignoreHeldEnter({ key, repeat, preventDefault: () => (cancelled = true) });
@@ -999,7 +1001,7 @@ test("which key press is Run (keys.ts isRunKey): Ctrl or Cmd with Enter, no Alt,
   assert.equal(isRunKey(press({ ctrlKey: true, key: "s", code: "KeyS" })), false);
 });
 
-test("the roving-key rule (ui/keys.ts roveKey), the rows of axis and wrap a widget can ask for (both axes, one axis; wrap, stop), Alt, Ctrl and Cmd, keys not its own, no places", () => {
+test("the roving-key rule (ui/focus/keys.ts roveKey), the rows of axis and wrap a widget can ask for (both axes, one axis; wrap, stop), Alt, Ctrl and Cmd, keys not its own, no places", () => {
   const press = (key: string, o: object = {}) => ({ key, altKey: false, ctrlKey: false, metaKey: false, ...o });
   const rows: { axis: RoveAxis; wrap: boolean; moves: [string, number | null][] }[] = [
     // from the middle of three places (at 1), from the first (at 0) and from the last (at 2)

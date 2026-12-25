@@ -1,4 +1,4 @@
-// The focus registry (ui/focus-targets.ts): what a request or a call does for a target that is there, gone, hidden or
+// The focus registry (state/focus-targets.ts): what a request or a call does for a target that is there, gone, hidden or
 // not yet drawn. The elements are stand-ins with the four members the registry reads.
 
 import assert from "node:assert/strict";
@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import type { TargetName } from "../src/app/ui/focus-targets.ts";
+import type { TargetName } from "#app/state/focus-targets.ts";
 import {
   ask,
   cancel,
@@ -20,7 +20,7 @@ import {
   shownElement,
   TARGET_NAMES,
   takeRequest,
-} from "../src/app/ui/focus-targets.ts";
+} from "#app/state/focus-targets.ts";
 
 interface Fake {
   isConnected: boolean;

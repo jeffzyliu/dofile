@@ -11,8 +11,8 @@ import { AxeBuilder } from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
 import { LOCAL_EDITOR_URL, LOCAL_SITE_URL as SITE } from "../scripts/urls.ts";
-import { expect, isPhone, test } from "./fixtures";
-import { showEngine } from "./seed";
+import { expect, isPhone, test } from "./fixtures.ts";
+import { showEngine } from "./seed.ts";
 
 const PACKAGE_VERSION = /^version = "(.+)"$/m.exec(
   readFileSync(new URL("../../pyproject.toml", import.meta.url), "utf8"),

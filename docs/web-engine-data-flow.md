@@ -46,10 +46,10 @@ flowchart TD
   M["Wiring, the only place that constructs<br/>main.tsx"]
   V["Views: buttons, editor, log<br/>app/*.tsx"]
   ST["State: one module of signals per owner<br/>app/state/"]
-  RUN["Run controller<br/>app/run.ts"]
-  ENG["Engine controller<br/>app/engine.ts"]
+  RUN["Run controller<br/>app/controllers/run.ts"]
+  ENG["Engine controller<br/>app/controllers/engine.ts"]
   MCH["State machine, pure<br/>engine/machine.ts"]
-  FIL["File service<br/>app/files.ts"]
+  FIL["File service<br/>app/controllers/files.ts"]
   CL["Transport<br/>engine/client.ts"]
   TAB["Tab lock<br/>engine/tab.ts"]
   WK["Worker<br/>engine/worker.ts"]
@@ -119,10 +119,10 @@ What each file owns and talks to: section 2.2.
 | Wiring | `main.tsx` | nothing durable; builds the one transport and tab lock, connects the controllers (`connectFiles`, `connectRun`, `connectEngine`) and calls `open()`. Nothing else constructs or connects | everything, once, at load |
 | Views | `app/**/*.tsx` | nothing durable | controllers, `state/`, `store` |
 | State | `app/state/` | all signals | nobody |
-| Run controller | `app/run.ts`: runs code, stores what a run leaves; reads no engine state | `log`, `lastRun`, `results`, `macros`, `data`, `rows`, `memory`, `graphs`, `history` | engine controller (`run`, `call`), `files.ts` |
-| Engine controller | `app/engine.ts`: the machine's one caller; feeds events in, performs the effects, writes `engine` from the machine's state | `engine`, the reset banner, the Break timer and the download's abort handle | machine, transport, tab lock, `files.ts`, `run.ts` (through its handlers) |
+| Run controller | `app/controllers/run.ts`: runs code, stores what a run leaves; reads no engine state | `log`, `lastRun`, `results`, `macros`, `data`, `rows`, `memory`, `graphs`, `history` | engine controller (`run`, `call`), `files.ts` |
+| Engine controller | `app/controllers/engine.ts`: the machine's one caller; feeds events in, performs the effects, writes `engine` from the machine's state | `engine`, the reset banner, the Break timer and the download's abort handle | machine, transport, tab lock, `files.ts`, `run.ts` (through its handlers) |
 | Machine | `engine/machine.ts` | the state, the tickets, the crash count | nobody: it is a function |
-| File service | `app/files.ts`: keeps the file list fresh, "Download all", the effects own and block the files | `files`, `fresh`, `persisted`, two banners | store |
+| File service | `app/controllers/files.ts`: keeps the file list fresh, "Download all", the effects own and block the files | `files`, `fresh`, `persisted`, two banners | store |
 | Transport | `engine/client.ts`: numbered messages, the interrupt buffer, the cache (`cached`, `download`, `build`, `forgetDownload`); decides nothing | the `Worker`, its pending calls, the interrupt buffer | worker (messages), store (`attach`), Cache |
 | Worker | `engine/worker.ts`: the table of op handlers; answers one message at a time | Pyodide, the `/work` mirror | its start, its dispatch, Python, the mirror |
 | Worker's dispatch | `engine/worker-dispatch.ts`: the worker's `onmessage` over the table (`OpTable`, typed from `Ops`): the queue, the answer `{id, result}` or `{id, error, name, type?}`; given `post` by the worker | the op queue | nobody |
@@ -172,7 +172,7 @@ ended, what it was ended with. Every call goes through that record, so a call on
 ```mermaid
 sequenceDiagram
   participant M as main.tsx
-  participant E as app/engine.ts
+  participant E as app/controllers/engine.ts
   participant T as machine.ts
   participant C as client.ts
   participant W as worker.ts
@@ -247,8 +247,8 @@ Points that are not obvious:
 ```mermaid
 sequenceDiagram
   participant V as View
-  participant R as app/run.ts
-  participant E as app/engine.ts
+  participant R as app/controllers/run.ts
+  participant E as app/controllers/engine.ts
   participant T as machine.ts
   participant C as client.ts
   participant W as worker.ts
@@ -299,7 +299,7 @@ Details:
   the machine made (rc 9998) has no log, so the streamed text stays and the reason is added as a note.
 - **Error lines.** `error_line` is 1-based within the text sent; for a selection run, `run.ts` adds the selection's first
   line to map it back to the file.
-- **With no engine nothing offers to run.** A `run` is valid in `ready` alone. With no engine (`app/start.ts`: `none`,
+- **With no engine nothing offers to run.** A `run` is valid in `ready` alone. With no engine (`app/controllers/start.ts`: `none`,
   `asking`, `declined`, `failed`, `failed-twice`, `other-tab-idle`, `other-tab-taking`) the page offers one action, "Start
   engine": the event `ask` (the download prompt; in `other-tab-idle` the take-over dialog again) or, after a failed start
   that can be tried again, `start`. Run is that button; Run selection and the command line are disabled (the command line
@@ -424,9 +424,9 @@ in its state, change nothing and are recorded (`drops()`, the last 200).
 | Guard | Where | Protects against |
 |---|---|---|
 | ticket check | first line of `transition()` | every late answer: a replaced worker's stage or error, a superseded download's progress, a lock answer after the lock was lost, a second take-over |
-| `reply` bound to its effect | `app/engine.ts` | performers choosing a ticket: they cannot, and a `reply` of a replaced wiring does nothing |
+| `reply` bound to its effect | `app/controllers/engine.ts` | performers choosing a ticket: they cannot, and a `reply` of a replaced wiring does nothing |
 | the worker's record | `engine/client.ts` | calls of an ended worker (they reject with the ending's kind) and a late message for a dropped call |
-| `rows.value` identity | `moreRows()` in `app/run.ts` | "Show 50 more" appending to rows a newer run replaced |
+| `rows.value` identity | `moreRows()` in `app/controllers/run.ts` | "Show 50 more" appending to rows a newer run replaced |
 
 ## 2.9 How derived state is kept in step
 
@@ -460,13 +460,13 @@ What Part 3 listed before step 3.5 was answered by its steps A to D. What remain
    journal alone would not need it; it stays because a deleted database leaves `/work` with files the store no longer has,
    which no journal row says (the maintainer's ruling, 2026-11-11).
 5. **The failed states' banners** (closed by step 4d). `failed` and `failed-twice` are in the `engine` signal, with a
-   visitor's `message`; step 4d's banners above the editor show them (`web/src/app/states/banners.tsx`).
+   visitor's `message`; step 4d's banners above the editor show them (`web/src/app/views/banners/EngineBanners.tsx`).
 6. **The synchronous Python call.** While a run is on, the worker answers nothing: no `sync`, no `browse`. The journal and
    `resync` make that safe. The alternative (passing changes mid-run through shared memory) is recorded as a prototype 2 idea.
 7. **JSON text with base64 images.** Simple and one parse, but every graph is encoded in Python, embedded in a string,
    parsed, and held as base64 in page state (up to 20).
 8. **The controller reaches into the UI.** The effects `show-dialog` and `close-dialog` write the `dialog` signal, and
-   `close-dialog` asks the editor for focus through the focus registry's `ask("editor")` (`app/ui/focus-targets.ts`).
+   `close-dialog` asks the editor for focus through the focus registry's `ask("editor")` (`app/state/focus-targets.ts`).
 9. **Module-level state in the controllers.** `connectEngine`, `connectRun` and `connectFiles` set module variables; the tests
    reconnect them (a second `connectEngine` replaces the wiring, one record that holds the performer and its handles, and
    clears the machine, the queue and the drop record). One engine per page is held by a

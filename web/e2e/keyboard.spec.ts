@@ -1,11 +1,11 @@
-// The phone's on-screen keyboard (app/viewport.ts, the ?kblog overlay app/kblog.ts; the iPhone measurements:
+// The phone's on-screen keyboard (app/controllers/viewport.ts, the ?kblog overlay app/dev/keyboard-log.ts; the iPhone measurements:
 // docs/phone-keyboard-experiment.md). No profile here has a real on-screen keyboard, so these tests guard the layout
 // with viewport.ts's attributes set by script, the editor's caret with a stand-in visualViewport, and the overlay; what
 // Safari does is for the real iPhone. Every profile runs them at a phone's size (the phone layout is under 700 px).
 import type { Page } from "@playwright/test";
 
-import { expect, settled, test, unblocked } from "./fixtures"; // storage kept by default (fixtures.ts)
-import { seedGraphs, showPhoneTab } from "./seed";
+import { expect, settled, test, unblocked } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+import { seedGraphs, showPhoneTab } from "./seed.ts";
 
 const PHONE = { width: 390, height: 844 };
 /** The editor page at a phone's size with the test hook and no engine, `query` added to the URL. */
@@ -71,7 +71,7 @@ test("the keyboard's layout: the full-size graph view covers the visible area wi
 });
 
 // The command line takes a tap's focus itself, with preventScroll, so iOS does not pan the page up to it
-// (log/CommandLine.tsx); only the profiles with touch tap.
+// (views/log/CommandLine.tsx); only the profiles with touch tap.
 test("a tap on the phone's command line focuses it without scrolling the page, the caret at the end", async ({
   page,
   hasTouch,
@@ -207,7 +207,7 @@ test("a new file's name field and its reason line are inside the list's visible 
 });
 
 // While the keyboard is open a drag that no scroller under the finger can follow is cancelled (the drag guard,
-// app/viewport.ts), so iOS does not pan the page by the keyboard's height. Synthetic events: that Safari then does not
+// app/controllers/viewport.ts), so iOS does not pan the page by the keyboard's height. Synthetic events: that Safari then does not
 // pan is for the real iPhone. The stand-in visualViewport plays the keyboard, as above; the guard is on only after
 // viewport.ts sees the keyboard open.
 test("with the keyboard open a touchmove is cancelled unless a scroller under the finger can follow it, and not after it closes", async ({

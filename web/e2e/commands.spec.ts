@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 
 import { LOCAL_SITE_URL as SITE } from "../scripts/urls.ts";
-import { expect, test } from "./fixtures";
+import { expect, test } from "./fixtures.ts";
 
 const data = JSON.parse(
   readFileSync(fileURLToPath(new URL("../src/stata/commands.json", import.meta.url)), "utf8"),

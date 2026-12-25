@@ -15,12 +15,12 @@ import { Worker } from "node:worker_threads";
 
 import { IDBFactory } from "fake-indexeddb";
 
-import type { DataSummary, Matrix, ReadOps } from "../src/engine/types.ts";
+import type { DataSummary, Matrix, ReadOps } from "#engine/types.ts";
 
-import type { Answer } from "../src/engine/machine.ts";
+import type { Answer } from "#engine/machine.ts";
 
-import { EngineClient } from "../src/engine/client.ts";
-import { openStore } from "../src/engine/store.ts";
+import { EngineClient } from "#engine/client.ts";
+import { openStore } from "#engine/store.ts";
 
 import { about, buildId, inputs, readManifest, staleness } from "../scripts/build-id.ts";
 import { endWorkers, extraWheels, live, runOn, startWorker, nodeWorker as storeWorker, wheel } from "./harness.ts";

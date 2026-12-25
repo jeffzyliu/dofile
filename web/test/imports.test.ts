@@ -4,10 +4,12 @@
 // in biome.json and biome/architecture.grit; the writable signals are checked by test/signals.types.ts.
 
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, matchesGlob, relative, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+
+import { ROOTS, resolveImport } from "./resolve-import.ts";
 
 const web = fileURLToPath(new URL("..", import.meta.url));
 const SKIP = new Set(["node_modules", "dist", "public", "test-results", "playwright-report", "wheels", ".vite"]);
@@ -108,19 +110,12 @@ function importsOf(path: string): Import[] {
   const text = source(path);
   const out: Import[] = [];
   const add = (spec: string, typeOnly: boolean) => {
-    let file: string | null = null;
-    if (spec.startsWith(".")) {
-      const base = resolve(web, dirname(path), spec);
-      // a view may leave the extension out
-      const found = [base, `${base}.ts`, `${base}.tsx`].find((p) => existsSync(p) && statSync(p).isFile());
-      assert.ok(found, `${path}: cannot resolve ${spec}`);
-      file = relative(web, found);
-    }
-    out.push({ from: spec, file, typeOnly });
+    const found = resolveImport(join(web, path), spec);
+    out.push({ from: spec, file: found && relative(web, found), typeOnly });
   };
   for (const m of text.matchAll(/^\s*(import|export)\s+(type\s+)?(?:[^;'"]*?\sfrom\s+)?["']([^"']+)["']/gm))
     add(m[3], Boolean(m[2]));
-  for (const m of text.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)) add(m[1], false);
+  for (const m of text.matchAll(/\bimport\(\s*["'`]([^"'`$]+)["'`]\s*[,)]/g)) add(m[1], false);
   return out;
 }
 
@@ -130,7 +125,7 @@ const LAYER = {
   pageTransport: /^src\/engine\/client/, // the page's side of it
   entry: "src/main.tsx",
   machine: "src/engine/machine.ts", // the one pure file
-  runController: "src/app/run.ts", // decides nothing about the engine's state
+  runController: "src/app/controllers/run.ts", // decides nothing about the engine's state
   engineState: "src/app/state/engine.ts",
 };
 
@@ -173,6 +168,28 @@ test("the import graph: no view reaches the transport or the worker through valu
     [...reach(LAYER.entry)].some((f) => LAYER.transport.test(f)),
     "main.tsx is where the transport comes in",
   );
+});
+
+// The Biome rules on who imports whom (biome.json) match the written path by its root, so a relative path into another
+// folder would pass them unseen.
+test("an import of another folder's code names its root (#app/, #engine/, ...); only the same folder's is relative", () => {
+  const strays = (list: string[]) =>
+    list.flatMap((f) =>
+      importsOf(f)
+        .filter((i) => i.file !== null && dirname(i.file) !== dirname(f) && !i.from.startsWith("#"))
+        .filter((i) => [...ROOTS.values()].some((root) => !relative(root.dir, join(web, i.file!)).startsWith("..")))
+        .map((i) => `${f} imports ${i.from}`),
+    );
+  const all = [...SRC, ...["test", "e2e", "scripts", "screenshots", "phone", "tools"].flatMap((d) => files(d))].concat([
+    "vite.config.ts",
+    "playwright.config.ts",
+    "screenshots.config.ts",
+  ]);
+  assert.ok(
+    all.flatMap(importsOf).filter((i) => i.from.startsWith("#")).length > 300,
+    "the scan found the roots in use",
+  );
+  assert.deepEqual(strays(all), []);
 });
 
 test("the landing and commands pages (src/site/) load only their own scripts and styles, and the editor's HTML loads nothing of theirs", () => {
@@ -264,7 +281,11 @@ test("no CSS reads data-engine, and no view spells a set of engine state names",
     "(?:ready|running|breaking|waiting|starting-list|starting-worker|downloading|other-tab-idle|other-tab-taking)";
   const set = new RegExp(`"${names}"\\s*(?:\\|\\||&&|,)\\s*(?:[\\w.]+\\s*===?\\s*)?"${names}"`);
   for (const f of SRC.filter((f) => f.endsWith(".tsx")))
-    assert.equal(count(source(f), set), 0, `${f} spells a set of state names: src/app/states/predicates.ts has them`);
+    assert.equal(
+      count(source(f), set),
+      0,
+      `${f} spells a set of state names: src/app/lib/engine/predicates.ts has them`,
+    );
 });
 
 // A tap on iOS leaves :hover on until the next tap elsewhere (the Files pane's caret and ⋯ and the heads' "+" stayed
@@ -295,31 +316,89 @@ test("every :hover rule is inside (hover: hover)", () => {
 });
 
 test("one door: in src/app/ the store keeps its name (no renamed or namespace import, no copy, no destructuring), so the Biome rule on its writes sees each one", () => {
-  const app = SRC.filter((f) => f.startsWith("src/app/") && f !== "src/app/files/turns.ts");
+  const app = SRC.filter((f) => f.startsWith("src/app/") && f !== "src/app/controllers/file-turns.ts");
   const renamed = /\bstore\s+as\s+[A-Za-z_$]|\*\s*as\s+[A-Za-z_$][\w$]*\s+from\s*["'][^"']*\/store\.ts["']/;
   const copied = /\{[^{}]*\}\s*=\s*store\b|(?<![=!<>])=\s*store\s*!?\s*[;,)\]]/;
   assert.deepEqual(having(app, renamed, false), {}, "renamed");
   assert.deepEqual(having(app, copied), {}, "copied or destructured");
 });
 
-test("ui/ imports nothing from states/ or files/ (types included): the shared pieces sit below the features", () => {
+test("each file of src/ has exactly one of biome.json's import rules (the last match would win), and src/app/ has its two types and settings files, the six layers, and .tsx only in ui/ and views/", () => {
+  type Override = { includes: string[]; linter?: { rules?: { style?: { noRestrictedImports?: unknown } } } };
+  const { overrides } = JSON.parse(readFileSync(join(web, "biome.json"), "utf8")) as { overrides: Override[] };
+  const rules = overrides.filter((o) => o.linter?.rules?.style?.noRestrictedImports).map((o) => o.includes);
+  assert.ok(rules.length >= 9, "the scan found the import rules");
+  const ruled = (f: string) => rules.filter((globs) => globs.some((g) => matchesGlob(f, g))).length;
+  assert.deepEqual(
+    SRC.filter((f) => !f.endsWith(".d.ts") && ruled(f) !== 1).map((f) => `${f}: ${ruled(f)}`),
+    [],
+  );
+  const place = /^src\/app\/(?:(?:types|env)\.ts$|(?:lib|state|controllers|dev)\/.*\.ts$|(?:ui|views)\/)/;
+  assert.deepEqual(
+    SRC.filter((f) => f.startsWith("src/app/") && !place.test(f)),
+    [],
+  );
+});
+
+test("dev/ is loaded only under its flag: outside it, no static import names it", () => {
+  const all = SRC.filter((f) => !f.startsWith("src/app/dev/"));
+  assert.deepEqual(having(all, /^\s*(?:import|export)\b(?!\s*\()[^;(]*["']#app\/dev\//m, false), {});
+});
+
+test("ui/ imports nothing from views/ or dev/ and of controllers/ only clip.ts and start.ts (types included): the shared pieces sit below the views", () => {
   const ui = files("src/app/ui");
   assert.ok(ui.length >= 8, "the scan found the shared pieces");
   const up = ui.flatMap((f) =>
     importsOf(f)
-      .filter((i) => i.file !== null && /^src\/app\/(states|files)\//.test(i.file))
+      .filter((i) => i.file !== null && /^src\/app\/(views\/|dev\/|controllers\/(?!clip\.ts|start\.ts))/.test(i.file))
       .map((i) => `${f} imports ${i.from}`),
   );
   assert.deepEqual(up, []);
 });
 
-test("a state module imports values only from the signals package, app/paths.ts and other state modules", () => {
+test("a folder in views/ is a boundary: its index.tsx is its one entry and exports one component, and a view takes only its direct children", () => {
+  const VIEWS = "src/app/views";
+  const entries = SRC.filter((f) => /(^|\/)index\.tsx?$/.test(f));
+  assert.deepEqual(
+    entries.filter((f) => !new RegExp(`^${VIEWS}/.+/index\\.tsx$`).test(f)),
+    [],
+    "an index file outside the view folders",
+  );
+  const views = files(VIEWS);
+  const folders = new Set(views.map((f) => dirname(f)).filter((d) => d !== VIEWS));
+  assert.ok(folders.size >= 10, "the scan found the view folders");
+  assert.deepEqual(
+    [...folders].filter((d) => !entries.includes(join(d, "index.tsx"))),
+    [],
+    "a folder with no entry",
+  );
+  assert.deepEqual(
+    entries.filter(
+      (f) => count(source(f), /^export\b/gm) !== 1 || !/^export (?:const|function) [A-Z]/m.test(source(f)),
+    ),
+    [],
+    "an entry that exports anything but one component",
+  );
+  const sideways = SRC.flatMap((f) =>
+    importsOf(f)
+      .filter((i) => i.file?.startsWith(`${VIEWS}/`) && dirname(i.file) !== dirname(f))
+      .filter(
+        (i) =>
+          !(f === LAYER.entry && i.file === `${VIEWS}/App.tsx`) &&
+          !(i.from.startsWith("#views/") && dirname(dirname(i.file!)) === dirname(f)),
+      )
+      .map((i) => `${f} imports ${i.from}`),
+  );
+  assert.deepEqual(sideways, [], "an import of a view that is not a direct child");
+});
+
+test("a state module imports values only from the signals package, lib/, engine/types.ts and other state modules", () => {
   const stateFiles = files("src/app/state");
   assert.ok(stateFiles.length >= 6, "the scan found the state modules");
   const stray = stateFiles.flatMap((f) =>
     importsOf(f)
       .filter((i) => !i.typeOnly && i.from !== "@preact/signals-core")
-      .filter((i) => !(i.file !== null && /^src\/app\/(state\/[^/]+|paths)\.ts$/.test(i.file)))
+      .filter((i) => !(i.file !== null && /^src\/(app\/(state\/[^/]+|lib\/.+)|engine\/types)\.ts$/.test(i.file)))
       .map((i) => `${f} imports ${i.from}`),
   );
   assert.deepEqual(stray, []);

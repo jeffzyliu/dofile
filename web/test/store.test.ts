@@ -8,12 +8,12 @@ import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { loadPyodide } from "pyodide";
 
-import type { PendingRow } from "../src/engine/types.ts";
+import type { PendingRow } from "#engine/types.ts";
 
-import type { FileStore, RunChange } from "../src/engine/store.ts";
-import { CONFLICT, isConflict, openStore } from "../src/engine/store.ts";
-import { keepFiles, tabLock } from "../src/engine/tab.ts";
-import { crc32 } from "../src/engine/zip.ts";
+import type { FileStore, RunChange } from "#engine/store.ts";
+import { CONFLICT, isConflict, openStore } from "#engine/store.ts";
+import { keepFiles, tabLock } from "#engine/tab.ts";
+import { crc32 } from "#engine/zip.ts";
 
 import { abortWrites, bytes, pendingRows, refuseWrites, text } from "./harness.ts";
 

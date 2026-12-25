@@ -7,9 +7,9 @@ import { join } from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { bannerOf, expect, isPhone, putFiles, settle, storedText, test, toastOf } from "./fixtures"; // storage kept by default (fixtures.ts)
-import type { DofileHook } from "./hook";
-import { markDirty, openDialog } from "./seed";
+import { bannerOf, expect, isPhone, putFiles, settle, storedText, test, toastOf } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+import type { DofileHook } from "./hook.ts";
+import { markDirty, openDialog } from "./seed.ts";
 
 /** Open the page with no engine and write `files` (text, or bytes as an array of numbers) into the store. */
 async function setUp(page: Page, files: Record<string, string | number[]>) {
@@ -560,7 +560,7 @@ test("arrow, Home, End and Delete keys with Alt, Ctrl or Cmd are left to the bro
   await expect(menu).toBeHidden();
 });
 
-// 700 to 1199 px the list is folded away, and Esc in it folds it (App.tsx): an Esc that cancels a rename must not.
+// 700 to 1199 px the list is folded away, and Esc in it folds it (file-fold.ts): an Esc that cancels a rename must not.
 test("the folded file list: Esc in an inline rename cancels the rename and leaves the list open", async ({
   page,
   isMobile,
@@ -572,7 +572,7 @@ test("the folded file list: Esc in an inline rename cancels the rename and leave
   await toggle.focus();
   await page.keyboard.press("Enter");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  // the unfolded list gives the focus to the tree's row after its render (App.tsx): wait for it, or that late focus
+  // the unfolded list gives the focus to the tree's row after its render (file-fold.ts): wait for it, or that late focus
   // would take the focus from the rename field below (a blur ends the rename) on a loaded machine
   await expect(row(page, /^a\.do/)).toBeFocused();
   await page.keyboard.press("F2");

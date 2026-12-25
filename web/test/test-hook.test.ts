@@ -25,12 +25,12 @@ test("only main.tsx's flagged dynamic import reaches the test hook module", () =
   const main = code(read("main.tsx"));
   assert.match(
     main,
-    /if \(testMode !== null\) \(await import\("\.\/app\/test-hook\.ts"\)\)\.installTestHook\(client\)/,
+    /if \(testMode !== null\) \(await import\("#app\/dev\/test-hook\.ts"\)\)\.installTestHook\(client\)/,
   );
   assert.equal(main.match(/test-hook/g)?.length, 1, "main.tsx names it once, in the flagged dynamic import");
   // the tab seeds and the hook's state join are used by the hook alone
-  assert.deepEqual(importers("seeds"), ["app/test-hook.ts"]);
-  assert.deepEqual(importers("hook-state"), ["app/test-hook.ts"]);
+  assert.deepEqual(importers("seeds"), ["app/dev/test-hook.ts"]);
+  assert.deepEqual(importers("hook-state"), ["app/dev/test-hook.ts"]);
 });
 
 test("nothing but the test hook module writes <html data-engine> or window.__dofile", () => {
@@ -38,7 +38,7 @@ test("nothing but the test hook module writes <html data-engine> or window.__dof
     const files = all.filter((f) => pattern.test(code(read(f))));
     assert.deepEqual(
       files.map((f) => relative(".", f)),
-      ["app/test-hook.ts"],
+      ["app/dev/test-hook.ts"],
       String(pattern),
     );
   }

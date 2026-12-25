@@ -1,19 +1,19 @@
 // The focus targets of the file tree, Find and the folded list's button, and where the focus goes after a tab closes
-// (files/tree-state.ts, files/close-focus.ts, log/find.ts): what each call asks the registry for, and which element takes it.
+// (controllers/file-tree.ts, controllers/close-focus.ts, controllers/log-find.ts): what each call asks the registry for, and which element takes it.
 // The elements are stand-ins with the members the registry and the requests' `from` rules read.
 
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 
-import type { TargetName } from "../src/app/ui/focus-targets.ts";
+import type { TargetName } from "#app/state/focus-targets.ts";
 
-import { filesOpen } from "../src/app/files/fold.ts";
+import { filesOpen } from "#app/controllers/file-fold.ts";
 
-const D = await import("../src/app/editor/documents.ts");
-const { focusAfterClose } = await import("../src/app/files/close-focus.ts");
-const TS = await import("../src/app/files/tree-state.ts");
-const { findOpen, openFind } = await import("../src/app/log/find.ts");
-const { cancel, focusRequest, register, takeRequest } = await import("../src/app/ui/focus-targets.ts");
+const D = await import("#app/controllers/documents.ts");
+const { focusAfterClose } = await import("#app/controllers/close-focus.ts");
+const TS = await import("#app/controllers/file-tree.ts");
+const { findOpen, openFind } = await import("#app/controllers/log-find.ts");
+const { cancel, focusRequest, register, takeRequest } = await import("#app/state/focus-targets.ts");
 
 const doc = { activeElement: null as unknown, body: {} as { ownerDocument?: unknown } };
 doc.body.ownerDocument = doc;

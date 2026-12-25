@@ -4,7 +4,7 @@
 import type { ReadonlySignal } from "@preact/signals-core";
 import { signal } from "@preact/signals-core";
 
-import type { Banner, Dialog, DialogName } from "../types.ts";
+import type { Banner, Dialog, DialogName } from "#app/types.ts";
 
 const toastText = signal<string | null>(null);
 const bannerList = signal<Banner[]>([]);
