@@ -20,131 +20,10 @@ import {
 } from "./snapshot.ts";
 import { ROOT } from "./work-mirror.ts";
 
-/** dofile.browser (src/dofile/browser.py): JSON text in and out. */
-export interface Browser {
-  start(root: string): string;
-  keep_breaks(putBack: () => void): void;
-  lazy_graphics(wait: (ms: number) => string): void; // a lazy snapshot (waitGraphics, or a part boot wrote)
-  graphics_written(): void;
-  warm_graphics(start: number, count: number): number;
-  run(
-    code: string,
-    images: boolean,
-    freshLocals: boolean,
-    plotTheme: string | undefined,
-    onOutput: (text: string) => void,
-  ): string;
-  describe(vars: string | undefined, offset: number, limit: number | undefined): string;
-  describe_file(path: string): string;
-  matrix(name: string): string;
-  macros(): string;
-  browse(vars: string | undefined, offset: number, limit: number): string;
-  memory(): string;
-}
 type Io = { stdout: (line: string) => void; stderr: (line: string) => void };
 type StageOf = (id: Stage) => void;
-/** A lazy snapshot's graphics part, as `boot` was given it. */
-export type GraphicsArgs = NonNullable<BootArgs["graphics"]>;
-/** Where the graphics part is and how to unpack it, from `mount`, for boot's fetch of it without a shared buffer. */
-export type PartSource = {
-  snapshotURL: string; // mount's `snapshot`
-  built: number; // names the snapshot's Cache
-  brotliWasm: BrotliWasmType | null;
-  brotliMode: string | undefined; // mount's `brotli`: "wasm" forces brotli-wasm
-};
-
-export const since = (t: number) => (performance.now() - t) / 1000; // seconds
-export const failedDownload = (message: string) => Object.assign(new Error(message), { name: "DownloadError" });
-
-// Reads `url`: a file: URL from disk (Node, the tests); otherwise from `cache` first, then the network. The worker
-// never writes the Cache: download() in client.ts keeps only a file with the byte count of the build's list (a host
-// that answers a missing file with its index.html and status 200 must not end up in it).
-export async function fetchBytes(url: string, cache?: Cache, init?: RequestInit): Promise<Uint8Array<ArrayBuffer>> {
-  if (url.startsWith("file:")) {
-    const fsName = "node:fs/promises"; // a variable so the bundler leaves it alone
-    return new Uint8Array(await (await import(/* @vite-ignore */ fsName)).readFile(new URL(url)));
-  }
-  const hit = await cache?.match(url);
-  if (hit) return new Uint8Array(await hit.arrayBuffer());
-  // watchFetch's error names the URL already
-  const res = await fetch(url, init).catch((e) => {
-    throw e?.name === "DownloadError" ? e : failedDownload(`${url}: ${e?.message ?? e}`);
-  });
-  if (!res.ok) throw failedDownload(`${url}: ${res.status}`);
-  return new Uint8Array(await res.arrayBuffer());
-}
 const fetchJSON = async (url: string, cache?: Cache) =>
   JSON.parse(new TextDecoder().decode(await fetchBytes(url, cache)));
-
-// The Cache of this build's start files (openCache). A refusal (private mode, blocked storage) is reported; any other
-// error is thrown.
-export async function snapshotCache(built: number, refused: (e: any) => void): Promise<Cache | undefined> {
-  if (typeof caches === "undefined") {
-    refused(Object.assign(new Error("there is no Cache API here (not a secure context?)"), { name: "NoCacheAPI" }));
-    return undefined;
-  }
-  try {
-    return await openCache(caches, built);
-  } catch (e) {
-    refused(e);
-    return undefined;
-  }
-}
-
-// Browsers compile a .wasm as it arrives only with this Content-Type.
-export function asWasm(res: Response, url: string): Response {
-  if (!url.split("?")[0].endsWith(".wasm") || res.headers.get("Content-Type") === "application/wasm") return res;
-  return new Response(res.body, { status: res.status, headers: { "Content-Type": "application/wasm" } });
-}
-
-// Pyodide's loader has no option to be given the .wasm's bytes, so while the engine starts every GET in this worker
-// goes through here: it looks in `cache` first (a miss goes to the network and is not stored), and a fetch that fails,
-// or a .wasm that breaks off or is not instantiated, rejects `failed`, because Pyodide's loader only logs a failed .wasm
-// and then waits for ever. `restore()` puts the real functions back.
-export function watchFetch({ cache }: { cache?: Cache } = {}): { failed: Promise<never>; restore: () => void } {
-  const real = globalThis.fetch;
-  const realInstantiate = WebAssembly.instantiateStreaming;
-  let fail!: (error: Error) => void;
-  const failed = new Promise<never>((_, err) => {
-    fail = err;
-  });
-  failed.catch(() => {});
-  globalThis.fetch = async (input: any, init?: RequestInit) => {
-    const url = String(input?.url ?? input);
-    if ((init?.method ?? input?.method ?? "GET") !== "GET") return real(input, init);
-    const hit = await cache?.match(url).catch(() => undefined);
-    if (hit) return asWasm(hit, url);
-    let res: Response;
-    try {
-      res = await real(input, init);
-    } catch (e: any) {
-      const error = failedDownload(`${url}: ${e?.message ?? e}`);
-      fail(error);
-      throw error;
-    }
-    if (!res.ok) fail(failedDownload(`${url}: ${res.status}`));
-    return asWasm(res, url);
-  };
-  // missing in an old browser, where Pyodide's own call fails the same way
-  if (realInstantiate)
-    WebAssembly.instantiateStreaming = async (source, imports) => {
-      try {
-        return await realInstantiate.call(WebAssembly, source, imports);
-      } catch (e: any) {
-        // a body that breaks off: Firefox gives an AbortError, the others a TypeError
-        const brokeOff = e?.name === "TypeError" || e?.name === "AbortError";
-        fail(brokeOff ? failedDownload(`the engine's .wasm: ${e.message}`) : e);
-        throw e;
-      }
-    };
-  return {
-    failed,
-    restore: () => {
-      globalThis.fetch = real;
-      WebAssembly.instantiateStreaming = realInstantiate;
-    },
-  };
-}
 
 // In a browser the patched loader is imported from the cached bytes (a blob: URL), so the start does not fetch it
 // twice; if the browser will not import that, from its own URL.
@@ -161,19 +40,6 @@ async function importLoader(
   } catch (e: any) {
     console.warn(`[dofile] the loader could not be imported from the cache (${e?.message ?? e}); using ${url}`);
     return (await import(/* @vite-ignore */ `${url}?v=${version}`)).default;
-  } finally {
-    URL.revokeObjectURL(blob);
-  }
-}
-
-// The `?snapshot=0` boot's loader with the heap cap (snapshot.ts, HEAP_MAX). Used only when there is a cap.
-export async function importCapped(indexURL: string | undefined, bytes: number): Promise<CreateModule> {
-  if (!indexURL) throw new Error("a memory cap on the normal boot needs the URL of Pyodide's runtime (indexURL)");
-  const url = `${indexURL.endsWith("/") ? indexURL : `${indexURL}/`}pyodide.asm.mjs`;
-  const src = patchHeapMax(new TextDecoder().decode(await fetchBytes(url)));
-  const blob = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
-  try {
-    return withHeapCap((await import(/* @vite-ignore */ blob)).default, bytes);
   } finally {
     URL.revokeObjectURL(blob);
   }
@@ -295,42 +161,6 @@ async function loadFromSnapshot(
   }
 }
 
-/** The `mount` op's Python: from the snapshot when `snapshot` is given, else the normal boot. Writes where the time
- *  went into `startup` once Python is there.
- *  @returns Pyodide, and brotli-wasm (null on the normal boot), which the graphics part's unpack needs */
-export async function startPython(
-  { indexURL, snapshot, built, files, brotli, memcap }: MountArgs,
-  stage: StageOf,
-  startup: Partial<Startup>,
-): Promise<{ py: SnapshotPy; brotli: BrotliWasmType | null }> {
-  if (!snapshot) stage("python"); // a snapshot start names its own steps (loadFromSnapshot)
-  const io: Io = { stdout: (l) => console.log(l), stderr: (l) => console.warn(l) };
-  const tRuntime = performance.now();
-  const capBytes = (memcap ?? 0) * MIB;
-  if (snapshot) {
-    const {
-      loaded,
-      summary,
-      brotli: wasm,
-    } = await loadFromSnapshot(snapshot, built, files, indexURL, io, brotli, capBytes, stage);
-    Object.assign(startup, { mode: "snapshot", ...summary });
-    return { py: loaded, brotli: wasm };
-  }
-  const fetches = watchFetch(); // a failed fetch ends the start with its error
-  let py: SnapshotPy;
-  try {
-    const createPyodideModule = capBytes ? await importCapped(indexURL, capBytes) : undefined;
-    py = (await Promise.race([
-      loadPyodide({ indexURL, ...(createPyodideModule && { createPyodideModule }), ...io }),
-      fetches.failed,
-    ])) as SnapshotPy;
-  } finally {
-    fetches.restore();
-  }
-  Object.assign(startup, { mode: "normal", runtimeS: since(tRuntime) });
-  return { py, brotli: null };
-}
-
 // Without a shared buffer (no cross-origin isolation) the graphics part is a start file: read as the heap is (the
 // snapshot's Cache first, else the network; a file: base from disk), unpacked and written before `boot` answers. A
 // part that will not unpack or write fails the start, and is deleted from the Cache or kept by the heap's rule
@@ -366,6 +196,177 @@ async function writePartAtStart(
     if (e?.name !== "RangeError") await cache?.delete(url).catch(() => {});
     throw e;
   }
+}
+
+/** dofile.browser (src/dofile/browser.py): JSON text in and out. */
+export interface Browser {
+  start(root: string): string;
+  keep_breaks(putBack: () => void): void;
+  lazy_graphics(wait: (ms: number) => string): void; // a lazy snapshot (waitGraphics, or a part boot wrote)
+  graphics_written(): void;
+  warm_graphics(start: number, count: number): number;
+  run(
+    code: string,
+    images: boolean,
+    freshLocals: boolean,
+    plotTheme: string | undefined,
+    onOutput: (text: string) => void,
+  ): string;
+  describe(vars: string | undefined, offset: number, limit: number | undefined): string;
+  describe_file(path: string): string;
+  matrix(name: string): string;
+  macros(): string;
+  browse(vars: string | undefined, offset: number, limit: number): string;
+  memory(): string;
+}
+/** A lazy snapshot's graphics part, as `boot` was given it. */
+export type GraphicsArgs = NonNullable<BootArgs["graphics"]>;
+/** Where the graphics part is and how to unpack it, from `mount`, for boot's fetch of it without a shared buffer. */
+export type PartSource = {
+  snapshotURL: string; // mount's `snapshot`
+  built: number; // names the snapshot's Cache
+  brotliWasm: BrotliWasmType | null;
+  brotliMode: string | undefined; // mount's `brotli`: "wasm" forces brotli-wasm
+};
+
+export const since = (t: number) => (performance.now() - t) / 1000; // seconds
+export const failedDownload = (message: string) => Object.assign(new Error(message), { name: "DownloadError" });
+
+// Reads `url`: a file: URL from disk (Node, the tests); otherwise from `cache` first, then the network. The worker
+// never writes the Cache: download() in client.ts keeps only a file with the byte count of the build's list (a host
+// that answers a missing file with its index.html and status 200 must not end up in it).
+export async function fetchBytes(url: string, cache?: Cache, init?: RequestInit): Promise<Uint8Array<ArrayBuffer>> {
+  if (url.startsWith("file:")) {
+    const fsName = "node:fs/promises"; // a variable so the bundler leaves it alone
+    return new Uint8Array(await (await import(/* @vite-ignore */ fsName)).readFile(new URL(url)));
+  }
+  const hit = await cache?.match(url);
+  if (hit) return new Uint8Array(await hit.arrayBuffer());
+  // watchFetch's error names the URL already
+  const res = await fetch(url, init).catch((e) => {
+    throw e?.name === "DownloadError" ? e : failedDownload(`${url}: ${e?.message ?? e}`);
+  });
+  if (!res.ok) throw failedDownload(`${url}: ${res.status}`);
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+// The Cache of this build's start files (openCache). A refusal (private mode, blocked storage) is reported; any other
+// error is thrown.
+export async function snapshotCache(built: number, refused: (e: any) => void): Promise<Cache | undefined> {
+  if (typeof caches === "undefined") {
+    refused(Object.assign(new Error("there is no Cache API here (not a secure context?)"), { name: "NoCacheAPI" }));
+    return undefined;
+  }
+  try {
+    return await openCache(caches, built);
+  } catch (e) {
+    refused(e);
+    return undefined;
+  }
+}
+
+// Browsers compile a .wasm as it arrives only with this Content-Type.
+export function asWasm(res: Response, url: string): Response {
+  if (!url.split("?")[0].endsWith(".wasm") || res.headers.get("Content-Type") === "application/wasm") return res;
+  return new Response(res.body, { status: res.status, headers: { "Content-Type": "application/wasm" } });
+}
+
+// Pyodide's loader has no option to be given the .wasm's bytes, so while the engine starts every GET in this worker
+// goes through here: it looks in `cache` first (a miss goes to the network and is not stored), and a fetch that fails,
+// or a .wasm that breaks off or is not instantiated, rejects `failed`, because Pyodide's loader only logs a failed .wasm
+// and then waits for ever. `restore()` puts the real functions back.
+export function watchFetch({ cache }: { cache?: Cache } = {}): { failed: Promise<never>; restore: () => void } {
+  const real = globalThis.fetch;
+  const realInstantiate = WebAssembly.instantiateStreaming;
+  let fail!: (error: Error) => void;
+  const failed = new Promise<never>((_, err) => {
+    fail = err;
+  });
+  failed.catch(() => {});
+  globalThis.fetch = async (input: any, init?: RequestInit) => {
+    const url = String(input?.url ?? input);
+    if ((init?.method ?? input?.method ?? "GET") !== "GET") return real(input, init);
+    const hit = await cache?.match(url).catch(() => undefined);
+    if (hit) return asWasm(hit, url);
+    let res: Response;
+    try {
+      res = await real(input, init);
+    } catch (e: any) {
+      const error = failedDownload(`${url}: ${e?.message ?? e}`);
+      fail(error);
+      throw error;
+    }
+    if (!res.ok) fail(failedDownload(`${url}: ${res.status}`));
+    return asWasm(res, url);
+  };
+  // missing in an old browser, where Pyodide's own call fails the same way
+  if (realInstantiate)
+    WebAssembly.instantiateStreaming = async (source, imports) => {
+      try {
+        return await realInstantiate.call(WebAssembly, source, imports);
+      } catch (e: any) {
+        // a body that breaks off: Firefox gives an AbortError, the others a TypeError
+        const brokeOff = e?.name === "TypeError" || e?.name === "AbortError";
+        fail(brokeOff ? failedDownload(`the engine's .wasm: ${e.message}`) : e);
+        throw e;
+      }
+    };
+  return {
+    failed,
+    restore: () => {
+      globalThis.fetch = real;
+      WebAssembly.instantiateStreaming = realInstantiate;
+    },
+  };
+}
+
+// The `?snapshot=0` boot's loader with the heap cap (snapshot.ts, HEAP_MAX). Used only when there is a cap.
+export async function importCapped(indexURL: string | undefined, bytes: number): Promise<CreateModule> {
+  if (!indexURL) throw new Error("a memory cap on the normal boot needs the URL of Pyodide's runtime (indexURL)");
+  const url = `${indexURL.endsWith("/") ? indexURL : `${indexURL}/`}pyodide.asm.mjs`;
+  const src = patchHeapMax(new TextDecoder().decode(await fetchBytes(url)));
+  const blob = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+  try {
+    return withHeapCap((await import(/* @vite-ignore */ blob)).default, bytes);
+  } finally {
+    URL.revokeObjectURL(blob);
+  }
+}
+
+/** The `mount` op's Python: from the snapshot when `snapshot` is given, else the normal boot. Writes where the time
+ *  went into `startup` once Python is there.
+ *  @returns Pyodide, and brotli-wasm (null on the normal boot), which the graphics part's unpack needs */
+export async function startPython(
+  { indexURL, snapshot, built, files, brotli, memcap }: MountArgs,
+  stage: StageOf,
+  startup: Partial<Startup>,
+): Promise<{ py: SnapshotPy; brotli: BrotliWasmType | null }> {
+  if (!snapshot) stage("python"); // a snapshot start names its own steps (loadFromSnapshot)
+  const io: Io = { stdout: (l) => console.log(l), stderr: (l) => console.warn(l) };
+  const tRuntime = performance.now();
+  const capBytes = (memcap ?? 0) * MIB;
+  if (snapshot) {
+    const {
+      loaded,
+      summary,
+      brotli: wasm,
+    } = await loadFromSnapshot(snapshot, built, files, indexURL, io, brotli, capBytes, stage);
+    Object.assign(startup, { mode: "snapshot", ...summary });
+    return { py: loaded, brotli: wasm };
+  }
+  const fetches = watchFetch(); // a failed fetch ends the start with its error
+  let py: SnapshotPy;
+  try {
+    const createPyodideModule = capBytes ? await importCapped(indexURL, capBytes) : undefined;
+    py = (await Promise.race([
+      loadPyodide({ indexURL, ...(createPyodideModule && { createPyodideModule }), ...io }),
+      fetches.failed,
+    ])) as SnapshotPy;
+  } finally {
+    fetches.restore();
+  }
+  Object.assign(startup, { mode: "normal", runtimeS: since(tRuntime) });
+  return { py, brotli: null };
 }
 
 /** The `boot` op's work: the wheels (the normal boot only: a snapshot has them), then dofile.browser in /work. Writes

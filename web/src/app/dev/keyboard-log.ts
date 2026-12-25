@@ -6,15 +6,16 @@
 // `raf` rows are frames in which one of those changed with no event (sampled for 1.5 s after each event); `focusin`
 // adds the caret's bottom (`c...`) when there is a selection.
 
-/** The overlay's element, for the e2e test. */
-export const KBLOG_ID = "kblog";
-/** How many rows the overlay keeps. */
-export const KBLOG_ROWS = 28;
 /** How long after an event the frames are sampled (ms). */
 const SAMPLE_MS = 1500;
 
 const isField = (el: Element | null) =>
   Boolean(el?.matches("input, textarea, [contenteditable]:not([contenteditable=false])"));
+
+/** The overlay's element, for the e2e test. */
+export const KBLOG_ID = "kblog";
+/** How many rows the overlay keeps. */
+export const KBLOG_ROWS = 28;
 
 export function showKbLog(): void {
   const vv = globalThis.visualViewport;

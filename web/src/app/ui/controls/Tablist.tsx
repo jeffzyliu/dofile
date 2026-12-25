@@ -10,6 +10,51 @@ import { useRef } from "preact/hooks";
 import { useFocusRequest } from "#app/ui/focus/hooks.ts";
 import { roveKey } from "#app/ui/focus/keys.ts";
 
+/** One tab; it takes the focus when a key of its tablist asked for it (docs/web-page-flows.md, section 1). */
+function Tab<T extends string>({
+  t,
+  on,
+  idPrefix,
+  tabClass,
+  asked,
+  list,
+  onSelect,
+}: {
+  t: TabSpec<T>;
+  on: boolean;
+  idPrefix: string;
+  tabClass: string;
+  asked: Signal<T | null>;
+  list: () => HTMLElement | null;
+  onSelect: () => void;
+}) {
+  const el = useFocusRequest<HTMLButtonElement>({
+    asked: asked.value === t.id,
+    end: () => {
+      asked.value = null;
+    },
+    from: (focused) => !!focused && !!list()?.contains(focused),
+  });
+  return (
+    <button
+      ref={el}
+      type="button"
+      role="tab"
+      id={`${idPrefix}-tab-${t.id}`}
+      aria-controls={on ? `${idPrefix}-panel-${t.id}` : undefined}
+      aria-selected={on}
+      tabIndex={on ? 0 : -1}
+      class={`${tabClass}${on ? " on" : ""}`}
+      onClick={onSelect}
+    >
+      {t.marker}
+      <span class="tl" data-label={t.label}>
+        {t.label}
+      </span>
+    </button>
+  );
+}
+
 export interface TabSpec<T extends string> {
   id: T;
   label: string;
@@ -63,51 +108,6 @@ export function Tablist<T extends string>({
         />
       ))}
     </div>
-  );
-}
-
-/** One tab; it takes the focus when a key of its tablist asked for it (docs/web-page-flows.md, section 1). */
-function Tab<T extends string>({
-  t,
-  on,
-  idPrefix,
-  tabClass,
-  asked,
-  list,
-  onSelect,
-}: {
-  t: TabSpec<T>;
-  on: boolean;
-  idPrefix: string;
-  tabClass: string;
-  asked: Signal<T | null>;
-  list: () => HTMLElement | null;
-  onSelect: () => void;
-}) {
-  const el = useFocusRequest<HTMLButtonElement>({
-    asked: asked.value === t.id,
-    end: () => {
-      asked.value = null;
-    },
-    from: (focused) => !!focused && !!list()?.contains(focused),
-  });
-  return (
-    <button
-      ref={el}
-      type="button"
-      role="tab"
-      id={`${idPrefix}-tab-${t.id}`}
-      aria-controls={on ? `${idPrefix}-panel-${t.id}` : undefined}
-      aria-selected={on}
-      tabIndex={on ? 0 : -1}
-      class={`${tabClass}${on ? " on" : ""}`}
-      onClick={onSelect}
-    >
-      {t.marker}
-      <span class="tl" data-label={t.label}>
-        {t.label}
-      </span>
-    </button>
   );
 }
 

@@ -470,6 +470,16 @@
       }
     },
     {
+      "includes": ["src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useExportsLast": "error"
+          }
+        }
+      }
+    },
+    {
       "includes": ["src/**/*.ts"],
       "linter": {
         "rules": {

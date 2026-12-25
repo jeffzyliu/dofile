@@ -5,6 +5,11 @@
 // failed grow, so the engine must refuse to ask. Under the cap, a big allocation raises MemoryError (r(909)); data and
 // session stay.
 
+type NavigatorFacts = Pick<Navigator, "userAgent" | "maxTouchPoints"> & {
+  userAgentData?: { mobile?: boolean };
+  deviceMemory?: number;
+};
+
 /** The cap on a phone, in MiB. The heap is 3.5 to 6 times the data (generate and replace copy a column), so this holds
  *  roughly 150 to 250 MB of data. Above the restored heap (130 MB), under where an iPhone died (1.1 GB). */
 export const PHONE_CAP_MB = 750;
@@ -23,11 +28,6 @@ export interface Cap {
   mb: number;
   why: string;
 }
-
-type NavigatorFacts = Pick<Navigator, "userAgent" | "maxTouchPoints"> & {
-  userAgentData?: { mobile?: boolean };
-  deviceMemory?: number;
-};
 export const factsOf = (nav: NavigatorFacts): DeviceFacts => ({
   userAgent: nav.userAgent,
   maxTouchPoints: nav.maxTouchPoints,

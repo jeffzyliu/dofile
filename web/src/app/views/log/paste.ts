@@ -2,6 +2,22 @@
 // run with Enter, the next only once the one before has ended. No DOM, so Node tests it.
 import { opensEndBlock } from "./align.ts";
 
+/** Whether a `/*` comment is still open at the end of `line` (strings left out). */
+function opensComment(line: string): boolean {
+  const text = line.replace(/`"[\s\S]*?"'/g, "").replace(/"[^"]*"/g, "");
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text.startsWith("/*", i)) {
+      depth++;
+      i++;
+    } else if (depth && text.startsWith("*/", i)) {
+      depth--;
+      i++;
+    } else if (!depth && text.startsWith("//", i)) break;
+  }
+  return depth > 0;
+}
+
 /** The lines a paste runs. Lines that are empty or only spaces are left out; "\r\n" and "\r" are line breaks too.
  *  @param before - the field's text before the cursor, which joins the first pasted line, as a paste would put it
  *  @param after - the field's text after the cursor, which joins the last pasted line
@@ -24,22 +40,6 @@ export interface InTurn {
   ran: number;
   // line: 1-based, of the paste
   stop: null | { line: number; why: "refused" | "error" | "block" | "taken"; rc?: number };
-}
-
-/** Whether a `/*` comment is still open at the end of `line` (strings left out). */
-function opensComment(line: string): boolean {
-  const text = line.replace(/`"[\s\S]*?"'/g, "").replace(/"[^"]*"/g, "");
-  let depth = 0;
-  for (let i = 0; i < text.length; i++) {
-    if (text.startsWith("/*", i)) {
-      depth++;
-      i++;
-    } else if (depth && text.startsWith("*/", i)) {
-      depth--;
-      i++;
-    } else if (!depth && text.startsWith("//", i)) break;
-  }
-  return depth > 0;
 }
 
 /** Whether a line cannot run on its own (one line at a time, a pasted comment around `drop _all` would run it): it

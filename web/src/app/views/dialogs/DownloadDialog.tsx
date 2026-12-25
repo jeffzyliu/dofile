@@ -25,48 +25,6 @@ import { useNow } from "./download-clock.ts";
 /** "48 MB": the download size from the build (start-files.json's compressed total, in the page's meta tag). */
 const size = engineBytes ? `${megabytes(engineBytes, 0)} MB` : null;
 
-export function DownloadDialog(_: { dialog: DialogOf<"download"> }) {
-  const st = engine.value;
-  if (st.s === "asking" || st.s === "none" || st.s === "declined") {
-    return (
-      <Dialog
-        key="ask"
-        title="Download the engine?"
-        describedBy="download-what"
-        actions={
-          <>
-            <button type="button" class="btn" onClick={eng.decline}>
-              Not now
-            </button>
-            <button
-              type="button"
-              class="btn primary"
-              data-autofocus
-              onClick={() => {
-                eng.start();
-              }}
-            >
-              {size ? `Download ${size}` : "Download"}
-            </button>
-          </>
-        }
-      >
-        <p id="download-what">
-          dofile runs your code inside this page, so the first time your browser downloads the engine
-          {size ? (
-            <>
-              : <b>about {size}</b>
-            </>
-          ) : null}
-          . Later visits use the copy your browser keeps and start in a few seconds.
-        </p>
-        <p class="meta">On a phone, Wi-Fi is best. Your files stay in this browser; they are never sent anywhere.</p>
-      </Dialog>
-    );
-  }
-  return <ProgressDialog />;
-}
-
 /** S 2 and S 3 (phone S 8): downloading, then the stages. "Edit files while it loads" only closes the dialog. */
 function ProgressDialog() {
   const st = engine.value;
@@ -156,6 +114,48 @@ function ProgressDialog() {
       )}
     </Dialog>
   );
+}
+
+export function DownloadDialog(_: { dialog: DialogOf<"download"> }) {
+  const st = engine.value;
+  if (st.s === "asking" || st.s === "none" || st.s === "declined") {
+    return (
+      <Dialog
+        key="ask"
+        title="Download the engine?"
+        describedBy="download-what"
+        actions={
+          <>
+            <button type="button" class="btn" onClick={eng.decline}>
+              Not now
+            </button>
+            <button
+              type="button"
+              class="btn primary"
+              data-autofocus
+              onClick={() => {
+                eng.start();
+              }}
+            >
+              {size ? `Download ${size}` : "Download"}
+            </button>
+          </>
+        }
+      >
+        <p id="download-what">
+          dofile runs your code inside this page, so the first time your browser downloads the engine
+          {size ? (
+            <>
+              : <b>about {size}</b>
+            </>
+          ) : null}
+          . Later visits use the copy your browser keeps and start in a few seconds.
+        </p>
+        <p class="meta">On a phone, Wi-Fi is best. Your files stay in this browser; they are never sent anywhere.</p>
+      </Dialog>
+    );
+  }
+  return <ProgressDialog />;
 }
 
 export function OtherTabDialog(_: { dialog: DialogOf<"other-tab"> }) {

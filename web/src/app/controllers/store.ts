@@ -3,5 +3,7 @@
 // unblocks it.
 import { openStore } from "#engine/store.ts";
 
-export const store = openStore();
+const store = openStore();
 store.blocked = true;
+
+export { store };

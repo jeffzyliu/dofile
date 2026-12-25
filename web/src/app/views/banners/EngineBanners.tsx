@@ -37,9 +37,6 @@ import { useFocusOnLeave, useFocusOnMount } from "#app/ui/focus/hooks.ts";
 
 import { LANDING_URL } from "#app/env.ts";
 
-/** Where "Browsers that work" (S 6) goes: the landing page's section of that name (`/#browsers`). */
-export const BROWSERS_URL = `${LANDING_URL}#browsers`;
-
 const aboutMB = engineBytes ? `about ${megabytes(engineBytes, 0)} MB` : null;
 
 const DownloadAllButton = () => (
@@ -147,14 +144,6 @@ function DeclinedBanner() {
   );
 }
 
-export function EditorStateBanners() {
-  const st = engine.value;
-  if (st.s === "declined") return <DeclinedBanner />;
-  if (st.s === "failed") return <FailedBanner reason={st.reason} twice={false} message={st.message} />;
-  if (st.s === "failed-twice") return <FailedBanner reason={st.reason} twice message={st.message} />;
-  return null;
-}
-
 // ---- above the log ----
 
 function RunningBanner({ t0, run }: { t0: number; run: Parameters<typeof runningWhat>[0] }) {
@@ -216,6 +205,19 @@ function WaitingBanner() {
       data kept. If it never ends, <b>Reset now</b> resets the engine: the data in memory is lost; your files are kept.
     </Banner>
   );
+}
+
+// ---- what the banner slots take ----
+
+/** Where "Browsers that work" (S 6) goes: the landing page's section of that name (`/#browsers`). */
+export const BROWSERS_URL = `${LANDING_URL}#browsers`;
+
+export function EditorStateBanners() {
+  const st = engine.value;
+  if (st.s === "declined") return <DeclinedBanner />;
+  if (st.s === "failed") return <FailedBanner reason={st.reason} twice={false} message={st.message} />;
+  if (st.s === "failed-twice") return <FailedBanner reason={st.reason} twice message={st.message} />;
+  return null;
 }
 
 export function LogStateBanners() {

@@ -7,41 +7,8 @@ import type { PyodideAPI, PyodideConfig } from "pyodide";
 
 import type { SnapshotFile } from "./types.ts";
 
-// Pyodide's Emscripten module, plus what its types leave out: patchAsm's library log and replay, and the loader's
-// functions.
+// Pyodide's Emscripten module.
 type PyodideModule = Awaited<ReturnType<NonNullable<PyodideConfig["createPyodideModule"]>>>;
-/** One library load, as patchAsm's log records it (dso.json). */
-export interface DsoRecord {
-  libName: string;
-  handle: number;
-  memoryBase: number;
-  memorySize: number;
-  tableBase: number;
-  global: boolean;
-  nodelete: boolean;
-  allowUndefined: boolean;
-}
-export type AsmModule = PyodideModule & {
-  growMemory(size: number): void;
-  _malloc(size: number): number;
-  _free(ptr: number): void;
-  _sbrk(increment: number): number;
-  dofileHeapMax?: number;
-  loadDynamicLibrary(
-    name: string,
-    flags: { global: boolean; nodelete: boolean; allowUndefined: boolean },
-    localScope: object | null,
-  ): unknown;
-  LDSO: PyodideModule["LDSO"] & { loadedLibsByHandle: Record<number, unknown> };
-  __dsoLog?: DsoRecord[];
-  __dsoReplay?: (DsoRecord & { used?: boolean })[] | null;
-};
-export type SnapshotPy = PyodideAPI & { _module: AsmModule };
-export type CreateModule = (
-  settings: Parameters<NonNullable<PyodideConfig["createPyodideModule"]>>[0],
-) => Promise<AsmModule>;
-/** Each file's path and size, in the order of the blob. */
-export type BundleIndex = { path: string; size: number }[];
 
 const ALLOC =
   "var memoryBase=metadata.memorySize?alignMemory(getMemory(metadata.memorySize+memAlign),memAlign):0;" +
@@ -82,22 +49,8 @@ function replaceAll(src: string, pairs: readonly (readonly string[])[]): string 
   return src;
 }
 
-/** pyodide.asm.mjs's text with only the heap cap added (the `?snapshot=0` boot with a cap). */
-export const patchHeapMax = (src: string): string => replaceAll(src, [HEAP_MAX]);
-
-/** `create` with the heap capped at `bytes`. */
-export const withHeapCap =
-  (create: CreateModule, bytes: number): CreateModule =>
-  (cfg) =>
-    create(Object.assign(cfg, { dofileHeapMax: bytes }));
-
 // A snapshot that cannot be used (damaged, cut short, made for another Pyodide). The page decides from the name.
 const snapshotError = (message: string) => Object.assign(new Error(message), { name: "SnapshotError" });
-
-/** pyodide.asm.mjs's text with the library log and the re-link added. Throws if Pyodide's loader looks different. */
-export function patchAsm(src: string, { noTrampoline = false } = {}): string {
-  return replaceAll(src, [[ALLOC, ALLOC_PATCHED], ...SKIPS, HEAP_MAX, ...(noTrampoline ? [NO_TRAMPOLINE] : [])]);
-}
 
 // Pyodide writes the pointer of a WebAssembly trampoline function into the Python runtime (in the heap) at start,
 // except on iOS, where it writes 0 (getPyEMTrampolinePtr tests the user agent). A snapshot restores the heap of the
@@ -115,6 +68,54 @@ const STORAGE_REFUSALS = new Set([
   "NoCacheAPI",
   "UnknownError",
 ]); // UnknownError: Chrome's damaged cache storage
+
+/** One library load, as patchAsm's log records it (dso.json). */
+export interface DsoRecord {
+  libName: string;
+  handle: number;
+  memoryBase: number;
+  memorySize: number;
+  tableBase: number;
+  global: boolean;
+  nodelete: boolean;
+  allowUndefined: boolean;
+}
+/** The module plus what its types leave out: patchAsm's library log and replay, and the loader's functions. */
+export type AsmModule = PyodideModule & {
+  growMemory(size: number): void;
+  _malloc(size: number): number;
+  _free(ptr: number): void;
+  _sbrk(increment: number): number;
+  dofileHeapMax?: number;
+  loadDynamicLibrary(
+    name: string,
+    flags: { global: boolean; nodelete: boolean; allowUndefined: boolean },
+    localScope: object | null,
+  ): unknown;
+  LDSO: PyodideModule["LDSO"] & { loadedLibsByHandle: Record<number, unknown> };
+  __dsoLog?: DsoRecord[];
+  __dsoReplay?: (DsoRecord & { used?: boolean })[] | null;
+};
+export type SnapshotPy = PyodideAPI & { _module: AsmModule };
+export type CreateModule = (
+  settings: Parameters<NonNullable<PyodideConfig["createPyodideModule"]>>[0],
+) => Promise<AsmModule>;
+/** Each file's path and size, in the order of the blob. */
+export type BundleIndex = { path: string; size: number }[];
+
+/** pyodide.asm.mjs's text with only the heap cap added (the `?snapshot=0` boot with a cap). */
+export const patchHeapMax = (src: string): string => replaceAll(src, [HEAP_MAX]);
+
+/** `create` with the heap capped at `bytes`. */
+export const withHeapCap =
+  (create: CreateModule, bytes: number): CreateModule =>
+  (cfg) =>
+    create(Object.assign(cfg, { dofileHeapMax: bytes }));
+
+/** pyodide.asm.mjs's text with the library log and the re-link added. Throws if Pyodide's loader looks different. */
+export function patchAsm(src: string, { noTrampoline = false } = {}): string {
+  return replaceAll(src, [[ALLOC, ALLOC_PATCHED], ...SKIPS, HEAP_MAX, ...(noTrampoline ? [NO_TRAMPOLINE] : [])]);
+}
 export const isStorageRefusal = (e: any): boolean => STORAGE_REFUSALS.has(e?.name);
 
 /** The Cache that holds one build's start files. A rebuild has a new `built`; the older builds' Caches are dropped. */

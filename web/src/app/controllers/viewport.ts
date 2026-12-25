@@ -3,14 +3,8 @@
 // docs/phone-keyboard-experiment.md.
 import { EditorView } from "@codemirror/view";
 
-/** How much shorter than the layout viewport the visual viewport must be to count as a keyboard (a keyboard is about 260
- *  px or more; Safari's toolbars change the height by less). */
-export const KEYBOARD = 120;
 /** How far clear of the editor's edges (so of the keyboard) its caret is put (px). */
 const CARET_MARGIN = 24;
-/** How long the viewport must be quiet before the keyboard counts as settled and the caret is revealed again (ms). On
- *  an iPhone the last event of an opening came about 300 ms after the tap. */
-export const SETTLE = 300;
 
 /** Whether `el` takes typing: a text input, a textarea, or editable content (CodeMirror). */
 const isTextField = (el: Element | null | undefined) =>
@@ -47,6 +41,27 @@ const selecting = (target: Element) => {
     (field.selectionStart ?? 0) !== (field.selectionEnd ?? 0)
   );
 };
+
+/** Scroll the focused editor's caret into its visible part (the editor ends above the keyboard). CodeMirror's own
+ *  scrollIntoView, in its next measure: the layout is final there (the pan scrolled back), and it finds the caret on an
+ *  empty line, where a DOM range has no box. */
+function revealCaret() {
+  const active = globalThis.document?.activeElement;
+  const editor = active?.closest<HTMLElement>(".cm-editor");
+  const view = editor ? EditorView.findFromDOM(editor) : null;
+  if (view)
+    view.dispatch({
+      effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "nearest", yMargin: CARET_MARGIN }),
+    });
+  else if (active?.matches?.("input, textarea") && isTextField(active)) active.scrollIntoView({ block: "nearest" }); // a plain field in a scroller (the Files pane's draft)
+}
+
+/** How much shorter than the layout viewport the visual viewport must be to count as a keyboard (a keyboard is about 260
+ *  px or more; Safari's toolbars change the height by less). */
+export const KEYBOARD = 120;
+/** How long the viewport must be quiet before the keyboard counts as settled and the caret is revealed again (ms). On
+ *  an iPhone the last event of an opening came about 300 ms after the tap. */
+export const SETTLE = 300;
 
 /** Start watching. `enabled()` says whether to act (the phone layout); call the returned `update()` when it changes. */
 export function watchViewport({
@@ -175,18 +190,4 @@ export function watchViewport({
       root.removeEventListener?.("focusout", soon);
     },
   };
-}
-
-/** Scroll the focused editor's caret into its visible part (the editor ends above the keyboard). CodeMirror's own
- *  scrollIntoView, in its next measure: the layout is final there (the pan scrolled back), and it finds the caret on an
- *  empty line, where a DOM range has no box. */
-function revealCaret() {
-  const active = globalThis.document?.activeElement;
-  const editor = active?.closest<HTMLElement>(".cm-editor");
-  const view = editor ? EditorView.findFromDOM(editor) : null;
-  if (view)
-    view.dispatch({
-      effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "nearest", yMargin: CARET_MARGIN }),
-    });
-  else if (active?.matches?.("input, textarea") && isTextField(active)) active.scrollIntoView({ block: "nearest" }); // a plain field in a scroller (the Files pane's draft)
 }

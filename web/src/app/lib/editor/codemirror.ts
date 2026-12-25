@@ -124,26 +124,7 @@ const straightTyping: Extension = (() => {
   ];
 })();
 
-/** The language of a file, by its extension: Stata for .do and .ado, the column colors for .csv and .tsv, the log
- *  tokenizer for .log, CodeMirror's packages for .md and .json; plain text for the rest. */
-export function languageOf(path: string): Extension {
-  const ext = extOf(path);
-  if (ext === ".do" || ext === ".ado") return [stata, syntaxHighlighting(stataStyle), straightTyping];
-  if (ext === ".csv") return csvColumns(",");
-  if (ext === ".tsv") return csvColumns("\t");
-  if (ext === ".log") return logKinds;
-  // the language alone: markdown() would bring HTML, CSS and JavaScript
-  if (ext === ".md") return [markdownLanguage, syntaxHighlighting(docStyle)];
-  if (ext === ".json") return [json(), syntaxHighlighting(docStyle)];
-  return [];
-}
-
 // ---- line marks ----
-
-/** The lines a run is running (the accent bar), or none. They move with their text while it is edited. */
-export const setRunLines = StateEffect.define<[number, number] | null>();
-/** The error line of the file's last run (the red bar and tint), or none. */
-export const setErrorLine = StateEffect.define<number | null>();
 
 class NumberClass extends GutterMarker {
   elementClass: string;
@@ -186,6 +167,30 @@ const gutterOf = (run: DecorationSet, err: DecorationSet, state: EditorState) =>
   );
 };
 
+/** The whole lines of the selection, tinted. */
+const SEL = Decoration.line({ class: "cm-sel-line" });
+
+// ---- what the editor takes ----
+
+/** The language of a file, by its extension: Stata for .do and .ado, the column colors for .csv and .tsv, the log
+ *  tokenizer for .log, CodeMirror's packages for .md and .json; plain text for the rest. */
+export function languageOf(path: string): Extension {
+  const ext = extOf(path);
+  if (ext === ".do" || ext === ".ado") return [stata, syntaxHighlighting(stataStyle), straightTyping];
+  if (ext === ".csv") return csvColumns(",");
+  if (ext === ".tsv") return csvColumns("\t");
+  if (ext === ".log") return logKinds;
+  // the language alone: markdown() would bring HTML, CSS and JavaScript
+  if (ext === ".md") return [markdownLanguage, syntaxHighlighting(docStyle)];
+  if (ext === ".json") return [json(), syntaxHighlighting(docStyle)];
+  return [];
+}
+
+/** The lines a run is running (the accent bar), or none. They move with their text while it is edited. */
+export const setRunLines = StateEffect.define<[number, number] | null>();
+/** The error line of the file's last run (the red bar and tint), or none. */
+export const setErrorLine = StateEffect.define<number | null>();
+
 export const lineMarksField = StateField.define<Marks>({
   create: () => ({ run: Decoration.none, err: Decoration.none, gutter: RangeSet.empty }),
   update(marks, tr) {
@@ -209,9 +214,6 @@ export const lineMarksField = StateField.define<Marks>({
     gutterLineClass.from(f, (m) => m.gutter),
   ],
 });
-
-/** The whole lines of the selection, tinted. */
-const SEL = Decoration.line({ class: "cm-sel-line" });
 export const selectedLines = EditorView.decorations.compute(["selection", "doc"], (state) => {
   const lines = wholeLines(state);
   if (!lines) return Decoration.none;

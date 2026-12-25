@@ -4,6 +4,15 @@ import { joinPath } from "#app/lib/files/tree.ts";
 
 import type { Incoming } from "#app/controllers/file-upload.ts";
 
+// the browser's entry API for a drop (FileSystemEntry), the parts used here
+interface Entry {
+  isFile: boolean;
+  isDirectory: boolean;
+  name: string;
+  file?(ok: (f: File) => void, no: (e: unknown) => void): void;
+  createReader?(): { readEntries(ok: (es: Entry[]) => void, no: (e: unknown) => void): void };
+}
+
 /** The files of a file input (`webkitRelativePath` keeps a folder upload's folders) put under the folder `dir`. */
 export async function fromFileList(list: Iterable<File>, dir = ""): Promise<Incoming[]> {
   return Promise.all(
@@ -12,15 +21,6 @@ export async function fromFileList(list: Iterable<File>, dir = ""): Promise<Inco
       data: new Uint8Array(await f.arrayBuffer()),
     })),
   );
-}
-
-// the browser's entry API for a drop (FileSystemEntry), the parts used here
-interface Entry {
-  isFile: boolean;
-  isDirectory: boolean;
-  name: string;
-  file?(ok: (f: File) => void, no: (e: unknown) => void): void;
-  createReader?(): { readEntries(ok: (es: Entry[]) => void, no: (e: unknown) => void): void };
 }
 
 /** The files of a drop, folders walked, paths kept. Call `entriesOf` inside the drop handler, before any await: the

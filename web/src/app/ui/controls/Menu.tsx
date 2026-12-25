@@ -7,24 +7,6 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { roveKey } from "#app/ui/focus/keys.ts";
 
-export type MenuItem =
-  | "rule"
-  // a run of items in a scrolling box (`.menu-scroll`: at most 60% of the window's height, always room left for the
-  // items around it); the arrow keys still walk the scrolled ones
-  | { scroll: MenuItem[] }
-  | {
-      label: ComponentChildren;
-      onSelect?: () => void;
-      href?: string; // a link instead of an action (opens in a new tab: leaving the editor would end the engine)
-      hint?: ComponentChildren; // at the right: a key ("F2") or a value (the version)
-      // the hint names a key: hidden from sight on a phone (class key-hint), kept in the item's name
-      hintIsKey?: boolean;
-      danger?: boolean;
-      disabled?: boolean;
-      keepOpen?: boolean; // picking it leaves the menu open
-      checked?: boolean; // a switch: role="menuitemcheckbox", aria-checked, a track and knob at the right
-      current?: boolean; // the open file in a list of files: the menu scrolls it into view when it opens
-    };
 /** A function is called at each render of the open menu, so the signals it reads keep the items current. */
 type Items = MenuItem[] | (() => MenuItem[]);
 type Leaf = Exclude<MenuItem, "rule" | { scroll: MenuItem[] }>;
@@ -43,6 +25,88 @@ interface Open {
   restore: HTMLElement | null; // focus goes back here when the menu closes with Esc
   focus: "first" | "last";
 }
+
+const hasPopover = typeof HTMLElement !== "undefined" && "showPopover" in HTMLElement.prototype;
+
+/** One item. The active one takes the focus when the menu is in place (and each time it becomes the active one); the
+ *  current one (`current`) is scrolled into view then, in the scroll box that holds it. */
+function MenuEntry({
+  item,
+  active,
+  placed,
+  onFocus,
+  onPick,
+}: {
+  item: Leaf;
+  active: boolean;
+  placed: boolean;
+  onFocus: () => void;
+  onPick: (item: Leaf, el: HTMLElement) => void;
+}) {
+  const el = useRef<HTMLElement | null>(null);
+  const grab = (node: HTMLElement | null) => {
+    el.current = node;
+  };
+  useLayoutEffect(() => {
+    if (placed && item.current) el.current?.scrollIntoView({ block: "nearest" });
+  }, [placed]);
+  useLayoutEffect(() => {
+    if (placed && active) el.current?.focus();
+  }, [placed, active]);
+  return item.href ? (
+    <a
+      ref={grab}
+      role="menuitem"
+      tabIndex={-1}
+      href={item.href}
+      target="_blank"
+      rel="noopener"
+      class={item.danger ? "danger" : undefined}
+      onFocus={onFocus}
+      onClick={() => closeMenu({ restoreFocus: false })}
+    >
+      {item.label}
+      {item.hint && <Hint item={item} />}
+    </a>
+  ) : (
+    <button
+      ref={grab}
+      type="button"
+      {...(item.checked === undefined
+        ? { role: "menuitem" }
+        : { role: "menuitemcheckbox", "aria-checked": item.checked })}
+      tabIndex={-1}
+      class={item.danger ? "danger" : undefined}
+      aria-disabled={item.disabled || undefined}
+      aria-current={item.current || undefined}
+      onFocus={onFocus}
+      onClick={(e) => onPick(item, e.currentTarget)}
+    >
+      {item.label}
+      {item.hint && <Hint item={item} />}
+      {item.checked !== undefined && <span class="switch" aria-hidden="true" />}
+    </button>
+  );
+}
+
+export type MenuItem =
+  | "rule"
+  // a run of items in a scrolling box (`.menu-scroll`: at most 60% of the window's height, always room left for the
+  // items around it); the arrow keys still walk the scrolled ones
+  | { scroll: MenuItem[] }
+  | {
+      label: ComponentChildren;
+      onSelect?: () => void;
+      href?: string; // a link instead of an action (opens in a new tab: leaving the editor would end the engine)
+      hint?: ComponentChildren; // at the right: a key ("F2") or a value (the version)
+      // the hint names a key: hidden from sight on a phone (class key-hint), kept in the item's name
+      hintIsKey?: boolean;
+      danger?: boolean;
+      disabled?: boolean;
+      keepOpen?: boolean; // picking it leaves the menu open
+      checked?: boolean; // a switch: role="menuitemcheckbox", aria-checked, a track and knob at the right
+      current?: boolean; // the open file in a list of files: the menu scrolls it into view when it opens
+    };
 
 export const openMenuState = signal<Open | null>(null);
 
@@ -118,8 +182,6 @@ export function MenuButton({
     </button>
   );
 }
-
-const hasPopover = typeof HTMLElement !== "undefined" && "showPopover" in HTMLElement.prototype;
 
 /** The menu owns which item is the active one (`nav`: an index among the items that are not disabled, in drawn order,
  *  scroll groups included); the active item takes the focus from its own render (MenuEntry), once the menu is shown and
@@ -231,66 +293,5 @@ export function MenuHost() {
     >
       {items.map(renderItem)}
     </div>
-  );
-}
-
-/** One item. The active one takes the focus when the menu is in place (and each time it becomes the active one); the
- *  current one (`current`) is scrolled into view then, in the scroll box that holds it. */
-function MenuEntry({
-  item,
-  active,
-  placed,
-  onFocus,
-  onPick,
-}: {
-  item: Leaf;
-  active: boolean;
-  placed: boolean;
-  onFocus: () => void;
-  onPick: (item: Leaf, el: HTMLElement) => void;
-}) {
-  const el = useRef<HTMLElement | null>(null);
-  const grab = (node: HTMLElement | null) => {
-    el.current = node;
-  };
-  useLayoutEffect(() => {
-    if (placed && item.current) el.current?.scrollIntoView({ block: "nearest" });
-  }, [placed]);
-  useLayoutEffect(() => {
-    if (placed && active) el.current?.focus();
-  }, [placed, active]);
-  return item.href ? (
-    <a
-      ref={grab}
-      role="menuitem"
-      tabIndex={-1}
-      href={item.href}
-      target="_blank"
-      rel="noopener"
-      class={item.danger ? "danger" : undefined}
-      onFocus={onFocus}
-      onClick={() => closeMenu({ restoreFocus: false })}
-    >
-      {item.label}
-      {item.hint && <Hint item={item} />}
-    </a>
-  ) : (
-    <button
-      ref={grab}
-      type="button"
-      {...(item.checked === undefined
-        ? { role: "menuitem" }
-        : { role: "menuitemcheckbox", "aria-checked": item.checked })}
-      tabIndex={-1}
-      class={item.danger ? "danger" : undefined}
-      aria-disabled={item.disabled || undefined}
-      aria-current={item.current || undefined}
-      onFocus={onFocus}
-      onClick={(e) => onPick(item, e.currentTarget)}
-    >
-      {item.label}
-      {item.hint && <Hint item={item} />}
-      {item.checked !== undefined && <span class="switch" aria-hidden="true" />}
-    </button>
   );
 }

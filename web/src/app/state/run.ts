@@ -8,6 +8,11 @@ import type { BrowseRows, DataSummary, Graph, LastRun, LogItem, Macros, Memory, 
 
 import { movedPath, within } from "#app/lib/files/paths.ts";
 
+// `graphs` keeps the last 20 (graphs.ts MAX_GRAPHS): the oldest drop off the front, so a graph's place moves. The shown
+// graph is kept by its `n` (the log's links carry it), never by its place.
+const pickedGraph = signal<number | null>(null); // the `n` of the graph picked; null: the newest
+const fullSizeOpen = signal(false);
+
 export const runWriter = {
   log: signal<LogItem[]>([{ t: "head" }]), // "Clear log" keeps the head
   lastRun: signal<LastRun | null>(null),
@@ -43,9 +48,6 @@ export const data: ReadonlySignal<DataSummary | null> = runWriter.data;
 export const rows: ReadonlySignal<BrowseRows | null> = runWriter.rows;
 export const memory: ReadonlySignal<Memory | null> = runWriter.memory;
 export const graphs: ReadonlySignal<Graph[]> = runWriter.graphs;
-// `graphs` keeps the last 20 (graphs.ts MAX_GRAPHS): the oldest drop off the front, so a graph's place moves. The shown
-// graph is kept by its `n` (the log's links carry it), never by its place.
-const pickedGraph = signal<number | null>(null); // the `n` of the graph picked; null: the newest
 /** The shown graph's place in `graphs`: the picked one's, or the last when it is gone or none is picked (0 when there
  *  are no graphs). Always in range. */
 export const graphIndex = computed(() => {
@@ -62,7 +64,6 @@ export function selectGraphAt(place: number) {
   const list = graphs.value;
   if (list.length) selectGraph(list[Math.min(Math.max(place, 0), list.length - 1)].n);
 }
-const fullSizeOpen = signal(false);
 export const graphFull: ReadonlySignal<boolean> = fullSizeOpen; // the full-size graph view is open, on graphIndex
 export function showFullSize() {
   fullSizeOpen.value = true;

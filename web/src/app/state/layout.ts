@@ -7,15 +7,16 @@ import type { Layout, OutputTab, PhoneTab } from "#app/types.ts";
 
 import { saved } from "./saved.ts";
 
+const shownPhoneTab = signal<PhoneTab>("editor");
+const shownLayout = signal<Layout>("desktop");
+
 export const split = signal(saved.get("dofile.split") !== "0"); // kept in localStorage
 export const outputTab = signal<OutputTab>(split.value ? "graph" : "log"); // "log" only unsplit
-const shownPhoneTab = signal<PhoneTab>("editor");
 export const phoneTab: ReadonlySignal<PhoneTab> = shownPhoneTab; // through showPhone()
 /** Show the phone's `tab` view. */
 export function showPhone(tab: PhoneTab) {
   shownPhoneTab.value = tab;
 }
-const shownLayout = signal<Layout>("desktop");
 export const layout: ReadonlySignal<Layout> = shownLayout; // from the width: phone under 700 px (SPEC section 2), through setLayout()
 /** Set the layout the width asks for. */
 export function setLayout(l: Layout) {

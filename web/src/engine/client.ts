@@ -77,26 +77,6 @@ type Live = {
   ended: ClientError | null;
 };
 
-/** Read ops only: safe at any time, from anywhere. */
-export interface Reader {
-  query<K extends keyof ReadOps>(op: K, args?: ReadOps[K]["args"]): Promise<ReadOps[K]["result"]>;
-}
-/** What changes the engine. Only the effect performer holds this. */
-export interface Lifecycle {
-  start(n: number, build: Build | null, reply: Reply<"start-worker">): void;
-  end(n: number, ending: Ending): void;
-  run(n: number, args: Ops["run"]["args"], onLog: (text: string) => void): Promise<RunResult>;
-  interrupt(n: number): void;
-}
-/** The build's files, before a worker exists. */
-export interface Builds {
-  cached(): Promise<boolean>;
-  download(o: { onProgress?: (p: Progress) => void; signal?: AbortSignal }): Promise<Downloaded>;
-  build(): Promise<Build | null>; // the list, fetched fresh and checked (checkBuild); null for the normal start
-  forgetDownload(): Promise<void>;
-  onGraphics?(listener: (p: GraphicsProgress) => void): () => void; // the tests' fakes have none
-}
-
 const fail = (message: string, kind: ClientError["kind"], more: Partial<ClientError> = {}): ClientError =>
   Object.assign(new Error(message), { kind, ...more });
 /** An AbortError, whatever reason the caller aborted with. */
@@ -125,6 +105,26 @@ function reasonOf({ name, type }: { name?: string; type?: string }): "download" 
   // a PythonError is every Python exception: its class is `type`
   if (name === "RangeError" || type === "MemoryError") return "memory";
   return "unknown";
+}
+
+/** Read ops only: safe at any time, from anywhere. */
+export interface Reader {
+  query<K extends keyof ReadOps>(op: K, args?: ReadOps[K]["args"]): Promise<ReadOps[K]["result"]>;
+}
+/** What changes the engine. Only the effect performer holds this. */
+export interface Lifecycle {
+  start(n: number, build: Build | null, reply: Reply<"start-worker">): void;
+  end(n: number, ending: Ending): void;
+  run(n: number, args: Ops["run"]["args"], onLog: (text: string) => void): Promise<RunResult>;
+  interrupt(n: number): void;
+}
+/** The build's files, before a worker exists. */
+export interface Builds {
+  cached(): Promise<boolean>;
+  download(o: { onProgress?: (p: Progress) => void; signal?: AbortSignal }): Promise<Downloaded>;
+  build(): Promise<Build | null>; // the list, fetched fresh and checked (checkBuild); null for the normal start
+  forgetDownload(): Promise<void>;
+  onGraphics?(listener: (p: GraphicsProgress) => void): () => void; // the tests' fakes have none
 }
 
 export class EngineClient implements Reader, Lifecycle, Builds {

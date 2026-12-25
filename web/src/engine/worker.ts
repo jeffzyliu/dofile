@@ -87,7 +87,7 @@ const graphics = graphicsWorker({
 const startup: Partial<Startup> = {};
 
 // Each op's entry: the lifecycle ops, then the read ops, then the journal's (the three sets of Ops, types.ts).
-export const table: OpTable = {
+const table: OpTable = {
   mount: {
     queued: true,
     async handle(args) {
@@ -309,3 +309,5 @@ self.onerror = (_message, _source, _line, _column, thrown) => {
   self.postMessage({ uncaught: errorForPage(thrown) });
   return true; // handled: the page's onerror does not fire as well
 };
+
+export { table };

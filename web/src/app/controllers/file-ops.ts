@@ -21,28 +21,12 @@ import type { Io, Turn } from "./file-turns.ts";
 import { fileTurn } from "./file-turns.ts";
 import { store } from "./store.ts";
 
-/** A failure handler for a call whose promise nobody awaits: the cause to the console, `said` to the visitor. */
-export const fail = (what: string, said: string) => (e: unknown) => {
-  console.warn(`[dofile] ${what}: ${(e as Error)?.message ?? e}`);
-  say(said);
-};
-
 /** How a file opens by its name: a .dta tab, the editor (file-open.ts says which text files the editor takes), or no tab (a
  *  .png goes to the Graph tab). */
 const kindOf = (path: string) => {
   const ext = extOf(path);
   return ext === ".dta" ? "dta" : ext === ".png" ? null : "text";
 };
-
-/** Rename (or move) `from` to `to` in the store; the tabs of it and of everything under it follow (documents.ts
- *  moved). A tab whose new name opens another way (a .dta renamed to .csv, a text file to .dta) opens as its new name
- *  says, in its place, unless it has unsaved edits (the editor keeps them); one whose new name opens in no tab (a .png)
- *  just closes, and the Graph tab is left alone. Rejects as the store does (`to` exists, ...), and when a tab with
- *  unsaved edits is still open at or under `to` (its file deleted by a run); one with no edits closes when the rename
- *  puts a file at its name. */
-export async function renameEntry(from: string, to: string): Promise<void> {
-  return fileTurn((io) => renameNow(io, from, to)); // a Save pressed meanwhile waits for the tabs to have the new name
-}
 
 function* renameNow(io: Io, from: string, to: string): Turn<void> {
   if (from === to) return;
@@ -124,6 +108,29 @@ function* readText(io: Io, path: string): Turn<string | null | Error> {
   }
 }
 
+function* removeAll(io: Io, paths: string[]): Turn<void> {
+  for (const p of paths) {
+    yield* io.remove(p);
+    closeUnder(p);
+  }
+}
+
+/** A failure handler for a call whose promise nobody awaits: the cause to the console, `said` to the visitor. */
+export const fail = (what: string, said: string) => (e: unknown) => {
+  console.warn(`[dofile] ${what}: ${(e as Error)?.message ?? e}`);
+  say(said);
+};
+
+/** Rename (or move) `from` to `to` in the store; the tabs of it and of everything under it follow (documents.ts
+ *  moved). A tab whose new name opens another way (a .dta renamed to .csv, a text file to .dta) opens as its new name
+ *  says, in its place, unless it has unsaved edits (the editor keeps them); one whose new name opens in no tab (a .png)
+ *  just closes, and the Graph tab is left alone. Rejects as the store does (`to` exists, ...), and when a tab with
+ *  unsaved edits is still open at or under `to` (its file deleted by a run); one with no edits closes when the rename
+ *  puts a file at its name. */
+export async function renameEntry(from: string, to: string): Promise<void> {
+  return fileTurn((io) => renameNow(io, from, to)); // a Save pressed meanwhile waits for the tabs to have the new name
+}
+
 /** What a new file or folder is called when the name field is left empty or unchanged. */
 export const NEW_NAMES = { file: "untitled.do", folder: "folder" } as const;
 
@@ -153,13 +160,6 @@ export async function createEntry(kind: keyof typeof NEW_NAMES, dir = "", name?:
  *  its tab closed and writes nothing). */
 export async function deleteEntries(paths: string[]): Promise<void> {
   return fileTurn((io) => removeAll(io, paths));
-}
-
-function* removeAll(io: Io, paths: string[]): Turn<void> {
-  for (const p of paths) {
-    yield* io.remove(p);
-    closeUnder(p);
-  }
 }
 
 /** "Delete all files…": every file and folder the store has when its turn comes, and their tabs. A tab

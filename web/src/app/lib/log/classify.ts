@@ -11,12 +11,6 @@
 //    only before the file's first echo: the same lines in a run's output (`log using` prints them) are output;
 //  - out: everything else, at normal weight.
 
-export type LineKind = "echo" | "out" | "err" | "hint" | "note";
-export interface LogLine {
-  kind: LineKind;
-  text: string;
-}
-
 const ECHO = /^\.( |$)/;
 const BODY = /^\s+\d+\.( |$)/; // a loop's or a program's body, echoed once
 const MORE = /^>( |$)/; // a continued line (///)
@@ -29,6 +23,20 @@ const NOTE = [
 ];
 const HEADER = /^\s*(name|log|log type|opened on|closed on|Log):\s/;
 const RULE = /^-{20,}$/;
+
+/** The line at `at` is an error's message, unless it cannot be one: then -1. */
+function markMessage(out: LogLine[], at: number): number {
+  const l = out[at];
+  if (l?.kind !== "out" || !l.text.trim() || /^\s/.test(l.text) || l.text === "end of do-file") return -1;
+  l.kind = "err";
+  return at;
+}
+
+export type LineKind = "echo" | "out" | "err" | "hint" | "note";
+export interface LogLine {
+  kind: LineKind;
+  text: string;
+}
 
 /** The kind of each line of `text` (split at "\n"; a final empty line is kept, so the lines join back to the text). */
 export function classify(text: string): LogLine[] {
@@ -89,14 +97,6 @@ export function growText(growing: GrowingText, text: string): number {
   growing.text = text;
   growing.messageAt = messageAt;
   return changedFrom;
-}
-
-/** The line at `at` is an error's message, unless it cannot be one: then -1. */
-function markMessage(out: LogLine[], at: number): number {
-  const l = out[at];
-  if (l?.kind !== "out" || !l.text.trim() || /^\s/.test(l.text) || l.text === "end of do-file") return -1;
-  l.kind = "err";
-  return at;
 }
 
 /** The error a run ended with: its last error line that is not `r(N);` (an error caught earlier, by `capture noisily`,

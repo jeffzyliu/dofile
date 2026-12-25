@@ -3,24 +3,6 @@
 import type { ReadonlySignal } from "@preact/signals-core";
 import { signal } from "@preact/signals-core";
 
-/** Whether a request may take the focus from `at`, the element that has it. */
-export type From = (at: Element | null) => boolean;
-/** Only a focus left on nothing (rule 1). */
-export const fromNothing: From = (at) => !at || at === at.ownerDocument.body;
-export const fromAnywhere: From = () => true;
-
-/** Every target, once: a component registers each of these by name (test/focus-targets.test.ts checks that one does). */
-export const TARGET_NAMES = [
-  "editor",
-  "open-file-tab",
-  "dta-load",
-  "more-actions",
-  "tree",
-  "find-field",
-  "files-toggle",
-] as const;
-export type TargetName = (typeof TARGET_NAMES)[number];
-
 interface Entry {
   name: TargetName;
   key: string | undefined;
@@ -41,6 +23,32 @@ const shownEntry = (name: TargetName, key?: string) => {
   }
   return null;
 };
+
+interface FocusRequest {
+  name: TargetName;
+  key: string | undefined;
+  from: From;
+}
+
+const waiting = signal<FocusRequest | null>(null);
+
+/** Whether a request may take the focus from `at`, the element that has it. */
+export type From = (at: Element | null) => boolean;
+/** Only a focus left on nothing (rule 1). */
+export const fromNothing: From = (at) => !at || at === at.ownerDocument.body;
+export const fromAnywhere: From = () => true;
+
+/** Every target, once: a component registers each of these by name (test/focus-targets.test.ts checks that one does). */
+export const TARGET_NAMES = [
+  "editor",
+  "open-file-tab",
+  "dta-load",
+  "more-actions",
+  "tree",
+  "find-field",
+  "files-toggle",
+] as const;
+export type TargetName = (typeof TARGET_NAMES)[number];
 
 /**
  * Make `name` a target until the returned function is called.
@@ -84,14 +92,6 @@ export function focusNow(name: TargetName, key?: string): boolean {
 export function focusStable() {
   if (!focusNow("editor")) focusNow("more-actions");
 }
-
-interface FocusRequest {
-  name: TargetName;
-  key: string | undefined;
-  from: From;
-}
-
-const waiting = signal<FocusRequest | null>(null);
 /** The one request that waits for its target's next render: a newer request replaces it, whatever its target. */
 export const focusRequest: ReadonlySignal<FocusRequest | null> = waiting;
 

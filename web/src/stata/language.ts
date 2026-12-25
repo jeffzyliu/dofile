@@ -40,20 +40,6 @@ const KEYWORDS = new Set([
 ]);
 
 const SORTED = Object.keys(COMMANDS).sort();
-export function isCommand(word: string): boolean {
-  if (word in COMMANDS) return true;
-  // an abbreviation: some command starts with it and allows this short a form
-  let lo = 0;
-  let hi = SORTED.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (SORTED[mid] < word) lo = mid + 1;
-    else hi = mid;
-  }
-  for (let i = lo; i < SORTED.length && SORTED[i].startsWith(word); i++)
-    if (word.length >= COMMANDS[SORTED[i]]) return true;
-  return false;
-}
 const isPrefix = (w: string) => Object.entries(PREFIXES).some(([p, n]) => p.startsWith(w) && w.length >= n);
 
 interface State {
@@ -69,6 +55,21 @@ function macro(stream: StringStream): void {
     if (c === "`") depth++;
     else if (c === "'") depth--;
   }
+}
+
+export function isCommand(word: string): boolean {
+  if (word in COMMANDS) return true;
+  // an abbreviation: some command starts with it and allows this short a form
+  let lo = 0;
+  let hi = SORTED.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (SORTED[mid] < word) lo = mid + 1;
+    else hi = mid;
+  }
+  for (let i = lo; i < SORTED.length && SORTED[i].startsWith(word); i++)
+    if (word.length >= COMMANDS[SORTED[i]]) return true;
+  return false;
 }
 
 export const stata = StreamLanguage.define<State>({
