@@ -33,6 +33,8 @@ export interface MirrorPath {
 export type MirrorStore = Pick<FileStore, "takeAll" | "applyRun">;
 export type SavedRun = { files: FileChange[]; skipped: string[]; store_error?: string };
 
+const AHEAD_MS = 10;
+
 type Stored = Pick<FileInfo, "dir" | "size"> | null;
 
 const within = (path: string, top: string) => path === top || path.startsWith(`${top}/`);
@@ -116,12 +118,13 @@ export class WorkMirror {
   /**
    * Lists /work before a run (saveRun's `before`). A file's time has 1 ms steps: it waits until the clock is past the
    * newest file, so that anything the run writes gets a later time than any file had before (saveRun tells a same-size
-   * rewrite by it). A time after now (a clock that was ahead) is left out: any rewrite changes it anyway.
+   * rewrite by it). The page's writes can be stamped a few ms ahead (store.ts, write). A time further ahead (a clock that
+   * was wrong) is left out: any rewrite changes it anyway.
    */
   beforeRun(): FileInfo[] {
     const before = this.walk();
     const now = Date.now();
-    const newest = before.reduce((m, f) => (f.mtime <= now ? Math.max(m, f.mtime) : m), 0);
+    const newest = before.reduce((m, f) => (f.mtime <= now + AHEAD_MS ? Math.max(m, f.mtime) : m), 0);
     while (Date.now() <= newest) {
       /* one clock step (up to 100 ms with a clamped clock) */
     }

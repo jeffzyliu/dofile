@@ -151,7 +151,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   answer, then `crashed`).
 - `work-mirror.test.ts`: the worker's `/work` mirror (`engine/work-mirror.ts`) on a fake file system and store: mount's
   copy and a store that cannot be opened or copied; `sync` of a write, remove, rename and mkdir; a run's created,
-  deleted and renamed files, a same-size rewrite (time only) and an emptied file (size only), an untouched file not
+  deleted and renamed files, a same-size rewrite (time only; the wait before the run covers a time just ahead of the clock) and an emptied file (size only), an untouched file not
   read; a refused write tried again until the page replaces it; a file over the quota that keeps no other file out, and
   the run's deletions waiting for it, and the same for a file that cannot be read; the current folder renamed or removed; a
   `/work` that cannot take the page's version (said once). Over the real store with a quota on all it holds: a file

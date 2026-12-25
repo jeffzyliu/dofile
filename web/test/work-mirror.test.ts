@@ -221,6 +221,15 @@ test("a run: created, a same-size rewrite (time only), emptied (size only), dele
   assert.equal(store.runs.length, 1, "a run that changed nothing does not call the store");
 });
 
+test("a file the page saved twice in one ms is stamped ahead of the clock: beforeRun waits past it too", async () => {
+  const { mirror, nodes, write } = await mirrorOf();
+  write("a.do", "1");
+  const ahead = Date.now() + 3;
+  nodes.get("/work/a.do")!.mtime = ahead;
+  mirror.beforeRun();
+  assert.ok(Date.now() > ahead);
+});
+
 test("a write the store refused is tried again by the next run, until the page replaces the file", async () => {
   const a = record("a.do", "a", 1);
   const { mirror, store, write } = await mirrorOf({ infos: [a.info], data: [a.data] });
