@@ -25,14 +25,13 @@ if TYPE_CHECKING:
 
 def _split(args: str) -> tuple[list[str], str]:
     """Words before the comma (quotes respected) and the options."""
-    import shlex
+    from ..lang.words import split_words   # dofile patch (ODT-41): `"..."', and a backslash is text (ODT-26)
     c = find_top(args, ",")
     body, opt = (args, "") if c == -1 else (args[:c], args[c + 1:])
-    try:
-        words = shlex.split(body, posix=True)
-    except ValueError:
+    words = split_words(body.strip(), keep_quotes=True)
+    if any(w[0] in "`\"" and w == strip_outer_quotes(w) for w in words):   # a quote that does not close
         raise StataError(198, "invalid syntax")
-    return words, opt
+    return [strip_outer_quotes(w) for w in words], opt
 
 
 def _path(t: str) -> Path:

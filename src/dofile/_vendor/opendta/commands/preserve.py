@@ -121,6 +121,6 @@ def cmd_tempfile(s: "Session", args: str) -> None:
     folder = Path(tempfile.gettempdir()) / f"opendta-{os.getpid()}"
     folder.mkdir(exist_ok=True)
     for n in _names(args):
-        t = folder / f"S{_counter(s)}"
+        t = folder / f"S{_counter(s)}.tmp"   # dofile patch (ODT-43): with a period, no command adds an extension
         scope.tempfiles.append(t)
         s.macros.set_local(n, str(t))

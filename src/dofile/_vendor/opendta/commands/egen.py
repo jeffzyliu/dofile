@@ -170,6 +170,7 @@ def cmd_egen(s: "Session", args: str) -> None:
     by = s.expand_varlist(str(o["by"])) if o.get("by") else list(getattr(s, "_by_keys", []))
     ids = _group_ids(s, by, mask)
     n = ds.nobs
+    value_label = ""          # dofile patch (ODT-42): the label that group() attaches
     is_string = False
     auto_int = False          # smallest integer type (seq(); observed in Stata 14)
     default_type = s.default_type()
@@ -245,8 +246,12 @@ def cmd_egen(s: "Session", args: str) -> None:
                 sel &= S.valid(v.data) if not v.is_string else np.array([x != "" for x in v.raw])
         gids = _group_ids(s, vs, sel)
         res = np.where(gids >= 0, gids + 1.0, M.SYSMISS)
-        if o.get("label"):
-            _group_labels(s, name, vs, gids)
+        if o.get("label") or isinstance(o.get("lname"), str):   # lname() implies label
+            value_label = str(o.get("lname") or name).strip()
+            check_name(value_label)
+            _group_labels(s, value_label, vs, gids, _truncate(o))
+        elif "truncate" in o:
+            raise StataError(198, "option truncate() requires option label")   # VERIFY the text
     elif fn_l == "tag":
         vs = s.expand_varlist(arg)
         sel = mask.copy()
@@ -415,6 +420,10 @@ def cmd_egen(s: "Session", args: str) -> None:
         if auto_int and not vtype:
             t = smallest_type_for(res)
         nv = Variable(name, t, res, label=_label_for(fn_l, arg, o))
+        if value_label:
+            from .label import _widen
+            nv.value_label = value_label
+            _widen(nv, ds.value_labels[value_label])   # VERIFY: as label values does
         ds.add(nv)
         nmiss = int((nv.data >= M.SYSMISS).sum())
     if nmiss:
@@ -440,12 +449,21 @@ def _label_for(fn: str, arg: str, o: dict) -> str:
     return fmt.format(a) if fmt else ""
 
 
-def _group_labels(s: "Session", name: str, vs: list[str], gids: np.ndarray) -> None:
+def _truncate(o: dict) -> int | None:
+    if "truncate" not in o:
+        return None
+    text = str(o["truncate"]).strip()
+    if not text.isdecimal() or int(text) < 1:
+        raise StataError(198, "option truncate() incorrectly specified")   # VERIFY the text
+    return int(text)
+
+
+def _group_labels(s: "Session", name: str, vs: list[str], gids: np.ndarray, width: int | None) -> None:
     from .inspect import cell_text
     ds = s.data
     lab: dict[int, str] = {}
     for i in range(ds.nobs):
         g = int(gids[i])
         if g >= 0 and g + 1 not in lab:
-            lab[g + 1] = " ".join(cell_text(ds, ds.get(v), i) for v in vs)
-    ds.value_labels[name] = lab
+            lab[g + 1] = " ".join(cell_text(ds, ds.get(v), i)[:width] for v in vs)
+    ds.value_labels[name] = lab   # VERIFY: a label of that name is replaced
