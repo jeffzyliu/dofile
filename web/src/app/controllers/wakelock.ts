@@ -8,6 +8,12 @@ import type { EngineState, EngineStateName } from "#app/types.ts";
 
 import { engine as engineState } from "#app/state/engine.ts";
 
+/** What the watcher uses of the browser's `navigator.wakeLock`. */
+type WakeLockLike = { request(type: "screen"): Promise<WakeLockSentinel> };
+
+/** What it uses of `document`. */
+type VisibilityDocument = Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener">;
+
 /** Whether the lock is wanted in each engine state: while the engine works for the visitor, not while it is idle,
  *  absent, failed, or waiting for an answer. A Record, so a state added to the machine needs an answer here. */
 export const WAKE_LOCK: Record<EngineStateName, boolean> = {
@@ -31,11 +37,6 @@ export const WAKE_LOCK: Record<EngineStateName, boolean> = {
 
 /** Whether the screen lock is wanted in the engine state called `name`. */
 export const wantsWakeLock = (name: EngineStateName): boolean => WAKE_LOCK[name];
-
-/** What the watcher uses of the browser's `navigator.wakeLock`. */
-export type WakeLockLike = { request(type: "screen"): Promise<WakeLockSentinel> };
-/** What it uses of `document`. */
-export type VisibilityDocument = Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener">;
 
 /** Ask for the lock when the engine state first wants it and let it go when it no longer does. The browser also
  *  releases it by itself (page hidden, low battery), so this asks again on `release` and `visibilitychange` while it is

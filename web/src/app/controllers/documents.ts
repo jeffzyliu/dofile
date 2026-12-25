@@ -188,6 +188,20 @@ function followWrap() {
   });
 }
 
+/** What Editor.tsx hands attachView() when it mounts. */
+interface EditorSurface {
+  /** What needs the view (the key bindings, the listener that calls edited()); every document gets them. */
+  extensions: Extension;
+  /** Show `state` (null: the empty view) at `scroll`, a scrollSnapshot() of its text (null: the top). The state the
+   *  view shows already keeps its place. */
+  show(state: EditorState | null, scroll: StateEffect<unknown> | null): void;
+  /** Change the shown state; the view's listener then calls edited(). */
+  dispatch(spec: TransactionSpec): void;
+  /** Where the shown text is scrolled to, for show() (null: the top); while the editor's pane is hidden, where it was
+   *  last seen. */
+  scrollSnapshot(): StateEffect<unknown> | null;
+}
+
 /** Keep the documents' marks and wrapping in step with the runs and the preference. Returns the stop. */
 export function startDocuments(): () => void {
   const stops = [effect(followRuns), effect(followErrors), effect(followWrap)];
@@ -478,20 +492,6 @@ export async function save(path: string | undefined = activeTab.peek() ?? undefi
 }
 
 // ---- the view ----
-
-/** What Editor.tsx hands attachView() when it mounts. */
-export interface EditorSurface {
-  /** What needs the view (the key bindings, the listener that calls edited()); every document gets them. */
-  extensions: Extension;
-  /** Show `state` (null: the empty view) at `scroll`, a scrollSnapshot() of its text (null: the top). The state the
-   *  view shows already keeps its place. */
-  show(state: EditorState | null, scroll: StateEffect<unknown> | null): void;
-  /** Change the shown state; the view's listener then calls edited(). */
-  dispatch(spec: TransactionSpec): void;
-  /** Where the shown text is scrolled to, for show() (null: the top); while the editor's pane is hidden, where it was
-   *  last seen. */
-  scrollSnapshot(): StateEffect<unknown> | null;
-}
 
 /** The Editor mounted: every document, open now or later, gets the view's extensions, and the view shows the active
  *  text tab from now on. Returns the detach, for the Editor's unmount. */

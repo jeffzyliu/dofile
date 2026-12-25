@@ -7,6 +7,9 @@ import { BREAK_GRACE_MS } from "#engine/types.ts";
 import { megabytes } from "#app/lib/files/bytes.ts";
 import type { Line } from "#engine/machine.ts";
 
+/** Which action each failed reason gets, in the order shown (S 6: "other reasons, other first action"). */
+type FailedAction = "browsers" | "try-again" | "reload" | "download-all";
+
 /** How long Break waits before the engine is reset (`BREAK_GRACE_MS` in engine/types.ts, the machine's `graceMs` by
  *  default). The page's words count from it ("In 4 s the engine is reset"); the machine decides, not these words. */
 export const GRACE_S = BREAK_GRACE_MS / 1000;
@@ -128,8 +131,6 @@ export const FAILED_HEAD = "The engine didn't start.";
 /** S 6's second sentence, after the reason: what still works. */
 export const FILES_SAFE = "Your files are safe: you can still edit and download them.";
 
-/** Which action each failed reason gets, in the order shown (S 6: "other reasons, other first action"). */
-export type FailedAction = "browsers" | "try-again" | "reload" | "download-all";
 export function failedActions(reason: FailReason): FailedAction[] {
   switch (reason) {
     case "no-wasm":

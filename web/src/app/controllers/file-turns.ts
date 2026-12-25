@@ -125,17 +125,17 @@ async function perform<T>(body: (io: Io) => Turn<T>): Promise<T> {
   }
 }
 
+/** A write issued and not waited for: the store's answer, for the caller to await after the turn. */
+interface Issued {
+  answer: Promise<FileInfo>;
+}
+
 /** A store operation a body asks for; only `Io` makes one. */
 export interface Op {
   readonly [opBrand]: true;
 }
 /** A turn's body, or a helper it calls with `yield*`: yields operations, returns `T`. */
 export type Turn<T> = Generator<Op, T, unknown>;
-
-/** A write issued and not waited for: the store's answer, for the caller to await after the turn. */
-export interface Issued {
-  answer: Promise<FileInfo>;
-}
 
 /** The store operations a turn may make; each answers as the store's method of that name does. */
 export interface Io {

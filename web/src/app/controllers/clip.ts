@@ -30,6 +30,18 @@ function fallbackCopy(text: string): boolean {
   return ok;
 }
 
+/** The PNG's bytes from base64. */
+function pngBytes(base64: string): Uint8Array<ArrayBuffer> {
+  const bin = atob(base64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/** A graph's file name: its .png's own name, else "graph-3.png". */
+const pngName = (g: Graph) =>
+  (g.from === "file" && g.path ? (g.path.split("/").pop() ?? "") : "") || `graph-${g.n}.png`;
+
 /** Copy `text`. The clipboard API where the page may use it, else the old way through a hidden field. A toast says
  *  "Copied", or that the browser refused. Resolves whether it was copied. */
 export async function copyText(text: string, done = "Copied"): Promise<boolean> {
@@ -43,18 +55,6 @@ export async function copyText(text: string, done = "Copied"): Promise<boolean> 
   showToast(ok ? done : "Couldn't copy: the browser refused", ok ? undefined : "error");
   return ok;
 }
-
-/** The PNG's bytes from base64. */
-export function pngBytes(base64: string): Uint8Array<ArrayBuffer> {
-  const bin = atob(base64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-/** A graph's file name: its .png's own name, else "graph-3.png". */
-export const pngName = (g: Graph) =>
-  (g.from === "file" && g.path ? (g.path.split("/").pop() ?? "") : "") || `graph-${g.n}.png`;
 
 /** Whether this browser can put an image on the clipboard (Firefox before 127 cannot): "Copy image" is off without
  *  it. */

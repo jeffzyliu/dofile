@@ -18,6 +18,16 @@ function nativeFits(w: PartWork, now: SeqRead<PartRead>): now is { seq: number; 
 // counter] of PART_HEADER bytes, then the compressed part (landed) or the reason it failed, as UTF-8 (failed). The page
 // writes it (client.ts), the worker reads it (worker.ts), each through the SeqRegion it wraps the buffer in.
 
+/** What a waiting graph does next. "wait": wait on the region's counter from the read's count, then answer "pending".
+ *  A give-up carries the read's reason, the graph's answer. */
+type WaitStep = "break" | "write" | "unpack-more" | "unpack" | "say" | "ask-again" | "wait" | { giveUp: PartReason };
+
+/** What an idle step does. "run": nothing, a run is in flight (its end comes back); "later": not idle for IDLE_MS yet;
+ *  "native": the native gate (the read fits; the gate checks the flags again); "unpack": the first unpack step of the
+ *  read's bytes; "none": nothing (busy, not landed, or damage on the read's copy: the op `graphics` after the page's
+ *  write comes back). */
+type IdleStep = "run" | "later" | "write" | "unpack-more" | "warm" | "native" | "unpack" | "none";
+
 /** The part's state in the header. */
 export const PART_PENDING = 0,
   PART_LANDED = 1,
@@ -167,18 +177,6 @@ export function partStep(now: Pick<PartRead, "state" | "copy">, facts: PartFacts
   }
 }
 
-/** What a waiting graph does next. "wait": wait on the region's counter from the read's count, then answer "pending".
- *  A give-up carries the read's reason, the graph's answer. */
-export type WaitStep =
-  | "break"
-  | "write"
-  | "unpack-more"
-  | "unpack"
-  | "say"
-  | "ask-again"
-  | "wait"
-  | { giveUp: PartReason };
-
 /**
  * The part is read through `read()`, only when needed (a copy of up to 33 MB).
  * @param askedOn - the copy when this run asked the page for another fetch, or null
@@ -245,12 +243,6 @@ export function nativeGate(w: PartWork, read: () => SeqRead<PartRead>): LandedPa
 /** How long the engine is idle before the part's next idle step.
  *  IDLE_MS 250 vs 1000: a graph sent 0.5-1.1 s after ready was 0.2-0.5 s faster; a run meeting a step waits as long. */
 export const IDLE_MS = 250;
-
-/** What an idle step does. "run": nothing, a run is in flight (its end comes back); "later": not idle for IDLE_MS yet;
- *  "native": the native gate (the read fits; the gate checks the flags again); "unpack": the first unpack step of the
- *  read's bytes; "none": nothing (busy, not landed, or damage on the read's copy: the op `graphics` after the page's
- *  write comes back). */
-export type IdleStep = "run" | "later" | "write" | "unpack-more" | "warm" | "native" | "unpack" | "none";
 
 /**
  * One idle step. The part is read through `read()` only when nothing is unpacked or under way.

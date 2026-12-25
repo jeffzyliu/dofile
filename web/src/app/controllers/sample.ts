@@ -26,7 +26,7 @@ async function put(): Promise<boolean> {
 }
 
 /** The file the first visit opens. */
-export const SAMPLE_MAIN = "analysis.do";
+const SAMPLE_MAIN = "analysis.do";
 /** The sample's paths. */
 export const SAMPLE_PATHS: readonly string[] = SAMPLE.map((f) => f.path);
 

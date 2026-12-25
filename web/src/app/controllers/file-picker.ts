@@ -2,7 +2,7 @@
 // from any menu.
 const inputs: Record<PickerKind, HTMLInputElement | null> = { files: null, folder: null };
 
-export type PickerKind = "files" | "folder";
+type PickerKind = "files" | "folder";
 
 /** The Files pane's input for `kind`, or null when it is unmounted. */
 export function setPicker(kind: PickerKind, input: HTMLInputElement | null) {

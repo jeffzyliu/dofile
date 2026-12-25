@@ -214,6 +214,9 @@ function* holds(io: Io, { path, data }: Incoming): Turn<boolean> {
   }
 }
 
+/** Whose words: "upload" (the default) or "sample". */
+type WordsOf = keyof typeof WORDS;
+
 export interface Incoming {
   path: string; // where it goes in the store: a folder upload keeps its folders
   data: Uint8Array;
@@ -242,9 +245,6 @@ export const WORDS = {
     changedQuestion: "It was saved again since you were asked. Keep yours, or replace it with the sample's?",
   },
 };
-
-/** Whose words: "upload" (the default) or "sample". */
-export type WordsOf = keyof typeof WORDS;
 
 /** What the open clash dialog shows beyond the `dialog` value. */
 export interface ClashFacts {

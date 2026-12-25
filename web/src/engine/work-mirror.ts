@@ -15,6 +15,12 @@ type Stored = Pick<FileInfo, "dir" | "size"> | null;
 
 const within = (path: string, top: string) => path === top || path.startsWith(`${top}/`);
 
+/** What the mirror uses of Pyodide's `py.PATH`. */
+interface MirrorPath {
+  normalize(path: string): string;
+  dirname(path: string): string;
+}
+
 export const ROOT = "/work";
 
 /** What the mirror uses of Emscripten's file system (Pyodide's `py.FS`). */
@@ -31,11 +37,6 @@ export interface MirrorFS {
   utime(path: string, atime: number, mtime: number): void;
   cwd(): string;
   chdir(path: string): void;
-}
-/** What the mirror uses of Pyodide's `py.PATH`. */
-export interface MirrorPath {
-  normalize(path: string): string;
-  dirname(path: string): string;
 }
 /** What the worker uses of the file store: the page's FileStore, or in the Node tests a stand-in. */
 export type MirrorStore = Pick<FileStore, "takeAll" | "applyRun">;

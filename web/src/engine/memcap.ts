@@ -10,6 +10,12 @@ type NavigatorFacts = Pick<Navigator, "userAgent" | "maxTouchPoints"> & {
   deviceMemory?: number;
 };
 
+/** `mb`: the cap in MiB, 0 for none; `why`: one phrase for the console. */
+interface Cap {
+  mb: number;
+  why: string;
+}
+
 /** The cap on a phone, in MiB. The heap is 3.5 to 6 times the data (generate and replace copy a column), so this holds
  *  roughly 150 to 250 MB of data. Above the restored heap (130 MB), under where an iPhone died (1.1 GB). */
 export const PHONE_CAP_MB = 750;
@@ -23,11 +29,6 @@ export interface DeviceFacts {
   deviceMemory?: number;
 }
 
-/** `mb`: the cap in MiB, 0 for none; `why`: one phrase for the console. */
-export interface Cap {
-  mb: number;
-  why: string;
-}
 export const factsOf = (nav: NavigatorFacts): DeviceFacts => ({
   userAgent: nav.userAgent,
   maxTouchPoints: nav.maxTouchPoints,

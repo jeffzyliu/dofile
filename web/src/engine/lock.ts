@@ -2,7 +2,7 @@
 
 const asked = new WeakSet();
 
-export const LOCK = "dofile-engine";
+const LOCK = "dofile-engine";
 
 /**
  * One tab owns the engine and the files: it holds the Web Lock "dofile-engine" until it closes or another tab takes

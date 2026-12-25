@@ -78,6 +78,16 @@ function open(factory: IDBFactory | null | undefined, closed: () => void) {
   });
 }
 
+const DB_NAME = "dofile";
+
+/** Throws unless `path` is inside the working folder: relative, with "/", no "..", not in the hidden folder. */
+function cleanPath(path: string): string {
+  const parts = typeof path === "string" ? path.split("/") : [""];
+  if (parts[0] === HIDDEN || parts.some((p) => p === "" || p === "." || p === ".."))
+    throw new Error(`not in the working folder: ${path}`);
+  return path;
+}
+
 /** What a run did to one path in /work, for applyRun. `data`: a file's bytes, unless removed. */
 export interface RunChange {
   path: string;
@@ -96,8 +106,6 @@ export interface AppliedRun {
   skipped: string[];
   resync: { paths: string[]; infos: FileInfo[]; data: [string, ArrayBuffer][]; dirs: string[] };
 }
-
-export const DB_NAME = "dofile";
 
 /** The name of the error a change rejects with when the store does not hold what the caller expected: a name taken
  *  (`rename`'s `to`, `write` expecting "absent") or a file changed since it was read (`write` expecting its info). The
@@ -118,14 +126,6 @@ export class StoreConflict extends Error {
 }
 
 export const isConflict = (e: unknown): e is StoreConflict => (e as Error | null)?.name === CONFLICT;
-
-/** Throws unless `path` is inside the working folder: relative, with "/", no "..", not in the hidden folder. */
-export function cleanPath(path: string): string {
-  const parts = typeof path === "string" ? path.split("/") : [""];
-  if (parts[0] === HIDDEN || parts.some((p) => p === "" || p === "." || p === ".."))
-    throw new Error(`not in the working folder: ${path}`);
-  return path;
-}
 
 export class FileStore {
   declare factory: IDBFactory | null | undefined;

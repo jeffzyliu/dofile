@@ -18,7 +18,7 @@ import * as engine from "./engine.ts";
  *   "take-over"  the take-over dialog opens, where the visitor chooses (`other-tab-idle`): never straight to a start;
  *   "off"        nothing can start the engine from here: a failed start whose banner says to reload or to use another
  *                browser, `failed-twice`, and `other-tab-taking`. */
-export type StartOffer = "prompt" | "retry" | "take-over" | "off";
+type StartOffer = "prompt" | "retry" | "take-over" | "off";
 
 /** The state's offer, or null when the state is not "no engine": the page load (the engine may start by itself from the
  *  browser's copy), a download or a start in progress, and an engine that is up. */

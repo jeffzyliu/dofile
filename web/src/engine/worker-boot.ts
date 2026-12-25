@@ -194,6 +194,27 @@ async function writePartAtStart(
   }
 }
 
+const failedDownload = (message: string) => Object.assign(new Error(message), { name: "DownloadError" });
+
+// Browsers compile a .wasm as it arrives only with this Content-Type.
+function asWasm(res: Response, url: string): Response {
+  if (!url.split("?")[0].endsWith(".wasm") || res.headers.get("Content-Type") === "application/wasm") return res;
+  return new Response(res.body, { status: res.status, headers: { "Content-Type": "application/wasm" } });
+}
+
+// The `?snapshot=0` boot's loader with the heap cap (snapshot.ts, HEAP_MAX). Used only when there is a cap.
+async function importCapped(indexURL: string | undefined, bytes: number): Promise<CreateModule> {
+  if (!indexURL) throw new Error("a memory cap on the normal boot needs the URL of Pyodide's runtime (indexURL)");
+  const url = `${indexURL.endsWith("/") ? indexURL : `${indexURL}/`}pyodide.asm.mjs`;
+  const src = patchHeapMax(new TextDecoder().decode(await fetchBytes(url)));
+  const blob = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
+  try {
+    return withHeapCap((await import(/* @vite-ignore */ blob)).default, bytes);
+  } finally {
+    URL.revokeObjectURL(blob);
+  }
+}
+
 /** dofile.browser (src/dofile/browser.py): JSON text in and out. */
 export interface Browser {
   start(root: string): string;
@@ -226,7 +247,6 @@ export type PartSource = {
 };
 
 export const since = (t: number) => (performance.now() - t) / 1000; // seconds
-export const failedDownload = (message: string) => Object.assign(new Error(message), { name: "DownloadError" });
 
 // Reads `url`: a file: URL from disk (Node, the tests); otherwise from `cache` first, then the network. The worker
 // never writes the Cache: download() in client.ts keeps only a file with the byte count of the build's list (a host
@@ -259,12 +279,6 @@ export async function snapshotCache(built: number, refused: (e: any) => void): P
     refused(e);
     return undefined;
   }
-}
-
-// Browsers compile a .wasm as it arrives only with this Content-Type.
-export function asWasm(res: Response, url: string): Response {
-  if (!url.split("?")[0].endsWith(".wasm") || res.headers.get("Content-Type") === "application/wasm") return res;
-  return new Response(res.body, { status: res.status, headers: { "Content-Type": "application/wasm" } });
 }
 
 // Pyodide's loader has no option to be given the .wasm's bytes, so while the engine starts every GET in this worker
@@ -314,19 +328,6 @@ export function watchFetch({ cache }: { cache?: Cache } = {}): { failed: Promise
       WebAssembly.instantiateStreaming = realInstantiate;
     },
   };
-}
-
-// The `?snapshot=0` boot's loader with the heap cap (snapshot.ts, HEAP_MAX). Used only when there is a cap.
-export async function importCapped(indexURL: string | undefined, bytes: number): Promise<CreateModule> {
-  if (!indexURL) throw new Error("a memory cap on the normal boot needs the URL of Pyodide's runtime (indexURL)");
-  const url = `${indexURL.endsWith("/") ? indexURL : `${indexURL}/`}pyodide.asm.mjs`;
-  const src = patchHeapMax(new TextDecoder().decode(await fetchBytes(url)));
-  const blob = URL.createObjectURL(new Blob([src], { type: "text/javascript" }));
-  try {
-    return withHeapCap((await import(/* @vite-ignore */ blob)).default, bytes);
-  } finally {
-    URL.revokeObjectURL(blob);
-  }
 }
 
 /** The `mount` op's Python: from the snapshot when mount's `snapshot` is given, else the normal boot. Writes where the time

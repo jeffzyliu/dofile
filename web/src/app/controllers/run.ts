@@ -153,12 +153,12 @@ function addGraphs(r: RunResult, runId: number, theme: "light" | "dark") {
   keepGraphs(added);
 }
 
-/** What the engine controller calls (connectRun). */
-export const handlers: engine.RunHandlers = { began, log: streamed, ended, engineReady, engineGone };
-
 /** What asking for a run gave, known at once. "started": `done` settles with its result, after the after-run reads.
  *  "refused": the engine was not ready; nothing happens, now or later, and `done` is null at once. */
-export type Requested = { how: "started"; done: Promise<RunResult> } | { how: "refused"; done: Promise<null> };
+type Requested = { how: "started"; done: Promise<RunResult> } | { how: "refused"; done: Promise<null> };
+
+/** What the engine controller calls (connectRun). */
+export const handlers: engine.RunHandlers = { began, log: streamed, ended, engineReady, engineGone };
 
 /** Ask the engine controller for a run. */
 export function requestRun(code: string, head: RunHead): Requested {

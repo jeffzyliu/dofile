@@ -13,9 +13,9 @@ const isField = (el: Element | null) =>
   Boolean(el?.matches("input, textarea, [contenteditable]:not([contenteditable=false])"));
 
 /** The overlay's element, for the e2e test. */
-export const KBLOG_ID = "kblog";
+const KBLOG_ID = "kblog";
 /** How many rows the overlay keeps. */
-export const KBLOG_ROWS = 28;
+const KBLOG_ROWS = 28;
 
 export function showKbLog(): void {
   const vv = globalThis.visualViewport;

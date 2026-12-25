@@ -40,7 +40,7 @@ type Unpack =
   | { phase: "warmed" };
 
 /** What the part's work reads but does not own: the worker's, as they are when it is called. */
-export type GraphicsEnv = {
+type GraphicsEnv = {
   py: () => SnapshotPy;
   browser: () => Browser;
   interrupt: () => Int32Array | null;
