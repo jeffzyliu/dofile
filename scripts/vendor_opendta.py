@@ -2,7 +2,8 @@
 
 Usage: python scripts/vendor_opendta.py [COMMIT]
 
-- src/opendta -> src/dofile/_vendor/opendta, without the Qt GUI (gui/) and __main__.py.
+- src/opendta -> src/dofile/_vendor/opendta, without the Qt GUI (gui/), __main__.py and shell_command.py (installs an
+  `opendta` command in PATH; only the GUI imports it).
   cli.py and updater.py stay: their only GUI imports are lazy (inside functions), and
   run_batch() / ssl_context() are used by compare.py and by webuse/copy.
 - OpenDTA's own test suite and its Stata 14 reference logs -> tests_opendta/{tests,tools,compat},
@@ -21,10 +22,10 @@ from datetime import date
 from pathlib import Path
 
 REPO = "https://github.com/yaskepalhares/opendta.git"
-COMMIT = "29a3b2879dd432c7b854c7cd96dfdfa1d8473989"
-DROP = ["gui", "__main__.py"]
-# tests that need the Qt GUI (imported at module level) cannot run without it
-DROP_TESTS = ["test_gui.py", "test_settings_window.py", "test_rules.py"]
+COMMIT = "5b9a863b1aa84eb779408d5183d355bc0037587f"
+DROP = ["gui", "__main__.py", "shell_command.py"]
+# tests of what DROP removes (they import it at module level)
+DROP_TESTS = ["test_gui.py", "test_settings_window.py", "test_rules.py", "test_shell_command.py"]
 NEW = "dofile._vendor.opendta"
 ROOT = Path(__file__).resolve().parents[1]
 DEST = ROOT / "src" / "dofile" / "_vendor"

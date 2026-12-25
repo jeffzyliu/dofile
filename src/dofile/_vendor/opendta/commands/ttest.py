@@ -73,9 +73,9 @@ def cmd_ci(s: "Session", args: str) -> None:
             continue
         lv = f"[{level:g}% Conf. Interval]"
         if kind == "proportions":
-            out.write("\n" + " " * 48 + titles[method].rjust(30) + "\n", "text")
+            out.write("\n" + " " * 48 + titles[method].rjust(29) + "\n", "text")
         elif poisson:
-            out.write("\n" + " " * 48 + "-- Poisson  Exact --".rjust(30) + "\n", "text")   # VERIFY
+            out.write("\n" + " " * 48 + "-- Poisson  Exact --".rjust(29) + "\n", "text")
         else:
             out.write("\n", "text")
         obs = "Exposure" if poisson else "Obs"
@@ -233,11 +233,13 @@ def cmd_ttest(s: "Session", args: str) -> None:
     _ttest_one(s, v.name, len(x), m.mean, m.sd, mu, level)
 
 
-def _ttest_one(s: "Session", name: str, n: int, mean: float, sd: float, mu: float, level: float) -> None:
-    """One-sample t test from the statistics (ttest and ttesti)."""
+def _ttest_one(s: "Session", name: str, n: int, mean: float, sd: float, mu: float, level: float,
+               head: str = "Variable") -> None:
+    """One-sample t test from the statistics (ttest and ttesti, which has no column heading)."""
     se = sd / math.sqrt(n) if n > 1 else M.SYSMISS
     lo, hi = S.t_ci(mean, se, n - 1, level)
-    _ttest_table(s, [(name, n, mean, se, sd, lo, hi)], level, title="One-sample t test")
+    _ttest_table(s, [(name, n, mean, se, sd, lo, hi)], level, title="One-sample t test",
+                 head=head)
     t = (mean - mu) / se if se and se < M.SYSMISS else M.SYSMISS
     out = s.output
     out.write(f"    mean = mean({name})".ljust(66) + f"t = {t:>8.4f}\n", "text")
@@ -310,7 +312,7 @@ def _ttest_by(s, varlist, byvar, mask, level, unequal, welch):
     _ttest_two(s, v.name, g.name, arrays[0], arrays[1], level, unequal, welch, names=names)
 
 
-def _ttest_two(s, vname, gname, x1, x2, level, unequal, welch, *, names):
+def _ttest_two(s, vname, gname, x1, x2, level, unequal, welch, *, names, head="Group"):
     n1, n2 = len(x1), len(x2)
     m1, m2 = S.moments(x1), S.moments(x2)
     se1, se2 = m1.sd / math.sqrt(n1), m2.sd / math.sqrt(n2)
@@ -335,7 +337,7 @@ def _ttest_two(s, vname, gname, x1, x2, level, unequal, welch, *, names):
     title = "Two-sample t test with unequal variances" if (unequal or welch) else \
         "Two-sample t test with equal variances"
     # the "diff" line comes right after "combined", without a full line between them
-    _ttest_table(s, rows, level, title=title, foot_rows=foot, head="Group", close=False)
+    _ttest_table(s, rows, level, title=title, foot_rows=foot, head=head, close=False)
     lo, hi = S.t_ci(diff, sed, df, level)
     out = s.output
     out.write("-" * 9 + "+" + "-" * 68 + "\n", "text")
@@ -363,6 +365,8 @@ def _ttest_two(s, vname, gname, x1, x2, level, unequal, welch, *, names):
 def cmd_prtest(s: "Session", args: str) -> None:
     """prtest varname == #p, prtest varname1 == varname2 and prtest varname, by(groupvar)."""
     p = parse_standard(args)
+    if not p.varlist.strip():
+        raise StataError(100, "varlist required")
     o = match_options(p.options, {"by": 2, "level": 1}) if p.options.strip() else {}
     level = _level(s, o)
     mask = touse(s, p)

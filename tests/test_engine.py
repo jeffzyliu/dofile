@@ -1,5 +1,4 @@
 import json
-import os
 from pathlib import Path
 
 import pytest
@@ -576,7 +575,8 @@ ODT28_DIRECTORY = [
 
 def test_odt28_a_missing_folder_or_a_directory_is_rc_603_not_an_internal_error(eng, tmp_path):
     """ODT-28: log, cmdlog, outfile, file open, copy, bcal create (missing folder) and use, append, type, ... (a directory
-    in place of a file) let a Python OSError escape: rc 9999. Stata: r(603) "file ... could not be opened"."""
+    in place of a file) let a Python OSError escape: rc 9999. Stata: r(603) "file ... could not be opened", with the
+    full path for `log using` (tests_opendta/compat/expected/2006_probe_errors_in_files.log)."""
     eng.run("clear\nset obs 3\ngen x = _n\nsave base, replace")
     for name in ("adir", "adir.dta", "adir.txt", "adir.raw", "adir.smcl"):
         (tmp_path / name).mkdir()
@@ -585,9 +585,9 @@ def test_odt28_a_missing_folder_or_a_directory_is_rc_603_not_an_internal_error(e
         eng.run("capture file close _all\ncapture log close _all\ncapture cmdlog close")
         assert r.rc == 603, (cmd, r.rc, r.error)
         assert "could not be opened" in r.error and "internal engine error" not in r.log, (cmd, r.error)
-    shown = os.path.join("nodir", "a.smcl")  # the message names the file with the OS separator
     assert (
-        eng.run("log using nodir/a, replace").error == f"file {shown} could not be opened (No such file or directory)"
+        eng.run("log using nodir/a, replace").error
+        == f"file {(tmp_path / 'nodir' / 'a.smcl').as_posix()} could not be opened"
     )
 
 
@@ -883,11 +883,13 @@ def test_same_treats_nan_as_unchanged_and_names_match_whole_files():
         [
             ("/x/a.png", "dofile sandbox: cannot write /x/a.png"),
             ("/x/my plot.png", "dofile sandbox: cannot write /x/my plot.png"),
+            ("/x/b.dta.opendta-tmp", "dofile sandbox: cannot write /x/b.dta.opendta-tmp"),
         ]
     )
     assert _refusal_for("file my plot.png could not be opened").endswith("my plot.png")
     assert _refusal_for("file data.png could not be opened") is None  # a.png is not inside data.png
     assert _refusal_for("file ../a.png could not be opened").endswith("a.png")
+    assert _refusal_for("file ../b.dta could not be opened").endswith("b.dta.opendta-tmp")  # save writes a temp file
     sandbox.refusals.clear()
 
 
@@ -945,9 +947,10 @@ def test_odt37_margins_uses_the_weights_of_the_regression(eng):
     for wt in ("aweight", "pweight", "fweight", "iweight"):
         assert abs(_margins(eng, f"regress y x [{wt}=w]")[0][0] - 21) < 1e-6, wt
     assert abs(_margins(eng, "regress y x")[0][0] - 91 / 6) < 1e-6
-    # svy: logit has e(wexp), svy: regress not yet (docs/opendta-issues.md)
     share = 13 / 21  # the weights of the rows with b = 1
     assert abs(_margins(eng, "svyset _n [pweight=w]\nsvy: logit b x")[0][0] - share) < 1e-4
+    assert abs(_margins(eng, "svy: regress y x")[0][0] - 21) < 1e-6
+    assert "=    4.333333 (mean)" in _margins(eng, "svy: regress y x", "margins, atmeans")[2]  # not 3.5, unweighted
 
 
 @pytest.mark.parametrize("model", ["ivregress 2sls y (x=z)", "glm y x", "nbreg w x", "tobit y x, ll(0)"])

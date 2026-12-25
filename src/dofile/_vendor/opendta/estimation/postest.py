@@ -28,7 +28,7 @@ SYS = M.SYSMISS
 
 def replay(s: "Session", cmd: str, args: str) -> None:
     est = current(s)
-    if est.cmd != cmd:
+    if est.cmd != cmd or getattr(est, "mi", None):      # after mi estimate, only mi estimate redisplays
         raise StataError(301, "last estimates not found")
     o = match_options(args.lstrip(", "), {"level": 1, "noheader": 6, "notable": 5}) \
         if args.strip(" ,") else {}
@@ -112,9 +112,23 @@ _PRED_OPTS = {"xb": 2, "residuals": 1, "stdp": 4, "stdf": 4, "stdr": 4, "hat": 3
               "score": 5, "equation": 2, "nooffset": 5, "scores": 5}
 
 
+# regress and anova: abbreviations and labels of the new variable (compat 2017)
+_REGRESS_OPTS = {"xb": 2, "residuals": 1, "score": 2, "stdp": 4, "stdf": 4, "stdr": 4, "hat": 1, "leverage": 1,
+                 "rstandard": 3, "rstudent": 4, "cooksd": 1, "covratio": 3, "dfbeta": 3, "dfits": 3,
+                 "welsch": 1, "pr": 2, "e": 1, "ystar": 2}
+_REGRESS_LABELS = {"": "Linear prediction", "xb": "Linear prediction", "residuals": "Residuals",
+                   "score": "Residuals", "stdp": "S.E. of the prediction", "stdf": "S.E. of the forecast",
+                   "stdr": "S.E. of the residual", "hat": "Leverage", "leverage": "Leverage",
+                   "rstandard": "Standardized residuals", "rstudent": "Studentized residuals",
+                   "cooksd": "Cook's D", "covratio": "Covratio", "dfits": "Dfits", "welsch": "Welsch distance"}
+
+
 def cmd_predict(s: "Session", args: str) -> None:
     est = current(s)
     from ..commands._util import touse
+    if est.cmd in ("regress", "anova") and getattr(est, "predict", None) is None:
+        _predict_after_regress(s, est, args)
+        return
     p = parse_standard(args)
     extra = getattr(est, "predict_opts", {}) or {}
     o = match_options(p.options, {**_PRED_OPTS, **extra}) if p.options.strip() else {}
@@ -145,7 +159,7 @@ def cmd_predict(s: "Session", args: str) -> None:
         ds = s.data
         for name in words:
             if ds.has(name):
-                raise StataError(110, f"{name} already defined")
+                raise StataError(110, f"variable {name} already defined")
         mask = touse(s, p)
         from ..core.dataset import Variable
         for name, values in zip(words, fn(mask)):
@@ -163,14 +177,11 @@ def cmd_predict(s: "Session", args: str) -> None:
     name = words[0]
     ds = s.data
     if ds.has(name):
-        raise StataError(110, f"{name} already defined")
+        raise StataError(110, f"variable {name} already defined")
     mask = touse(s, p)
     out = s.output
-    pred = getattr(est, "predict", None)
-    if pred is not None:
-        values, note = pred(s, est, stats[0] if stats else "", mask)
-    else:
-        values, note = _predict_regress(s, est, stats[0] if stats else "", mask)
+    pred = getattr(est, "predict", None) or _predict_regress
+    values, note = pred(s, est, stats[0] if stats else "", mask)
     if note:
         out.write(note + "\n", "text")
     values = np.where(mask & (values < SYS) & np.isfinite(values), values, SYS)
@@ -184,50 +195,167 @@ def cmd_predict(s: "Session", args: str) -> None:
     s.notify_state()
 
 
-def _predict_regress(s: "Session", est: Estimates, stat: str, mask: np.ndarray):
+def _predict_after_regress(s: "Session", est: Estimates, args: str) -> None:
+    """predict after regress and anova ([R] regress postestimation; compat 2017)."""
+    from ..commands._util import touse
+    from ..core.dataset import Variable
+    from . import regpost
+    p = parse_standard(args)
+    o = match_options(p.options, _REGRESS_OPTS) if p.options.strip() else {}
+    words = p.varlist.split()
+    if not words:
+        raise StataError(100, "varlist required")
+    vtype = words.pop(0) if words[0] in ("byte", "int", "long", "float", "double") else "float"
+    if len(words) != 1:
+        raise StataError(103, "too many variables specified")
+    name = words[0]
+    ds = s.data
+    if ds.has(name):
+        raise StataError(110, f"variable {name} already defined")
+    stat = next(iter(o), "")
+    arg = o.get(stat)
+    limits = stat in ("pr", "e", "ystar")
+    if limits or stat == "dfbeta":
+        if not isinstance(arg, str):
+            raise StataError(198, f"option {stat} not allowed")
+    if len(o) > 1:
+        raise StataError(198, "invalid syntax")
+    shown = stat + "()" if isinstance(arg, str) else stat
+    if stat not in ("", "xb", "residuals", "score", "stdp"):
+        err = regpost.not_after(s, est, shown)
+        hc = regpost.vce_kind(s, est) == "hc"
+        if err and not (limits and (hc or regpost.vce_kind(s, est) == "bootstrap")):
+            raise StataError(198, f"option {stat} not allowed") if hc and stat in ("stdf", "stdr", "rstandard",
+                                                                                   "rstudent", "cooksd") else err
+    weighted = getattr(est, "wexp", "")
+    if weighted and stat == "dfbeta":
+        raise StataError(398, "not possible after weighted regression")
+    if weighted and est.wtype != "fweight" and stat in ("stdf", "stdr", "rstandard", "rstudent", "cooksd",
+                                                        "dfits", "welsch"):
+        raise StataError(135, "not possible with weighted data")
+    j = 0
+    if stat == "dfbeta":
+        if len(fvars._split_tokens(arg)) > 1:
+            raise StataError(103, "invalid dfbeta() option;\ntoo many variables specified")
+        j = regpost.dfbeta_columns(s, est, arg)[0]
+        label = f"Dfbeta {est.cols[j].name}"
+    elif limits:
+        a, b, label = _limits(s, stat, arg, est.depvar)
+        values = _limit_values(s, est, stat, a, b)
+    else:
+        label = _REGRESS_LABELS[stat]
+        if not stat:
+            s.output.write("(option xb assumed; fitted values)\n", "text")
+    if not limits:
+        values = predict_values(s, est, stat, j)
+    values = np.where(touse(s, p) & (values < SYS) & np.isfinite(values), values, SYS)
+    var = Variable(name, vtype, np.full(ds.nobs, SYS), label=label)
+    var.data = values
+    ds.add(var)
+    nmiss = int(np.sum(var.data >= SYS))
+    if nmiss:
+        s.output.write(f"({nmiss:,} missing value{'s' if nmiss != 1 else ''} generated)\n", "text")
+    s.notify_state()
+
+
+def _limits(s: "Session", stat: str, arg: str, y: str) -> tuple[np.ndarray, np.ndarray, str]:
+    """The limits of pr(a,b), e(a,b) and ystar(a,b), numbers or variables, and the label. A missing
+    limit is open."""
+    parts = [x.strip() for x in arg.split(",")]
+    if len(parts) != 2 or not all(parts) or any(" " in x for x in parts):
+        raise StataError(198, "invalid syntax")
+    lims = []
+    for x, open_ in zip(parts, (-np.inf, np.inf)):
+        try:
+            v = np.full(s.data.nobs, SYS if x == "." else float(x))
+        except ValueError:
+            bad = re.search(r"[^\w.]", x)
+            if bad:
+                raise StataError(198, f"{bad.group()} invalid name") from None
+            from ..core.varlist import resolve_name
+            v = s.data.get(resolve_name(s.data, x)).data.astype(float)
+        lims.append(np.where(v < SYS, v, open_))
+    lo, hi = parts
+    form = {"pr": "Pr({})", "e": f"E({y}|{{}})", "ystar": f"E({y}*|{{}})"}[stat]
+    # VERIFY: the label when both limits are missing
+    cond = f"{y}<{hi}" if lo == "." and hi != "." else f"{y}>{lo}" if hi == "." and lo != "." else f"{lo}<{y}<{hi}"
+    return lims[0], lims[1], form.format(cond)
+
+
+def _limit_values(s: "Session", est: Estimates, stat: str, a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    from ..core.regdiag import interval_predictions
+    xb, ok = xb_all(s, est)
+    val = interval_predictions(xb, float(est.extra["rmse"]), a, b)[stat]
+    if stat == "pr":            # no limits: 1, even where xb is missing (compat 2017)
+        return np.where(np.isinf(a) & np.isinf(b), 1.0, np.where(ok, val, SYS))
+    return np.where(ok, val, SYS)
+
+
+def predict_values(s: "Session", est: Estimates, stat: str, j: int = 0) -> np.ndarray:
+    """A statistic of predict after regress, for all observations; j is the coefficient of dfbeta."""
+    from ..core import regdiag
+    if stat not in _REGRESS_LABELS and stat != "dfbeta":
+        raise StataError(198, f"option {stat} not allowed")
     xb, ok = xb_all(s, est)
     xb = np.where(ok, xb, SYS)
-    note = ""
     if stat in ("", "xb"):
-        if not stat:
-            note = "(option xb assumed; fitted values)"
-        return xb, note
-    ds = s.data
-    yv = fvars.comp_values(ds, est.depcomp)
-    if stat == "residuals":
-        return np.where(ok & (yv < SYS), yv - xb, SYS), ""
+        return xb
+    yv = fvars.comp_values(s.data, est.depcomp)
+    if stat in ("residuals", "score"):
+        return np.where(ok & (yv < SYS), yv - xb, SYS)
     X, _ = design_all(s, est)
-    V = est.V
-    if stat == "residuals":
-        return np.where(ok & (yv < SYS), yv - xb, SYS), ""
-    sp = np.sqrt(np.maximum(np.einsum("ij,jk,ik->i", X, V, X), 0))
+    sp = np.sqrt(np.maximum(np.einsum("ij,jk,ik->i", X, est.V, X), 0))
     if stat == "stdp":
-        return np.where(ok, sp, SYS), ""
+        return np.where(ok, sp, SYS)
     s2 = est.s2
     if stat == "stdf":
-        return np.where(ok, np.sqrt(sp ** 2 + s2), SYS), ""
-    # leverage: h = x (X'WX)^-1 x' = stdp^2 / s2 (pesos: VERIFY)
+        return np.where(ok, np.sqrt(sp ** 2 + s2), SYS)
+    # leverage: h = x (X'WX)^-1 x' = stdp^2 / s2
     h = np.where(ok, sp ** 2 / s2, SYS)
     if stat in ("hat", "leverage"):
-        return h, ""
-    e = np.where(ok & (yv < SYS), yv - xb, SYS)
-    good = ok & (yv < SYS) & (h < 1)
-    stdr = np.where(good, np.sqrt(np.maximum(s2 * (1 - h), 0)), SYS)
+        return h
+    good = ok & (h < 1)
+    if stat != "stdr":
+        good = good & (yv < SYS)
+    if stat in ("dfbeta", "dfits", "covratio", "welsch"):
+        good = good & esample(s)
+    out = np.full(len(xb), SYS)
+    h, X = h[good], X[good]
+    stdr = np.sqrt(np.maximum(s2 * (1 - h), 0))
     if stat == "stdr":
-        return stdr, ""
-    rstd = np.where(good, e / np.where(good, stdr, 1), SYS)
-    if stat == "rstandard":
-        return rstd, ""
-    dfr = est.extra["df_r"]
-    if stat == "rstudent":
-        r = np.where(good, rstd, 0.0)
-        val = r * np.sqrt((dfr - 1) / np.maximum(dfr - r ** 2, 1e-300))
-        return np.where(good, val, SYS), ""
-    if stat == "cooksd":
-        k = int(est.extra["rank"])
-        val = np.where(good, rstd, 0.0) ** 2 * np.where(good, h, 0) / (k * np.where(good, 1 - h, 1))
-        return np.where(good & esample(s), val, SYS), ""
-    raise StataError(198, f"option {stat} not allowed")
+        out[good] = stdr
+        return out
+    dfr, k = est.extra["df_r"], int(est.extra["rank"])
+    n = dfr + k
+    with np.errstate(divide="ignore", invalid="ignore"):
+        rstd = (yv[good] - xb[good]) / stdr
+        rstu = rstd * np.sqrt((dfr - 1) / np.maximum(dfr - rstd ** 2, 1e-300))
+        if stat == "rstandard":
+            val = rstd
+        elif stat == "rstudent":
+            val = rstu
+        elif stat == "cooksd":
+            val = rstd ** 2 * h / (k * (1 - h))
+        elif stat == "dfits":
+            val = regdiag.dfits(rstu, h)
+        elif stat == "welsch":
+            val = regdiag.welsch(rstu, h, n)
+        elif stat == "covratio":
+            # without a constant, Stata counts one coefficient more (compat 2017)
+            val = regdiag.covratio(rstd, h, n, k + (not est.constant))
+        else:
+            # the regression of x_j on the others has a constant even if the model does not
+            others = np.delete(X, j, axis=1)
+            if not est.constant:
+                others = np.column_stack([others, np.ones(len(X))])
+            val = regdiag.dfbeta(rstu, h, regdiag.ols(others, X[:, j])[1])
+    out[good] = np.where(np.isfinite(val), val, SYS)
+    return out
+
+
+def _predict_regress(s: "Session", est: Estimates, stat: str, mask: np.ndarray):
+    """The linear commands without a predict of their own."""
+    return predict_values(s, est, stat), "" if stat else "(option xb assumed; fitted values)"
 
 
 def esample(s: "Session") -> np.ndarray:
@@ -246,6 +374,8 @@ def _coef_index(est: Estimates, s: "Session", name: str, eq: str = "") -> int:
     name = name.strip()
     names = est.names
     eqs = est.eqnames or [""] * len(names)
+    if eq and eq not in eqs:
+        raise StataError(303, f"equation [{eq}] not found")   # VERIFY the return code (compat 2004)
 
     def match(target: str) -> int | None:
         for i, n in enumerate(names):
@@ -288,6 +418,8 @@ def _strip_marks(n: str) -> str:
         p = re.sub(r"^(\d+)(?:b|o|bn)+\.", r"\1.", p)
         p = re.sub(r"^(?:o|co)\.", lambda m: "c." if m.group(0) == "co." else "", p)
         out.append(p)
+    if len(out) == 1 and out[0].startswith("c."):
+        out[0] = out[0][2:]    # c.x and x name the same plain continuous coefficient
     return "#".join(out)
 
 
@@ -300,7 +432,8 @@ class _Lin:
 
     def __init__(self, s: "Session", est: Estimates, text: str):
         self.s, self.est = s, est
-        self.toks = re.findall(r"_b\[[^\]]*\]|_coef\[[^\]]*\]|\[[^\]]*\]\s*_?[\w.#]+|"
+        self.toks = re.findall(r"_b\[[^\]]*\]|_coef\[[^\]]*\]|\[[^\]]*\]\s*_(?:b|coef)\[[^\]]*\]|"
+                               r"\[[^\]]*\]\s*_?[\w.#]+|"
                                r"\d+[bno]*\.[A-Za-z_][\w.#]*|"
                                r"\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+(?:[eE][-+]?\d+)?|"
                                r"[A-Za-z_][\w.#~]*|[-+*/()]", text)
@@ -372,11 +505,19 @@ class _Lin:
         m = re.fullmatch(r"_(?:b|coef)\[([^\]]*)\]", t)
         if m:
             return self._coef(m.group(1)), 0.0
+        m = re.fullmatch(r"\[([^\]]*)\]\s*_(?:b|coef)\[([^\]]*)\]", t)
+        if m:
+            return self._coef(m.group(2), m.group(1)), 0.0
         m = re.fullmatch(r"\[([^\]]*)\]\s*(\S+)", t)
         if m:
             return self._coef(m.group(2), m.group(1)), 0.0
         if re.fullmatch(r"\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+(?:[eE][-+]?\d+)?", t):
             return {}, float(t)
+        m = re.match(r"(i\w*)\.", t)
+        if m:
+            # lincom ib2.faixa: factor operators other than #. name no coefficient (compat 2004);
+            # VERIFY the return code and i.x
+            raise StataError(198, f"{m.group(1)}:  operator invalid")
         return self._coef(t), 0.0
 
     def _coef(self, name: str, eq: str = "") -> dict:
@@ -421,8 +562,10 @@ def _ctext(est: Estimates, coef: dict, r: float) -> str:
 
 
 def _wald(s: "Session", est: Estimates, cons: list[tuple[dict, float]], *, header: bool = True,
-          mtest: bool = False) -> None:
+          mtest: bool = False, svyadjust: bool = True) -> None:
     out = s.output
+    # after svy:, test and testparm report the adjusted Wald F ([SVY] svy postestimation; compat 2004)
+    adjusted = svyadjust and s.e.get("prefix") == "svy" and est.stat == "t" and bool(est.df_r)
     k = len(est.b)
     R = np.zeros((len(cons), k))
     r = np.zeros(len(cons))
@@ -430,12 +573,23 @@ def _wald(s: "Session", est: Estimates, cons: list[tuple[dict, float]], *, heade
         for j, v in coef.items():
             R[i, j] = v
         r[i] = rv
+    if adjusted:
+        out.write("\nAdjusted Wald test\n", "text")   # VERIFY the header with nosvyadjust (none here)
     if header:
         out.write("\n", "text")
         for i, (coef, rv) in enumerate(cons):
             out.write(f" ({i + 1:>2})  {_ctext(est, coef, rv)}\n", "text")
     # dependent/omitted constraints
     V = est.V
+    if est.cmd == "regress" and getattr(est, "extra", {}).get("rss") == 0 and not V.any():
+        # after an exact fit F is missing (compat 2012)
+        q, dfr = len(cons), int(est.df_r)
+        out.write(f"\n{f'F({q:>3},{dfr:>6}) =':>22}", "text")
+        out.write(f"{'.':>8}\n", "result")
+        out.write(f"{'Prob > F =':>22}", "text")
+        out.write(f"{'.':>10}\n", "result")
+        s.r = {"p": SYS, "df": float(q), "F": SYS, "df_r": float(dfr), "drop": 0.0}
+        return
     d = R @ est.b - r
     RVR = R @ V @ R.T
     notes = []
@@ -466,6 +620,9 @@ def _wald(s: "Session", est: Estimates, cons: list[tuple[dict, float]], *, heade
     if est.stat == "t" and est.df_r:
         F = W / q
         dfr = est.df_r
+        if adjusted:
+            from .svyreg import adjusted_wald
+            F, dfr = adjusted_wald(W, q, est.df_r)   # VERIFY r(df_r) (the denominator df here)
         p = float(st.f.sf(F, q, dfr))
         out.write(f"{'F(' + format(q, '>3') + ',' + format(int(dfr), '>6') + ') =':>22}", "text")
         out.write(f"{F:>8.2f}\n", "result")
@@ -503,12 +660,17 @@ def _split_parens(text: str) -> list[str]:
 def cmd_test(s: "Session", args: str) -> None:
     est = current(s)
     head, comma, opts = args.partition(",")
-    o = match_options(opts, {"accumulate": 3, "notest": 5, "mtest": 2, "coef": 4}) \
+    o = match_options(opts, {"accumulate": 3, "notest": 5, "mtest": 2, "coef": 4, "nosvyadjust": 5}) \
         if comma and opts.strip() else {}
     text = head.strip()
     if not text:
         raise StataError(198, "invalid syntax")
-    if text.startswith("("):
+    eqm = re.fullmatch(r"\[([^\]]+)\]\s*:\s*(.+)", text)
+    if eqm:
+        # test [eq]: varlist, each coefficient of the equation = 0
+        eq = eqm.group(1).strip()
+        exprs = [f"[{eq}]{nm}" for nm in _coef_names(s, est, eqm.group(2))]
+    elif text.startswith("("):
         exprs = _split_parens(text)
     elif "=" in text or re.search(r"[-+*/]|_b\[|\[", text):
         exprs = [text]
@@ -516,7 +678,7 @@ def cmd_test(s: "Session", args: str) -> None:
         # test varlist: each coefficient = 0 (accepts factor variables and wildcards)
         exprs = _coef_names(s, est, text)
     multi = est.eqnames and len(set(est.eqnames)) > 1
-    if multi and not text.startswith("(") and "=" not in text and not re.search(r"[-+*/\[]", text):
+    if multi and not eqm and not text.startswith("(") and "=" not in text and not re.search(r"[-+*/\[]", text):
         # several equations: the variable in all equations in which it is estimated (VERIFY the
         # order and mlogit's base equations)
         cons = []
@@ -537,7 +699,7 @@ def cmd_test(s: "Session", args: str) -> None:
         for i, (coef, rv) in enumerate(cons):
             out.write(f" ({i + 1:>2})  {_ctext(est, coef, rv)}\n", "text")
         return
-    _wald(s, est, cons)
+    _wald(s, est, cons, svyadjust=not o.get("nosvyadjust"))
 
 
 def _coef_names(s: "Session", est: Estimates, text: str) -> list[str]:
@@ -579,7 +741,7 @@ def cmd_testparm(s: "Session", args: str) -> None:
             cons.append(({idx[0]: -1.0, j: 1.0}, 0.0))
     else:
         cons = [({i: 1.0}, 0.0) for i in idx]
-    _wald(s, est, cons)
+    _wald(s, est, cons, svyadjust=not o.get("nosvyadjust"))
 
 
 def cmd_lincom(s: "Session", args: str) -> None:
@@ -615,7 +777,8 @@ def cmd_lincom(s: "Session", args: str) -> None:
         coef_table(s, dep, [CoefRow("coef", "(1)", val, se)], stat=est.stat, df=est.df_r,
                    level=lev)
     # r(): only estimate, se and df in Stata 14 (compat 0504); the list comes out reversed
-    s.r = {"estimate": val, "se": se}
+    # with eform, r(estimate) and r(se) are the exponentiated estimate and its standard error (Stata 14)
+    s.r = {"estimate": float(np.exp(val)), "se": float(np.exp(val) * se)} if eform else {"estimate": val, "se": se}
     if est.df_r:
         s.r["df"] = float(est.df_r)
 
