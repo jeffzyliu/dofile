@@ -1,12 +1,6 @@
 // The toolbar's Run, Run selection, Break and Save (docs/design/SPEC.md, sections 3.4 and 5), and the phone's one Run
-// button that Break replaces while a run is on.
-// Each button holds all its labels in one cell (ui/controls/Icon.tsx Labels), so it keeps one size in every engine state and
-// nothing in the toolbar moves (e2e/shell.spec.ts measures it). A new label goes into the button's list, and the pill's
-// time ("Break" "3.4 s") goes in with a sizer of its widest form. The phone's Run and Break pill have the same list, so
-// they are the same width.
-// Run is never `disabled`: off, it is aria-disabled and `.off`, so a Run that has the focus keeps it when its state
-// turns it off ("Start engine" pressed by keyboard after a failed start becomes "Starting…"). A press then says why in
-// a toast, except while a run is on, where a second Enter must stay silent.
+// button that Break replaces while a run is on. Each button holds all its labels (ui/controls/Icon.tsx Labels), so
+// nothing in the toolbar moves between engine states.
 
 import { engineStarting, otherTab, runOn, takesRun } from "#app/lib/engine/predicates.ts";
 import { PILL_WIDEST, pillTime, refusedRunWords } from "#app/lib/run/words.ts";
@@ -80,7 +74,7 @@ function breakState(): { label: (typeof BREAK)[number]; live: boolean; disabled:
 }
 
 /** A press of Run (the toolbar's, the phone's): "Start engine" with no engine; a run when one can be sent; nothing
- *  while a run is on; else a toast that says why Run is off. */
+ *  while a run is on (a second Enter stays silent); else a toast that says why Run is off. */
 function pressRun(run: ReturnType<typeof runState>, go: () => void) {
   if (run.busy) return;
   if (run.disabled) {
@@ -116,7 +110,8 @@ export function RunControls() {
   const keyS = () => <Key mod k="S" />;
   return (
     <>
-      {/* Off, Run is aria-disabled, never disabled: a focused Run keeps the focus, so a second Enter can't reach Break. */}
+      {/* Off, Run is aria-disabled, never disabled: a focused Run keeps the focus ("Start engine" pressed by keyboard
+          becomes "Starting…"), so a second Enter can't reach Break. */}
       <button
         type="button"
         class={`btn primary ${ctl()}${run.busy || run.disabled ? " off" : ""}`}

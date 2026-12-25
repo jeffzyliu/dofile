@@ -1,6 +1,5 @@
-// The log (docs/design/SPEC.md, section 3.5). Reads `log` (LogItem[]) and draws the head, then per run its run-head and
-// its text (run-parts.ts makes its parts, LogParts.tsx draws them), each line by its kind (classify.ts). The head,
-// run-heads and the page's notes are shown only: Download log has the runs' text alone.
+// The log (docs/design/SPEC.md, section 3.5). The head, run-heads and the page's notes are shown only: Download log has
+// the runs' text alone.
 import type { RefObject } from "preact";
 import { Fragment } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
@@ -31,7 +30,7 @@ const ART = [
   "▄█▀▀▀██  ▄█▀▀▀█▄  ▀██▀▀  ██  ██   ▄█▀▀▀█▄",
   "██   ██  ██   ██   ██    ██  ██   ██▀▀▀▀▀",
   "▀█▄▄▄██  ▀█▄▄▄█▀   ██    ██  ▀█▄  ▀█▄▄▄▄▄",
-]; // banner B2, "book+drop+skew" (docs/design/mockups/art.js): each line slanted by its height above the last
+]; // each line is slanted by its height above the last
 
 /** The log's head: the banner and the versions (shown only). A plain function, as drawRunParts is. */
 function logHead(m: Marker) {

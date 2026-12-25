@@ -1,7 +1,6 @@
-// What a run's version of an open text file does to its tab, and the text the editor compares. CodeMirror keeps every
-// line break as "\n", so texts are compared in that form, or a clean tab of a "\r\n" file would never equal its saved
-// text. Each open file's form (formOf) is noted when its text is read, and Save writes the editor's text in it
-// (fileText). No DOM, so Node tests it.
+// What a run's version of an open text file does to its tab. CodeMirror keeps every line break as "\n", so texts are
+// compared in that form, or a clean tab of a "\r\n" file would never equal its saved text; Save writes the editor's
+// text back in the file's form (formOf, fileText). No DOM, so Node tests it.
 
 const BOM = "\uFEFF";
 

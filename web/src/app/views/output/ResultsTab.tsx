@@ -1,7 +1,5 @@
 // The Results tab (docs/design/SPEC.md, section 3.9): one table of name, value and action columns, in groups that fold.
-// Hover and keyboard-focus reveals (every digit, the copy icon) are CSS only (ui.css, "results"). An open matrix and
-// the copied check belong to the `results` they were read for: after another run they are gone (the values could be
-// another model's).
+// Hover and keyboard-focus reveals (every digit, the copy icon) are CSS only (ui.css, "results").
 
 import { useId } from "preact/hooks";
 

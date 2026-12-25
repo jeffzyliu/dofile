@@ -1,5 +1,5 @@
-// The download dialog's times re-render on this timer; the run's and the Break's times use state/clock.ts's `now`.
-// The machine has no clock (its events carry the time); a view may read Date.now().
+// The download dialog's times re-render on this timer. The machine has no clock (its events carry the time); a view may
+// read Date.now().
 import { useEffect, useState } from "preact/hooks";
 
 const REFRESH_MS = 250;

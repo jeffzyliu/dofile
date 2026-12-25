@@ -1,5 +1,5 @@
-// The files of a file input or a drop, read into the items an upload takes (file-upload.ts). The browser's File and entry
-// APIs only: no store, no tabs.
+// The files of a file input or a drop, read into the items an upload takes. The browser's File and entry APIs only: no
+// store, no tabs.
 import { joinPath } from "#app/lib/files/tree.ts";
 
 import type { Incoming } from "#app/controllers/file-upload.ts";

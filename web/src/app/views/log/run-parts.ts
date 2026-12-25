@@ -1,5 +1,5 @@
 // One run's text as the parts the log draws: its lines by kind, then what goes after them (graph links, notes, Go to
-// line, the end notes). LogParts.tsx draws them.
+// line, the end notes).
 
 import type { Graph, LogItem, RunHead } from "#app/types.ts";
 

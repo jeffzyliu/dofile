@@ -8,7 +8,7 @@
 //  - it lives in the tab's editor state: it goes when the tab closes, stays through a rename, and a reload (a new
 //    state) clears it;
 //  - a command-line command and a run of another file leave it alone.
-// No DOM (only @codemirror/state's types), so Node tests it. Editor.tsx applies what these answer.
+// No DOM (only @codemirror/state's types), so Node tests it.
 import type { ChangeSet, Text } from "@codemirror/state";
 import { MapMode } from "@codemirror/state";
 

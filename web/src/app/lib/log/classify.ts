@@ -31,7 +31,6 @@ function markMessage(out: LogLine[], at: number): number {
   return at;
 }
 
-/** A hint line in pieces: plain text, the bold words (`How to fix:`, `Learn more:`), and a `help x` to run. */
 type HintPart = { t: "text" | "bold"; text: string } | { t: "help"; text: string };
 
 export const RC = /^r\(\d+\);$/; // a log's return-code line
@@ -111,6 +110,7 @@ export function runError(lines: readonly LogLine[]): string | null {
   return null;
 }
 
+/** A hint line in pieces: plain text, the bold words (`How to fix:`, `Learn more:`), and a `help x` to run. */
 export function hintParts(line: string): HintPart[] {
   const parts: HintPart[] = [];
   const m = /^(\s*(?:→ )?)(How to fix:|Learn more:)(.*)$/.exec(line);

@@ -1,5 +1,5 @@
 // A row of the file tree and its inline rename field (docs/design/SPEC.md, section 3.1). The keys follow
-// docs/web-page-flows.md; the rename and the draft rows end in file-rename.ts.
+// docs/web-page-flows.md.
 import { useLayoutEffect } from "preact/hooks";
 
 import { formatSize } from "#app/lib/files/bytes.ts";

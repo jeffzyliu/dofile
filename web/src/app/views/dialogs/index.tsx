@@ -26,6 +26,7 @@ const VIEWS: { [K in DialogName]: ComponentType<{ dialog: DialogOf<K> }> } = {
 export function DialogHost() {
   const d = dialog.value;
   if (!d) return null;
+  // TypeScript cannot tell that VIEWS[d.d] takes d's kind
   const View = VIEWS[d.d] as ComponentType<{ dialog: typeof d }>;
   return <View key={JSON.stringify(d)} dialog={d} />;
 }

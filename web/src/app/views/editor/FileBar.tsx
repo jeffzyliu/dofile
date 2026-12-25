@@ -1,5 +1,5 @@
 // The bars over an open .csv, .tsv or .log in the editor (docs/design/SPEC.md, section 3.11). Draws nothing for other
-// files (a .dta tab's bars are views/dta/index.tsx's).
+// files.
 import { useEffect, useState } from "preact/hooks";
 
 import { baseName, extOf, rowCountText } from "#app/lib/files/tree.ts";

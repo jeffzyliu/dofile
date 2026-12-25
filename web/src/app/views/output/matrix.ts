@@ -1,6 +1,6 @@
-// The Results tab's matrices (ResultsTab.tsx draws them): the read protocol (a request, its answer, the answer that is
-// stale, the error) and the copy check's timer. An open matrix and the copied check belong to the `results` they were
-// read for (state/output.ts, openMatrices and copiedRow): after another run they are gone.
+// The Results tab's matrices: the read protocol (a request, its answer, the answer that is stale, the error) and the
+// copy check's timer. An open matrix and the copied check belong to the `results` they were read for (state/output.ts,
+// openMatrices and copiedRow): after another run they are gone (the values could be another model's).
 
 import type { Results } from "#app/types.ts";
 

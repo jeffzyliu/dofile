@@ -1,4 +1,4 @@
-// Menus: one open at a time, drawn by <MenuHost /> (once, in App.tsx) in the top layer (the popover API where the
+// Menus: one open at a time, drawn by <MenuHost /> in the top layer (the popover API where the
 // browser has it) at the trigger's place. docs/design/SPEC.md, section 3.10.
 
 import { signal } from "@preact/signals";

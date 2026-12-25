@@ -1,7 +1,6 @@
-// Straight quotes for typed text. A phone's "Smart Punctuation" turns a typed ' or " into a curly quote and two hyphens
-// into an em dash; Stata-syntax code has no use for them (a local macro is closed by a straight apostrophe, a string by
-// straight double quotes). These map such characters back. For TYPED text only (`insertText`, `insertReplacementText`):
-// a paste, a drop and text already there stay as they are. Pure: no DOM.
+// Straight quotes for typed text: a phone's "Smart Punctuation" makes curly quotes and em dashes, which Stata-syntax
+// code cannot use. For TYPED text only (`insertText`, `insertReplacementText`): a paste, a drop and text already there
+// stay as they are. Pure: no DOM.
 
 /** The characters Smart Punctuation makes, and the text they stand for. The en dash (U+2013) is left alone. */
 const STRAIGHT: Record<string, string> = {

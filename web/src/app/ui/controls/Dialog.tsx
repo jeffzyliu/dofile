@@ -23,7 +23,7 @@ interface DialogProps {
   describedBy?: string; // id of the sentence that says what the dialog is about (default: none)
 }
 
-/** Render it while it should be open: the `dialog` signal decides that (app/views/dialogs/index.tsx maps each kind to its view).
+/** Render it while it should be open: the `dialog` signal decides that.
  *  Esc calls `onCancel`; without it the dialog is blocking. A dialog unmounted with no answer (another replaced it in
  *  the `dialog` signal) is treated by its owner as Cancel. */
 export function Dialog({ title, children, actions, role = "dialog", onCancel, describedBy }: DialogProps) {

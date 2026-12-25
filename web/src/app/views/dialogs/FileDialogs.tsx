@@ -1,5 +1,4 @@
-// The dialogs of the file panel (docs/design/SPEC.md, section 3.10), each drawn with ui/controls/Dialog.tsx while `dialog` holds
-// its kind. The host draws a new dialog for each new value (clash 2 after clash 1); a view unmounted with no answer
+// The dialogs of the file panel (docs/design/SPEC.md, section 3.10). A view unmounted with no answer (index.tsx)
 // answers Cancel: Esc's meaning (for a clash, "keep yours for every clash left").
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 

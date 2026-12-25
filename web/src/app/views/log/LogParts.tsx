@@ -1,5 +1,4 @@
-// What the log draws from its parts (run-parts.ts) and its other items: Find's marks, graph links, `help x` links, Go to
-// line.
+// What the log draws from its parts (run-parts.ts) and its other items.
 import type { ComponentChildren, VNode } from "preact";
 import { Fragment } from "preact";
 

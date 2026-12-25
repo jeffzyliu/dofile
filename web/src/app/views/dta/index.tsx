@@ -1,7 +1,6 @@
-// A .dta file's tab (docs/design/SPEC.md, section 3.11): two bars (the file's facts; the `use` command with Load and
-// Copy) and the variables table. The table comes from call("describe_file", { path }): the file is read apart, so the
-// data in memory, r() and the log stay untouched until Load. What was read stays in state/output.ts `dtaInfo`, since this view
-// is unmounted when another tab is made active.
+// A .dta file's tab (docs/design/SPEC.md, section 3.11). The file is read apart (call("describe_file")), so the data in
+// memory, r() and the log stay untouched until Load. What was read stays in state/output.ts `dtaInfo`: this view is
+// unmounted when another tab is made active.
 
 import { useEffect } from "preact/hooks";
 

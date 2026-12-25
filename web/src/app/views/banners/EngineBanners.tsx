@@ -1,7 +1,6 @@
-// The banners of the engine's states and of the reset (docs/design/SPEC.md, sections 3.10 and 5), drawn with
-// ui/controls/Live.tsx's <Banner>. The engine-state banners above the editor have no role="alert": the machine's `say` says each
-// once, since a banner in the editor slot is display:none on a phone's other views, where an alert is never announced.
-// Focus: docs/web-page-flows.md, section 1.
+// The banners of the engine's states and of the reset (SPEC 3.10 and 5). Those above the editor have no role="alert":
+// the machine's `say` says each once, since a banner in the editor slot is display:none on a phone's other views, where
+// an alert is never announced. Focus: docs/web-page-flows.md, section 1.
 import type { BannerOf, EngineStateOf } from "#app/types.ts";
 
 import {
