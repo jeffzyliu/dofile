@@ -191,6 +191,35 @@ test("selection: the shown text tab's whole selected lines, the same array while
   assert.equal(D.selection.value, null);
 });
 
+test("setAside: a tab put back is shown at the place it had, and one opened meanwhile stays, after it", () => {
+  D.addText("a.do", "a");
+  D.addText("b.do", "b");
+  D.activate("a.do");
+  const At = StateEffect.define<number>(); // a stand-in for the view's scroll snapshots
+  const shows: [string | undefined, unknown][] = [];
+  const detach = D.attachView({
+    extensions: [],
+    show: (state, scroll) => shows.push([state?.doc.toString(), scroll?.value]),
+    dispatch: () => {},
+    scrollSnapshot: () => At.of(120),
+  });
+  try {
+    const aside = D.setAside(["a.do"]);
+    D.addText("c.do", "c");
+    aside.putBack();
+    assert.deepEqual(shows.slice(1), [
+      ["b", undefined],
+      ["a", 120],
+    ]);
+    assert.deepEqual(
+      D.tabs.value.map((t) => t.path),
+      ["a.do", "b.do", "c.do"],
+    );
+  } finally {
+    detach();
+  }
+});
+
 test("attachView: a tab opened before it gets the view's extensions; the view shows the active text tab, keeps a hidden tab's place, hands a reload's new state the place it had, and shows a retyped tab from the top", () => {
   D.addText("a.do", "a");
   const At = StateEffect.define<number>(); // a stand-in for the view's scroll snapshots

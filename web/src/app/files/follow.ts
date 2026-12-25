@@ -47,6 +47,9 @@ export function replaceStored(
   return false;
 }
 
+/** The file is open in a tab with unsaved edits. */
+export const openUnsaved = (path: string) => tabs.value.some((t) => t.path === path && t.dirty);
+
 /** An empty file was made at `path`, whose own file is gone: a tab still open there with no edits is empty now (undo
  *  brings its text back); text typed meanwhile stays, unsaved. */
 export function followEmptied(path: string): void {
