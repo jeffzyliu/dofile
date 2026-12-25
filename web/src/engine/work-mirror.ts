@@ -334,6 +334,7 @@ export class WorkMirror {
         this.#fs.unlink(full);
         this.#forget(p);
       }
+      this.#unsaved.delete(p); // a run's deletion of the folder is not owed: the page has it
     }
   }
 

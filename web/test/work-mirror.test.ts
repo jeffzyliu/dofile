@@ -575,3 +575,21 @@ test("files in a folder a run deleted and a later one made again are saved while
   }
   assert.deepEqual(await kept(), { out: "dir", "out/a": 5, "out/r2": 3, "out/r3": 3 });
 });
+
+test("a folder the page writes in while a run's files are saved apart stays, though the run deleted it", async () => {
+  for (const pageEdits of ["write", "mkdir"]) {
+    const { store, now, write, remove, run, kept } = await overStore(100, { huge: 20, "out/a": 5 });
+    now.beforeSave = async (nth) => {
+      if (nth !== 2) return;
+      await store.remove("huge");
+      if (pageEdits === "write") await store.write("out/n", new Uint8Array(3));
+      else await store.mkdir("out/n");
+    };
+    await run(() => {
+      remove("out");
+      write("huge", 200);
+      write("small", 1);
+    });
+    assert.deepEqual(await kept(), { out: "dir", "out/n": pageEdits === "write" ? 3 : "dir", small: 1 });
+  }
+});
