@@ -28,6 +28,7 @@ import type {
   Env,
   Event,
   Expect,
+  GroupName,
   Machine,
   PlainEvent,
   Reply,
@@ -39,19 +40,15 @@ import type {
   TicketedEffect,
 } from "../src/engine/machine.ts";
 import {
-  BREAK_ASKED,
+  accepts,
   cutResult,
+  GROUPS,
   initial,
-  LOADING,
+  isIn,
   lost,
-  OTHER_TAB,
   RC_RESET,
-  RUN_ON,
-  STARTING,
   ticketOf,
   transition,
-  UP,
-  WORKER_LIVE,
 } from "../src/engine/machine.ts";
 
 type EventType = Event["type"];
@@ -1197,6 +1194,38 @@ test("the table's cells: every named cell is used, a state with no ticket has ST
   assert.equal(TYPES.filter((t) => t in ASKED_BY).length, 14, "fourteen events present a ticket");
 });
 
+test("accepts() is what transition() does: a state takes an event when some form of it is taken there", () => {
+  for (const r of ROWS)
+    for (const t of TYPES) {
+      const outcomes = CASES.filter((c) => c.row === r && c.type === t).map((c) => pure(c.from.m, c.event).outcome);
+      assert.equal(accepts(r, t), outcomes.includes("taken"), `${r} x ${t}`);
+    }
+});
+
+test("each group of states is what the table does with them", () => {
+  const taking = (...types: EventType[]) => ROWS.filter((r) => types.some((t) => accepts(r, t)));
+  const blocksStore = (r: RowName) =>
+    CASES.filter((c) => c.row === r && c.type === "lock-lost").some((c) =>
+      pure(c.from.m, c.event).effects.some((e) => e.do === "block-store"),
+    );
+  // a Record: a group added to GROUPS does not compile until it is tied to the table here
+  const want: Record<GroupName, RowName[]> = {
+    engineUp: taking("run", "run-ended"),
+    runOn: taking("run-ended"),
+    breakAsked: taking("run-ended").filter((r) => !accepts(r, "break")),
+    engineStarting: taking("download-failed", "list-failed", "start-failed"),
+    engineLoading: taking("list-failed", "start-failed"),
+    workerReachable: taking("crashed"),
+    otherTab: ROWS.filter((r) => !blocksStore(r)), // losing the lock blocks nothing: the store is blocked already
+  };
+  for (const [group, rows] of Object.entries(want) as [GroupName, RowName[]][])
+    assert.deepEqual(
+      ROWS.filter((r) => isIn(group, { s: r })),
+      rows,
+      group,
+    );
+});
+
 // The matrix as transition() gives it: each cell is "·", "STALE", or the states the event leads to.
 function matrix(): Record<RowName, Record<EventType, string>> {
   const cell = (r: RowName, t: EventType) => {
@@ -1994,23 +2023,14 @@ export function mustNotCompile(
 }
 
 // ---- SPEC section 5's states x groups table ----
-// A new state shows up here as a row with no mark: the review-time check that its groups were decided.
 // `PRINT_SPEC_MATRIX=1 node --test test/machine.test.ts` prints the table.
-const GROUPS: [string, Partial<Record<RowName, true>>][] = [
-  ["UP", UP],
-  ["RUN_ON", RUN_ON],
-  ["BREAK_ASKED", BREAK_ASKED],
-  ["STARTING", STARTING],
-  ["LOADING", LOADING],
-  ["WORKER_LIVE", WORKER_LIVE],
-  ["OTHER_TAB", OTHER_TAB],
-];
 /** The table as SPEC section 5 has it: one row per state, a mark where the state is in the group. */
 function groupsTable(): string {
+  const names = Object.keys(GROUPS) as GroupName[];
   return [
-    `| State | ${GROUPS.map(([g]) => `\`${g}\``).join(" | ")} |`,
-    `|---|${GROUPS.map(() => "---").join("|")}|`,
-    ...ROWS.map((r) => `| \`${r}\` | ${GROUPS.map(([, g]) => (r in g ? "x" : "·")).join(" | ")} |`),
+    `| State | ${names.map((g) => `\`${g}\``).join(" | ")} |`,
+    `|---|${names.map(() => "---").join("|")}|`,
+    ...ROWS.map((r) => `| \`${r}\` | ${names.map((g) => (isIn(g, { s: r }) ? "x" : "·")).join(" | ")} |`),
   ].join("\n");
 }
 

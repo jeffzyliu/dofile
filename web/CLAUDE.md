@@ -63,7 +63,7 @@ The other scripts (the screenshot run, `preview`, the `check-*` runs inside Pyod
   and the effects. Its state names are the `engine` signal's, `<html data-engine>`'s and SPEC section 5's. **Nothing
   outside it decides a state**: no counter, flag or comparison of state names in the transport or the controllers, and
   a view asks `src/app/states/predicates.ts` (`engineUp`, `runOn`, `takesRun`, ...) rather than spell or compare names.
-  The groups are written once in `machine.ts`; `predicates.ts` and `app/engine.ts` are the only files in `src/app/` that
+  The groups are written once, in `machine.ts`'s `GROUPS`; `predicates.ts` and `app/engine.ts` are the only files in `src/app/` that
   import machine values. A control that exists to send an event asks `accepts(state, type)` (`takesRun`). To add a
   state, event or effect, change its tables (and place the state in SPEC section 5's states x groups table); the compiler and
   `test/machine.test.ts` then say what else must follow. After a change to a cell, run

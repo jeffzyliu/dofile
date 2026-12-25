@@ -1,34 +1,17 @@
-// Which engine states mean what, for the views: guards made from the groups in engine/machine.ts, which decides the
-// state. A view asks one of these, never a set of state names.
+// Which engine states mean what, for the views. A view asks one of these, never a set of state names. Each of the first
+// seven is the group of the same name in GROUPS (engine/machine.ts), which says what it means, and narrows the state.
 
 import type { EngineState } from "../types.ts";
 
-import {
-  accepts,
-  BREAK_ASKED,
-  LOADING,
-  member,
-  OTHER_TAB,
-  RUN_ON,
-  STARTING,
-  UP,
-  WORKER_LIVE,
-} from "../../engine/machine.ts";
+import { accepts, isIn } from "../../engine/machine.ts";
 
-/** An engine exists: it can be reset, and the graphics part is fetched for it. */
-export const engineUp = member(UP);
-/** A run is on (running, or Break asked for and not yet over). */
-export const runOn = member(RUN_ON);
-/** Break was asked for: the countdown, or the reset offered once it ran out. */
-export const breakAsked = member(BREAK_ASKED);
-/** The engine is on its way: the download, or one of the two stages after it. */
-export const engineStarting = member(STARTING);
-/** The start has the engine's files and a worker (no download left): "You can edit and upload while it starts". */
-export const engineLoading = member(LOADING);
-/** A worker is there, or on its way, to answer a read (the client queues a call while the worker starts). */
-export const workerReachable = member(WORKER_LIVE);
-/** Another tab holds the engine: the toolbar's run controls keep their place, unseen. */
-export const otherTab = member(OTHER_TAB);
+export const engineUp = (st: EngineState) => isIn("engineUp", st);
+export const runOn = (st: EngineState) => isIn("runOn", st);
+export const breakAsked = (st: EngineState) => isIn("breakAsked", st);
+export const engineStarting = (st: EngineState) => isIn("engineStarting", st);
+export const engineLoading = (st: EngineState) => isIn("engineLoading", st);
+export const workerReachable = (st: EngineState) => isIn("workerReachable", st);
+export const otherTab = (st: EngineState) => isIn("otherTab", st);
 
 /** The engine takes a reset now (the machine's table has a `reset` cell in this state). */
 export const takesReset = (st: EngineState): boolean => accepts(st.s, "reset");
