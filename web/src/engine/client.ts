@@ -475,7 +475,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       );
       this.#graphicsSay(part, { state: "landed", received: part.file.size });
     } catch (e: any) {
-      const why = `the graphics files could not be downloaded (${e?.message ?? e}); they are fetched again for the next graph`;
+      const why = `the graphics files could not be downloaded (${e?.message ?? e}); they are fetched again when next needed`;
       failPart(sab, why);
       console.warn(`[dofile] graphics part: ${why}`);
       this.#graphicsSay(part, { state: "failed", error: why });

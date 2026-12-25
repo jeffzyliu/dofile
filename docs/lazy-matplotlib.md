@@ -29,13 +29,17 @@ waits, and a return visit is not slower. The first (E1b) made every run wait for
   from `waitGraphics`, so it prints the waiting line before its synchronous request blocks; that request has no progress to
   tell, so the ring shows 0 of the total until it lands. A part that arrived damaged is fetched again from an address of its
   own (`?fresh=`; the worker's `fetch` uses `cache: "reload"`), not from the browser's HTTP cache.
-- **Only a graph waits.** A `sys.meta_path` finder for `matplotlib`, `mpl_toolkits` and `pylab` and a wrapper on the graph
+- **Only a graph waits** (and one workbook case, next item). A `sys.meta_path` finder for `matplotlib`, `mpl_toolkits` and `pylab` and a wrapper on the graph
   store's `put` call `waitGraphics`, which unpacks a landed part with brotli-wasm in 256 KB steps (the interrupt buffer
   read between them: a Break there is rc 1 and the unpack goes on from that step later), or `Atomics.wait`s in 100 ms
   slices, looking at the interrupt buffer between them: a Break is rc 1 with the data kept, and the page's fetch goes on
   (no download again). A failed or offline part gives rc 199 "graphs are not available: …"; other work is unaffected; a
   graph that finds it failed asks the page for one more fetch (`{graphics: "again"}`) and waits for it, so once online the
   next graph draws; its failure is final for that run. The page also fetches it again on the `online` event. A run that does not graph never touches any of it.
+- **A change to a workbook with pictures waits too** (`browser.py`, `_keep_pictures`): openpyxl looks for Pillow once, at
+  its import, which is in the heap without it, and then drops a workbook's pictures silently. `putexcel` and
+  `export excel` into an existing workbook that has pictures wait as a graph does, then openpyxl is given Pillow; a part
+  that cannot be had is rc 199 and the file stays as it was. A workbook without pictures and `import excel` never wait.
 - **A return visit's start and its non-graph runs are not slowed; a graph sent before the idle work is done pays for it in the run.** The page asks for the part at the end of `download()`: on a first visit after the start files are in (so it never takes
   bandwidth from them), on a return visit at once, so it is read from the Cache while the worker starts ("landed (cache)"
   comes before "ready"). The worker does nothing of it before `startup` is answered. Then the browser's own brotli decoder (Firefox, Safari; it runs

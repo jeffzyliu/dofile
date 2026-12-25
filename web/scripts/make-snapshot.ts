@@ -80,8 +80,8 @@ await installEngine(py, { mock: noMpl ? mplParts : [] }); // the dofile wheel an
 lap("dofile and its dependencies installed");
 
 if (noMpl) {
-  // removed before the imports, because openpyxl imports pillow when it finds it: the distributions only matplotlib
-  // needs (checked against the others' Requires-Dist below)
+  // removed before the imports, because openpyxl imports pillow when it finds it (browser.py, _keep_pictures, gives it
+  // pillow later): the distributions only matplotlib needs (checked against the others' Requires-Dist below)
   const dropped = py.runPython(`
 import sys, os, shutil, json, importlib.metadata as md, re
 drop = ${JSON.stringify(mplParts)}
