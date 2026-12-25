@@ -13,6 +13,7 @@ import {
   engineState,
   expect,
   isPhone,
+  putFiles,
   retryFirstGoto,
   startEngine,
   statusBar,
@@ -21,7 +22,7 @@ import {
   toolbarOf,
 } from "./fixtures"; // storage kept by default (fixtures.ts)
 import type { Banner, EngineSeed, PhoneTab } from "./seed";
-import { addBanner, clearToast, closeDialog, dismissBanner, seedLog, showEngine, showPhoneTab } from "./seed";
+import { addBanner, clearToast, closeDialog, dismissBanner, seedLog, showEngine, showPhoneTab, showTabs } from "./seed";
 
 /** The focus is in the editor: on `[data-editor]` or inside it (4b's CodeMirror focuses its `.cm-content`). */
 const inEditor = (page: Page) => page.evaluate(() => Boolean(document.activeElement?.closest("[data-editor]")));
@@ -334,6 +335,22 @@ test("the editor's and the Files pane's banners hand the focus on too: save-fail
     if (ph && view !== "editor") await expect(more, `${banner.b}: ${button}`).toBeFocused();
     else await expect.poll(() => inEditor(page), `${banner.b}: ${button}`).toBe(true);
   }
+});
+
+test("a Reload that finds the file is no longer text: the banner stays in other words with no Reload, and the focus goes to the editor", async ({
+  page,
+}) => {
+  await showTabs(page, [{ path: "t.csv", kind: "text", dirty: true }], "t.csv", "editor");
+  await putFiles(page, { "t.csv": [0xff, 0xfe] });
+  await addBanner(page, { b: "run-changed", path: "t.csv" });
+  const reload = bannerOf(page, "The run changed t.csv.").getByRole("button", { name: "Reload from the run" });
+  await reload.focus(); // the keyboard's way: a click does not focus a button in Safari
+  await page.keyboard.press("Enter");
+  // on a phone every view draws the banner; the hidden views' copies are display: none
+  const words = "The run changed t.csv, and it is no longer text.";
+  await expect(page.locator(".banner:visible", { hasText: words })).toBeVisible();
+  await expect(reload).toHaveCount(0);
+  await expect.poll(() => inEditor(page)).toBe(true);
 });
 
 test("the storage, store-failed and download-failed banners hand the focus on too, dismissed by keyboard", async ({

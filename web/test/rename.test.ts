@@ -81,6 +81,17 @@ test("startRename: the field takes the row in the tab order, remembers the row i
   assert.equal(R.renaming.value!.from, "a.do");
 });
 
+test("startDraft: the name of a tab still open on a file that is gone is not offered, and Enter writes the name offered", async () => {
+  await reset({ "untitled.do": "u" });
+  D.addText("untitled.do", "u");
+  await store.remove("untitled.do"); // as a run's erase does: the tab stays
+  await refresh();
+  R.startDraft("file", "");
+  assert.equal(R.renaming.value!.path, "untitled-2.do");
+  await R.endRename("untitled-2.do");
+  assert.deepEqual(await paths(), ["untitled-2.do"]);
+});
+
 test("startDraft: a row for the free default name in the folder, unfolded and made current, nothing written; a blocked store makes none", async () => {
   await reset({ "untitled.do": "", "data/untitled.do": "" });
   TS.folded.value = new Set(["data"]);
