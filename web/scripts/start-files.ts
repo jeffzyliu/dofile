@@ -110,7 +110,7 @@ export function writeStartFiles(
   return list;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const list = listStartFiles(resolve(process.argv[2] ?? fileURLToPath(new URL(`../${EDITOR_OUT}`, import.meta.url))));
   const mb = (n: number) => (n / 1e6).toFixed(2).padStart(7);
   console.log("on disk  sent (MB)  fetched by download()");

@@ -5,8 +5,6 @@
 // them (stageStaleness(), build-id.ts), and the snapshot is public/snapshot/, which make-snapshot.ts owns and this never touches.
 // `node scripts/stage.ts` alone stages the wheel already in .wheel/. A .ts file because test/stage.test.ts imports it.
 import { copyFileSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import type { BuildInputs, StageRecord } from "./build-id.ts";
 import { inputs, publicDir } from "./build-id.ts";
@@ -42,7 +40,7 @@ export function stage(dir: string = publicDir, current: BuildInputs = inputs()):
   return record;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const record = stage();
   console.log(
     `staged ${Object.keys(record.files).length} files in ${publicDir}: ${record.wheel}, Pyodide ${record.pyodide}`,

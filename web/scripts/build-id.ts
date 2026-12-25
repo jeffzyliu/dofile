@@ -8,7 +8,6 @@
 // `--warn` prefixes "warning: ", for `npm run dev`, which starts anyway). Imported by the tests, so .ts.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { About, SnapshotManifest } from "#engine/types.ts";
@@ -175,7 +174,7 @@ export function readManifest(dir: string = snapshotDir): SnapshotManifest | null
   return existsSync(`${dir}/manifest.json`) ? JSON.parse(readFileSync(`${dir}/manifest.json`, "utf8")) : null;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const record = readManifest();
   const why = record
     ? staleness(record, inputs(), askedKnobs())
