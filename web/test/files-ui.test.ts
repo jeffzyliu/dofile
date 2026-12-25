@@ -1,4 +1,4 @@
-// The plain logic of src/app/files/*.ts on the real store module over fake-indexeddb, no DOM: tree rows and names
+// The plain logic of src/app/files/ and src/app/controllers/file-*.ts on the real store module over fake-indexeddb, no DOM: tree rows and names
 // (tree.ts), opening a file (file-open.ts), rename, new and delete (file-ops.ts), and upload (file-upload.ts). The tabs and their
 // documents are the real controllers/documents.ts, with no view.
 

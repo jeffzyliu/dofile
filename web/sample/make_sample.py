@@ -9,7 +9,7 @@ pins; a numpy upgrade that changes the draws fails tests/test_sample_data.py, an
     uv run python web/sample/make_sample.py          # from the repository root; rewrites web/sample/data/wages.dta
     uv run python web/sample/make_sample.py --check  # exit 1 if the committed file differs from what this makes
 
-Afterwards run `npm run sample` in web/ to refresh src/app/sample-files.ts, which the page loads.
+Afterwards run `npm run sample` in web/ to refresh src/app/controllers/sample-files.ts, which the page loads.
 """
 
 from __future__ import annotations

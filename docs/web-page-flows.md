@@ -640,7 +640,7 @@ applies no answer) when the record was closed or holds another document by then 
 SPEC 4b). A Save writes in its turn (`controllers/file-turns.ts` `fileTurn`): a rename or a delete keeps the turn until the tabs have followed
 it, so a Save pressed meanwhile writes under the new name, or nothing when its tab was closed; a Save's turn ends once
 its write is issued, and the store applies changes in the order they are called, so a rename after it moves the bytes it
-wrote. The file code (`controllers/file-open.ts`, `controllers/file-ops.ts`, `controllers/file-upload.ts`, `files.ts`) calls the owner's functions; the view attaches to
+wrote. The file code (`controllers/file-open.ts`, `controllers/file-ops.ts`, `controllers/file-upload.ts`, `controllers/files.ts`) calls the owner's functions; the view attaches to
 it when the Editor mounts (`attachView`).
 
 ### The three text forms

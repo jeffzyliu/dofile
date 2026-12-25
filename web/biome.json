@@ -154,8 +154,8 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/*.tsx", "#site/**", "#app/states/**", "#app/files/**"],
-                    "message": "ui/ imports nothing from states/ or files/: they import ui/. A .ts file never imports a .tsx; the editor imports nothing of src/site/"
+                    "group": ["**/*.tsx", "#site/**", "#app/states/**", "#app/files/**", "#app/controllers/file-*"],
+                    "message": "ui/ imports nothing from states/, files/ or the file controllers: they import ui/. A .ts file never imports a .tsx; the editor imports nothing of src/site/"
                   }
                 ]
               }
@@ -182,9 +182,10 @@
                       "**/main.tsx",
                       "#site/**",
                       "#app/states/**",
-                      "#app/files/**"
+                      "#app/files/**",
+                      "#app/controllers/file-*"
                     ],
-                    "message": "ui/ imports nothing from states/ or files/: they import ui/. A view never reaches the transport, the machine or main.tsx, nor src/site/"
+                    "message": "ui/ imports nothing from states/, files/ or the file controllers: they import ui/. A view never reaches the transport, the machine or main.tsx, nor src/site/"
                   }
                 ]
               }

@@ -1315,7 +1315,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     `call("matrix" | "describe_file", ...)`, `moreRows()`, `runCommand` (Load), `showToast` ("Copied").
     As built (step 4c): `tabs.tsx` only re-exports the three tabs, one file each (`GraphTab.tsx`, `DataTab.tsx`,
     `ResultsTab.tsx`); the logic with no DOM is `lib/output/format.ts` (tested in Node, `test/output.test.ts`), the clipboard and PNG
-    helpers `clip.ts`, and the views' own state `state/output.ts` (module signals: the filter text, the focused name and value,
+    helpers `controllers/clip.ts`, and the views' own state `state/output.ts` (module signals: the filter text, the focused name and value,
     the folds, the open matrices, the cells shown whole, what `describe_file` said of each .dta). Details where the
     sections above are silent: "graph n of N" counts by the graph's number `n` (the log's links) against the newest
     graph's number; the alt text is "Graph: scatter wage educ", and "Graph 2: scatter wage educ" when another kept graph

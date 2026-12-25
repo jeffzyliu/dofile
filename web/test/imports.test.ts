@@ -323,12 +323,12 @@ test("one door: in src/app/ the store keeps its name (no renamed or namespace im
   assert.deepEqual(having(app, copied), {}, "copied or destructured");
 });
 
-test("ui/ imports nothing from states/ or files/ (types included): the shared pieces sit below the features", () => {
+test("ui/ imports nothing from states/, files/ or the file controllers (types included): the shared pieces sit below the features", () => {
   const ui = files("src/app/ui");
   assert.ok(ui.length >= 8, "the scan found the shared pieces");
   const up = ui.flatMap((f) =>
     importsOf(f)
-      .filter((i) => i.file !== null && /^src\/app\/(states|files)\//.test(i.file))
+      .filter((i) => i.file !== null && /^src\/app\/(states\/|files\/|controllers\/file-)/.test(i.file))
       .map((i) => `${f} imports ${i.from}`),
   );
   assert.deepEqual(up, []);
