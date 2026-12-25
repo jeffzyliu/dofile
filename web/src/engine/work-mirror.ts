@@ -155,7 +155,9 @@ export class WorkMirror {
       const old = was.get(f.path);
       const touched = !old || old.dir !== f.dir || (!f.dir && (old.size !== f.size || old.mtime !== f.mtime));
       if (!touched && !this.#unsaved.has(f.path)) continue;
-      const status = stored(f.path) ? "modified" : "created";
+      const has = stored(f.path);
+      if (f.dir && has?.dir) continue; // deleted and made again
+      const status = has ? "modified" : "created";
       try {
         changes.push({ ...f, status, data: f.dir ? undefined : this.#fs.readFile(`${ROOT}/${f.path}`) });
       } catch (e) {

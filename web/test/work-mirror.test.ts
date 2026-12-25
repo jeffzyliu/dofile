@@ -562,3 +562,16 @@ test("a file refused twice still counts the bytes the store has of it: it shrink
   assert.equal(result.store_error, "huge (quota)");
   assert.deepEqual(await kept(), { big: 60, new: 20 });
 });
+
+test("files in a folder a run deleted and a later one made again are saved while another file is over the quota", async () => {
+  const { write, remove, run, kept } = await overStore(100, { "out/a": 5 });
+  await run(() => {
+    remove("out");
+    write("huge", 200);
+  });
+  for (const path of ["out/r2", "out/r3"]) {
+    const { store_error } = await run(() => write(path, 3));
+    assert.equal(store_error, "huge (quota); the files it deleted stay stored until these are kept");
+  }
+  assert.deepEqual(await kept(), { out: "dir", "out/a": 5, "out/r2": 3, "out/r3": 3 });
+});
