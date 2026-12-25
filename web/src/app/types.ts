@@ -16,11 +16,7 @@ import type {
   StoreCause,
 } from "#engine/types.ts";
 
-import type { Equal, Expect, State, Ticket } from "#engine/machine.ts";
-
-/** The type of every field, over every member. `keyof` of a union lists only the keys all members share, so each member
- *  is taken on its own: FieldOf<{ s: "a"; x: 1 } | { s: "b"; y: "t" }> is "a" | 1 | "b" | "t". */
-type FieldOf<T> = T extends unknown ? T[keyof T] : never;
+import type { FailedState, RestingState, TicketedState } from "#engine/machine.ts";
 
 // Defined in engine/types.ts: the state machine uses them, and engine/ never imports app/.
 export type {
@@ -38,41 +34,13 @@ export type {
   Stage,
 };
 
-/** The engine's state as views see it: the state machine's State (engine/machine.ts) without the tickets. A field added
- *  to State is not seen by views until it is added here too; the checks below keep the tags in step.
- *  `failed` and `failed-twice`: `message` is for the visitor, plain words, with no command, file name, byte count or
- *  build term; `detail` is the cause, for a developer: logged to the console, not shown. */
-export type EngineState =
-  | { s: "checking-lock" } // the page load: waiting for the engine lock
-  | { s: "checking-cache" } // then for the cache check
-  | { s: "none" } // only with ?test=manual
-  | { s: "asking" } // the download prompt is open
-  | { s: "declined" }
-  | { s: "downloading"; received: number; total: number; t0: number }
-  // a restart fetches the build's list; no worker yet
-  | { s: "starting-list"; stage: Stage; t0: number; done: Partial<Record<Stage, number>> }
-  // done: seconds per finished stage
-  | { s: "starting-worker"; stage: Stage; t0: number; done: Partial<Record<Stage, number>> }
-  | { s: "ready" }
-  | { s: "running"; run: RunHead; t0: number }
-  | { s: "breaking"; run: RunHead; t0: number; resetAt: number }
-  | { s: "waiting"; run: RunHead; t0: number }
-  | { s: "failed"; reason: FailReason; detail: string; message: string } // message: the visitor's words
-  | { s: "failed-twice"; reason: FailReason; detail: string; message: string }
-  | { s: "other-tab-idle" }
-  | { s: "other-tab-taking" }; // a take-over is in progress
+/** The engine's state as views see it: the state machine's State (engine/machine.ts) without the tickets, and
+ *  `message` on the failed states, for the visitor: plain words, with no command, file name, byte count or build term.
+ *  view() in controllers/engine.ts builds it. */
+export type EngineState = TicketedState | RestingState | (FailedState & { message: string });
 export type EngineStateName = EngineState["s"];
 /** One member of EngineState, by its tag. */
 export type EngineStateOf<N extends EngineStateName> = Extract<EngineState, { s: N }>;
-
-/** true when V has the tags of the machine's State. */
-export type SameTags<V extends { s: string }> = Equal<V["s"], State["s"]>;
-/** true when no field of any member of V is a ticket. */
-export type NothingHidden<V> = Equal<Extract<FieldOf<V>, Ticket>, never>;
-// Check 1: the same tags as the machine's State. A state added to one and not the other does not compile.
-// Check 2: no field of any member is a ticket.
-// Check 3 is view() in engine.ts: its return type is EngineState, so each case must build exactly that member's fields.
-export type EngineStateChecked = [Expect<SameTags<EngineState>>, Expect<NothingHidden<EngineState>>];
 
 /** How a run ended. `line`: the error line in the file (a selection's first line minus one added), null with none; with
  *  rc 1 (Break) it is the line of the command that did not start ("stopped before line N", no error mark). `skipped`

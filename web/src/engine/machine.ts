@@ -1,6 +1,6 @@
 // The engine's state machine: transition(machine, event) gives the machine after the event and the effects the caller
 // must perform. Pure; its tables mirror SPEC section 5 (web/CLAUDE.md has the rules).
-// biome-ignore-all lint/style/useExportsLast: its order is SPEC section 5's, and each private helper sits beside the export it serves
+// biome-ignore-all lint/style/useExportsLast: its transition table is in SPEC section 5's order, and each private helper sits beside the export it serves
 
 import type {
   Build,
@@ -34,24 +34,34 @@ export interface Env {
   engineBytes: number | null; // the total shown before the first progress event
   manual: boolean; // ?test=manual: no start until start() is called
 }
-/** One member per row of the transition table. */
-export type State =
-  | { s: "checking-lock"; ticket: Ticket }
-  | { s: "checking-cache"; ticket: Ticket }
-  | { s: "none" }
-  | { s: "asking" }
+// Each member is written once, without its ticket: State adds it, and the views' EngineState (app/types.ts) leaves it out.
+
+/** The states that hold a ticket. */
+export type TicketedState =
+  | { s: "checking-lock" } // the page load: waiting for the engine lock
+  | { s: "checking-cache" } // then for the cache check
+  | { s: "downloading"; received: number; total: number; t0: number }
+  // a restart fetches the build's list; no worker yet
+  | { s: "starting-list"; stage: Stage; t0: number; done: Partial<Record<Stage, number>> }
+  // done: seconds per finished stage
+  | { s: "starting-worker"; stage: Stage; t0: number; done: Partial<Record<Stage, number>> }
+  | { s: "ready" }
+  | { s: "running"; run: RunHead; t0: number }
+  | { s: "breaking"; run: RunHead; t0: number; resetAt: number }
+  | { s: "waiting"; run: RunHead; t0: number }
+  | { s: "other-tab-taking" }; // a take-over is in progress
+/** The states with no request out. */
+export type RestingState =
+  | { s: "none" } // only with ?test=manual
+  | { s: "asking" } // the download prompt is open
   | { s: "declined" }
-  | { s: "downloading"; ticket: Ticket; received: number; total: number; t0: number }
-  | { s: "starting-list"; ticket: Ticket; stage: Stage; t0: number; done: Partial<Record<Stage, number>> }
-  | { s: "starting-worker"; ticket: Ticket; stage: Stage; t0: number; done: Partial<Record<Stage, number>> }
-  | { s: "ready"; ticket: Ticket }
-  | { s: "running"; ticket: Ticket; run: RunHead; t0: number }
-  | { s: "breaking"; ticket: Ticket; run: RunHead; t0: number; resetAt: number }
-  | { s: "waiting"; ticket: Ticket; run: RunHead; t0: number }
+  | { s: "other-tab-idle" };
+/** A start that failed. `detail` is the cause, for a developer: logged to the console, not shown. */
+export type FailedState =
   | { s: "failed"; reason: FailReason; detail: string }
-  | { s: "failed-twice"; reason: FailReason; detail: string }
-  | { s: "other-tab-idle" }
-  | { s: "other-tab-taking"; ticket: Ticket };
+  | { s: "failed-twice"; reason: FailReason; detail: string };
+/** One member per row of the transition table. */
+export type State = (TicketedState & { ticket: Ticket }) | RestingState | FailedState;
 
 export type RowName = State["s"];
 /** One member of State, by its tag. */

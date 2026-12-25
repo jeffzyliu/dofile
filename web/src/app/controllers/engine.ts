@@ -225,7 +225,8 @@ function apply(mine: Wiring, step: Step, event: Event | null) {
   }
 }
 
-/** The state as views see it: the same tag, without the tickets, with the visitor's words. */
+/** The state as views see it: the same tag, without the tickets, with the visitor's words. Each field is listed: a
+ *  spread of `state` would hand the ticket to the views at run time, where the types do not see it. */
 function view(state: State): EngineState {
   switch (state.s) {
     case "checking-lock":

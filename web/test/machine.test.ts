@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import type { EngineState, NothingHidden, SameTags } from "#app/types.ts";
+import type { EngineState } from "#app/types.ts";
 import type { Build, CrashCause, CutKind, FailReason, ResetKind, RunHead, RunResult, Stage } from "#engine/types.ts";
 
 import type {
@@ -1998,11 +1998,6 @@ export type TwoEffects = Expect<AnswersOk<Omit<Answers, "interrupt"> & { interru
 // @ts-expect-error a misspelt event
 export type Misspelt = Expect<AnswersOk<Omit<Answers, "take-lock"> & { "take-lock": "lock-answerd" }>>;
 
-// @ts-expect-error check 1: a state the views cannot see
-export type MissingTag = Expect<SameTags<Exclude<EngineState, { s: "none" }>>>;
-// @ts-expect-error check 2: a ticket in a view's state
-export type TicketShown = Expect<NothingHidden<EngineState | { s: "ready"; ticket: Ticket }>>;
-
 /** Never called: only compiled. */
 export function mustNotCompile(
   machine: Machine,
@@ -2024,7 +2019,7 @@ export function mustNotCompile(
   say({ type: "started" });
   // @ts-expect-error an effect that is never answered gets no reply
   reply(endWorker);
-  // @ts-expect-error check 3: a case of view() that builds a field the member does not have
+  // @ts-expect-error a case of view() that builds a field the member does not have
   const shown: EngineState = { s: "ready", ticket };
   return [made, forged, shown];
 }
