@@ -38,6 +38,8 @@ const NAME: Partial<Record<string, string>> = {
   "Break (reset)": "Break (reset): Break resets the engine on this page",
 };
 
+const BREAK_GUARD_MS = 600;
+
 /** Run's label and whether it can be pressed, by engine state (SPEC section 5's Run column). `start`: the button is
  *  "Start engine" (there is no engine, and a press starts it), not a run. */
 function runState(): {
@@ -191,9 +193,9 @@ export function RunControls() {
 }
 
 /** The phone's one button: Run (or "Run 6–7" with a selection, named "Run lines 6–7"), and while a run is on, Break in
- *  its place as a pill. A tap in Break's first 600 ms is ignored, so a double tap on Run doesn't break the run. A tap
- *  that counts also shows the Log view, where Break's countdown and outcome are. Both buttons carry every label either
- *  can show, so the ⋯ beside them never moves. */
+ *  its place as a pill. A tap in Break's first BREAK_GUARD_MS is ignored, so a double tap on Run doesn't break the
+ *  run. A tap that counts also shows the Log view, where Break's countdown and outcome are. Both buttons carry every
+ *  label either can show, so the ⋯ beside them never moves. */
 export function PhoneRun() {
   const st = engine.value;
   const running = runOn(st);
@@ -238,7 +240,7 @@ export function PhoneRun() {
         aria-label={NAME[brk.label] ?? brk.label}
         onKeyDown={ignoreHeldEnter} // the Run button's node: a held Enter that ran the file must not press Break
         onClick={() => {
-          if (Date.now() - st.t0 < 600) return;
+          if (Date.now() - st.t0 < BREAK_GUARD_MS) return;
           pressBreak();
           showPhone("log"); // Break's countdown, "wait for it" and the outcome show in the Log view
         }}

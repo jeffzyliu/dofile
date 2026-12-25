@@ -2,6 +2,9 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 
 import { findOpen } from "#app/controllers/log-find.ts";
 
+const END_SLACK_PX = 8; // this near the end counts as at the end
+const INPUT_WINDOW_MS = 500; // a scroll this soon after input is the visitor's
+
 /** Keep the end of the log in view unless the visitor has scrolled up. The scroll box is the `get`'s element (`pre`'s
  *  parent, which App renders); Find scrolls to its match itself, so the hook stands off while Find is open. */
 export function useFollowEnd({ get }: { get: () => HTMLElement | null }) {
@@ -31,9 +34,9 @@ export function useFollowEnd({ get }: { get: () => HTMLElement | null }) {
     };
     const onScroll = () => {
       const top = box.scrollTop;
-      if (top + box.clientHeight >= box.scrollHeight - 8) {
+      if (top + box.clientHeight >= box.scrollHeight - END_SLACK_PX) {
         isFollowing.current = true;
-      } else if ((held || performance.now() - inputAt < 500 || findOpen.value) && top < lastTop - 0.5) {
+      } else if ((held || performance.now() - inputAt < INPUT_WINDOW_MS || findOpen.value) && top < lastTop - 0.5) {
         isFollowing.current = false;
       }
       lastTop = box.scrollTop;

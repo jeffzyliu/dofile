@@ -37,7 +37,7 @@ function ProgressDialog() {
   const pct = st.s === "downloading" && st.total ? Math.min(100, (100 * st.received) / st.total) : null;
   const current: Stage | null = st.s === "downloading" ? "download" : busy ? st.stage : null;
   const done = engineLoading(st) ? st.done : {};
-  const elapsed = busy ? Math.max(0, (now - st.t0) / 1000) : 0;
+  const elapsedS = busy ? Math.max(0, (now - st.t0) / 1000) : 0;
   const stepNo = current ? stages.indexOf(current) + 1 : 0;
   // the graphics part is not in the bar (it follows the start): said under it
   const part = graphicsPart.value;
@@ -66,7 +66,7 @@ function ProgressDialog() {
           <div class="row">
             <b>Downloading</b>
             <span class="spacer" />
-            <span>{st.total ? `${ofTotal(st.received, st.total)} · ${secs(elapsed)}` : secs(elapsed)}</span>
+            <span>{st.total ? `${ofTotal(st.received, st.total)} · ${secs(elapsedS)}` : secs(elapsedS)}</span>
           </div>
           <div
             class="progress"
@@ -86,7 +86,7 @@ function ProgressDialog() {
           <b>{stageNow[current]}</b>
           <span class="spacer" />
           <span>
-            step {stepNo} of {stages.length} · {secs((done[current] ?? 0) + elapsed)}
+            step {stepNo} of {stages.length} · {secs((done[current] ?? 0) + elapsedS)}
           </span>
         </div>
       ) : null}

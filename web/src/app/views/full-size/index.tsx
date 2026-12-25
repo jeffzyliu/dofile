@@ -16,6 +16,8 @@ import { GraphCard, Thumbs } from "#app/ui/controls/GraphCard.tsx";
 import { Key } from "#app/ui/controls/Icon.tsx";
 import { useModalTrap } from "#app/ui/focus/modal-trap.ts";
 
+const SAID_MS = 2500;
+
 function Viewer() {
   const [said, say] = useState("");
   const saidTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -61,8 +63,8 @@ function Viewer() {
           onClick={async () => {
             if (await copyImage(g)) {
               say("Copied");
-              clearTimeout(saidTimer.current); // a second copy keeps its own 2.5 s
-              saidTimer.current = setTimeout(() => say(""), 2500);
+              clearTimeout(saidTimer.current); // a second copy keeps its own SAID_MS
+              saidTimer.current = setTimeout(() => say(""), SAID_MS);
             }
           }}
         >

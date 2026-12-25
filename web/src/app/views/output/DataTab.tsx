@@ -22,6 +22,8 @@ const EMPTY_2 = " or ";
 const EMPTY_3 = ", or a do-file that builds the data.";
 const EMPTY_RESET = "The engine was reset, so no data is in memory";
 
+const MORE_ROWS = 50;
+
 type Summary = Exclude<DataSummary, { error: string }>;
 type Rows = Exclude<BrowseRows, { error: string }>;
 
@@ -147,13 +149,13 @@ function Browse({ d, r }: { d: Summary; r: Rows }) {
                 onClick={async () => {
                   loadingRows.value = true;
                   try {
-                    if (await moreRows()) say("More rows shown");
+                    if (await moreRows(MORE_ROWS)) say("More rows shown");
                   } finally {
                     loadingRows.value = false;
                   }
                 }}
               >
-                Show {Math.min(50, r.more)} more
+                Show {Math.min(MORE_ROWS, r.more)} more
               </button>
             </>
           )}
