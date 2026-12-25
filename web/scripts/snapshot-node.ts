@@ -16,11 +16,11 @@ export async function bootFromSnapshot(dir = defaultDir, io = { stdout: () => {}
   const read = (n: string) => readFileSync(`${dir}/${n}`);
   const manifest = JSON.parse(read("manifest.json").toString());
   const brotli = createRequire(import.meta.url)("brotli-wasm");
-  const snapshot = unpack(brotli, new Uint8Array(read(manifest.files.snapshot.name)), manifest.files.snapshot);
+  const heap = unpack(brotli, new Uint8Array(read(manifest.files.snapshot.name)), manifest.files.snapshot);
   const blob = unpack(brotli, new Uint8Array(read(manifest.files.bundle.name)), manifest.files.bundle);
   const create = (await import(`${pathToFileURL(`${dir}/pyodide.asm.patched.mjs`).href}?v=${manifest.built}`)).default;
   const options = restoreOptions(create, {
-    snapshot,
+    heap,
     dso: JSON.parse(read("dso.json").toString()),
     index: JSON.parse(read("files.json").toString()),
     blob,

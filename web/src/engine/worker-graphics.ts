@@ -346,10 +346,10 @@ export function graphicsWorker(env: GraphicsEnv) {
           rec.part = { file: graphics.file, region: null };
           rec.unpack = { phase: "written", copy: 0 };
         },
-        lazyGraphics(engine: Browser, graphics: GraphicsArgs, sab: SharedArrayBuffer) {
+        lazyGraphics(browser: Browser, graphics: GraphicsArgs, sab: SharedArrayBuffer) {
           // the buffer is wrapped at once and not kept
           rec.part = { file: graphics.file, region: partRegion(sab) };
-          engine.lazy_graphics(waitGraphics);
+          browser.lazy_graphics(waitGraphics);
         },
       };
     },

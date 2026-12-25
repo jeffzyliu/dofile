@@ -42,7 +42,7 @@ type At = { m: Machine; clock: number; first: Step; trail: Moved[] };
 /** T with every ticket as its number: expected values written as plain data. */
 type Plain<T> = T extends Ticket ? number : T extends object ? { [K in keyof T]: Plain<T[K]> } : T;
 
-const ENV: Env = { snapshot: true, canInterrupt: true, graceMs: 5000, engineBytes: 48_000_000, manual: false };
+const ENV: Env = { snapshotStart: true, canInterrupt: true, graceMs: 5000, engineBytes: 48_000_000, manual: false };
 const HEAD: RunHead = { kind: "file", path: "a.do", fresh_locals: true };
 const RUN = { type: "run", code: "display 1", head: HEAD } as const;
 const BUILD: Build = {
@@ -140,28 +140,29 @@ const stepsOf = (at: At): Step[] => [at.first, ...at.trail.map((t) => t.step)];
 
 /** The ticket of the latest effect `effect` on this path: what its performer's reply is bound to. */
 function asked(at: At, effect: Answered): Ticket {
-  for (const step of stepsOf(at).reverse()) for (const e of step.effects) if ("n" in e && e.do === effect) return e.n;
+  for (const step of stepsOf(at).reverse())
+    for (const e of step.effects) if ("ticket" in e && e.do === effect) return e.ticket;
   throw new Error(`no ${effect} on this path`);
 }
 /** The ticket numbered `n` on this path, copied from the effect that carried it. */
 function numbered(at: At, n: number): Ticket {
-  for (const step of stepsOf(at)) for (const e of step.effects) if ("n" in e && e.n === n) return e.n;
+  for (const step of stepsOf(at)) for (const e of step.effects) if ("ticket" in e && e.ticket === n) return e.ticket;
   throw new Error(`no ticket ${n} on this path`);
 }
 
-/** `f` as an event at `at`: an answer gets its effect's ticket (or `n`), and each event comes 1000 ms after the
+/** `f` as an event at `at`: an answer gets its effect's ticket (or `ticket`), and each event comes 1000 ms after the
  *  last. */
-function eventAt(at: At, f: Feed, o: { n?: Ticket; at?: number } = {}): Event {
+function eventAt(at: At, f: Feed, o: { ticket?: Ticket; at?: number } = {}): Event {
   const time = o.at ?? at.clock + 1000;
-  return isAnswer(f) ? { ...f, n: o.n ?? asked(at, ASKED_BY[f.type]), at: time } : { ...f, at: time };
+  return isAnswer(f) ? { ...f, ticket: o.ticket ?? asked(at, ASKED_BY[f.type]), at: time } : { ...f, at: time };
 }
-function feed(at: At, f: Feed, o: { n?: Ticket; at?: number } = {}): At {
+function feed(at: At, f: Feed, o: { ticket?: Ticket; at?: number } = {}): At {
   const event = eventAt(at, f, o);
   const step = pure(at.m, event);
   return { m: step.machine, clock: event.at, first: at.first, trail: [...at.trail, { before: at.m, event, step }] };
 }
 /** feed(), for an event that must be taken. */
-function go(at: At, f: Feed, o: { n?: Ticket; at?: number } = {}): At {
+function go(at: At, f: Feed, o: { ticket?: Ticket; at?: number } = {}): At {
   const next = feed(at, f, o);
   assert.equal(next.trail.at(-1)!.step.outcome, "taken", `${at.m.state.s} x ${f.type}`);
   return next;
@@ -203,7 +204,7 @@ function reach(name: RowName, o: Options): At {
     case "starting-worker":
       return o.crashed
         ? go(row("starting-list", o), { type: "list-checked", build: BUILD })
-        : go(row("downloading", o), { type: "download-done", build: o.env?.snapshot === false ? null : BUILD });
+        : go(row("downloading", o), { type: "download-done", build: o.env?.snapshotStart === false ? null : BUILD });
     case "ready":
       return go(row("starting-worker", plain), { type: "started" });
     case "running":
@@ -272,7 +273,7 @@ type Variant = {
   also?: (step: Step, event: Event) => void;
 };
 
-const firstStage = (m: Machine): Stage => (m.env.snapshot ? "download" : "python");
+const firstStage = (m: Machine): Stage => (m.env.snapshotStart ? "download" : "python");
 const closeDownload = (focusEditor = false): Effect => ({ do: "close-dialog", dialog: "download", focusEditor });
 const warned = (reason: FailReason, detail: string): Effect => ({
   do: "warn",
@@ -281,8 +282,8 @@ const warned = (reason: FailReason, detail: string): Effect => ({
 
 const wantDownload = ({ old, at, next }: Ctx): Want => ({
   issues: true,
-  state: { s: "downloading", download: next, received: 0, total: old.env.engineBytes ?? 0, t0: at },
-  effects: [{ do: "start-download", n: next }],
+  state: { s: "downloading", ticket: next, received: 0, total: old.env.engineBytes ?? 0, t0: at },
+  effects: [{ do: "start-download", ticket: next }],
 });
 const wantAsk = (): Want => ({
   state: { s: "asking" },
@@ -295,8 +296,8 @@ const wantOwn =
       ? { state: { s: "none" }, effects: [...before, { do: "own-files" }] }
       : {
           issues: true,
-          state: { s: "checking-cache", id: next },
-          effects: [...before, { do: "own-files" }, { do: "check-cache", n: next }],
+          state: { s: "checking-cache", ticket: next },
+          effects: [...before, { do: "own-files" }, { do: "check-cache", ticket: next }],
         };
 
 /** The effects of RESET, by the row it leaves, in order. */
@@ -315,10 +316,10 @@ const wantReset =
       "cancel-break-timer": { do: "cancel-break-timer" },
       "end-worker": {
         do: "end-worker",
-        n: was.worker,
+        ticket: was.ticket,
         ending: { kind: "reset", reset: kind, reason: SENTENCE(reason) },
       },
-      "fetch-list": { do: "fetch-list", n: next },
+      "fetch-list": { do: "fetch-list", ticket: next },
       "add-reset-banner": { do: "add-reset-banner", reason, kind, cause, run: "run" in was ? was.run : null },
       say: { do: "say", line: "reset" },
       "engine-gone": { do: "engine-gone" },
@@ -327,7 +328,7 @@ const wantReset =
     return {
       issues: true,
       crashes: kind === "crash" ? 1 : 0,
-      state: { s: "starting-list", worker: next, stage: firstStage(old), t0: at, done: {} },
+      state: { s: "starting-list", ticket: next, stage: firstStage(old), t0: at, done: {} },
       effects: RESET_DOES[was.s].map((name) => all[name]!),
     };
   };
@@ -353,12 +354,12 @@ const wantLost = ({ old }: Ctx): Want => {
   const was = old.state;
   const held = ticketOf(was);
   const all: Partial<Record<Effect["do"], Effect>> = {
-    "abort-download": held === null ? undefined : { do: "abort-download", n: held },
+    "abort-download": held === null ? undefined : { do: "abort-download", ticket: held },
     "cancel-break-timer": { do: "cancel-break-timer" },
     "end-worker":
       held === null
         ? undefined
-        : { do: "end-worker", n: held, ending: { kind: "stopped", reason: SENTENCE("another tab took over") } },
+        : { do: "end-worker", ticket: held, ending: { kind: "stopped", reason: SENTENCE("another tab took over") } },
     "block-store": { do: "block-store" },
     "engine-gone": { do: "engine-gone" },
     "show-dialog": { do: "show-dialog", dialog: "other-tab" },
@@ -379,7 +380,7 @@ const wantFail =
     state: { s: "failed", reason, detail },
     effects: [
       ...(old.state.s === "starting-worker"
-        ? [{ do: "end-worker", n: old.state.worker, ending: { kind: "failed", reason: detail } } as const]
+        ? [{ do: "end-worker", ticket: old.state.ticket, ending: { kind: "failed", reason: detail } } as const]
         : []),
       closeDownload(),
       { do: "say", line: "failed" },
@@ -392,7 +393,7 @@ const wantEnd =
   ({ old }: Ctx): Want => {
     const was = inRow(old, "running", "breaking", "waiting");
     return {
-      state: { s: "ready", worker: was.worker },
+      state: { s: "ready", ticket: was.ticket },
       effects: [
         ...(was.s === "breaking" ? [{ do: "cancel-break-timer" } as const] : []),
         { do: "end-run", result: ended },
@@ -526,7 +527,7 @@ const CELLS = {
       want: ({ old }: Ctx): Want => ({
         state: { s: "declined" },
         effects: [
-          { do: "abort-download", n: inRow(old, "downloading").download },
+          { do: "abort-download", ticket: inRow(old, "downloading").ticket },
           closeDownload(),
           { do: "say", line: "download-stopped" },
         ],
@@ -540,8 +541,8 @@ const CELLS = {
       feed: { type: "take-over" },
       want: ({ next }) => ({
         issues: true,
-        state: { s: "other-tab-taking", take: next },
-        effects: [{ do: "take-lock", n: next, steal: true }],
+        state: { s: "other-tab-taking", ticket: next },
+        effects: [{ do: "take-lock", ticket: next, steal: true }],
       }),
     },
   ],
@@ -558,10 +559,10 @@ const CELLS = {
   DONE: (r) =>
     [
       { name: "", o: {} },
-      { name: "the normal start: no list, and the first stage is python", o: { env: { snapshot: false } } },
+      { name: "the normal start: no list, and the first stage is python", o: { env: { snapshotStart: false } } },
       { name: KEPT, o: { crashed: true } },
     ].map(({ name, o }: { name: string; o: Options }) => {
-      const build = o.env?.snapshot === false ? null : BUILD;
+      const build = o.env?.snapshotStart === false ? null : BUILD;
       return {
         name,
         from: row(r, o),
@@ -573,13 +574,13 @@ const CELLS = {
             issues: true,
             state: {
               s: "starting-worker",
-              worker: next,
+              ticket: next,
               stage,
               t0: at,
               done: { download: (at - was.t0) / 1000 },
             },
             effects: [
-              { do: "start-worker", n: next, build },
+              { do: "start-worker", ticket: next, build },
               { do: "say", line: { stage } },
             ],
           };
@@ -605,14 +606,17 @@ const CELLS = {
     [
       { name: "", o: {}, build: BUILD },
       { name: "the crash count is kept", o: { crashed: true }, build: BUILD },
-      { name: "the normal start: no list", o: { env: { snapshot: false } }, build: null },
+      { name: "the normal start: no list", o: { env: { snapshotStart: false } }, build: null },
     ].map(({ name, o, build }: { name: string; o: Options; build: Build | null }) => ({
       name,
       from: row(r, o),
       feed: { type: "list-checked", build } as const,
       want: ({ old }: Ctx): Want => {
         const was = inRow(old, "starting-list");
-        return { state: { ...was, s: "starting-worker" }, effects: [{ do: "start-worker", n: was.worker, build }] };
+        return {
+          state: { ...was, s: "starting-worker" },
+          effects: [{ do: "start-worker", ticket: was.ticket, build }],
+        };
       },
     })),
   "FAIL(list)": (r) =>
@@ -664,7 +668,7 @@ const CELLS = {
     const up: Effect[] = [closeDownload(true), { do: "say", line: "ready" }, { do: "engine-ready" }];
     const ready = ({ old }: Ctx): Want => ({
       crashes: 0,
-      state: { s: "ready", worker: inRow(old, "starting-worker").worker },
+      state: { s: "ready", ticket: inRow(old, "starting-worker").ticket },
       effects: up,
     });
     return [
@@ -710,7 +714,7 @@ const CELLS = {
           effects: [
             {
               do: "end-worker",
-              n: inRow(old, "starting-worker").worker,
+              ticket: inRow(old, "starting-worker").ticket,
               ending: { kind: "failed-twice", reason: detail },
             },
             ...(reason === "memory" ? [] : [{ do: "forget-download" } as const]),
@@ -773,10 +777,10 @@ const CELLS = {
       from: row(r),
       feed: RUN,
       want: ({ old, at }) => {
-        const { worker } = inRow(old, "ready");
+        const { ticket } = inRow(old, "ready");
         return {
-          state: { s: "running", worker, run: HEAD, t0: at },
-          effects: [{ do: "send-run", n: worker, code: RUN.code, head: HEAD }],
+          state: { s: "running", ticket, run: HEAD, t0: at },
+          effects: [{ do: "send-run", ticket, code: RUN.code, head: HEAD }],
         };
       },
     },
@@ -787,12 +791,12 @@ const CELLS = {
       from: row(r),
       feed: { type: "break" },
       want: ({ old, at }) => {
-        const { worker, run, t0 } = inRow(old, "running");
+        const { ticket, run, t0 } = inRow(old, "running");
         return {
-          state: { s: "breaking", worker, run, t0, resetAt: at + 5000 },
+          state: { s: "breaking", ticket, run, t0, resetAt: at + 5000 },
           effects: [
-            { do: "interrupt", n: worker },
-            { do: "start-break-timer", n: worker, ms: 5000 },
+            { do: "interrupt", ticket },
+            { do: "start-break-timer", ticket, ms: 5000 },
           ],
         };
       },
@@ -802,12 +806,12 @@ const CELLS = {
       from: row(r, { env: { graceMs: 200 } }),
       feed: { type: "break" },
       want: ({ old, at }) => {
-        const { worker, run, t0 } = inRow(old, "running");
+        const { ticket, run, t0 } = inRow(old, "running");
         return {
-          state: { s: "breaking", worker, run, t0, resetAt: at + 200 },
+          state: { s: "breaking", ticket, run, t0, resetAt: at + 200 },
           effects: [
-            { do: "interrupt", n: worker },
-            { do: "start-break-timer", n: worker, ms: 200 },
+            { do: "interrupt", ticket },
+            { do: "start-break-timer", ticket, ms: 200 },
           ],
         };
       },
@@ -825,8 +829,8 @@ const CELLS = {
       from: row(r),
       feed: { type: "keep-waiting" },
       want: ({ old }) => {
-        const { worker, run, t0 } = inRow(old, "breaking");
-        return { state: { s: "waiting", worker, run, t0 }, effects: [{ do: "cancel-break-timer" }] };
+        const { ticket, run, t0 } = inRow(old, "breaking");
+        return { state: { s: "waiting", ticket, run, t0 }, effects: [{ do: "cancel-break-timer" }] };
       },
     },
   ],
@@ -899,7 +903,7 @@ const A: Record<RowName, Record<"start" | "ask" | "decline" | "stop-download" | 
   },
   "other-tab-taking": { start: _, ask: _, decline: _, "stop-download": _, reset: _, "take-over": _ },
 };
-// B. Tab lock and cache check
+// B. Engine lock and cache check
 const B: Record<RowName, Record<"lock-answered" | "lock-lost" | "cache-checked", CellName>> = {
   "checking-lock": { "lock-answered": "OWN", "lock-lost": "LOST", "cache-checked": _ },
   "checking-cache": { "lock-answered": _, "lock-lost": "LOST", "cache-checked": "CACHE" },
@@ -1111,12 +1115,19 @@ function casesOf(r: RowName, t: EventType): Case[] {
   const here = row(r);
   const held = ticketOf(here.m.state);
   const answer = t in ASKED_BY;
-  const made = (name: string, from: At, f: Feed, n: Ticket | null, want: Case["want"], also?: Case["also"]): Case => ({
+  const made = (
+    name: string,
+    from: At,
+    f: Feed,
+    ticket: Ticket | null,
+    want: Case["want"],
+    also?: Case["also"],
+  ): Case => ({
     row: r,
     type: t,
     name,
     from,
-    event: eventAt(from, f, n === null ? {} : { n }),
+    event: eventAt(from, f, ticket === null ? {} : { ticket }),
     want,
     also,
   });
@@ -1255,7 +1266,7 @@ test("the matrix built from transition() has the grid's cells: not valid, stale,
 // compares them.
 const SPEC_GROUPS: [string, EventType[]][] = [
   ["A. The visitor's engine actions", Object.keys(A.none) as EventType[]],
-  ["B. Tab lock and cache check", Object.keys(B.none) as EventType[]],
+  ["B. Engine lock and cache check", Object.keys(B.none) as EventType[]],
   ["C. Download and the build's list", Object.keys(C.none) as EventType[]],
   ["D. Worker start and crash", Object.keys(D.none) as EventType[]],
   ["E. Runs", Object.keys(E.none) as EventType[]],
@@ -1349,9 +1360,9 @@ test("SPEC section 5's transition matrix is the matrix built from transition(): 
 
 test("initial(): ticket 1, the lock request; lost() and cutResult() are today's sentence and rc 9998 result", () => {
   const first = initial(ENV);
-  assert.deepEqual(first.machine.state, { s: "checking-lock", id: first.machine.issued });
+  assert.deepEqual(first.machine.state, { s: "checking-lock", ticket: first.machine.issued });
   assert.deepEqual([first.machine.issued, first.machine.crashes, first.outcome], [1, 0, "taken"]);
-  assert.deepEqual(first.effects, [{ do: "take-lock", n: first.machine.issued, steal: false }]);
+  assert.deepEqual(first.effects, [{ do: "take-lock", ticket: first.machine.issued, steal: false }]);
   assert.equal(RC_RESET, 9998);
   assert.equal(lost("reset by you"), "session reset: reset by you. Data in memory is lost; your files are kept.");
   assert.deepEqual(cutResult("why", "crash"), CUT("why", "crash"));
@@ -1372,8 +1383,8 @@ function play(start: At) {
       return at;
     },
     /** `f` is taken: the state, every effect in order, and the crash count when named. */
-    go(f: Feed, state: Looks, effects: Plain<Effect>[], o: { at?: number; crashes?: 0 | 1; n?: number } = {}) {
-      at = go(at, f, { at: o.at, n: o.n === undefined ? undefined : numbered(at, o.n) });
+    go(f: Feed, state: Looks, effects: Plain<Effect>[], o: { at?: number; crashes?: 0 | 1; ticket?: number } = {}) {
+      at = go(at, f, { at: o.at, ticket: o.ticket === undefined ? undefined : numbered(at, o.ticket) });
       const { step } = at.trail.at(-1)!;
       assert.partialDeepStrictEqual(step.machine.state, state, `${f.type}: the state`);
       assert.equal(step.machine.state.s, state.s);
@@ -1381,12 +1392,12 @@ function play(start: At) {
       if (o.crashes !== undefined) assert.equal(step.machine.crashes, o.crashes, `${f.type}: the crash count`);
       return this;
     },
-    /** `f` changes nothing. `n`: the number of the ticket it presents (copied from this path). */
-    drop(f: Feed, why: "stale" | "not-valid", n?: number) {
+    /** `f` changes nothing. `ticket`: the number of the ticket it presents (copied from this path). */
+    drop(f: Feed, why: "stale" | "not-valid", ticket?: number) {
       const before = at.m;
-      at = feed(at, f, n === undefined ? {} : { n: numbered(at, n) });
+      at = feed(at, f, ticket === undefined ? {} : { ticket: numbered(at, ticket) });
       const { step } = at.trail.at(-1)!;
-      assert.equal(step.outcome, why, `${f.type}${n === undefined ? "" : ` {${n}}`}`);
+      assert.equal(step.outcome, why, `${f.type}${ticket === undefined ? "" : ` {${ticket}}`}`);
       assert.equal(step.machine, before);
       assert.deepEqual(step.effects, []);
       return this;
@@ -1405,9 +1416,9 @@ const blocked: Plain<Effect>[] = [
   { do: "engine-gone" },
   { do: "show-dialog", dialog: "other-tab" },
 ];
-const endReset = (n: number, kind: ResetKind, reason: string): Plain<Effect> => ({
+const endReset = (ticket: number, kind: ResetKind, reason: string): Plain<Effect> => ({
   do: "end-worker",
-  n,
+  ticket,
   ending: { kind: "reset", reset: kind, reason: SENTENCE(reason) },
 });
 const banner = (kind: ResetKind, reason: string, run: RunHead | null = null): Plain<Effect>[] => [
@@ -1425,26 +1436,26 @@ const BOOM = "the engine crashed (boom)";
 const SCENARIOS: Record<string, () => At[]> = {
   "1. a reset, then a crash of the new start, with late answers: ready once, on the last worker": () => {
     const p = play(row("ready"));
-    assert.deepEqual(p.at.m.state, { s: "ready", worker: 4 });
+    assert.deepEqual(p.at.m.state, { s: "ready", ticket: 4 });
     p.go(
       { type: "reset" },
-      { s: "starting-list", worker: 5, done: {} },
-      [endReset(4, "user", "reset by you"), { do: "fetch-list", n: 5 }, ...banner("user", "reset by you")],
+      { s: "starting-list", ticket: 5, done: {} },
+      [endReset(4, "user", "reset by you"), { do: "fetch-list", ticket: 5 }, ...banner("user", "reset by you")],
       { crashes: 0 },
     )
       .drop({ type: "reset" }, "not-valid")
-      .go({ type: "list-checked", build: BUILD }, { s: "starting-worker", worker: 5 }, [
-        { do: "start-worker", n: 5, build: BUILD },
+      .go({ type: "list-checked", build: BUILD }, { s: "starting-worker", ticket: 5 }, [
+        { do: "start-worker", ticket: 5, build: BUILD },
       ])
-      .go(CRASH, { s: "starting-list", worker: 6 }, [endReset(5, "crash", BOOM), { do: "fetch-list", n: 6 }], {
+      .go(CRASH, { s: "starting-list", ticket: 6 }, [endReset(5, "crash", BOOM), { do: "fetch-list", ticket: 6 }], {
         crashes: 1,
       }) // no banner, nothing said
       .drop({ type: "stage", stage: "python" }, "stale", 5)
       .drop({ type: "started" }, "stale", 5)
-      .go({ type: "list-checked", build: BUILD }, { s: "starting-worker", worker: 6 }, [
-        { do: "start-worker", n: 6, build: BUILD },
+      .go({ type: "list-checked", build: BUILD }, { s: "starting-worker", ticket: 6 }, [
+        { do: "start-worker", ticket: 6, build: BUILD },
       ])
-      .go({ type: "started" }, { s: "ready", worker: 6 }, up, { crashes: 0 });
+      .go({ type: "started" }, { s: "ready", ticket: 6 }, up, { crashes: 0 });
     const said = p.at.trail.flatMap((t) => t.step.effects).filter((e) => e.do === "say" && e.line === "ready");
     assert.equal(said.length, 2, '"Engine ready" once for the first start (the path) and once after the reset');
     return [p.at];
@@ -1452,8 +1463,10 @@ const SCENARIOS: Record<string, () => At[]> = {
   "2. the lock lost during a download: no worker is ever started": () => {
     const p = play(row("asking"));
     assert.deepEqual([p.at.m.state, p.at.m.issued], [{ s: "asking" }, 2]);
-    p.go({ type: "start" }, { s: "downloading", download: 3 }, [{ do: "start-download", n: 3 }])
-      .go({ type: "lock-lost" }, { s: "other-tab-idle" }, [{ do: "abort-download", n: 3 }, ...blocked], { crashes: 0 })
+    p.go({ type: "start" }, { s: "downloading", ticket: 3 }, [{ do: "start-download", ticket: 3 }])
+      .go({ type: "lock-lost" }, { s: "other-tab-idle" }, [{ do: "abort-download", ticket: 3 }, ...blocked], {
+        crashes: 0,
+      })
       .drop({ type: "download-progress", received: 5, total: 9 }, "stale", 3)
       .drop({ type: "download-done", build: BUILD }, "stale", 3);
     assert.ok(!p.at.trail.some((t) => t.step.effects.some((e) => e.do === "start-worker")), "no start-worker");
@@ -1461,32 +1474,37 @@ const SCENARIOS: Record<string, () => At[]> = {
   },
   "3. a crash while starting, on the first start: a new start, no banner, nothing said": () => {
     const p = play(row("downloading"));
-    p.go({ type: "download-done", build: BUILD }, { s: "starting-worker", worker: 4, stage: "download" }, [
-      { do: "start-worker", n: 4, build: BUILD },
+    p.go({ type: "download-done", build: BUILD }, { s: "starting-worker", ticket: 4, stage: "download" }, [
+      { do: "start-worker", ticket: 4, build: BUILD },
       { do: "say", line: { stage: "download" } },
     ]);
     assert.deepEqual(Object.keys(inRow(p.at.m, "starting-worker").done), ["download"]);
-    p.go(CRASH, { s: "starting-list", worker: 5, done: {} }, [endReset(4, "crash", BOOM), { do: "fetch-list", n: 5 }], {
-      crashes: 1,
-    })
-      .go({ type: "list-checked", build: BUILD }, { s: "starting-worker", worker: 5 }, [
-        { do: "start-worker", n: 5, build: BUILD },
+    p.go(
+      CRASH,
+      { s: "starting-list", ticket: 5, done: {} },
+      [endReset(4, "crash", BOOM), { do: "fetch-list", ticket: 5 }],
+      {
+        crashes: 1,
+      },
+    )
+      .go({ type: "list-checked", build: BUILD }, { s: "starting-worker", ticket: 5 }, [
+        { do: "start-worker", ticket: 5, build: BUILD },
       ])
-      .go({ type: "started" }, { s: "ready", worker: 5 }, up, { crashes: 0 });
+      .go({ type: "started" }, { s: "ready", ticket: 5 }, up, { crashes: 0 });
     return [p.at];
   },
   "4. two take-overs: one steal at a time, and a take-over the lock is taken back from changes nothing": () => {
     const p = play(row("other-tab-idle"));
     assert.equal(p.at.m.issued, 1);
-    p.go({ type: "take-over" }, { s: "other-tab-taking", take: 2 }, [{ do: "take-lock", n: 2, steal: true }])
+    p.go({ type: "take-over" }, { s: "other-tab-taking", ticket: 2 }, [{ do: "take-lock", ticket: 2, steal: true }])
       .drop({ type: "take-over" }, "not-valid")
       .go({ type: "lock-lost" }, { s: "other-tab-idle" }, []) // the dialog stays
       .drop({ type: "lock-answered", owned: true }, "stale", 2) // the store stays blocked
-      .go({ type: "take-over" }, { s: "other-tab-taking", take: 3 }, [{ do: "take-lock", n: 3, steal: true }])
-      .go({ type: "lock-answered", owned: true }, { s: "checking-cache", id: 4 }, [
+      .go({ type: "take-over" }, { s: "other-tab-taking", ticket: 3 }, [{ do: "take-lock", ticket: 3, steal: true }])
+      .go({ type: "lock-answered", owned: true }, { s: "checking-cache", ticket: 4 }, [
         { do: "close-dialog", dialog: "other-tab", focusEditor: false },
         { do: "own-files" },
-        { do: "check-cache", n: 4 },
+        { do: "check-cache", ticket: 4 },
       ]);
     return [p.at];
   },
@@ -1495,17 +1513,17 @@ const SCENARIOS: Record<string, () => At[]> = {
       play(row("running"))
         .go(
           { type: "break" },
-          { s: "breaking", worker: 4, resetAt: 6000 },
+          { s: "breaking", ticket: 4, resetAt: 6000 },
           [
-            { do: "interrupt", n: 4 },
-            { do: "start-break-timer", n: 4, ms: 5000 },
+            { do: "interrupt", ticket: 4 },
+            { do: "start-break-timer", ticket: 4, ms: 5000 },
           ],
           { at: 1000 },
         )
         .drop({ type: "break" }, "not-valid"); // the first deadline stays
     const ends = [1, 0, 111].map((rc) => {
       const ended = result(rc);
-      const p = broken().go({ type: "run-ended", result: ended }, { s: "ready", worker: 4 }, [
+      const p = broken().go({ type: "run-ended", result: ended }, { s: "ready", ticket: 4 }, [
         { do: "cancel-break-timer" },
         { do: "end-run", result: ended },
       ]);
@@ -1519,11 +1537,11 @@ const SCENARIOS: Record<string, () => At[]> = {
     const timer = broken()
       .go(
         { type: "break-timeout" },
-        { s: "starting-list", worker: 5 },
+        { s: "starting-list", ticket: 5 },
         [
           { do: "cancel-break-timer" },
           endReset(4, "break", "the code did not stop at Break"),
-          { do: "fetch-list", n: 5 },
+          { do: "fetch-list", ticket: 5 },
           ...banner("break", "the code did not stop at Break", HEAD),
           { do: "end-run", result: CUT(SENTENCE("the code did not stop at Break"), "break") },
         ],
@@ -1532,8 +1550,8 @@ const SCENARIOS: Record<string, () => At[]> = {
       .drop({ type: "run-ended", result: result(1) }, "stale", 4).at;
     const kept = result(1);
     const waited = broken()
-      .go({ type: "keep-waiting" }, { s: "waiting", worker: 4 }, [{ do: "cancel-break-timer" }])
-      .go({ type: "run-ended", result: kept }, { s: "ready", worker: 4 }, [{ do: "end-run", result: kept }]).at;
+      .go({ type: "keep-waiting" }, { s: "waiting", ticket: 4 }, [{ do: "cancel-break-timer" }])
+      .go({ type: "run-ended", result: kept }, { s: "ready", ticket: 4 }, [{ do: "end-run", result: kept }]).at;
     return [...ends, timer, waited];
   },
   "6. a second crash: failed-twice, which nothing but losing the lock leaves; the count survives a failed start":
@@ -1545,18 +1563,18 @@ const SCENARIOS: Record<string, () => At[]> = {
         const p = play(row("ready"))
           .go(
             crash(reason),
-            { s: "starting-list", worker: 5 },
-            [endReset(4, "crash", BOOM), { do: "fetch-list", n: 5 }, ...banner("crash", BOOM)],
+            { s: "starting-list", ticket: 5 },
+            [endReset(4, "crash", BOOM), { do: "fetch-list", ticket: 5 }, ...banner("crash", BOOM)],
             { crashes: 1 },
           )
-          .go({ type: "list-checked", build: BUILD }, { s: "starting-worker", worker: 5 }, [
-            { do: "start-worker", n: 5, build: BUILD },
+          .go({ type: "list-checked", build: BUILD }, { s: "starting-worker", ticket: 5 }, [
+            { do: "start-worker", ticket: 5, build: BUILD },
           ])
           .go(
             crash(reason),
             { s: "failed-twice", reason, detail },
             [
-              { do: "end-worker", n: 5, ending: { kind: "failed-twice", reason: detail } },
+              { do: "end-worker", ticket: 5, ending: { kind: "failed-twice", reason: detail } },
               ...(reason === "memory" ? [] : [{ do: "forget-download" } as const]),
               closed,
               { do: "say", line: "failed-twice" },
@@ -1573,28 +1591,28 @@ const SCENARIOS: Record<string, () => At[]> = {
       const p = play(row("ready"))
         .go(
           CRASH,
-          { s: "starting-list", worker: 5 },
-          [endReset(4, "crash", BOOM), { do: "fetch-list", n: 5 }, ...banner("crash", BOOM)],
+          { s: "starting-list", ticket: 5 },
+          [endReset(4, "crash", BOOM), { do: "fetch-list", ticket: 5 }, ...banner("crash", BOOM)],
           { crashes: 1 },
         )
-        .go({ type: "list-checked", build: BUILD }, { s: "starting-worker", worker: 5 }, [
-          { do: "start-worker", n: 5, build: BUILD },
+        .go({ type: "list-checked", build: BUILD }, { s: "starting-worker", ticket: 5 }, [
+          { do: "start-worker", ticket: 5, build: BUILD },
         ])
         .go(
           { type: "start-failed", reason: "unknown", detail: "mount failed" },
           { s: "failed", reason: "unknown" },
           [
-            { do: "end-worker", n: 5, ending: { kind: "failed", reason: "mount failed" } },
+            { do: "end-worker", ticket: 5, ending: { kind: "failed", reason: "mount failed" } },
             ...failedWith("unknown", "mount failed"),
           ],
           { crashes: 1 },
         )
-        .go({ type: "start" }, { s: "downloading", download: 6 }, [{ do: "start-download", n: 6 }], { crashes: 1 })
+        .go({ type: "start" }, { s: "downloading", ticket: 6 }, [{ do: "start-download", ticket: 6 }], { crashes: 1 })
         .go(
           { type: "download-done", build: BUILD },
-          { s: "starting-worker", worker: 7 },
+          { s: "starting-worker", ticket: 7 },
           [
-            { do: "start-worker", n: 7, build: BUILD },
+            { do: "start-worker", ticket: 7, build: BUILD },
             { do: "say", line: { stage: "download" } },
           ],
           { crashes: 1 },
@@ -1605,7 +1623,7 @@ const SCENARIOS: Record<string, () => At[]> = {
         [
           {
             do: "end-worker",
-            n: 7,
+            ticket: 7,
             ending: { kind: "failed-twice", reason: "the engine's worker failed twice (boom); reload the page" },
           },
           { do: "forget-download" },
@@ -1628,7 +1646,7 @@ const SCENARIOS: Record<string, () => At[]> = {
   '8. "Not now" during the download, which then completes: no start': () => [
     play(row("downloading"))
       .go({ type: "decline" }, { s: "declined" }, [
-        { do: "abort-download", n: 3 },
+        { do: "abort-download", ticket: 3 },
         closed,
         { do: "say", line: "download-stopped" },
       ])
@@ -1639,7 +1657,7 @@ const SCENARIOS: Record<string, () => At[]> = {
       { type: "lock-lost" },
       { s: "other-tab-idle" },
       [
-        { do: "end-worker", n: 4, ending: { kind: "stopped", reason: SENTENCE("another tab took over") } },
+        { do: "end-worker", ticket: 4, ending: { kind: "stopped", reason: SENTENCE("another tab took over") } },
         ...blocked,
         { do: "end-run", result: CUT(SENTENCE("another tab took over"), "stopped") },
       ],
@@ -1650,10 +1668,10 @@ const SCENARIOS: Record<string, () => At[]> = {
     play(row("running"))
       .go(
         CRASH,
-        { s: "starting-list", worker: 5 },
+        { s: "starting-list", ticket: 5 },
         [
           endReset(4, "crash", BOOM),
-          { do: "fetch-list", n: 5 },
+          { do: "fetch-list", ticket: 5 },
           ...banner("crash", BOOM, HEAD),
           { do: "end-run", result: CUT(SENTENCE(BOOM), "crash") },
         ],
@@ -1664,16 +1682,16 @@ const SCENARIOS: Record<string, () => At[]> = {
   "11. a wrong ticket: an older download's progress": () => [
     play(row("downloading"))
       .go({ type: "stop-download" }, { s: "declined" }, [
-        { do: "abort-download", n: 3 },
+        { do: "abort-download", ticket: 3 },
         closed,
         { do: "say", line: "download-stopped" },
       ])
-      .go({ type: "start" }, { s: "downloading", download: 4, received: 0 }, [{ do: "start-download", n: 4 }])
+      .go({ type: "start" }, { s: "downloading", ticket: 4, received: 0 }, [{ do: "start-download", ticket: 4 }])
       // the first download's reply is bound to 3
       .drop({ type: "download-progress", received: 5, total: 9 }, "stale", 3)
       .go(
         { type: "download-progress", received: 7, total: 9 },
-        { s: "downloading", download: 4, received: 7, total: 9 },
+        { s: "downloading", ticket: 4, received: 7, total: 9 },
         [],
       ).at,
   ],
@@ -1684,25 +1702,25 @@ const SCENARIOS: Record<string, () => At[]> = {
         .go({ type: "ask" }, { s: "asking" }, [{ do: "show-dialog", dialog: "download" }]) // "Start engine"
         .drop(RUN, "not-valid") // nor while the prompt asks
         .go({ type: "ask" }, { s: "asking" }, [{ do: "show-dialog", dialog: "download" }]) // again: the prompt again
-        .go({ type: "start" }, { s: "downloading", download: 3 }, [{ do: "start-download", n: 3 }])
+        .go({ type: "start" }, { s: "downloading", ticket: 3 }, [{ do: "start-download", ticket: 3 }])
         .drop(RUN, "not-valid") // Run during the download is refused, as before
-        .go({ type: "download-done", build: BUILD }, { s: "starting-worker", worker: 4 }, [
-          { do: "start-worker", n: 4, build: BUILD },
+        .go({ type: "download-done", build: BUILD }, { s: "starting-worker", ticket: 4 }, [
+          { do: "start-worker", ticket: 4, build: BUILD },
           { do: "say", line: { stage: "download" } },
         ])
-        .go(CRASH, { s: "starting-list", worker: 5 }, [endReset(4, "crash", BOOM), { do: "fetch-list", n: 5 }], {
+        .go(CRASH, { s: "starting-list", ticket: 5 }, [endReset(4, "crash", BOOM), { do: "fetch-list", ticket: 5 }], {
           crashes: 1,
         })
-        .go({ type: "list-checked", build: BUILD }, { s: "starting-worker", worker: 5 }, [
-          { do: "start-worker", n: 5, build: BUILD },
+        .go({ type: "list-checked", build: BUILD }, { s: "starting-worker", ticket: 5 }, [
+          { do: "start-worker", ticket: 5, build: BUILD },
         ])
-        .go({ type: "started" }, { s: "ready", worker: 5 }, up, { crashes: 0 }); // ready, and nothing was sent
+        .go({ type: "started" }, { s: "ready", ticket: 5 }, up, { crashes: 0 }); // ready, and nothing was sent
       const before = p.at.trail.length;
       assert.ok(
         p.at.trail.every((t) => !t.step.effects.some((f) => f.do === "send-run")),
         "nothing is sent before the visitor runs again",
       );
-      p.go(RUN, { s: "running", worker: 5, run: HEAD }, [{ do: "send-run", n: 5, code: "display 1", head: HEAD }]);
+      p.go(RUN, { s: "running", ticket: 5, run: HEAD }, [{ do: "send-run", ticket: 5, code: "display 1", head: HEAD }]);
       assert.equal(p.at.trail.length, before + 1);
       // "Not now" after Start engine: the prompt closes, and nothing is left to drop
       const notNow = play(row("none"))
@@ -1713,14 +1731,14 @@ const SCENARIOS: Record<string, () => At[]> = {
       const failed = play(row("failed"))
         .drop(RUN, "not-valid")
         .drop({ type: "ask" }, "not-valid")
-        .go({ type: "start" }, { s: "downloading", download: 4, received: 0 }, [{ do: "start-download", n: 4 }]).at;
+        .go({ type: "start" }, { s: "downloading", ticket: 4, received: 0 }, [{ do: "start-download", ticket: 4 }]).at;
       // another tab has the engine: Start engine goes into the take-over dialog, never to a start; the visitor's
       // choice there takes the lock
       const other = play(row("other-tab-idle"))
         .drop(RUN, "not-valid")
         .drop({ type: "start" }, "not-valid")
         .go({ type: "ask" }, { s: "other-tab-idle" }, [{ do: "show-dialog", dialog: "other-tab" }])
-        .go({ type: "take-over" }, { s: "other-tab-taking", take: 2 }, [{ do: "take-lock", n: 2, steal: true }])
+        .go({ type: "take-over" }, { s: "other-tab-taking", ticket: 2 }, [{ do: "take-lock", ticket: 2, steal: true }])
         .drop({ type: "ask" }, "not-valid").at; // the take-over is in progress: the button is off
       return [p.at, notNow, failed, other];
     },
@@ -1737,9 +1755,9 @@ const SCENARIOS: Record<string, () => At[]> = {
   ],
   "14. the list fetch of a restart fails, or the lock is lost meanwhile: no worker is made": () => {
     const restart = () =>
-      play(row("ready")).go({ type: "reset" }, { s: "starting-list", worker: 5 }, [
+      play(row("ready")).go({ type: "reset" }, { s: "starting-list", ticket: 5 }, [
         endReset(4, "user", "reset by you"),
-        { do: "fetch-list", n: 5 },
+        { do: "fetch-list", ticket: 5 },
         ...banner("user", "reset by you"),
       ]);
     const updated = restart().go(
@@ -1754,7 +1772,7 @@ const SCENARIOS: Record<string, () => At[]> = {
         { s: "failed", reason: "download" },
         failedWith("download", "Failed to fetch"),
       )
-      .go({ type: "start" }, { s: "downloading", download: 6 }, [{ do: "start-download", n: 6 }]).at;
+      .go({ type: "start" }, { s: "downloading", ticket: 6 }, [{ do: "start-download", ticket: 6 }]).at;
     const lostLock = restart()
       .go({ type: "lock-lost" }, { s: "other-tab-idle" }, blocked)
       .drop({ type: "list-checked", build: BUILD }, "stale", 5).at;
@@ -1772,13 +1790,13 @@ const SCENARIOS: Record<string, () => At[]> = {
   "15. a read op is outside the machine: the reset and the run's end beside it are ordinary steps": () => {
     const ended = result(0);
     return [
-      play(row("running")).go({ type: "reset" }, { s: "starting-list", worker: 5 }, [
+      play(row("running")).go({ type: "reset" }, { s: "starting-list", ticket: 5 }, [
         endReset(4, "user", "reset by you"),
-        { do: "fetch-list", n: 5 },
+        { do: "fetch-list", ticket: 5 },
         ...banner("user", "reset by you", HEAD),
         { do: "end-run", result: CUT(SENTENCE("reset by you"), "user") },
       ]).at,
-      play(row("running")).go({ type: "run-ended", result: ended }, { s: "ready", worker: 4 }, [
+      play(row("running")).go({ type: "run-ended", result: ended }, { s: "ready", ticket: 4 }, [
         { do: "end-run", result: ended },
       ]).at,
     ];
@@ -1809,7 +1827,9 @@ const liveWorker = (s: State): Ticket | null =>
 const says = (m: Moved) => `${m.before.state.s} x ${m.event.type} -> ${m.step.machine.state.s}`;
 /** Every ticket a step shows: the new state's and the effects'. */
 const ticketsOf = (step: Step): Ticket[] =>
-  [ticketOf(step.machine.state), ...step.effects.map((e) => ("n" in e ? e.n : null))].filter((n) => n !== null);
+  [ticketOf(step.machine.state), ...step.effects.map((e) => ("ticket" in e ? e.ticket : null))].filter(
+    (n) => n !== null,
+  );
 
 test("property: an event that is stale or not valid changes nothing: the same machine, no effects", () => {
   const moves = everyMove();
@@ -1820,7 +1840,7 @@ test("property: an event that is stale or not valid changes nothing: the same ma
     assert.deepEqual(m.step.effects, [], says(m));
     assert.equal(
       m.step.outcome,
-      "n" in m.event && m.event.n !== ticketOf(m.before.state) ? "stale" : "not-valid",
+      "ticket" in m.event && m.event.ticket !== ticketOf(m.before.state) ? "stale" : "not-valid",
       says(m),
     );
   }
@@ -1878,9 +1898,9 @@ test("property: the machine only asks for answers it can accept: an answered eff
   let seen = 0;
   for (const m of everyMove()) {
     for (const e of m.step.effects) {
-      if (!("n" in e) || !answered.has(e.do)) continue;
+      if (!("ticket" in e) || !answered.has(e.do)) continue;
       seen++;
-      assert.equal(e.n, ticketOf(m.step.machine.state), `${says(m)}: ${e.do}`);
+      assert.equal(e.ticket, ticketOf(m.step.machine.state), `${says(m)}: ${e.do}`);
     }
   }
   assert.ok(seen > 100);
@@ -1910,7 +1930,7 @@ test("property: every exit from downloading that is not that download's own end 
     const own = m.event.type === "download-done" || m.event.type === "download-failed";
     if (a.s === "downloading" && m.step.machine.state.s !== "downloading" && !own) {
       exits++;
-      assert.deepEqual(aborts, [{ do: "abort-download", n: a.download }], says(m));
+      assert.deepEqual(aborts, [{ do: "abort-download", ticket: a.ticket }], says(m));
     } else {
       assert.deepEqual(aborts, [], says(m));
     }
@@ -1928,11 +1948,11 @@ test("property: one live worker: start-worker only from downloading and starting
     if (starts.length) {
       assert.ok(a.s === "downloading" || a.s === "starting-list", says(m));
       assert.equal(starts.length, 1, says(m));
-      assert.deepEqual([b.s, liveWorker(b)], ["starting-worker", starts[0].n], says(m));
+      assert.deepEqual([b.s, liveWorker(b)], ["starting-worker", starts[0].ticket], says(m));
     }
     if (was !== null && liveWorker(b) !== was)
       assert.deepEqual(
-        ends.map((e) => e.n),
+        ends.map((e) => e.ticket),
         [was],
         says(m),
       );
@@ -1948,11 +1968,11 @@ test("property: over every path, the effects never make a second worker while on
     for (const e of stepsOf(at).flatMap((s) => s.effects)) {
       if (e.do === "start-worker") {
         assert.equal(live, null, "a worker is still live");
-        live = e.n;
+        live = e.ticket;
         made++;
       }
       if (e.do === "end-worker") {
-        assert.equal(e.n, live, "the worker that is ended is the live one");
+        assert.equal(e.ticket, live, "the worker that is ended is the live one");
         live = null;
       }
     }
@@ -1981,7 +2001,7 @@ export type Misspelt = Expect<AnswersOk<Omit<Answers, "take-lock"> & { "take-loc
 // @ts-expect-error check 1: a state the views cannot see
 export type MissingTag = Expect<SameTags<Exclude<EngineState, { s: "none" }>>>;
 // @ts-expect-error check 2: a ticket in a view's state
-export type TicketShown = Expect<NothingHidden<EngineState | { s: "ready"; worker: Ticket }>>;
+export type TicketShown = Expect<NothingHidden<EngineState | { s: "ready"; ticket: Ticket }>>;
 
 /** Never called: only compiled. */
 export function mustNotCompile(
@@ -1997,15 +2017,15 @@ export function mustNotCompile(
   // @ts-expect-error a counter cannot be written as a literal
   const forged: Machine = { ...machine, issued: 0 };
   // @ts-expect-error an event with a ticket is not a PlainEvent, so dispatch does not take it
-  dispatch({ type: "download-progress", n: ticket, received: 1, total: 2 });
+  dispatch({ type: "download-progress", ticket, received: 1, total: 2 });
   // @ts-expect-error an answer has no ticket
-  say({ type: "download-done", build: null, n: ticket });
+  say({ type: "download-done", build: null, ticket });
   // @ts-expect-error not an answer of this effect
   say({ type: "started" });
   // @ts-expect-error an effect that is never answered gets no reply
   reply(endWorker);
   // @ts-expect-error check 3: a case of view() that builds a field the member does not have
-  const shown: EngineState = { s: "ready", worker: ticket };
+  const shown: EngineState = { s: "ready", ticket };
   return [made, forged, shown];
 }
 

@@ -80,7 +80,7 @@ jobs:
       - run: npm run check   # biome check (errors only), then tsc --noEmit
       - run: npm run commands   # regenerate the highlighter's command list from the engine's registry ...
       - run: git diff --exit-code -- src/stata/commands.json   # ... it must match what is committed
-      - run: npm test   # builds the wheel, then node --test: the worker and client in Node, the shim, inflate/unpack
+      - run: npm test   # builds the wheel, then node --test: the worker and client in Node, the shim, unpack
       - run: npm run build   # vite build, both modes, as production builds them (canonical links, no noindex)
         env:
           DOFILE_URLS: production

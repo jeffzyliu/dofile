@@ -49,7 +49,7 @@ or {
     $source <: r".*engine/(?:client|worker).*",
     register_diagnostic(span=$m, message="src/app/ takes only types from the transport (import type)")
   },
-  // Only main.tsx makes the transport and the Worker, connects the controllers, takes the tab lock, starts the page's
+  // Only main.tsx makes the transport and the Worker, connects the controllers, takes the engine lock, starts the page's
   // effects and calls open().
   or {
     `new EngineClient($_)`,
@@ -57,7 +57,7 @@ or {
     `connectEngine($_)`,
     `connectFiles($_)`,
     `connectRun($_)`,
-    `tabLock($_)`,
+    `engineLock($_)`,
     `startClock()`,
     `startDocuments()`,
     `startTheme()`,
@@ -65,7 +65,7 @@ or {
   } as $m where {
     $filename <: r".*/src/.*",
     $filename <: not r".*/src/main\.tsx$",
-    register_diagnostic(span=$m, message="only src/main.tsx constructs the transport and the Worker, connects the controllers, takes the tab lock, starts the page's effects and calls open()")
+    register_diagnostic(span=$m, message="only src/main.tsx constructs the transport and the Worker, connects the controllers, takes the engine lock, starts the page's effects and calls open()")
   },
   // The store is opened once on each thread: in the page's store.ts and on the Worker's side (worker*.ts).
   `openStore($_)` as $m where {
@@ -142,8 +142,8 @@ or {
   `enqueue($e)` as $m where {
     $filename <: r".*/src/app/controllers/engine\.ts$",
     $m <: within `const reply = $_`,
-    $e <: not `{ ...said, n: effect.n }`,
-    register_diagnostic(span=$m, message="reply() puts its own effect's ticket on the event: enqueue({ ...said, n: effect.n })")
+    $e <: not `{ ...said, ticket: effect.ticket }`,
+    register_diagnostic(span=$m, message="reply() puts its own effect's ticket on the event: enqueue({ ...said, ticket: effect.ticket })")
   },
   `engineWriter.engine.value = $v` as $m where {
     $v <: not `view($_)`,

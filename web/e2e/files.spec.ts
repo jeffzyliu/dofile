@@ -595,7 +595,7 @@ const newFile = (page: Page) => page.getByRole("button", { name: "New .do file" 
 // opening a file takes a phone to the Editor view: the Files view again, for what is drawn there
 const listHas = (page: Page, path: string) =>
   page.waitForFunction((p) => window.__dofile.state.files.value.some((f) => f.path === p), path);
-const phoneTab = (page: Page) => page.evaluate(() => window.__dofile.state.phoneTab.value);
+const phoneView = (page: Page) => page.evaluate(() => window.__dofile.state.phoneView.value);
 const showFiles = async (page: Page) => {
   if (isPhone(page)) await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Files" }).click();
 };
@@ -702,7 +702,7 @@ test("on a phone, a new file left by a tap on the Log view: the view stays Log",
   await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Log" }).click();
   await expect.poll(() => storePaths(page)).toEqual(["a.do", "untitled.do"]);
   await listHas(page, "untitled.do");
-  expect(await phoneTab(page)).toBe("log");
+  expect(await phoneView(page)).toBe("log");
   expect(await openTabs(page)).toEqual([]);
 });
 
@@ -713,7 +713,7 @@ test("on a phone, a new file left by a tap on Files ⋯: the Files view stays, w
   const menu = await fileActions(page);
   await expect.poll(() => storePaths(page)).toEqual(["a.do", "untitled.do"]);
   await listHas(page, "untitled.do");
-  expect(await phoneTab(page)).toBe("files");
+  expect(await phoneView(page)).toBe("files");
   await expect(menu).toBeVisible();
   expect(await openTabs(page)).toEqual([]);
 });

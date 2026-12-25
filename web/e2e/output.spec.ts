@@ -10,14 +10,14 @@
 import type { Page } from "@playwright/test";
 
 import { engineState, expect, isPhone, putFiles, ready, startEngine, test, toastOf } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
-import type { PhoneTab } from "./seed.ts";
+import type { PhoneView } from "./seed.ts";
 import {
   addBanner,
   closeDialog,
   openDialog,
   seedGraphs,
   showGraphFull,
-  showPhoneTab,
+  showPhoneView,
   showTabs,
   showTheme,
 } from "./seed.ts";
@@ -46,10 +46,10 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-/** Show an Output tab: the Output tablist on a desktop, the phone's bottom bar (its `phoneTab` signal, set by `showPhone`) on a phone. */
+/** Show an Output tab: the Output tablist on a desktop, the phone's bottom bar (its `phoneView` signal, set by `showPhone`) on a phone. */
 async function showTab(page: Page, tab: "graph" | "data" | "results") {
   if (isPhone(page))
-    await showPhoneTab(page, tab as PhoneTab); // never "graph": the phone has no Graph tab
+    await showPhoneView(page, tab as PhoneView); // never "graph": the phone has no Graph tab
   else await page.getByRole("tab", { name: tab[0].toUpperCase() + tab.slice(1), exact: true }).click();
 }
 const copied = (page: Page) => page.evaluate(() => window.__copied);

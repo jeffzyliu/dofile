@@ -68,6 +68,6 @@ export const putBack = (lines: readonly string[], r: InTurn, fieldText: string):
 /** One pasted line, as Enter would run it. */
 export const runOne: RunOne = (line) => {
   const before = lastRun.value;
-  const run = runCommand(line);
-  return run.how === "started" ? { how: "started", done: whenEnds(before, run.done) } : { how: "refused" };
+  const requested = runCommand(line);
+  return requested.how === "started" ? { how: "started", done: whenEnds(before, requested.done) } : { how: "refused" };
 };

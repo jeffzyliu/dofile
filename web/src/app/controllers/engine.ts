@@ -49,12 +49,12 @@ interface RunHandlers {
 }
 type Lock = { take(o?: { steal?: boolean }): Promise<boolean> };
 /** An event that changed nothing: its type, the ticket it presented (when it has one), the state it found, and why. */
-type Drop = { type: Event["type"]; n?: number; row: RowName; why: "stale" | "not-valid" };
+type Drop = { type: Event["type"]; ticket?: number; row: RowName; why: "stale" | "not-valid" };
 
 /** Handles made by one effect and released by another; the next connectEngine releases them all. */
 type Handles = {
   breakTimer: ReturnType<typeof setTimeout> | undefined; // start-break-timer, cancel-break-timer
-  download: { n: Ticket; stop: AbortController } | null; // start-download, abort-download
+  download: { ticket: Ticket; stop: AbortController } | null; // start-download, abort-download
   offGraphics: (() => void) | null; // the transport's graphics subscription
 };
 /** What one connectEngine was given, its performer and that performer's handles, and its machine at work. A reply
@@ -72,9 +72,9 @@ type Wiring = {
 };
 let wiring: Wiring | null = null; // null until connectEngine
 const DROPS_KEPT = 200;
-const runs: RunHandlers = { began() {}, log() {}, ended() {}, engineReady() {}, engineGone() {} }; // connectRun fills it
+const runHandlers: RunHandlers = { began() {}, log() {}, ended() {}, engineReady() {}, engineGone() {} }; // connectRun fills it
 
-/** Wire the controller to the page's transport and tab lock. A second call replaces the wiring: the machine, the queue,
+/** Wire the controller to the page's transport and engine lock. A second call replaces the wiring: the machine, the queue,
  *  the handles and the drop record are cleared, and nothing of the earlier wiring can act any more. open() then starts
  *  the new machine.
  *  @param snapshot - the snapshot start (not ?snapshot=0)
@@ -84,14 +84,14 @@ const runs: RunHandlers = { began() {}, log() {}, ended() {}, engineReady() {}, 
 function connectEngine({
   client,
   lock,
-  snapshot,
+  snapshotStart,
   manual,
   graceMs = BREAK_GRACE_MS,
   canInterrupt = typeof SharedArrayBuffer !== "undefined",
 }: {
   client: Reader & Lifecycle & Builds;
   lock: Lock;
-  snapshot: boolean;
+  snapshotStart: boolean;
   manual: boolean;
   graceMs?: number;
   canInterrupt?: boolean;
@@ -111,7 +111,7 @@ function connectEngine({
       }) ?? null,
   };
   wiring = {
-    env: { snapshot, canInterrupt, graceMs, engineBytes, manual },
+    env: { snapshotStart, canInterrupt, graceMs, engineBytes, manual },
     reader: client,
     perform: performer(client, client, lock, handles),
     handles,
@@ -130,7 +130,7 @@ function connected(): Wiring {
 
 /** Give the controller what run.ts does for it. */
 function connectRun(handlers: RunHandlers) {
-  Object.assign(runs, handlers);
+  Object.assign(runHandlers, handlers);
 }
 
 /** The events that changed nothing since connectEngine, oldest first (the last 200): a stale answer, or an event that
@@ -139,7 +139,7 @@ const drops = (): Drop[] => [...(wiring?.dropped ?? [])];
 
 // ---- events in, effects out ----
 
-/** The page load: the machine starts, and asks for the tab lock. Once for each wiring. */
+/** The page load: the machine starts, and asks for the engine lock. Once for each wiring. */
 function open(): void {
   const mine = connected();
   if (mine.machine) throw new Error("open() was called twice on one wiring");
@@ -165,13 +165,13 @@ const reply = <K extends Answered>(effect: TicketedEffect & { do: K }): Reply<K>
   return (answer) => {
     if (mine !== wiring) return; // a reply of an earlier wiring does nothing
     const said: AnyAnswer = answer;
-    enqueue({ ...said, n: effect.n }); // the one place a ticket is put on an event
+    enqueue({ ...said, ticket: effect.ticket }); // the one place a ticket is put on an event
   };
 };
 
 /** Queue an event, stamped with the time. It runs now unless a step is in progress: then it runs after that step's
  *  effects, in order. */
-function enqueue(happening: PlainEvent | (AnyAnswer & { n: Ticket })): Step | null {
+function enqueue(happening: PlainEvent | (AnyAnswer & { ticket: Ticket })): Step | null {
   if (!wiring?.machine) throw new Error("the engine controller is not open: call open() first");
   const event: Event = { ...happening, at: Date.now() };
   wiring.queue.push(event);
@@ -208,7 +208,7 @@ function apply(mine: Wiring, step: Step, event: Event | null) {
   if (event && step.outcome !== "taken") {
     mine.dropped.push({
       type: event.type,
-      ...("n" in event ? { n: event.n } : {}),
+      ...("ticket" in event ? { ticket: event.ticket } : {}),
       row: step.machine.state.s,
       why: step.outcome,
     });
@@ -264,13 +264,13 @@ const failReason = (e: ClientError): "download" | "updated" | "unknown" =>
 
 const ENDINGS = new Set<ClientError["kind"] | undefined>(["reset", "stopped", "failed", "failed-twice"]);
 
-/** The effect performer: the only holder of the transport's Lifecycle and Builds, and the tab lock. It keeps its
+/** The effect performer: the only holder of the transport's Lifecycle and Builds, and the engine lock. It keeps its
  *  handles in its wiring's `handles`. */
 function performer(lifecycle: Lifecycle, builds: Builds, lock: Lock, handles: Handles): (effect: Effect) => void {
   /** An AbortError (abort-download) raises nothing. */
-  function startDownload(n: Ticket, say: Reply<"start-download">) {
+  function startDownload(ticket: Ticket, say: Reply<"start-download">) {
     const stop = new AbortController();
-    handles.download = { n, stop };
+    handles.download = { ticket, stop };
     builds
       .download({
         signal: stop.signal,
@@ -289,11 +289,11 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: Lock, handles: Ha
       );
   }
   /** A run whose worker was ended says nothing: the machine has cut it already. */
-  function sendRun({ n, code, head }: Extract<Effect, { do: "send-run" }>, say: Reply<"send-run">) {
+  function sendRun({ ticket, code, head }: Extract<Effect, { do: "send-run" }>, say: Reply<"send-run">) {
     const theme = resolvedTheme.value;
-    runs.began(head, theme);
+    runHandlers.began(head, theme);
     lifecycle
-      .run(n, { code, fresh_locals: head.fresh_locals, plot_theme: theme }, (text) => runs.log(text))
+      .run(ticket, { code, fresh_locals: head.fresh_locals, plot_theme: theme }, (text) => runHandlers.log(text))
       .then(
         (result) => say({ type: "run-ended", result }),
         (e: ClientError) => {
@@ -321,9 +321,9 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: Lock, handles: Ha
         return;
       }
       case "start-download":
-        return startDownload(effect.n, reply(effect));
+        return startDownload(effect.ticket, reply(effect));
       case "abort-download":
-        if (handles.download?.n === effect.n) handles.download.stop.abort();
+        if (handles.download?.ticket === effect.ticket) handles.download.stop.abort();
         return;
       case "fetch-list": {
         const say = reply(effect);
@@ -342,13 +342,13 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: Lock, handles: Ha
         builds.forgetDownload();
         return;
       case "start-worker":
-        return lifecycle.start(effect.n, effect.build, reply(effect));
+        return lifecycle.start(effect.ticket, effect.build, reply(effect));
       case "end-worker":
-        return lifecycle.end(effect.n, effect.ending);
+        return lifecycle.end(effect.ticket, effect.ending);
       case "send-run":
         return sendRun(effect, reply(effect));
       case "interrupt":
-        return lifecycle.interrupt(effect.n);
+        return lifecycle.interrupt(effect.ticket);
       case "start-break-timer": {
         const say = reply(effect);
         handles.breakTimer = setTimeout(() => say({ type: "break-timeout" }), effect.ms);
@@ -359,13 +359,13 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: Lock, handles: Ha
         handles.breakTimer = undefined;
         return;
       case "end-run":
-        return runs.ended(effect.result);
+        return runHandlers.ended(effect.result);
       case "engine-ready":
         // this start has its store (banners match by kind, whatever the cause); a start that has none adds it again next
         Notices.dismiss({ b: "store-failed", cause: "open" });
-        return runs.engineReady();
+        return runHandlers.engineReady();
       case "engine-gone":
-        return runs.engineGone();
+        return runHandlers.engineGone();
       case "show-dialog":
         Notices.openDialog({ d: effect.dialog });
         return;
@@ -428,7 +428,7 @@ function takeOver(): void {
   dispatch({ type: "take-over" });
 }
 
-/** The tab lock was taken by another tab: whatever this tab was doing ends, and it is blocked. */
+/** The engine lock was taken by another tab: whatever this tab was doing ends, and it is blocked. */
 function lost(): void {
   dispatch({ type: "lock-lost" });
 }

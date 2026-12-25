@@ -51,7 +51,7 @@ function runTextOf(item: TextItem): RunText {
 
   let runText: RunText;
   const last = streaming.runText;
-  if (last && last.item.run === item.run && item.text.startsWith(last.growing.text)) {
+  if (last && last.item.runId === item.runId && item.text.startsWith(last.growing.text)) {
     runText = last;
     runTexts.delete(runText.item);
     runText.sameLines = Math.min(runText.sameLines, growText(runText.growing, item.text));
@@ -120,7 +120,7 @@ export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
 
   // the code it sent: kept by the editor (codeOf); a command's is its one echo
   const code = head ? sentCode(head) : lines.find((l) => l.kind === "echo")?.text.replace(/^\. ?/, "");
-  const graphs = input.graphs.filter((g) => g.from === "run" && g.run === item.run);
+  const graphs = input.graphs.filter((g) => g.from === "run" && g.runId === item.runId);
   const last = runText.drawn;
   const drawn = last?.phone === phone && last.mac === mac && last.code === code ? last : null;
   const isUnchanged = runText.sameLines === Number.POSITIVE_INFINITY;

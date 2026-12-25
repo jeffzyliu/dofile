@@ -46,7 +46,7 @@ test("Clear log keeps the head (the banner and versions a fresh page shows) and 
   writable(S.log).value = [
     { t: "head" },
     { t: "runhead", run: { kind: "file", path: "a.do", fresh_locals: true }, first: false },
-    { t: "text", run: 1, text: ". display 1\n1\n" },
+    { t: "text", runId: 1, text: ". display 1\n1\n" },
     { t: "note", text: "n" },
   ];
   clearLog();
@@ -57,9 +57,9 @@ test("canClearLog: false for the head alone and for a streaming run's text; true
   const graph = { n: 1, png: "P", theme: "light", from: "run" } as const;
   writable(S.log).value = [{ t: "head" }];
   assert.equal(canClearLog(), false, "a fresh page");
-  writable(S.log).value = [{ t: "head" }, { t: "text", run: 1, text: "1\n", streaming: true }];
+  writable(S.log).value = [{ t: "head" }, { t: "text", runId: 1, text: "1\n", streaming: true }];
   assert.equal(canClearLog(), false, "only the streaming run's text, which clearLog keeps");
-  writable(S.log).value = [{ t: "head" }, { t: "text", run: 1, text: "1\n" }];
+  writable(S.log).value = [{ t: "head" }, { t: "text", runId: 1, text: "1\n" }];
   assert.equal(canClearLog(), true, "run text");
   writable(S.log).value = [{ t: "head" }, { t: "note", text: "n" }];
   assert.equal(canClearLog(), true, "a note");
@@ -570,6 +570,6 @@ test("openDialog shows a dialog in the place of the open one; closeDialog closes
 test("showPhone shows a view of the phone's bottom bar", () => {
   for (const tab of ["files", "log", "data", "results", "editor"] as const) {
     S.showPhone(tab);
-    assert.equal(S.phoneTab.value, tab);
+    assert.equal(S.phoneView.value, tab);
   }
 });

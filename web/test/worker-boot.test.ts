@@ -266,7 +266,7 @@ test("startEngine: the normal boot installs the wheels, then starts the engine i
       graphics: part,
     },
     {
-      fromSnapshot: false,
+      snapshotStart: false,
       stage: (s) => stages.push(s),
       startup,
       part: source,
@@ -301,7 +301,7 @@ test("startEngine: the normal boot installs the wheels, then starts the engine i
     snap.py,
     { wheel: "https://x.test/dofile.whl" },
     {
-      fromSnapshot: true,
+      snapshotStart: true,
       stage: (s) => snapStages.push(s),
       startup: snapStartup,
       part: source,
@@ -343,7 +343,7 @@ test("startEngine without a shared buffer: a graphics part that will not unpack 
         fakePy().py,
         { wheel: "", graphics: { file: { name: "graphics.bin", raw: 10, size: 5 }, sab: null } },
         {
-          fromSnapshot: true,
+          snapshotStart: true,
           stage: () => {},
           startup: {},
           part: { snapshotURL: SNAP, built: 7, brotliWasm, brotliMode: "wasm" },

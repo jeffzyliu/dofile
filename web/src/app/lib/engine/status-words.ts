@@ -31,8 +31,8 @@ export const stageNow: Record<Stage, string> = {
 };
 
 /** The stages a start goes through, in order: the snapshot start, or ?snapshot=0. */
-export const stagesOf = (snapshot: boolean): Stage[] =>
-  snapshot
+export const stagesOf = (snapshotStart: boolean): Stage[] =>
+  snapshotStart
     ? ["download", "unpack", "python", "files", "engine"]
     : ["download", "python", "files", "packages", "engine"];
 

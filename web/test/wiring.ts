@@ -1,4 +1,4 @@
-// The stand-in transport, store and tab lock, and the wiring of the controllers (src/app/controllers/engine.ts, run.ts, files.ts)
+// The stand-in transport, store and engine lock, and the wiring of the controllers (src/app/controllers/engine.ts, run.ts, files.ts)
 // that the app-*.test.ts files share.
 //
 // Every wiring ends with the drop record as the test expects it: empty, unless the test provokes a race and names the
@@ -35,7 +35,8 @@ import { sleep } from "./harness.ts";
 // A log item and a banner with every member's fields, for reading in assertions: a test reads the fields of the member
 // it expects.
 export type AnyLogItem = { t: LogItem["t"] } & Partial<{
-  run: RunHead | number;
+  run: RunHead;
+  runId: number;
   first: boolean;
   text: string;
   streaming: boolean;
@@ -132,7 +133,7 @@ export const FILE: RunHead = { kind: "file", path: "a.do", fresh_locals: true };
 
 export type FakeRun = { args: Ops["run"]["args"]; onLog: (text: string) => void; done: Later<RunResult> };
 export type FakeWorker = {
-  n: number;
+  ticket: number;
   build: Build | null;
   reply: Reply<"start-worker">;
   ended: Ending | null;
@@ -189,29 +190,29 @@ export class FakeTransport implements Reader, Lifecycle, Builds {
     return list;
   }
 
-  start(n: number, build: Build | null, reply: Reply<"start-worker">) {
-    if (this.live) throw new Error(`start(${n}): worker ${this.live.n} is still live`);
-    this.live = { n, build, reply, ended: null, runs: [] };
+  start(ticket: number, build: Build | null, reply: Reply<"start-worker">) {
+    if (this.live) throw new Error(`start(${ticket}): worker ${this.live.ticket} is still live`);
+    this.live = { ticket, build, reply, ended: null, runs: [] };
     this.workers.push(this.live);
   }
-  end(n: number, ending: Ending) {
+  end(ticket: number, ending: Ending) {
     const worker = this.live;
     if (!worker) return;
-    if (worker.n !== n) throw new Error(`end(${n}): the live worker is ${worker.n}`);
+    if (worker.ticket !== ticket) throw new Error(`end(${ticket}): the live worker is ${worker.ticket}`);
     this.live = null;
     worker.ended = ending;
     const error = failure(ending.reason, { kind: ending.kind });
     for (const run of worker.runs) run.done.no(error);
     for (const call of this.waiting.splice(0)) call.no(error);
   }
-  run(n: number, args: Ops["run"]["args"], onLog: (text: string) => void) {
+  run(ticket: number, args: Ops["run"]["args"], onLog: (text: string) => void) {
     const done = later<RunResult>();
-    if (this.live?.n === n) this.live.runs.push({ args, onLog, done });
+    if (this.live?.ticket === ticket) this.live.runs.push({ args, onLog, done });
     else done.no(failure("the engine is not running", { kind: "no-engine" }));
     return done;
   }
-  interrupt(n: number) {
-    this.interrupted.push(n);
+  interrupt(ticket: number) {
+    this.interrupted.push(ticket);
   }
 
   async query<K extends keyof ReadOps>(op: K, args?: ReadOps[K]["args"]): Promise<ReadOps[K]["result"]> {
@@ -266,7 +267,7 @@ export function checkDrops(when: string) {
 
 export type Wiring = {
   free?: boolean;
-  snapshot?: boolean;
+  snapshotStart?: boolean;
   files?: string[];
   cached?: boolean | Promise<boolean>;
   manual?: boolean;
@@ -276,10 +277,10 @@ export type Wiring = {
 };
 export let client: FakeTransport, store: ReturnType<typeof fakeStore>, lock: ReturnType<typeof fakeLock>;
 /** A new wiring: a transport (the stand-in, unless the test gives one), a store (blocked, as app/controllers/store.ts opens it) and
- *  a tab lock. open() then starts the machine. */
+ *  a engine lock. open() then starts the machine. */
 export function wire({
   free = true,
-  snapshot = true,
+  snapshotStart = true,
   files = [],
   cached = false,
   manual = false,
@@ -296,7 +297,7 @@ export function wire({
     persisted: async () => true,
   });
   engine.connectRun(handlers);
-  engine.connectEngine({ client: transport ?? client, lock, snapshot, manual, graceMs, canInterrupt });
+  engine.connectEngine({ client: transport ?? client, lock, snapshotStart, manual, graceMs, canInterrupt });
 }
 /** Replace the wiring in a test: the one that ends must have dropped only what the test said it would. */
 export function setUp(opts: Wiring = {}) {
@@ -339,7 +340,7 @@ export async function heard() {
   return S.announce.value;
 }
 
-/** The page load: the tab lock answers, and (with the lock) the cache check. */
+/** The page load: the engine lock answers, and (with the lock) the cache check. */
 export async function load(opts?: Wiring) {
   setUp(opts);
   engine.open();

@@ -472,7 +472,7 @@ test("engine from a memory snapshot: native code, graphs, files, Break; the work
     extraWheels,
     buildId: buildId(STAMP, current),
     startFiles: startFiles!,
-    snapshot: `${pathToFileURL(bare).href}/`,
+    snapshotURL: `${pathToFileURL(bare).href}/`,
     store,
   });
   const t0 = performance.now();
@@ -519,7 +519,7 @@ test("a heap cap on a snapshot start: a big allocation fails as r(909), the data
     extraWheels,
     buildId: buildId(STAMP, current),
     startFiles: startFiles!,
-    snapshot: new URL("../public/snapshot/", import.meta.url).href,
+    snapshotURL: new URL("../public/snapshot/", import.meta.url).href,
     memcap: CAP_MB,
     store,
   });
@@ -549,7 +549,7 @@ test("a heap cap on a snapshot start: small objects fill the heap, the run ends 
     extraWheels,
     buildId: buildId(STAMP, current),
     startFiles: startFiles!,
-    snapshot: new URL("../public/snapshot/", import.meta.url).href,
+    snapshotURL: new URL("../public/snapshot/", import.meta.url).href,
     memcap: CAP_MB,
     store,
   });
@@ -602,7 +602,7 @@ test('a list of another build is refused with kind "updated" before any worker i
     wheel,
     buildId: buildId("another build run", current),
     startFiles: startFiles!,
-    snapshot: new URL("../public/snapshot/", import.meta.url).href,
+    snapshotURL: new URL("../public/snapshot/", import.meta.url).href,
   });
   await assert.rejects(eng.build(), {
     kind: "updated",

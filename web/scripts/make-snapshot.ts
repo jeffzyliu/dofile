@@ -16,11 +16,11 @@ import { loadPyodide } from "pyodide";
 import type { BundleIndex, SnapshotPy } from "#engine/snapshot.ts";
 import {
   bundle,
-  inflate,
   makeOptions,
   makeSnapshot,
   packGraphics,
   patchAsm,
+  unpackWasm,
   zeroFreeMemory,
   zeroLibraryCopies,
 } from "#engine/snapshot.ts";
@@ -176,9 +176,9 @@ lap(
 );
 const free = zeroFreeMemory(py);
 lap(`zeroed ${(free.bytes / 1e6).toFixed(1)} MB of free memory in the heap (${free.blocks} blocks)`);
-const snapshot = makeSnapshot(py);
+const heap = makeSnapshot(py);
 lap(
-  `snapshot ${(snapshot.length / 1e6).toFixed(0)} MB, ${saved.index.length} files ${(saved.blob.length / 1e6).toFixed(0)} MB, ${saved.dso!.length} libraries`,
+  `snapshot ${(heap.length / 1e6).toFixed(0)} MB, ${saved.index.length} files ${(saved.blob.length / 1e6).toFixed(0)} MB, ${saved.dso!.length} libraries`,
 );
 
 // Only the compressed files are written, and the page stores them compressed too. They end in .bin, not .br: servers
@@ -195,19 +195,19 @@ const compress = (data: Uint8Array) =>
       [zlib.constants.BROTLI_PARAM_SIZE_HINT]: data.length,
     },
   });
-const [snapshotBr, bundleBr] = await Promise.all([compress(snapshot), compress(saved.blob)]);
+const [heapBr, bundleBr] = await Promise.all([compress(heap), compress(saved.blob)]);
 lap(
-  `compressed with brotli quality ${quality}: snapshot ${(snapshotBr.length / 1e6).toFixed(1)} MB, bundle ${(bundleBr.length / 1e6).toFixed(1)} MB`,
+  `compressed with brotli quality ${quality}: snapshot ${(heapBr.length / 1e6).toFixed(1)} MB, bundle ${(bundleBr.length / 1e6).toFixed(1)} MB`,
 );
 
 // Decode both with the decoder the page uses and compare, so a bad build fails here, not in a user's browser.
 const brotli = createRequire(import.meta.url)("brotli-wasm");
-const decoded: [string, Uint8Array, Uint8Array][] = [
-  ["snapshot", snapshotBr, snapshot],
+const unpacked: [string, Uint8Array, Uint8Array][] = [
+  ["snapshot", heapBr, heap],
   ["bundle", bundleBr, saved.blob],
 ];
-for (const [name, packed, original] of decoded) {
-  const back = inflate(brotli, new Uint8Array(packed), original.length);
+for (const [name, packed, original] of unpacked) {
+  const back = unpackWasm(brotli, new Uint8Array(packed), original.length);
   if (
     Buffer.compare(
       Buffer.from(back.buffer, back.byteOffset, back.length),
@@ -273,7 +273,7 @@ json.dumps({"files": sorted(files), "pyc": pyc, "warm": len(warm)})
   }
   const raw = packGraphics(index, blob);
   const packed = await compress(raw);
-  const back = inflate(brotli, new Uint8Array(packed), raw.length);
+  const back = unpackWasm(brotli, new Uint8Array(packed), raw.length);
   if (Buffer.compare(Buffer.from(back), Buffer.from(raw)) !== 0) throw new Error("the decoded graphics part differs");
   graphics = { name: "graphics.brotli.bin", raw: raw.length, size: packed.length, packed };
   lap(
@@ -282,7 +282,7 @@ json.dumps({"files": sorted(files), "pyc": pyc, "warm": len(warm)})
   );
 }
 
-writeFileSync(`${OUT}heap.brotli.bin`, snapshotBr);
+writeFileSync(`${OUT}heap.brotli.bin`, heapBr);
 if (graphics) writeFileSync(`${OUT}${graphics.name}`, graphics.packed);
 writeFileSync(`${OUT}site-packages.brotli.bin`, bundleBr);
 writeFileSync(`${OUT}dso.json`, JSON.stringify(saved.dso));
@@ -294,10 +294,10 @@ writeFileSync(
     built: Date.now(),
     ...settings,
     files: {
-      snapshot: { name: "heap.brotli.bin", raw: snapshot.length, size: snapshotBr.length },
+      snapshot: { name: "heap.brotli.bin", raw: heap.length, size: heapBr.length },
       bundle: { name: "site-packages.brotli.bin", raw: saved.blob.length, size: bundleBr.length },
       ...(graphics && { graphics: { name: graphics.name, raw: graphics.raw, size: graphics.size } }),
     },
   }),
 );
-lap(`written to ${OUT} (${((snapshotBr.length + bundleBr.length) / 1e6).toFixed(1)} MB compressed)`);
+lap(`written to ${OUT} (${((heapBr.length + bundleBr.length) / 1e6).toFixed(1)} MB compressed)`);

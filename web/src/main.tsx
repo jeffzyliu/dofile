@@ -1,4 +1,4 @@
-// The editor page: builds the transport, the tab lock and the controllers, and renders the layout. It is the only
+// The editor page: builds the transport, the engine lock and the controllers, and renders the layout. It is the only
 // module that constructs or connects anything (test/imports.test.ts checks it).
 import "./styles/ui.css";
 import "./styles/app.css";
@@ -18,8 +18,8 @@ import { store } from "#app/controllers/store.ts";
 import { watchViewport } from "#app/controllers/viewport.ts";
 import { watchWakeLock } from "#app/controllers/wakelock.ts";
 import { EngineClient } from "#engine/client.ts";
+import { engineLock } from "#engine/lock.ts";
 import { capLine } from "#engine/memcap.ts";
-import { tabLock } from "#engine/tab.ts";
 
 import { App } from "#app/views/App.tsx";
 
@@ -37,7 +37,7 @@ const client = new EngineClient({
   store,
   startFiles: here("start-files.json"),
   // no fallback when the snapshot is missing or stale: the engine is `failed`, with the cause
-  snapshot: snapshotStart ? here("snapshot/") : undefined,
+  snapshotURL: snapshotStart ? here("snapshot/") : undefined,
   brotli,
   memcap: memcap.mb,
 });
@@ -68,7 +68,12 @@ addEventListener("beforeunload", (e) => {
 
 connectFiles(store);
 connectRun(handlers);
-connectEngine({ client, lock: tabLock({ onLost: lost }), snapshot: snapshotStart, manual: testMode === "manual" });
+connectEngine({
+  client,
+  lock: engineLock({ onLost: lost }),
+  snapshotStart,
+  manual: testMode === "manual",
+});
 
 // The test hook and what only it needs (the tab seeds, <html data-engine>): a module loaded only with ?test in the URL.
 // With ?test=manual the page starts no engine until the test calls start().

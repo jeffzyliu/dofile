@@ -31,15 +31,15 @@ async function importLoader(
   url: string,
   cache: Cache | undefined,
   isFile: boolean,
-  version: number,
+  built: number,
 ): Promise<CreateModule> {
-  if (isFile) return (await import(/* @vite-ignore */ `${url}?v=${version}`)).default;
+  if (isFile) return (await import(/* @vite-ignore */ `${url}?v=${built}`)).default;
   const blob = URL.createObjectURL(new Blob([await fetchBytes(url, cache)], { type: "text/javascript" }));
   try {
     return (await import(/* @vite-ignore */ blob)).default;
   } catch (e: any) {
     console.warn(`[dofile] the loader could not be imported from the cache (${e?.message ?? e}); using ${url}`);
-    return (await import(/* @vite-ignore */ `${url}?v=${version}`)).default;
+    return (await import(/* @vite-ignore */ `${url}?v=${built}`)).default;
   } finally {
     URL.revokeObjectURL(blob);
   }
@@ -89,14 +89,14 @@ async function loadFromSnapshot(
     last = t;
   };
   stage("download"); // also names reading from the cache
-  const { snapshot: snapFile, bundle: bundleFile } = files;
+  const { snapshot: heapFile, bundle: bundleFile } = files;
   const cache = isFile ? undefined : await snapshotCache(built, refused);
-  const hadCache = Boolean(cache) && Boolean(await cache!.match(`${base}${snapFile.name}`));
+  const hadCache = Boolean(cache) && Boolean(await cache!.match(`${base}${heapFile.name}`));
   const fetches = isFile ? { failed: new Promise(() => {}), restore() {} } : watchFetch({ cache });
   try {
-    // The two big files are cached compressed (about 42 MB, not 229) and decompressed here.
-    const [snapPacked, dso, index, bundlePacked, create, brotli] = await Promise.all([
-      fetchBytes(`${base}${snapFile.name}`, cache),
+    // The two big files are cached compressed (about 42 MB, not 229) and unpacked here.
+    const [heapPacked, dso, index, bundlePacked, create, brotli] = await Promise.all([
+      fetchBytes(`${base}${heapFile.name}`, cache),
       fetchJSON(`${base}dso.json`, cache),
       fetchJSON(`${base}files.json`, cache),
       fetchBytes(`${base}${bundleFile.name}`, cache),
@@ -123,20 +123,16 @@ async function loadFromSnapshot(
         throw e;
       }
     };
-    const [snapshot, heapS, decoder] = await timed(snapFile, snapPacked);
+    const [heap, heapS, decoder] = await timed(heapFile, heapPacked);
     const [blob, sitePackagesS] = await timed(bundleFile, bundlePacked);
     lap("decompress");
     console.info(
-      `[dofile] unpack with ${decoder}: heap ${heapS.toFixed(2)}s (${(snapFile.raw / 1e6 / heapS).toFixed(0)} MB/s out), ` +
+      `[dofile] unpack with ${decoder}: heap ${heapS.toFixed(2)}s (${(heapFile.raw / 1e6 / heapS).toFixed(0)} MB/s out), ` +
         `site-packages ${sitePackagesS.toFixed(2)}s (${(bundleFile.raw / 1e6 / sitePackagesS).toFixed(0)} MB/s out), ` +
         `native brotli available ${hasNativeBrotli()}, hardwareConcurrency ${navigator.hardwareConcurrency}, deviceMemory ${(navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? "n/a"}`,
     );
     stage("python");
-    const options = restoreOptions(
-      capBytes ? withHeapCap(create, capBytes) : create,
-      { snapshot, dso, index, blob },
-      lap,
-    );
+    const options = restoreOptions(capBytes ? withHeapCap(create, capBytes) : create, { heap, dso, index, blob }, lap);
     const loaded = (await Promise.race([loadPyodide({ indexURL, ...options, ...io }), fetches.failed])) as SnapshotPy;
     lap("copy the heap");
     console.info(
@@ -333,24 +329,24 @@ export async function importCapped(indexURL: string | undefined, bytes: number):
   }
 }
 
-/** The `mount` op's Python: from the snapshot when `snapshot` is given, else the normal boot. Writes where the time
+/** The `mount` op's Python: from the snapshot when mount's `snapshot` is given, else the normal boot. Writes where the time
  *  went into `startup` once Python is there.
  *  @returns Pyodide, and brotli-wasm (null on the normal boot), which the graphics part's unpack needs */
 export async function startPython(
-  { indexURL, snapshot, built, files, brotli, memcap }: MountArgs,
+  { indexURL, snapshot: snapshotURL, built, files, brotli, memcap }: MountArgs,
   stage: StageOf,
   startup: Partial<Startup>,
 ): Promise<{ py: SnapshotPy; brotli: BrotliWasmType | null }> {
-  if (!snapshot) stage("python"); // a snapshot start names its own steps (loadFromSnapshot)
+  if (!snapshotURL) stage("python"); // a snapshot start names its own steps (loadFromSnapshot)
   const io: Io = { stdout: (l) => console.log(l), stderr: (l) => console.warn(l) };
   const tRuntime = performance.now();
   const capBytes = (memcap ?? 0) * MIB;
-  if (snapshot) {
+  if (snapshotURL) {
     const {
       loaded,
       summary,
       brotli: wasm,
-    } = await loadFromSnapshot(snapshot, built, files, indexURL, io, brotli, capBytes, stage);
+    } = await loadFromSnapshot(snapshotURL, built, files, indexURL, io, brotli, capBytes, stage);
     Object.assign(startup, { mode: "snapshot", ...summary });
     return { py: loaded, brotli: wasm };
   }
@@ -380,14 +376,14 @@ export async function startEngine(
   py: SnapshotPy,
   { wheel, extraWheels = [], interruptBuffer, graphics }: BootArgs,
   {
-    fromSnapshot,
+    snapshotStart,
     stage,
     startup,
     part,
     partWritten,
     lazyGraphics,
   }: {
-    fromSnapshot: boolean;
+    snapshotStart: boolean;
     stage: StageOf;
     startup: Partial<Startup>;
     part: PartSource;
@@ -396,7 +392,7 @@ export async function startEngine(
   },
 ): Promise<{ browser: Browser; about: About }> {
   const tPackages = performance.now();
-  if (!fromSnapshot) {
+  if (!snapshotStart) {
     stage("packages");
     // No pandas: only export sasxport needs it (about 5 MB more to download and 2 s on a cold start,
     // docs/pyodide-snapshot.md, "Packages added"), so that command is not available here.
@@ -412,7 +408,7 @@ export async function startEngine(
     py.globals.set("wheel_urls", py.toPy(names));
     await py.runPythonAsync(`import micropip; await micropip.install(list(wheel_urls))`);
   }
-  if (!fromSnapshot) startup.packagesS = since(tPackages);
+  if (!snapshotStart) startup.packagesS = since(tPackages);
   stage("engine");
   const tEngine = performance.now();
   const browser: Browser = py.pyimport("dofile.browser");

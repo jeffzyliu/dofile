@@ -248,7 +248,7 @@ export function bundle(
   return { dso: py._module.__dsoLog, index, blob };
 }
 
-// The graphics part of a lazy snapshot (docs/lazy-matplotlib.md), decompressed, as one file: the index's length (4
+// The graphics part of a lazy snapshot (docs/lazy-matplotlib.md), unpacked, as one file: the index's length (4
 // bytes, little-endian), the index (JSON, a BundleIndex of absolute paths under site-packages), then the files in its
 // order.
 export function packGraphics(index: BundleIndex, blob: Uint8Array): Uint8Array {
@@ -278,18 +278,18 @@ export function writeGraphics(py: PyodideAPI, raw: Uint8Array): number {
 }
 
 /**
- * loadPyodide options for a restore. The second argument is {snapshot, dso, index, blob} as the build script wrote
+ * loadPyodide options for a restore. The second argument is {heap, dso, index, blob} as the build script wrote
  * them.
  * @param create - the patched module's default export.
  * @param lap - called after each step, for timing.
  */
 export function restoreOptions(
   create: CreateModule,
-  { snapshot, dso, index, blob }: { snapshot: Uint8Array; dso: DsoRecord[]; index: BundleIndex; blob: Uint8Array },
+  { heap, dso, index, blob }: { heap: Uint8Array; dso: DsoRecord[]; index: BundleIndex; blob: Uint8Array },
   lap: (name: string) => void = () => {},
 ): PyodideConfig {
-  const e = new Uint32Array(snapshot.buffer, snapshot.byteOffset, 3);
-  const image = snapshot.length - e[1];
+  const e = new Uint32Array(heap.buffer, heap.byteOffset, 3);
+  const image = heap.length - e[1];
   const createPyodideModule = async (cfg: Parameters<CreateModule>[0]) => {
     const m = await create(cfg);
     lap("start the wasm module");
@@ -324,32 +324,32 @@ export function restoreOptions(
     lap(`re-link ${dso.length} libraries`);
     return m;
   };
-  return { _loadSnapshot: snapshot, createPyodideModule, _snapshotDeserializer: () => null };
+  return { _loadSnapshot: heap, createPyodideModule, _snapshotDeserializer: () => null };
 }
 
 // ---- compressed files ----
-// The snapshot and the bundle are stored and sent brotli-compressed (quality 11: 229 MB -> 46 MB) and decompressed on
+// The snapshot and the bundle are stored and sent brotli-compressed (quality 11: 229 MB -> 46 MB) and unpacked on
 // every start. The browser's own Content-Encoding is not used, so the Cache API keeps the compressed bytes and no host
 // setting changes the size. brotli-wasm runs the same decoder in the browser and in Node.
 
-/** Decodes brotli `input` into exactly `rawSize` bytes, in steps: the peak memory is about the output plus one step (a
- *  one-shot decode holds the output in wasm memory and again as a copy). */
-export function inflate(
+/** Unpacks brotli `input` into exactly `rawSize` bytes, in steps: the peak memory is about the output plus one step (a
+ *  one-shot unpack holds the output in wasm memory and again as a copy). */
+export function unpackWasm(
   brotli: BrotliWasmType,
   input: Uint8Array,
   rawSize: number,
   steps: { inStep?: number; outStep?: number } = {},
 ): Uint8Array {
-  const it = inflateSteps(brotli, input, rawSize, steps);
+  const it = unpackWasmSteps(brotli, input, rawSize, steps);
   for (;;) {
     const r = it.next();
     if (r.done) return r.value;
   }
 }
 
-// `inflate`, resumable: each next() decodes `inStep` bytes of input and yields the output's length so far; the last
-// returns the output. The graphics part is decoded so: between two steps a run can start or a Break be taken.
-export function* inflateSteps(
+// `unpackWasm`, resumable: each next() unpacks `inStep` bytes of input and yields the output's length so far; the last
+// returns the output. The graphics part is unpacked so: between two steps a run can start or a Break be taken.
+export function* unpackWasmSteps(
   brotli: BrotliWasmType,
   input: Uint8Array,
   rawSize: number,
@@ -392,7 +392,7 @@ export function hasNativeBrotli() {
   }
 }
 
-/** `inflate` with the native decoder. */
+/** `unpackWasm` with the native decoder. */
 export async function unpackNative(input: Uint8Array<ArrayBuffer>, rawSize: number): Promise<Uint8Array> {
   const out = new Uint8Array(rawSize);
   const reader = new Blob([input])
@@ -413,7 +413,7 @@ export async function unpackNative(input: Uint8Array<ArrayBuffer>, rawSize: numb
   return out;
 }
 
-/** `file` is a manifest entry. A host that applied its own Content-Encoding hands over bytes already decoded (length
+/** `file` is a manifest entry. A host that applied its own Content-Encoding hands over bytes already unpacked (length
  *  === raw). */
 export function unpack(
   brotli: BrotliWasmType,
@@ -425,10 +425,10 @@ export function unpack(
     throw snapshotError(
       `snapshot: a file is ${bytes.length} bytes, the manifest says ${file.size}; run \`npm run snapshot\` again`,
     );
-  return inflate(brotli, bytes, file.raw);
+  return unpackWasm(brotli, bytes, file.raw);
 }
 
-// `unpack` in steps of `inStep` input bytes (inflateSteps).
+// `unpack` in steps of `inStep` input bytes (unpackWasmSteps).
 export function* unpackSteps(
   brotli: BrotliWasmType,
   bytes: Uint8Array,
@@ -440,11 +440,11 @@ export function* unpackSteps(
     throw snapshotError(
       `snapshot: a file is ${bytes.length} bytes, the manifest says ${file.size}; run \`npm run snapshot\` again`,
     );
-  return yield* inflateSteps(brotli, bytes, file.raw, { inStep });
+  return yield* unpackWasmSteps(brotli, bytes, file.raw, { inStep });
 }
 
 /** `unpack` with the native decoder when `native` is set; a failure of it falls back to brotli-wasm, which then reports
- *  a damaged file. Returns the bytes and the decoder used ("none": already decoded). */
+ *  a damaged file. Returns the bytes and the decoder used ("none": already unpacked). */
 export async function unpackAsync(
   brotli: BrotliWasmType,
   bytes: Uint8Array<ArrayBuffer>,

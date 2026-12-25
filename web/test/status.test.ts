@@ -16,7 +16,7 @@ const base: StatusInput = {
   memory: null,
   graphics: null,
   persisted: null,
-  snapshot: false,
+  snapshotStart: false,
   since: (t0) => (NOW - t0) / 1000,
   resetsIn: () => 4,
 };
@@ -120,8 +120,8 @@ test("each state's words: the bar says the run's timer, the strip leaves it out"
 });
 
 test("a start's words count its step: the stages of the snapshot start and of the normal start", () => {
-  const step = (stage: "unpack" | "packages", snapshot: boolean) =>
-    say({ st: { s: "starting-worker", stage, t0: AGO, done: {} }, snapshot }, "full")[0];
+  const step = (stage: "unpack" | "packages", snapshotStart: boolean) =>
+    say({ st: { s: "starting-worker", stage, t0: AGO, done: {} }, snapshotStart }, "full")[0];
   assert.equal(step("unpack", true), "state <Starting> · unpacking the engine (step 2 of 5) · 3.4 s");
   assert.equal(step("packages", false), "state <Starting> · loading packages (step 4 of 5) · 3.4 s");
   const list: EngineState = { s: "starting-list", stage: "download", t0: AGO, done: {} };

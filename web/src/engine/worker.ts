@@ -25,7 +25,7 @@ let py: SnapshotPy;
 let errnoCodes: Record<string, number> | undefined; // py's, read once: reading a name of a dead `py` throws
 let browser: Browser;
 let interrupt: Int32Array | null = null;
-let fromSnapshot = false;
+let snapshotStart = false;
 let mirror: WorkMirror | undefined; // /work: made in mount, once Pyodide is there
 let resultsRunId = 0; // the run that made the engine's results now: counted as each run starts
 
@@ -91,7 +91,7 @@ const table: OpTable = {
   mount: {
     queued: true,
     async handle(args) {
-      fromSnapshot = Boolean(args.snapshot);
+      snapshotStart = Boolean(args.snapshot);
       const python = await startPython(args, stage, startup);
       py = python.py;
       errnoCodes = py.ERRNO_CODES;
@@ -118,7 +118,7 @@ const table: OpTable = {
       interrupt = args.interruptBuffer ?? null;
       let about: About;
       ({ browser, about } = await startEngine(py, args, {
-        fromSnapshot,
+        snapshotStart,
         stage,
         startup,
         ...graphics.bootHooks(),

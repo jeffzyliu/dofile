@@ -3,7 +3,7 @@
 import { signal } from "@preact/signals";
 import { useRef } from "preact/hooks";
 
-import type { OpenTab } from "#app/types.ts";
+import type { EditorTab } from "#app/types.ts";
 
 import { tabLabels } from "#app/lib/files/tree.ts";
 
@@ -31,7 +31,7 @@ function FileTab({
   close,
   list,
 }: {
-  t: OpenTab;
+  t: EditorTab;
   i: number;
   at: number;
   label: string;

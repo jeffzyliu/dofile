@@ -1,4 +1,4 @@
-// The engine controller (src/app/controllers/engine.ts): the page load, the download, the start, failures, the tab lock, Break and
+// The engine controller (src/app/controllers/engine.ts): the page load, the download, the start, failures, the engine lock, Break and
 // resets, on the stand-in transport.
 
 import assert from "node:assert/strict";
@@ -111,7 +111,7 @@ test("start files all cached: the page starts with no dialog; ?snapshot=0 has no
   await begin();
   client.worker.reply({ type: "started" });
   state("ready");
-  await load({ cached: true, snapshot: false });
+  await load({ cached: true, snapshotStart: false });
   client.dl.done.ok({ cached: false, why: "the normal start loads from the CDN", build: null });
   await tick();
   assert.deepEqual([state("starting-worker").stage, client.worker.build], ["python", null]);
@@ -130,8 +130,8 @@ test("an answer given while its effect is being performed waits for the step's o
   await heard();
   const start = client.start.bind(client);
   // as the transport does with no WebAssembly: the answer comes before start() returns
-  client.start = (n, build, reply) => {
-    start(n, build, reply);
+  client.start = (ticket, build, reply) => {
+    start(ticket, build, reply);
     reply({ type: "start-failed", reason: "no-wasm", detail: "this browser has no WebAssembly support" });
   };
   const seen: string[] = [];
@@ -217,7 +217,7 @@ test("the controller on the real transport, with a scripted worker: ready, a run
     for (let i = 0; i < 500 && S.engine.value.s !== name; i++) await sleep(2);
     state(name);
   };
-  setUp({ transport, snapshot: false });
+  setUp({ transport, snapshotStart: false });
   engine.open();
   await until("asking"); // the real cached(): no snapshot start, so it cannot tell
   engine.start(); // the real download(): nothing to fill, and no list
@@ -275,7 +275,7 @@ test("the controller on the real transport, with a scripted worker: ready, a run
   engine.start();
   state("failed-twice");
   expectDrops([
-    { type: "stage", n: 4, row: "ready", why: "stale" },
+    { type: "stage", ticket: 4, row: "ready", why: "stale" },
     { type: "start", row: "failed-twice", why: "not-valid" },
   ]);
 
@@ -291,7 +291,7 @@ test("the controller on the real transport, with a scripted worker: ready, a run
       return fakeWorker(() => {});
     },
   });
-  setUp({ transport: none, snapshot: false });
+  setUp({ transport: none, snapshotStart: false });
   engine.open();
   await until("asking");
   engine.start();
@@ -446,11 +446,11 @@ test("an empty or partial cache asks; the lock lost while the cache check is pen
   expectDrops([
     { type: "start", row: "checking-cache", why: "not-valid" },
     { type: "run", row: "checking-cache", why: "not-valid" },
-    { type: "cache-checked", n: 2, row: "other-tab-idle", why: "stale" },
+    { type: "cache-checked", ticket: 2, row: "other-tab-idle", why: "stale" },
   ]);
 });
 
-test("tab lock: without it the tab is blocked and asks; taking over steals the lock and starts; losing it ends the worker", async () => {
+test("engine lock: without it the tab is blocked and asks; taking over steals the lock and starts; losing it ends the worker", async () => {
   await load({ free: false, cached: true });
   assert.deepEqual(S.engine.value, { s: "other-tab-idle" });
   assert.deepEqual(S.dialog.value, { d: "other-tab" });
@@ -594,7 +594,7 @@ test("Break: `breaking` with the deadline, then `waiting` on Don't reset; the ru
   engine.breakRun();
   const { resetAt } = state("breaking");
   assert.ok(resetAt >= before + 5000 && resetAt <= Date.now() + 5000, "the deadline is the grace time from now");
-  assert.deepEqual(client.interrupted, [client.worker.n], "the run was asked to stop");
+  assert.deepEqual(client.interrupted, [client.worker.ticket], "the run was asked to stop");
   engine.breakRun(); // a second Break keeps the first deadline
   assert.equal(state("breaking").resetAt, resetAt);
   engine.keepWaiting();
@@ -684,7 +684,7 @@ test("the Break timer across two runs on one worker (a simulated clock): the fir
   }
 });
 
-test("losing the tab lock clears what the old engine left; after a take-over the new engine starts with none of it", async () => {
+test("losing the engine lock clears what the old engine left; after a take-over the new engine starts with none of it", async () => {
   await readyEngine();
   const done = runCode("x", FILE);
   client.run1.done.ok(result({ results: { e: {}, r: {}, e_changed: true, r_changed: false } }));
@@ -723,7 +723,7 @@ test('a crash during the first start: ready once, no reset banner and no "Engine
   const words = await heard();
   assert.doesNotMatch(words, /Engine reset/);
   assert.match(words, /Engine ready/);
-  expectDrops([{ type: "started", n: 4, row: "starting-list", why: "stale" }]);
+  expectDrops([{ type: "started", ticket: 4, row: "starting-list", why: "stale" }]);
 });
 
 test("start() acts only in none, asking, declined and failed; a second take-over press steals the lock once", async () => {
@@ -877,7 +877,7 @@ test('say(): what is said in one tick is heard together; a reset says "Engine re
   assert.equal(await heard(), "Engine reset");
 });
 
-test("the page's store is blocked until the tab lock answers", async () => {
+test("the page's store is blocked until the engine lock answers", async () => {
   const { store } = await import("#app/controllers/store.ts");
   assert.equal(store.blocked, true);
   await assert.rejects(store.write("a.do", new Uint8Array(1)), /another tab/);
@@ -1008,15 +1008,15 @@ test("an older download still talking: its progress and its end are dropped as s
   engine.start();
   old.progress({ received: 50, total: 100 });
   assert.equal(state("downloading").received, 0);
-  assert.deepEqual(engine.drops(), [{ type: "download-progress", n: 3, row: "downloading", why: "stale" }]);
+  assert.deepEqual(engine.drops(), [{ type: "download-progress", ticket: 3, row: "downloading", why: "stale" }]);
   client.dl.progress({ received: 7, total: 100 });
   assert.equal(state("downloading").received, 7);
   old.done.ok(DONE);
   await tick();
   assert.equal(client.workers.length, 0, "the old download's end starts no worker");
   expectDrops([
-    { type: "download-progress", n: 3, row: "downloading", why: "stale" },
-    { type: "download-done", n: 3, row: "downloading", why: "stale" },
+    { type: "download-progress", ticket: 3, row: "downloading", why: "stale" },
+    { type: "download-done", ticket: 3, row: "downloading", why: "stale" },
   ]);
 });
 
@@ -1110,7 +1110,7 @@ test("A1: a take-over whose lock is taken back while it waits for the lock start
   assert.equal(lock.asked.filter((o) => o.steal).length, 2, "the second press stole again");
   state("downloading");
   assert.equal(S.dialog.value, null);
-  expectDrops([{ type: "lock-answered", n: 2, row: "other-tab-idle", why: "stale" }]);
+  expectDrops([{ type: "lock-answered", ticket: 2, row: "other-tab-idle", why: "stale" }]);
 });
 
 test("A2: reset() acts only in ready, running, breaking and waiting; never in failed-twice or while downloading", async () => {
@@ -1158,7 +1158,7 @@ test("A3: two restarts in a row, then one start completes: ready once", async ()
   assert.equal(client.workers.length, 3);
 });
 
-test("C1: a run cut by losing the tab lock does not set lastRun, and the store is not listed afterwards", async () => {
+test("C1: a run cut by losing the engine lock does not set lastRun, and the store is not listed afterwards", async () => {
   await readyEngine();
   const done = runCode("long", FILE);
   let listed = 0;
@@ -1193,7 +1193,7 @@ test('C2: "Not now" during the download aborts it: no start follows, also when t
   await tick();
   assert.deepEqual(S.engine.value, { s: "declined" });
   assert.equal(client.workers.length, 0);
-  expectDrops([{ type: "download-done", n: 3, row: "declined", why: "stale" }]);
+  expectDrops([{ type: "download-done", ticket: 3, row: "declined", why: "stale" }]);
 });
 
 test("a worker that could not open the file store: ready, and the store-failed banner; a start that finds a newer database fails with reason updated", async () => {

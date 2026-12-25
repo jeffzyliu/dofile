@@ -43,7 +43,7 @@ export type {
  *  `failed` and `failed-twice`: `message` is for the visitor, plain words, with no command, file name, byte count or
  *  build term; `detail` is the cause, for a developer: logged to the console, not shown. */
 export type EngineState =
-  | { s: "checking-lock" } // the page load: waiting for the tab lock
+  | { s: "checking-lock" } // the page load: waiting for the engine lock
   | { s: "checking-cache" } // then for the cache check
   | { s: "none" } // only with ?test=manual
   | { s: "asking" } // the download prompt is open
@@ -85,7 +85,7 @@ export interface LastRun extends RunHead {
   store_error?: string;
 }
 
-export interface OpenTab {
+export interface EditorTab {
   path: string;
   kind: "text" | "dta";
   dirty: boolean;
@@ -101,7 +101,7 @@ export interface OpenTab {
 export type LogItem =
   | { t: "head" }
   | { t: "runhead"; run: RunHead; first: boolean }
-  | { t: "text"; text: string; run?: number; streaming?: boolean; unsaved?: string[]; end?: LastRun }
+  | { t: "text"; text: string; runId?: number; streaming?: boolean; unsaved?: string[]; end?: LastRun }
   | { t: "note"; text: string }
   | { t: "graph"; n: number };
 
@@ -116,7 +116,7 @@ export interface Graph {
   path?: string;
   command?: string;
   line?: number | null;
-  run?: number;
+  runId?: number;
 }
 
 /** The open dialog, or null. `delete-all`: `count` is the files that are not folders. A new value with another payload
@@ -157,5 +157,5 @@ export type Place = "files" | "editor" | "log" | "output";
 
 export type Theme = "system" | "light" | "dark";
 export type OutputTab = "log" | "graph" | "data" | "results"; // "help" is P2
-export type PhoneTab = "files" | "editor" | "log" | "data" | "results";
+export type PhoneView = "files" | "editor" | "log" | "data" | "results";
 export type Layout = "phone" | "desktop";

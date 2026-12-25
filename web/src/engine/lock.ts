@@ -1,4 +1,4 @@
-// The tab lock and persistent storage.
+// The engine lock and persistent storage.
 
 const asked = new WeakSet();
 
@@ -12,7 +12,7 @@ export const LOCK = "dofile-engine";
  * resolves true, and the other tab's onLost runs. Without Web Locks (a page that is not a secure context, such as
  * plain HTTP on a LAN), or when the browser refuses the request, there is nothing to hold and take() is true.
  */
-export function tabLock({
+export function engineLock({
   locks = globalThis.navigator?.locks,
   name = LOCK,
   onLost = () => {},
@@ -26,7 +26,7 @@ export function tabLock({
       if (!locks) return ok(true);
       let held = false;
       const refused = (e: any) => {
-        console.warn(`[dofile] no tab lock: ${e?.message ?? e}`);
+        console.warn(`[dofile] no engine lock: ${e?.message ?? e}`);
         ok(true);
       };
       try {

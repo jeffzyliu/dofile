@@ -8,7 +8,7 @@ import type { ReadonlySignal, Signal } from "@preact/signals-core";
 import { batch, computed, effect, signal, untracked } from "@preact/signals-core";
 import { minimalSetup } from "codemirror";
 
-import type { OpenTab, RunHead } from "#app/types.ts";
+import type { EditorTab, RunHead } from "#app/types.ts";
 
 import {
   languageOf,
@@ -199,7 +199,7 @@ export function startDocuments(): () => void {
 // ---- what the page reads ----
 
 /** The open tabs, in order, each with its unsaved dot. Changes when a dot flips, not at each keystroke. */
-export const tabs: ReadonlySignal<OpenTab[]> = computed(() =>
+export const tabs: ReadonlySignal<EditorTab[]> = computed(() =>
   records.value.map((d) => {
     const c = d.content.value;
     return { path: d.path.value, kind: c.kind, dirty: c.kind === "text" && c.dirty.value };
