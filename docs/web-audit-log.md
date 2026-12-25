@@ -17,12 +17,12 @@ effort. A fix round was by the builder, or a fresh agent of the same tier or abo
 | #79 (0.7) | S0: `docs/design/workspace.md` | 731cc03 | rv-s0: accept after fixes (1 must-fix: an upload's check and write around the clash dialog); rv-s0b: accept | Fable, high; fixes Opus | Opus, high |
 | #80 (0.3) | N3 (a and b) and N4 | f55b830 | rv-n3a, rv-n3b: accept after fixes, then accept; rv-n4: accept after fixes (1 must-fix: a lost newline) | Sonnet, medium | Sonnet, high |
 | #81 (0.4) | N5: tooling under `tsc` | 43d88fa | rv-n5: accept | Sonnet, medium | Sonnet, high |
-| #82 (0.5) | N6: `settle`, the timer rule, a streamed-run test | 18b6189 | rv-n6: accept after fixes (0 must-fix); the fix (37ed486) was read by the orchestrator, with a planted timer, not by an agent | Sonnet, medium | Sonnet, high |
-| #83 (0.6) | N7: the screenshot run | 66e10a0 | rv-n7: accept (should-fix: the pixel threshold, applied in 2316a2a and read by the orchestrator) | Sonnet, medium | Sonnet, high |
+| #82 (0.5) | N6: `settle`, the timer rule, a streamed-run test | 18b6189 | rv-n6: accept after fixes (0 must-fix); the fix (37ed486) was read by the main session, with a planted timer, not by an agent | Sonnet, medium | Sonnet, high |
+| #83 (0.6) | N7: the screenshot run | 66e10a0 | rv-n7: accept (should-fix: the pixel threshold, applied in 2316a2a and read by the main session) | Sonnet, medium | Sonnet, high |
 
 ### Rule 7: what the re-check found
 
-Two read-only surveyors (Sonnet, medium) checked N1 to N7 against `main` at e711ba0. No finding was dropped. Where
+Two read-only agents (Sonnet, medium) checked N1 to N7 against `main` at e711ba0. No finding was dropped. Where
 the item changed shape:
 
 - **N1.** `site.test.ts` lines 75 and 415 are text pins of the same kind as 112-113: in scope. The old-names clause in
@@ -120,7 +120,7 @@ B2 was merged right before B3, once B3's checks were green (the maintainer: "Q3 
 
 ### Rule 7: what the re-check found
 
-Two read-only surveyors (Sonnet, medium) checked the six items against `main` at 7b3e466. No finding was dropped. Where an
+Two read-only agents (Sonnet, medium) checked the six items against `main` at 7b3e466. No finding was dropped. Where an
 item changed shape:
 
 - **B3.** The three small edits of the row do not close the gap as written (see "B3's record for R2" below). A Python
@@ -250,7 +250,7 @@ the unexplained first `npm test` exit of rv-b2.
 
 ## Phase 2 (session 3, branch audit/2a-moves)
 
-Moves, cut from main c5d7a85. Run 2026-11-22, in two orchestrator sessions. The branch ends at 9f3ff3e (every item of the
+Moves, cut from main c5d7a85. Run 2026-11-22, in two sessions. The branch ends at 9f3ff3e (every item of the
 session merged; the end gate and the async survey fix are in the sections below). It goes to `main` as one pull request
 (the maintainer merges, by merge commit, after the preview on a real phone). Not in this session: R1 and its note, S2's
 second half (S3), S5, S6, R7r, C5, R5, the Run gate (plan: session 4's).
@@ -258,25 +258,25 @@ second half (S3), S5, S6, R7r, C5, R5, the Run gate (plan: session 4's).
 ### The pull requests
 
 Each went into audit/2a-moves by merge commit, after its checks passed and after a review. Builder and reviewer give
-model and effort. A fix round was by the builder (the same agent) unless noted. "Read by the orchestrator" means a diff or
+model and effort. A fix round was by the builder (the same agent) unless noted. "Read by the main session" means a diff or
 report read, not an agent review.
 
 | PR | Item | Merge commit | Review and verdict | Builder | Reviewer |
 |---|---|---|---|---|---|
-| #99 | 2.0: the N7 tightening (deterministic flags, no allowance, near-miss report, 10 more states) | fcfc8bc | rv-n7: accept after fixes (1 must-fix: an unchanged build failed, allowances too tight); rv-n7-fix: accept after fixes (1 must-fix: the engine size text, "about 49 MB" against "50 MB", varied per build; seeded). The last fix (a33f5e9) was read by the orchestrator | Sonnet, medium | Sonnet, high |
-| #93 | C3: the part header's layout in `lazy-part.ts` | 5d431d2 | rv-c3: accept (0 must-fix; should-fix: a file header, done by the orchestrator) | Sonnet, medium | Sonnet, high |
-| #94 | S9a: `scripts/lib`, the wheel in `web/.wheel`, `commands` through a temp file | 9262e6a | rv-s9a: accept (0 must-fix; should-fix: CI's engine regex and the snapshot key must cover all of `lib/`, and docs said root `dist/`: fix round; the fix read by the orchestrator) | Sonnet, medium | Sonnet, high |
+| #99 | 2.0: the N7 tightening (deterministic flags, no allowance, near-miss report, 10 more states) | fcfc8bc | rv-n7: accept after fixes (1 must-fix: an unchanged build failed, allowances too tight); rv-n7-fix: accept after fixes (1 must-fix: the engine size text, "about 49 MB" against "50 MB", varied per build; seeded). The last fix (a33f5e9) was read by the main session | Sonnet, medium | Sonnet, high |
+| #93 | C3: the part header's layout in `lazy-part.ts` | 5d431d2 | rv-c3: accept (0 must-fix; should-fix: a file header, done by the main session) | Sonnet, medium | Sonnet, high |
+| #94 | S9a: `scripts/lib`, the wheel in `web/.wheel`, `commands` through a temp file | 9262e6a | rv-s9a: accept (0 must-fix; should-fix: CI's engine regex and the snapshot key must cover all of `lib/`, and docs said root `dist/`: fix round; the fix read by the main session) | Sonnet, medium | Sonnet, high |
 | #95 | S9b: denied commands into `commands.json`, every knob in the manifest, tools moved to `web/tools/` | 273c5c9 | rv-s9b: accept (0 must-fix; should-fix: a README row, done; no path that ships asked for a quality knob: S9c) | Sonnet, medium | Sonnet, high |
 | #96 | S7: per-start facts on the client, the controller's wiring record | 9d871ad | rv-s7: accept (0 must-fix, 0 should-fix; mutations caught) | Opus, high | Opus, high |
 | #97 | S9c: `vite.config.ts` split, `EDITOR_BASE` deleted, `SNAPSHOT_QUALITY=11` on the deploy freshness check | 7337453 | rv-s9c: accept (0 must-fix, 0 should-fix) | Sonnet, medium | Sonnet, high |
 | #98 | S8a: the `/work` mirror (`work-mirror.ts`) | 8ba36fa | rv-s8a: accept (0 must-fix, 0 should-fix) | Opus, high | Opus, high |
-| #100 | S8b: boot and loader (`worker-boot.ts`) | f89e2ac | rv-s8b: accept (0 must-fix, 0 should-fix; nice-to-haves done by the orchestrator) | Opus, high | Opus, high |
-| #101 | S8c: typed dispatch (`worker-dispatch.ts`) | 98efd19 | rv-s8c: accept (0 must-fix, 0 should-fix; the file header trimmed by the orchestrator) | Opus, high | Opus, high |
+| #100 | S8b: boot and loader (`worker-boot.ts`) | f89e2ac | rv-s8b: accept (0 must-fix, 0 should-fix; nice-to-haves done by the main session) | Opus, high | Opus, high |
+| #101 | S8c: typed dispatch (`worker-dispatch.ts`) | 98efd19 | rv-s8c: accept (0 must-fix, 0 should-fix; the file header trimmed by the main session) | Opus, high | Opus, high |
 | #102 | S4a: the matrix reader as `output/matrix.ts` with Node tests | d78832e | rv-s4a: accept (0 must-fix; should-fix: the copy's capture before the await was untested, fix round, read by report only) | Sonnet, medium | Sonnet, high |
-| #103 | S1a: documents as records in `documents.ts` (derived `tabs`, `activeTab`, selection, dirty) | 419e083 | rv-s1a: accept; rv-s1a-fix: accept (0 must-fix; should-fix: a rename read the store after the move, a rename during a read gave two tabs one path: 2 fix rounds); rv-s1-fixes: accept after fixes (should-fix: a rename onto a tab left open after a run deleted its file; fixed by the orchestrator in 3028d3f, checked by the same reviewer: accept) | Opus, high | Opus, high |
+| #103 | S1a: documents as records in `documents.ts` (derived `tabs`, `activeTab`, selection, dirty) | 419e083 | rv-s1a: accept; rv-s1a-fix: accept (0 must-fix; should-fix: a rename read the store after the move, a rename during a read gave two tabs one path: 2 fix rounds); rv-s1-fixes: accept after fixes (should-fix: a rename onto a tab left open after a run deleted its file; fixed by the main session in 3028d3f, checked by the same reviewer: accept) | Opus, high | Opus, high |
 | #104 | S4b1: one command bar (`ui/CommandBar.tsx`) and one variables table (`output/VarTable.tsx`) | 267123d | rv-s4b1: accept (0 must-fix, 0 should-fix; 5 mutations caught) | Sonnet, medium | Sonnet, high |
 | #105 | S1b: Save in `documents.ts`, the Save rule | 46618f6 | rv-s1b: accept after fixes (should-fix: a Save answer skipped when a read had started); rv-s1b-fix: accept (should-fix: a path check lost a rename: fix round 3, read by report only); rv-s1-fixes read the merges | Opus, high | Opus, high |
-| #106 | S1c: the scroll snapshot per hidden tab | a892f07 | rv-s1c: accept (0 must-fix; should-fix: `docs/design/workspace.md` sketch stale, done by the orchestrator in 436a25e) | Opus, high | Opus, high |
+| #106 | S1c: the scroll snapshot per hidden tab | a892f07 | rv-s1c: accept (0 must-fix; should-fix: `docs/design/workspace.md` sketch stale, done by the main session in 436a25e) | Opus, high | Opus, high |
 | #107 | S2a: generator turns (`files/turns.ts`), one door for store writes, a Biome rule | b8d1e94 | rv-s2a: accept after fixes (1 must-fix: removing Save's resync broke the upload case; should-fix: the one-door rule missed `store!.write`, `store?.write` and a renamed import; the Store type allowed writes); fix check: accept at cf76ab2 | Opus, high | Opus, high |
 | #108 | S4b2: one dismissible banner (`ui/DismissibleBanner.tsx`), `twiceWords` from `FILES_SAFE`, `noteFor` to `log/notes.ts` | 616e55e | rv-s4b2: accept (0 must-fix, 0 should-fix; a focus mutation caught by states.spec) | Sonnet, medium | Sonnet, high |
 | #109 | B1: uploads, the first-visit sample and `openFile`'s read take a turn; `store.write` takes an expectation; the re-ask dialog | 9f3ff3e | rv-b1: accept after fixes (1 must-fix: an unbounded retry when a clash file is gone but its tab has unsaved edits; should-fix: a clash dialog could replace a dialog opened during the read); fix check: accept at cf25220 | Opus, high | Opus, high |
@@ -287,7 +287,7 @@ half stays for session 4.
 
 ### Rule 7: what the re-check found
 
-Four read-only surveyors (Sonnet, medium) checked the lanes against `main` at c5d7a85 (lane a: C3, S7, S8; lane b: S1,
+Four read-only agents (Sonnet, medium) checked the lanes against `main` at c5d7a85 (lane a: C3, S7, S8; lane b: S1,
 S2a, B1; lane c: S4; lane d: S9). Findings dropped or cut:
 
 - **S4 (sv-c).** About 60% was still open. 06-F7's `.dta` half is gone: phase 1's B5 (f9c65fa) put `readDta` in
@@ -304,7 +304,7 @@ S2a, B1; lane c: S4; lane d: S9). Findings dropped or cut:
   files on a pre-phase-1 base: its tests were ported. B1's "already exists" was decided by message text
   (`FilesPane.tsx`, `actions.ts`): a store error needed a name (done in B1: `StoreConflict`).
 - **Overlaps.** Each lane ran in series; S1 and S7 meet only at `main.tsx`. N7 ran after S4's new states were added.
-- **Split by the orchestrator.** S4 into S4a (the matrix reader), S4b1 (bar and table) and S4b2 (banner, after S2a). S9 into
+- **Split by the main session.** S4 into S4a (the matrix reader), S4b1 (bar and table) and S4b2 (banner, after S2a). S9 into
   three pull requests. S1 into three. S2 first half only.
 
 ### The maintainer's decisions of this session (2026-11-22)
@@ -317,7 +317,7 @@ The words are the maintainer's, as recorded in the sessions' notes.
 - **The deploy check** (S9c), 07:48Z: "yes, add quality 11 to the deploy check". The build-web freshness check now asks for
   quality 11; a quality-5 snapshot in the cache is rebuilt.
 - **The machine**, 10:00Z: "all other sessions are closed now. you can load the machine more."
-- **The orchestrator's choices on the open points of S1 and S2, accepted at 10:00Z** with "your decisions are fine for 2.":
+- **The main session's choices on the open points of S1 and S2, accepted at 10:00Z** with "your decisions are fine for 2.":
   - *Rename refusal.* A rename onto a name that a tab left open after a run deleted its file: a clean stale tab closes and
     the rename goes through; a stale tab with unsaved edits keeps the name taken and the rename is refused with "already
     exists" (the text the file pane already shows).
@@ -327,7 +327,7 @@ The words are the maintainer's, as recorded in the sessions' notes.
     run's text shown in the tab cancels a pending Save of that tab: the later action wins. Today's code wrote in those cases.
   - *30 s per operation.* A turn's `Io` ends an operation that waits more than 30 s (`OP_TIMEOUT`, `files/turns.ts`) and
     refuses a turn nested in a turn.
-- **B1's re-ask dialog**, 10:01Z, answering the orchestrator's question: the words "A: changed while deciding". Title
+- **B1's re-ask dialog**, 10:01Z, answering the main session's question: the words "A: changed while deciding". Title
   "<path> changed while you were deciding"; body "It was saved again since you were asked. Keep yours, or replace it with
   the uploaded one?"; the "Yours" line with the new size and date; for "Restore the sample", "uploaded" becomes the
   sample's words. The rules, "Always ask": the question is asked even after "Do the same" with Replace; a file deleted
@@ -338,7 +338,7 @@ The words are the maintainer's, as recorded in the sessions' notes.
   always asked" rule disagree): the answer was "Ask (Recommended)". The clash dialog shows, with the unsaved-edits words,
   even after "Do the same". A write without a question is capped at 3 tries.
 - **The narrow gaps**, 10:00Z: "4. yes, skip for now." They go to the known gaps below, not fixed.
-- **The end-gate surveyor**, 10:12Z: "yes, add that surveyor to the end gate." It mapped the page's asynchronous paths
+- **The end-gate read of the page**, 10:12Z, approved. It mapped the page's asynchronous paths
   (and the worker's dispatch queue, which the maintainer asked about).
 
 ### Known gaps
@@ -459,15 +459,15 @@ the phone check's fixes: Upload files in the Files menu, a roomier phone strip, 
 
 Straight to `main`, before the items:
 - #120 (2ab56d1): the e2e upload test split so each upload input's picker opens once per test. Cause found by an
-  investigator (Sonnet, high): on Firefox under load, a second picker from the same hidden input often never fires.
+  agent (Sonnet, high): on Firefox under load, a second picker from the same hidden input often never fires.
   Not agent-reviewed; CI passed.
 - #119 (856e5b4): `web/STYLE.md`'s naming and spacing rules and its glossary, this plan's placement of them, two icebox
   entries, and Biome's `useSingleVarDeclarator` with its fix. Builder and reviewer Sonnet, medium (accept); the commits
-  after the review and the rebase onto #120 were read by the orchestrator only.
+  after the review and the rebase onto #120 were read by the main session only.
 
 ### Rule 7: what the re-check found
 
-Four read-only surveyors (Sonnet, medium) checked the lanes against `main` at b24cbd8.
+Four read-only agents (Sonnet, medium) checked the lanes against `main` at b24cbd8.
 - **Lane a (R1).** The 22 graphics variables of `worker.ts` are intact; 01-F12 and 02-F5 are gone (C3); 01-F2 and 02-F4
   hold, with some Node tests now (`waitStep`, `useNative`, the page's hand-over). `docs/lazy-matplotlib.md` is stale.
 - **Lane b (S2's second half, S3, the Run gate).** All open; S1a's nice-to-have (a comment at `actions.ts:55`) is gone.
@@ -536,7 +536,7 @@ Into `main`:
   has no `web/`; `deploy.yml` needed `actions: read`. The deploys of both PRs succeeded, the second one the first live run
   of the new gates.
 
-Reviews: R1c and R7r by Opus, high; the rest by Sonnet, medium, except the Biome rules, read by the orchestrator.
+Reviews: R1c and R7r by Opus, high; the rest by Sonnet, medium, except the Biome rules, read by the main session.
 
 ### Flaky tests and CI sightings of session 13
 
@@ -556,3 +556,25 @@ Reviews: R1c and R7r by Opus, high; the rest by Sonnet, medium, except the Biome
   (read-only exports with one writer object) and a layer-first layout with each view's helpers beside it. Imports are
   to use named roots `#app/`, `#engine/`, `#stata/` and `#site/` through `package.json` `"imports"`, and the
   build is in 3.0. Windows CI is the next item after the audit's stage.
+
+### The merge into main
+
+- #175 (2026-12-24) names groups of engine states once, in the machine's `GROUPS`, for the machine and the views.
+- #155 merged into `main` on 2026-12-25 (7e1325f, a merge commit) and deployed. Before it: `main` merged in (#170 to #174,
+  #176, #177), seven reviews by Opus in fresh contexts, one round of fixes and a re-check. No must-fix that #155
+  introduced was found.
+- End gate at 9960cf6: every CI job; `uv run poe test tests`; `check-numeric` and `check-pytest` (the differences from
+  CPython are the known ones); the screenshot run against 856e5b4, 79 of 81 shots identical, the other two the `.dta` view,
+  where Run is off by design (SPEC 3.4).
+- The phone cases of #155 are now a script, `npm run phone` (#178). The try on a real phone moved to before the launch.
+- **The layout note** for 3.0 is `design/web-layout.md`.
+
+**Reported by the reviewers, older than #155, not fixed as of c695b62** (each found by a reviewer; not reproduced again):
+- A graphics part of the wrong size is put in the Cache before its size is checked, and graphs then fail until the site's
+  data is cleared or a new build comes (`client.ts`, `#fetchGraphics`).
+- After a page reload, the first retry of a damaged start file can get the same bytes again through a 304.
+- An upload of 800 files takes about 20 s, and saves wait for it.
+- A name field's Enter or blur is ignored while another rename waits (`rename.ts`, `isEnding`), and the Enter that confirms
+  an IME word commits a rename (`TreeRow.tsx`).
+- Two that lose text: a tab that takes the editor back shows old text, and a cancelled close-tab dialog still closes the
+  tab. Fixes are in #181.
