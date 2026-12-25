@@ -771,7 +771,8 @@ interface LifecycleOps {                         // sent only by the transport's
 // the buffer's layout, the header and the states: src/engine/lazy-part.ts);
 // `sab` null (no SharedArrayBuffer): the part is a start file (`download()`), and `boot` reads it as `mount` reads the
 // heap (the snapshot's Cache, else the network), unpacks and writes it before it answers; a part that will not unpack or
-// write is deleted from the Cache and fails the start, as a damaged heap does. No {graphics} message is sent then. With
+// write is deleted from the Cache (not after a RangeError: the browser refused the memory) and fails the start, as a
+// damaged heap does. No {graphics} message is sent then. With
 // `sab`, only a graph waits for the part. Nothing of it happens in the worker before `startup` is answered; then the browser's own decoder (off the thread) unpacks it once it is there,
 // and a brotli-wasm unpack, the write and the import of what a first graph needs run only once the engine has been idle
 // (no run sent or running) for 1 s, one short step per task.

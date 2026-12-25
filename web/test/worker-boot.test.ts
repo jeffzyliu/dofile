@@ -9,6 +9,8 @@ import { join } from "node:path";
 import { afterEach, test } from "node:test";
 import { pathToFileURL } from "node:url";
 
+import type { BrotliWasmType } from "brotli-wasm";
+
 import type { MountArgs, Stage, Startup } from "../src/engine/types.ts";
 
 import type { SnapshotPy } from "../src/engine/snapshot.ts";
@@ -310,4 +312,47 @@ test("startEngine: the normal boot installs the wheels, then starts the engine i
   assert.deepEqual(snapStages, ["engine"]);
   assert.deepEqual(snap.calls, ["import dofile.browser", `start ${ROOT}`]); // no buffer: no keep_breaks
   assert.deepEqual(Object.keys(snapStartup), ["engineS"]);
+});
+
+test("startEngine without a shared buffer: a graphics part that will not unpack is deleted from the Cache; a RangeError (the browser refused the memory) keeps it", async () => {
+  const url = `${SNAP}graphics.bin`;
+  stubFetch(() => assert.fail("the part is in the Cache"));
+
+  for (const [error, deleted] of [
+    [new RangeError("Array buffer allocation failed"), []],
+    [new Error("brotli: corrupt input"), [url]],
+  ] as const) {
+    const asked: string[] = [];
+    const cache = Object.assign(cacheOf({ [url]: "12345" }), {
+      delete: async (request: string) => {
+        asked.push(request);
+        return true;
+      },
+    });
+    setCaches({ keys: async () => [], open: async () => cache });
+    const brotliWasm = {
+      DecompressStream: class {
+        constructor() {
+          throw error;
+        }
+      },
+    } as unknown as BrotliWasmType;
+
+    await assert.rejects(
+      startEngine(
+        fakePy().py,
+        { wheel: "", graphics: { file: { name: "graphics.bin", raw: 10, size: 5 }, sab: null } },
+        {
+          fromSnapshot: true,
+          stage: () => {},
+          startup: {},
+          part: { snapshotURL: SNAP, built: 7, brotliWasm, brotliMode: "wasm" },
+          partWritten: () => assert.fail("nothing was written"),
+          lazyGraphics: () => assert.fail("no shared buffer"),
+        },
+      ),
+      (e) => e === error,
+    );
+    assert.deepEqual(asked, deleted, error.name);
+  }
 });

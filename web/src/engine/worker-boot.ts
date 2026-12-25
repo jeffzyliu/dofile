@@ -333,8 +333,8 @@ export async function startPython(
 
 // Without a shared buffer (no cross-origin isolation) the graphics part is a start file: read as the heap is (the
 // snapshot's Cache first, else the network; a file: base from disk), unpacked and written before `boot` answers. A
-// part that will not unpack or write is deleted from the Cache, as a damaged heap is (loadFromSnapshot), and fails the
-// start; the next start fetches it again.
+// part that will not unpack or write fails the start, and is deleted from the Cache or kept by the heap's rule
+// (loadFromSnapshot).
 async function writePartAtStart(
   py: SnapshotPy,
   file: SnapshotFile,
@@ -362,8 +362,8 @@ async function writePartAtStart(
     console.info(
       `[dofile] graphics part: written at the start (no shared buffer): read ${readS.toFixed(2)}s, unpack (${decoder}) ${unpackS.toFixed(2)}s; write ${n} files ${since(tWrite).toFixed(2)}s`,
     );
-  } catch (e) {
-    await cache?.delete(url).catch(() => {});
+  } catch (e: any) {
+    if (e?.name !== "RangeError") await cache?.delete(url).catch(() => {});
     throw e;
   }
 }

@@ -155,7 +155,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   (the Cache first, a .wasm's type, a missing or failed fetch and a .wasm that breaks off a `DownloadError`, the real
   `fetch` put back), a refused or absent Cache, the snapshot start's stage order and errors (a missing file `DownloadError`, a broken Cache its own
   error, a refused one still fetched), and `boot`'s steps on a stand-in Pyodide (wheels only on the normal boot, the
-  Break callback, the graphics hook).
+  Break callback, the graphics hook; without a shared buffer, a graphics part that will not unpack deleted from the
+  Cache, and kept after a `RangeError`).
 - `worker-dispatch.test.ts`: the worker's dispatch (`engine/worker-dispatch.ts`) over stand-in handlers: an unknown op
   (also a name every object has) and a throwing or rejecting handler answered `{id, error, name, type?}` (a
   `PythonError`'s `type`, an errno named) with the queue going on; queued ops in order, `graphics` answered beside a

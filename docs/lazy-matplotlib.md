@@ -38,7 +38,7 @@ waits, and a return visit is not slower. The first (E1b) made every run wait for
 - **Without a SharedArrayBuffer (no cross-origin isolation, plain http on a LAN address, say) the part is a start file.** `download()` fetches and counts it with the others (the start downloads the whole 41.57 MB; on a secure
   origin it is kept in the Cache with them, and `cached()` checks it), and `boot` reads, unpacks and writes it before it answers (`worker-boot.ts`, `writePartAtStart`). The page does not fetch it, the
   worker posts no `graphics` message and no graph waits for it: only the import of what a first graph needs is left for the idle steps. A part that will not unpack or write is deleted from the Cache and fails the
-  start, as a damaged heap does, and the next start fetches it again. There is no "Graphs loading" ring.
+  start, as a damaged heap does, and the next start fetches it again; after a `RangeError` (the browser refused the memory) it is kept. There is no "Graphs loading" ring.
 - **Only a graph waits** (with a SharedArrayBuffer; and one workbook case, below). A `sys.meta_path` finder for `matplotlib`, `mpl_toolkits` and `pylab` and a wrapper on the graph
   store's `put` call `waitGraphics`, which unpacks a landed part with brotli-wasm in 256 KB steps (the interrupt buffer
   read between them: a Break there is rc 1 and the unpack goes on from that step later), or waits on the region's counter (`Atomics.wait`, woken by the page's write) in 100 ms
