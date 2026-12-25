@@ -28,6 +28,7 @@ READS = frozenset(
 READS_GRAPH = (("use", 3), ("combine", 4), ("describe", 1))  # with their shortest abbreviations
 COPIES = ("copy", "filefilter", "unicode")  # the last file they name is the one written
 _SAVING = re.compile(r"\bsa(?:v|vi|vin|ving)?\(")
+_SAVED = re.compile(r"""\s*(?:`"(.*?)"'|"([^"]*)"|([^,()"]*)[,)])""")  # the file name in it
 _saved: dict = {}  # the commands as they were before install()
 
 
@@ -72,9 +73,15 @@ def _writes(name: str, args: str, path: Path) -> bool:
     better than the wrong one replaced."""
     from ._vendor.opendta.commands.datautil import _split
 
-    saving = _SAVING.search(args)
-    if saving and path.stem in args[saving.end() :]:
-        return True
+    for saving in _SAVING.finditer(args):  # a title may hold one too
+        rest = args[saving.end() :]
+        m = _SAVED.match(rest)
+        if (
+            path.stem in rest
+            if m is None
+            else Path(next(g for g in m.groups() if g is not None).strip()).stem == path.stem
+        ):
+            return True
     first = args.split(maxsplit=1)[0] if args.strip() else ""
     if name in READS:
         return name == "confirm" and first == "new"  # as the write it asks about

@@ -522,6 +522,12 @@ def svy_generic(s: "Session", cmd: str, args: str, svyopts: str) -> None:
             _refresh_rows(est)
     finally:
         ds.drop_vars([wname, iname])
+    # dofile patch (ODT-37): the model ran on a temporary weight; margins reads the design's from e(wexp)
+    if d.weight:
+        s.e["wexp"] = f"= {d.weight}"
+    else:
+        for nm in ("wexp", "wtype"):
+            s.e.pop(nm, None)
     V = np.asarray(est.V, dtype=float)
     df = dd.df
     names = list(est.names)

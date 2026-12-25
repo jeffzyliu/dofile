@@ -574,8 +574,9 @@ but `help foreach` stops with rc 111 `help for foreach not found`, as do `if`, `
   weights. `ivregress` set no `e(wtype)` and `e(wexp)`; it does now (VERIFY their place in the list). Checked against the
   expanded data for fweights (margins, standard errors, N).
 - Not covered: `margins`' own `[weight]` is still ignored without a word, and `noweights` is rc 198. After `svy`, 29a3b28 sets
-  `e(wexp)` for `logit` and `probit`, whose margins are weighted now, but not for `svy: regress` or `svy: poisson`, whose
-  margins stay unweighted; upstream's 10632aa weights them, in the same lines:
+  `e(wexp)` for `logit`, `logistic` and `probit`, whose margins are weighted now, but not for `svy: regress` or
+  `svy: poisson`, whose margins stay unweighted. The models `svy` runs on a temporary weight (`ivregress`, `glm`, `nbreg`,
+  `ologit`, `oprobit`, `tobit`, ...) left its name in `e(wexp)`; they have the design's weight there now. Upstream's 10632aa weights them, in the same lines:
   this patch will not apply there and must be redone on its `wv` and `avg`. VERIFY: N with iweights (the number of rows here).
 
 ### GAP-1: community commands

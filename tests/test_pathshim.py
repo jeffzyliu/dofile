@@ -148,6 +148,9 @@ FOLDER_WINS = {
     "filefilter": 'filefilter code/sub.do "{F}/d.dta", from(a) to(b) replace',
     "checksum saving": "checksum code/sub.do, saving({F}/d.dta) replace",
     "graph combine saving": "use d, clear\nscatter y x, name(a)\ngraph combine a, saving({F}/d.dta, replace)",
+    "graph combine quoted saving": (
+        'use d, clear\nscatter y x, name(a)\ngraph combine a, title("saving(x)") saving("{F}/d.dta", replace)'
+    ),
     "zipfile saving": "zipfile code/sub.do, saving({F}/d.dta, replace)",
 }
 
@@ -183,6 +186,7 @@ def test_a_read_still_finds_a_file_uploaded_without_its_folder(shim):
         ('zipfile "{F}/d.dta", saving(z)', "d.dta"),
         ('unzipfile "{F}/z.zip", replace', "z.zip"),
         ("graph comb {F}/g.gph, saving(c)", "g.gph"),
+        ("graph combine {F}/g.gph, saving({F}/g_all)", "g.gph"),
         ('local f : dir "{F}/raw" files "*"', "raw"),
     ):
         r = eng.run(code.replace("{F}", PREFIXES["windows"] + "/out"))

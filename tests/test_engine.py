@@ -886,6 +886,17 @@ def test_odt37_margins_uses_the_weights_of_the_regression(eng):
     assert abs(_margins(eng, "svyset _n [pweight=w]\nsvy: logit b x")[0][0] - share) < 1e-4
 
 
+@pytest.mark.parametrize("model", ["ivregress 2sls y (x=z)", "glm y x", "nbreg w x", "tobit y x, ll(0)"])
+def test_odt37_margins_after_svy_uses_the_design_weight(eng, model):
+    """svy runs these on a temporary weight variable, which is gone when margins reads e(wexp)."""
+    eng.run(ODT37_DATA)
+    body, _, options = model.partition(",")
+    got = _margins(eng, f"svyset _n [pweight=w]\nsvy: {model}")[0][0]
+    want = _margins(eng, f"{body} [pweight=w]" + (f",{options}" if options else ""))[0][0]
+    assert abs(got - want) < 1e-5 * abs(want)
+    assert eng.run("svyset _n\nsvy: glm y x\nmargins").rc == 0  # no weight
+
+
 @pytest.mark.parametrize(
     "margins",
     [
