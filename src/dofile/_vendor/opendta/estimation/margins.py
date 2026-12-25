@@ -196,14 +196,12 @@ def cmd_margins(s: "Session", args: str) -> None:
     rows = np.nonzero(sample)[0]
     # dofile patch (ODT-37): the margins are averages weighted by the estimation's weights
     wv = None
-    if s.e.get("prefix") == "svy":   # by the sampling weights (compat 2004); upstream's block, moved up for atmeans
-        from .svy import get_design
-        d_ = get_design(ds)
-        if d_ is not None and d_.weight and d_.weight in ds.names:
-            wv = ds.get(d_.weight).data[rows].astype(float)
-    elif s.e.get("wexp"):
+    wexp = getattr(est, "svy_weight", None)   # after svy (compat 2004): the design's when the model ran, not today's
+    if wexp is None:
+        wexp = str(s.e.get("wexp") or "").strip().removeprefix("=")
+    if wexp:
         from ..commands._util import eval_vector
-        w_ = np.asarray(eval_vector(s, str(s.e["wexp"]).strip().removeprefix("=")), dtype=np.float64)
+        w_ = np.asarray(eval_vector(s, wexp), dtype=np.float64)
         wv = np.broadcast_to(w_, (ds.nobs,))[rows]
         ok = (wv > 0) & (wv < SYS)   # the weight variable may have changed since
         rows, wv = rows[ok], wv[ok]

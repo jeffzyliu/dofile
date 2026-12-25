@@ -415,10 +415,10 @@ index 0a35149..4d11b4f 100644
          write_dta(new, path)
 diff --git a/src/dofile/_vendor/opendta/core/userpath.py b/src/dofile/_vendor/opendta/core/userpath.py
 new file mode 100644
-index 0000000..fea3f77
+index 0000000..bbba19d
 --- /dev/null
 +++ b/src/dofile/_vendor/opendta/core/userpath.py
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,14 @@
 +"""dofile patch (PATCH-3): every file name the user writes is resolved here, after its default extension is added.
 +A host can set `mapper` (dofile's web demo maps paths into its virtual working folder). Unset, nothing changes."""
 +
@@ -427,11 +427,12 @@ index 0000000..fea3f77
 +from pathlib import Path
 +from typing import Callable
 +
-+mapper: Callable[[Path], Path] | None = None
++mapper: Callable[[Path, bool | None], Path] | None = None
 +
 +
-+def user_path(p: Path) -> Path:
-+    return mapper(p) if mapper is not None else p
++def user_path(p: Path, writes: bool | None = None) -> Path:
++    """writes: whether the file is written (an expression's functions say so); None leaves it to the running command."""
++    return mapper(p, writes) if mapper is not None else p
 diff --git a/src/dofile/_vendor/opendta/estimation/irf.py b/src/dofile/_vendor/opendta/estimation/irf.py
 index c34cf9e..3b14c00 100644
 --- a/src/dofile/_vendor/opendta/estimation/irf.py
@@ -475,7 +476,7 @@ index d7cf691..5ed1ae7 100644
  
  def save_gph(g: Graph, path: Path, *, replace: bool, out=None) -> None:
 diff --git a/src/dofile/_vendor/opendta/lang/functions.py b/src/dofile/_vendor/opendta/lang/functions.py
-index 6b781e2..e319ae9 100644
+index 6b781e2..cf145c9 100644
 --- a/src/dofile/_vendor/opendta/lang/functions.py
 +++ b/src/dofile/_vendor/opendta/lang/functions.py
 @@ -14,6 +14,7 @@ import datetime as _dt
@@ -500,9 +501,9 @@ index 6b781e2..e319ae9 100644
  
 -register("fileexists", 1)(_str1(lambda f: float(os.path.isfile(f))))
 -register("filereadable", 1)(_str1(lambda f: float(os.path.isfile(f) and os.access(f, os.R_OK))))
-+def _user_file(f: str) -> Path:
++def _user_file(f: str, writes: bool = False) -> Path:
 +    """dofile patch (PATCH-3): a file name through the host's path hook."""
-+    return user_path(Path(f))
++    return user_path(Path(f), writes)
 +
 +
 +def _readable(p: Path) -> float:
@@ -527,7 +528,7 @@ index 6b781e2..e319ae9 100644
      """Writes text to f (r = 1 replaces, r = 2 appends, otherwise f must not exist); returns
      the bytes written or a negative error code. VERIFY: the error codes."""
 -    f, data, r = _s(f), _s(text).encode("utf-8"), _n(r)
-+    f, data, r = _user_file(_s(f)), _s(text).encode("utf-8"), _n(r)  # dofile patch (PATCH-3): f is the hooked path
++    f, data, r = _user_file(_s(f), writes=True), _s(text).encode("utf-8"), _n(r)  # dofile patch (PATCH-3): f is the hooked path
      if r not in (1.0, 2.0) and os.path.exists(f):
          return -602.0
      try:

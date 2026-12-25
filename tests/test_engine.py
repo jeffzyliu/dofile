@@ -1021,6 +1021,18 @@ def test_odt37_margins_uses_the_weights_of_the_regression(eng):
     assert "=    4.333333 (mean)" in _margins(eng, "svy: regress y x", "margins, atmeans")[2]  # not 3.5, unweighted
 
 
+@pytest.mark.parametrize("model", ["logit b x", "regress y x", "glm y x"])
+def test_odt37_margins_after_svy_keeps_the_weight_the_model_ran_with(eng, model):
+    """svyset may name another weight, or none, by the time margins runs; estimates restore brings back an older model."""
+    eng.run(ODT37_DATA + "gen w2 = 7 - _n")
+    first = _margins(eng, f"svyset _n [pweight=w]\nsvy: {model}\nestimates store m1")[0]
+    other = _margins(eng, f"svyset _n [pweight=w2]\nsvy: {model}")[0]
+    assert abs(first[0] - other[0]) > 1e-3  # the two weights do give two answers
+    assert _margins(eng, "estimates restore m1")[0] == first
+    assert _margins(eng, "svyset, clear")[0] == first
+    assert _margins(eng, "replace w = . in 1")[0][0] < 1e6  # a weight gone missing drops its row, no more
+
+
 @pytest.mark.parametrize("model", ["ivregress 2sls y (x=z)", "glm y x", "nbreg w x", "tobit y x, ll(0)"])
 def test_odt37_margins_after_svy_uses_the_design_weight(eng, model):
     """svy runs these on a temporary weight variable, which is gone when margins reads e(wexp)."""

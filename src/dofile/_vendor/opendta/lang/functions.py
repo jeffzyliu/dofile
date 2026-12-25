@@ -948,9 +948,9 @@ def _autocode(x: Value, n: Value, lo: Value, hi: Value) -> float:
 
 # -- files (paths relative to the working folder) -----------------------------------------
 
-def _user_file(f: str) -> Path:
+def _user_file(f: str, writes: bool = False) -> Path:
     """dofile patch (PATCH-3): a file name through the host's path hook."""
-    return user_path(Path(f))
+    return user_path(Path(f), writes)
 
 
 def _readable(p: Path) -> float:
@@ -975,7 +975,7 @@ def _fileread(f: Value) -> str:
 def _filewrite(f: Value, text: Value, r: Value = 0.0) -> float:
     """Writes text to f (r = 1 replaces, r = 2 appends, otherwise f must not exist); returns
     the bytes written or a negative error code. VERIFY: the error codes."""
-    f, data, r = _user_file(_s(f)), _s(text).encode("utf-8"), _n(r)  # dofile patch (PATCH-3): f is the hooked path
+    f, data, r = _user_file(_s(f), writes=True), _s(text).encode("utf-8"), _n(r)  # dofile patch (PATCH-3): f is the hooked path
     if r not in (1.0, 2.0) and os.path.exists(f):
         return -602.0
     try:

@@ -40,7 +40,8 @@ tests (the "deselected" part is the slow Stata comparison; `-o addopts=` counts 
 - Which command made each graph, how many graphs a run holds, and the dark plot theme; `describe_file`, `fresh_locals`, memory size.
 
 **3. Interrupt and Break** (`test_break.py`; also the timeout and cancel tests in `test_worker.py`)
-- A Break stops between commands and keeps the data; loops stop between passes; the drawing of a run's graphs stops at
+- A Break stops between commands and keeps the data; loops stop between passes, and bootstrapped quantile regressions between
+  replications; the drawing of a run's graphs stops at
   once (`test_engine_web.py`).
 - A command with no safe point is ended with rc 9998.
 - Windows' interrupt (a shared flag a thread in the child turns into SIGINT) runs on every platform: it takes the
@@ -80,7 +81,7 @@ tests (the "deselected" part is the slow Stata comparison; `-o addopts=` counts 
 - Break: a SIGINT while no run is busy (the top or the end of a run, between runs) is put back, not dropped, and stops
   nothing by itself.
 - Mapping of foreign paths, where a write prefers the path's own folder and a read any file of that name (also in commands
-  that do both: `copy`, `file open`, `graph combine`); the `numpy.linalg` shim.
+  that do both: `copy`, `file open`, `graph combine`, `filewrite()` in any command); the `numpy.linalg` shim.
 - Guards: the web highlighter's command list matches the engine, and no new path sites appear in the engine.
 - The lazy graphics part: a graph waits for it, and a Break or a failure stops only that graph; the run's log so far
   reaches the page before the graph waits; a change to a workbook with pictures waits and keeps them, or leaves the file

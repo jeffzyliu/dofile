@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from ..core import brk
 from ..core import missing as M
 from ..core.errors import StataError
 from ..core.formats import format_value
@@ -50,6 +51,7 @@ def boot_coefs(X: np.ndarray, y: np.ndarray, qs: list[float], reps: int, uniform
     n, k = X.shape
     out = np.full((reps, k * len(qs)), np.nan)
     for r in range(reps):
+        brk.check()   # dofile patch (PATCH-2): replications only compute
         idx = np.minimum((uniform(n) * n).astype(np.int64), n - 1)
         ok = True
         try:

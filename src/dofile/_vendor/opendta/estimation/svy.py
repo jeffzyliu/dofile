@@ -809,10 +809,12 @@ def cmd_svy(s: "Session", args: str) -> None:
     if name in ("regress", "logit", "logistic", "probit", "poisson", "cloglog"):
         from .svyreg import svy_model
         svy_model(s, name, rest, opts)
+        s._estimates.svy_weight = require_design(s).weight   # dofile patch (ODT-37): margins averages by it
         return
     if name in _GENERIC:
         from .svyreg import svy_generic
         svy_generic(s, name, rest, opts)
+        s._estimates.svy_weight = require_design(s).weight   # dofile patch (ODT-37)
         return
     if name in ("tabulate",):
         from .svyreg import svy_tabulate

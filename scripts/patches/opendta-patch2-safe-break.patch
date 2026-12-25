@@ -103,6 +103,26 @@ index 06120a5..a5aa75d 100644
          concave = True
          try:
              np.linalg.cholesky(-H)
+diff --git a/src/dofile/_vendor/opendta/estimation/qregfam.py b/src/dofile/_vendor/opendta/estimation/qregfam.py
+index 3df8391..bd340a1 100644
+--- a/src/dofile/_vendor/opendta/estimation/qregfam.py
++++ b/src/dofile/_vendor/opendta/estimation/qregfam.py
+@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
+ 
+ import numpy as np
+ 
++from ..core import brk
+ from ..core import missing as M
+ from ..core.errors import StataError
+ from ..core.formats import format_value
+@@ -50,6 +51,7 @@ def boot_coefs(X: np.ndarray, y: np.ndarray, qs: list[float], reps: int, uniform
+     n, k = X.shape
+     out = np.full((reps, k * len(qs)), np.nan)
+     for r in range(reps):
++        brk.check()   # dofile patch (PATCH-2): replications only compute
+         idx = np.minimum((uniform(n) * n).astype(np.int64), n - 1)
+         ok = True
+         try:
 diff --git a/src/dofile/_vendor/opendta/estimation/resample.py b/src/dofile/_vendor/opendta/estimation/resample.py
 index 65e4231..d722c75 100644
 --- a/src/dofile/_vendor/opendta/estimation/resample.py

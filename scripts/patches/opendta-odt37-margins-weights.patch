@@ -21,23 +21,21 @@ index 3c65534..424971c 100644
      if gmm:
          from ..commands.matrix import Matrix
 diff --git a/src/dofile/_vendor/opendta/estimation/margins.py b/src/dofile/_vendor/opendta/estimation/margins.py
-index 3e5df35..31cf275 100644
+index 3e5df35..2db1ba0 100644
 --- a/src/dofile/_vendor/opendta/estimation/margins.py
 +++ b/src/dofile/_vendor/opendta/estimation/margins.py
-@@ -194,8 +194,26 @@ def cmd_margins(s: "Session", args: str) -> None:
+@@ -194,8 +194,24 @@ def cmd_margins(s: "Session", args: str) -> None:
      from .postest import esample
      sample = esample(s) & touse(s, p)
      rows = np.nonzero(sample)[0]
 +    # dofile patch (ODT-37): the margins are averages weighted by the estimation's weights
 +    wv = None
-+    if s.e.get("prefix") == "svy":   # by the sampling weights (compat 2004); upstream's block, moved up for atmeans
-+        from .svy import get_design
-+        d_ = get_design(ds)
-+        if d_ is not None and d_.weight and d_.weight in ds.names:
-+            wv = ds.get(d_.weight).data[rows].astype(float)
-+    elif s.e.get("wexp"):
++    wexp = getattr(est, "svy_weight", None)   # after svy (compat 2004): the design's when the model ran, not today's
++    if wexp is None:
++        wexp = str(s.e.get("wexp") or "").strip().removeprefix("=")
++    if wexp:
 +        from ..commands._util import eval_vector
-+        w_ = np.asarray(eval_vector(s, str(s.e["wexp"]).strip().removeprefix("=")), dtype=np.float64)
++        w_ = np.asarray(eval_vector(s, wexp), dtype=np.float64)
 +        wv = np.broadcast_to(w_, (ds.nobs,))[rows]
 +        ok = (wv > 0) & (wv < SYS)   # the weight variable may have changed since
 +        rows, wv = rows[ok], wv[ok]
@@ -51,7 +49,7 @@ index 3e5df35..31cf275 100644
      f, expr = _transform(est, str(o.get("predict") or ""))
      b = est.b.copy()
      V = est.V
-@@ -211,10 +229,10 @@ def cmd_margins(s: "Session", args: str) -> None:
+@@ -211,10 +227,10 @@ def cmd_margins(s: "Session", args: str) -> None:
                  # Stata stores the atmeans means as float (compat 0511: changes the 7th digit of
                  # the margin)
                  if not comp.factor:
@@ -64,7 +62,7 @@ index 3e5df35..31cf275 100644
      dydx_vars = []
      dydx_kind = ""
      for key in ("dydx", "eyex", "dyex", "eydx"):
-@@ -233,22 +251,11 @@ def cmd_margins(s: "Session", args: str) -> None:
+@@ -233,22 +249,11 @@ def cmd_margins(s: "Session", args: str) -> None:
              ov[var] = dict(val) if isinstance(val, dict) else np.full(len(rows), val)
          for var, val in at.items():
              if val == "mean":
@@ -88,7 +86,7 @@ index 3e5df35..31cf275 100644
      def margin_fn(ov):
          return lambda bb: avg(f(_xb(s, est, bb, rows, ov), bb))
  
-@@ -332,7 +339,7 @@ def cmd_margins(s: "Session", args: str) -> None:
+@@ -332,7 +337,7 @@ def cmd_margins(s: "Session", args: str) -> None:
          vce_label = est.vcetype if svy else "Robust"
      out.write("\n", "text")
      out.write(f"{title:<48}{'Number of obs':<18}= ", "text")
@@ -97,7 +95,7 @@ index 3e5df35..31cf275 100644
      out.write(f"Model VCE    : {vce_label}\n", "text")
      out.write("\n", "text")
      out.write(f"Expression   : {expr}\n", "text")
-@@ -345,7 +352,7 @@ def cmd_margins(s: "Session", args: str) -> None:
+@@ -345,7 +350,7 @@ def cmd_margins(s: "Session", args: str) -> None:
                  shown.append(nm)
          out.write(f"{lab} w.r.t. : {' '.join(shown)}\n", "text")
      if atmeans or o.get("at"):
@@ -106,7 +104,7 @@ index 3e5df35..31cf275 100644
      out.write("\n", "text")
      stat = "t" if (est.df_r and getattr(est, "cmd", "") != "tobit") else "z"      # VERIFY: z after tobit (compat 1903)
      if svy and est.cmd != "regress":
-@@ -414,7 +421,7 @@ def cmd_margins(s: "Session", args: str) -> None:
+@@ -414,7 +419,7 @@ def cmd_margins(s: "Session", args: str) -> None:
              stats_at.append("asobserved")
      # r(): names and order observed in Stata 14 (compat 0511); the list comes out reversed
      r = {}
@@ -115,7 +113,7 @@ index 3e5df35..31cf275 100644
      r["b"] = Matrix(vals.reshape(1, -1), ["y1"], names)
      r["error"] = Matrix(np.zeros((1, km)), ["r1"], names)
      r["Jacobian"] = Matrix(J, names, list(est.names))
-@@ -449,7 +456,7 @@ def cmd_margins(s: "Session", args: str) -> None:
+@@ -449,7 +454,7 @@ def cmd_margins(s: "Session", args: str) -> None:
      r["cmdline"] = ("margins " + args.strip()).strip()
      r["cmd"] = "margins"
      r["mcmethod"] = "noadjust"
@@ -124,7 +122,7 @@ index 3e5df35..31cf275 100644
      r["k_margins"] = float(len(terms))
      r["k_predict"] = 1.0
      r["k_by"] = 1.0
-@@ -458,11 +465,11 @@ def cmd_margins(s: "Session", args: str) -> None:
+@@ -458,11 +463,11 @@ def cmd_margins(s: "Session", args: str) -> None:
      s.r = r
      if o.get("post"):
          from .results import Estimates, post
@@ -138,7 +136,7 @@ index 3e5df35..31cf275 100644
  
  
  def _all_fixed(est, ats) -> bool:
-@@ -471,7 +478,7 @@ def _all_fixed(est, ats) -> bool:
+@@ -471,7 +476,7 @@ def _all_fixed(est, ats) -> bool:
      return allv <= fixed
  
  
@@ -147,7 +145,7 @@ index 3e5df35..31cf275 100644
      """at() legend in the Stata 14 format (compat 0511):
      1._at        : x1              =           2
      at           : x1              =        4.77 (mean)"""
-@@ -492,7 +499,7 @@ def _at_legend(s, est, ats, means, rows, atmeans):
+@@ -492,7 +497,7 @@ def _at_legend(s, est, ats, means, rows, atmeans):
                      items.append((var, val, True))
          for var, val in at.items():
              if val == "mean":
@@ -156,6 +154,23 @@ index 3e5df35..31cf275 100644
              else:
                  items.append((var, float(val), False))
          for j, (var, val, is_mean) in enumerate(items):
+diff --git a/src/dofile/_vendor/opendta/estimation/svy.py b/src/dofile/_vendor/opendta/estimation/svy.py
+index edd11ac..63134dd 100644
+--- a/src/dofile/_vendor/opendta/estimation/svy.py
++++ b/src/dofile/_vendor/opendta/estimation/svy.py
+@@ -809,10 +809,12 @@ def cmd_svy(s: "Session", args: str) -> None:
+     if name in ("regress", "logit", "logistic", "probit", "poisson", "cloglog"):
+         from .svyreg import svy_model
+         svy_model(s, name, rest, opts)
++        s._estimates.svy_weight = require_design(s).weight   # dofile patch (ODT-37): margins averages by it
+         return
+     if name in _GENERIC:
+         from .svyreg import svy_generic
+         svy_generic(s, name, rest, opts)
++        s._estimates.svy_weight = require_design(s).weight   # dofile patch (ODT-37)
+         return
+     if name in ("tabulate",):
+         from .svyreg import svy_tabulate
 diff --git a/src/dofile/_vendor/opendta/estimation/svyreg.py b/src/dofile/_vendor/opendta/estimation/svyreg.py
 index 03fb3ff..0a065f7 100644
 --- a/src/dofile/_vendor/opendta/estimation/svyreg.py

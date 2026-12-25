@@ -616,7 +616,9 @@ but `help foreach` stops with rc 111 `help for foreach not found`, as do `if`, `
   weights. `ivregress` set no `e(wtype)` and `e(wexp)`; it does now (VERIFY their place in the list). Checked against the
   expanded data for fweights (margins, standard errors, N).
 - After `svy`, upstream (vendored at 5b9a863; compat 2004) takes the design's weight for every model, `subpop()` and replicate
-  weights included, but not in `atmeans` and `at((mean) x)`: the patch moves its block up so that they use it too. The models
+  weights included, but the one `svyset` when `margins` runs, and not in `atmeans` and `at((mean) x)`. The patch keeps the
+  weight the model ran with on its estimates (`svy_weight`: `svy: regress` and others have no `e(wexp)`), so another
+  `svyset` or `estimates restore` does not change the margins, and uses it in every average. The models
   `svy` runs on a temporary weight (`ivregress`, `glm`, `nbreg`, `ologit`, `oprobit`, `tobit`, ...) left that name in `e(wexp)`; they
   have the design's there now.
 - Not covered: `margins`' own `[weight]` is still ignored without a word, and `noweights` is rc 198. VERIFY: N with iweights
@@ -731,7 +733,7 @@ Evidence:
   The interpreter takes the Break before each command and loop pass (`brk.at_command`), but not inside another engine
   command or `by`; `do`, `run` and `include` don't count as commands, since their lines are. Computations that leave
   the data alone or restore it in a `finally` take it at once (`brk.check`): `ml.maximize`'s iterations,
-  `bootstrap`/`permute`/`jackknife` replications, Mata `for`/`while`/`do` loops, and `sleep` (now in 50 ms steps).
+  `bootstrap`/`permute`/`jackknife` replications, those of `bsqreg`/`sqreg`/`iqreg`, Mata `for`/`while`/`do` loops, and `sleep` (now in 50 ms steps).
   A long command with no safe point that hasn't finished within the worker's 5 s grace is killed (rc 9998, data lost).
   Class statements (`.obj...` lines, upstream at 29a3b28) skip `brk.at_command`: the interpreter runs them before the
   command lookup. They don't change the data, a loop of them still takes the Break between passes, and the commands of a
@@ -746,7 +748,8 @@ Evidence:
 ### PATCH-3: one hook for user file paths (dofile's own patch)
 - For the web demo's path shim ([phase2-plan.md](phase2-plan.md), decision 2). OpenDTA has no single place that turns a
   file name into a path: about 25 sites in 18 files build one with `Path(t).expanduser()`.
-- The patch adds `core/userpath.py` (`mapper`, `user_path(p)`) and calls `user_path` at each site, after the
+- The patch adds `core/userpath.py` (`mapper`, `user_path(p)`; the file functions of an expression also say whether they
+  write, since the command around them does not tell) and calls `user_path` at each site, after the
   default extension (`.dta`, `.csv`, `.do`, ...) is added, so the mapper sees the file that will really be
   opened. Sites: `use`/`save`/`append`/`merge` and other `using` files (`dta_path`), `type`, `erase`, delimited, Excel,
   `infile`/`infix`, `putexcel`, `mkdir`/`rmdir`/`copy`/`dir` (`datautil._path`), `log`/`cmdlog`, `describe using`,
