@@ -293,6 +293,46 @@ def test_graph_commands_line_up_with_the_last_five_images(eng):
     assert plain.graph_commands == [] and plain.graph_lines == []
 
 
+def test_only_the_graphs_to_show_are_kept_during_a_run(eng):
+    """Each graph holds a copy of its data, so a loop that draws many must not hold them all."""
+    store, held = eng.session._graphs, []
+    put = store.put
+
+    def counting(g, *, replace):
+        put(g, replace=replace)
+        held.append(len(store.drawn))
+
+    store.put = counting
+    code = "forvalues i = 1/8 {\n  quietly scatter y x\n}"
+    r = eng.run(code)
+    assert (r.new_graphs, max(held)) == (8, 0)
+    held.clear()
+    r = eng.run(code, images=True)
+    assert (r.new_graphs, len(r.images), max(held)) == (8, 5, 5)
+    assert len(store.drawn) == 0
+
+
+def test_a_break_stops_the_drawing_and_keeps_the_data(eng, monkeypatch):
+    """The commands are done when the graphs are drawn, so a Break there is taken at once, even inside one graph."""
+    real, calls = engine_mod._png, []
+
+    def png(g, theme=None):
+        calls.append(g)
+        if len(calls) == 2:
+            request_break()
+            raise AssertionError("the drawing went on")
+        return real(g, theme)
+
+    monkeypatch.setattr(engine_mod, "_png", png)
+    r = eng.run("scatter y x\nline y x\nscatter x y", images=True)
+    assert (r.rc, r.error, r.error_command, r.error_line) == (RC_BREAK, engine_mod.BREAK, None, None)
+    assert (r.nobs, r.new_graphs, r.graph_commands, len(calls)) == (5, 3, ["scatter y x"], 2)
+    assert r.log.endswith("r(1);\n") and "could not be drawn" not in r.log
+    request_break()  # after the call: an ordinary request, dropped before the next one
+    clear_break()
+    assert eng.run("scatter y x", images=True).rc == 0
+
+
 def test_graph_commands_skip_a_graph_that_cannot_be_drawn(eng, monkeypatch):
     real = engine_mod._png
 

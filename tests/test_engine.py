@@ -766,6 +766,27 @@ def test_error_command_names_the_failing_command(eng):
     assert eng.run("display 1").error_command is None
 
 
+def test_error_fields_come_from_the_error_not_from_what_the_code_printed(eng, tmp_path):
+    program = "capture program drop p\nprogram p\n{}\nend\np"
+    (tmp_path / "inner.do").write_text('display "all good"\nexit 5\n')
+    (tmp_path / "own.do").write_text(program.format('display as error "not " "allowed"\nexit 198'))
+    for code, error, command in (
+        ("error 498", "error 498", "error 498"),
+        (program.format('display "all good"\nexit 5'), "exit 5", "p"),
+        ("do inner.do", "exit 5", "exit 5"),
+        # a program that prints its own message, as ado code does before `exit 198`
+        (program.format('display as error "not " "allowed"\nexit 198'), "not allowed", "p"),
+        ("do own.do", "not allowed", "p"),
+        ('display as error "a warning"\ndisplay 1\nerror 498', "error 498", "error 498"),
+        ("capture noisily regress nosuch\nerror 498", "error 498", "error 498"),
+        ("capture noisily do own.do\nerror 498", "error 498", "error 498"),
+        ('forvalues i = 1/2 {\n  display ". q"\n  error 111\n}', "invalid syntax", "forvalues i = 1/2 {"),
+        ("mata:\nx = nosuch\ny = 1\nend", "<istmt>: 3499 nosuch not found (1 line skipped)", "mata:"),
+    ):
+        r = eng.run(code)
+        assert (r.error, r.error_command) == (error, command), r.log
+
+
 def test_error_command_names_a_block_error_that_was_never_echoed(eng, tmp_path):
     """An unclosed block or a stray `}` fails before it runs, so it is never echoed: the last echo is an earlier
     command, or a blank line's bare `. ` in a do-file run by `do` (OpenDTA 29a3b28 echoes those, as Stata does).
