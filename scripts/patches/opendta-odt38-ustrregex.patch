@@ -21,7 +21,7 @@ index 612e2e4..9cd24eb 100644
  
  
 diff --git a/src/dofile/_vendor/opendta/lang/functions.py b/src/dofile/_vendor/opendta/lang/functions.py
-index f883d3f..d43acc7 100644
+index f883d3f..145a042 100644
 --- a/src/dofile/_vendor/opendta/lang/functions.py
 +++ b/src/dofile/_vendor/opendta/lang/functions.py
 @@ -14,6 +14,7 @@ import datetime as _dt
@@ -32,13 +32,13 @@ index f883d3f..d43acc7 100644
  from typing import Any, Callable
  
  import numpy as np
-@@ -372,6 +373,115 @@ def _regexs(n: Value) -> str:
+@@ -372,6 +373,117 @@ def _regexs(n: Value) -> str:
      return m.group(k) or ""
  
  
 +# dofile patch (ODT-38): the Unicode regular expressions. Stata's are ICU's; Python's re reads the common syntax alike.
 +# ICU syntax that re would misread or refuse is rc 198, so that a pattern valid in Stata never gives a wrong answer.
-+_ICU_TOKEN = re.compile(r"\\k<|\\.|\(\?<(?![=!])|&&|--|.", re.S)
++_ICU_TOKEN = re.compile(r"\\k<|\\.|\(\?<(?![=!])|&&|--|\{\d+(?:,\d*)?\}|.", re.S)
 +_ICU_SAME = {"\\k<": "(?P=", "(?<": "(?P<", "\\z": "\\Z", "\\Z": r"(?=\n?\Z)"}
 +_ICU_ONLY = {"\\" + c for c in "pPXRhHvVNQEG"}
 +
@@ -54,6 +54,8 @@ index f883d3f..d43acc7 100644
 +    for t in _ICU_TOKEN.findall(p):
 +        if t in _ICU_ONLY or (in_set and t in ("[", "&&", "--")):
 +            raise _icu_unsupported(t + " in a set" if in_set else t)
++        if not in_set and t in ("{", "}"):   # not an interval: a syntax error in ICU, literal for re
++            return None
 +        if in_ref and t == ">":
 +            t, in_ref = ")", False
 +        elif not in_set:

@@ -432,8 +432,9 @@ def cmd_pctile(s: "Session", args: str) -> None:
                                   "altdef": 3}) if p.options.strip() else {}
     newname = p.varlist.split()[-1]
     vtype = p.varlist.split()[0] if len(p.varlist.split()) == 2 else "float"
+    mask = touse(s, p)   # dofile patch (ODT-40): the if first, for a regexs() in the expression
     x = np.broadcast_to(np.asarray(eval_vector(s, p.exp), dtype=np.float64), (s.data.nobs,))
-    mask = touse(s, p) & S.valid(x)
+    mask &= S.valid(x)
     w, wtype, mask = weights(s, p, mask, ("aweight", "fweight", "pweight"))
     order = np.argsort(x[mask], kind="stable")
     xs = x[mask][order]
@@ -464,8 +465,9 @@ def cmd_xtile(s: "Session", args: str) -> None:
         raise StataError(198, "invalid syntax")
     o = match_options(p.options, {"nquantiles": 2, "cutpoints": 2, "altdef": 3}) if p.options.strip() else {}
     newname = p.varlist.split()[-1]
+    mask = touse(s, p)   # dofile patch (ODT-40): the if first, for a regexs() in the expression
     x = np.broadcast_to(np.asarray(eval_vector(s, p.exp), dtype=np.float64), (s.data.nobs,))
-    mask = touse(s, p) & S.valid(x)
+    mask &= S.valid(x)
     w, wtype, mask = weights(s, p, mask, ("aweight", "fweight", "pweight"))
     if o.get("cutpoints"):
         cv = s.data.get(s.expand_varlist(str(o["cutpoints"]))[0]).data

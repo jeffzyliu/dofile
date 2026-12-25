@@ -1119,3 +1119,78 @@ def test_odt40_an_invalid_regexm_pattern_is_no_match_with_a_message(eng):
     assert r.rc == 0 and r.log.count("regexp: ") == 2, r.log
     r = eng.run('capture gen z = regexm(s, "(")\ndisplay _rc\ncapture display regexm("a", "\\y")\ndisplay _rc')
     assert r.rc == 0 and "regexp: " not in r.log and "\n0\n" in r.log and "\n198\n" in r.log, r.log
+
+
+SEQ = 'clear\nset obs 5\ngen str10 s = cond(_n == {miss}, "none", "a" + string(_n) + "x")\ngen str10 t = ""\ngen g = _n > 2\n'
+
+
+@pytest.mark.parametrize("miss", [0, 3, 5])
+@pytest.mark.parametrize("u", ["", "u"], ids=["regexm", "ustrregexm"])
+def test_odt40_sequential_replace_reads_the_ifs_match_of_its_own_row(eng, u, miss):
+    """ODT-40: a replace that reads its own variable's lags runs row by row, and a regexm() on the right-hand side
+    replaced the if's matches of all rows: the next rows read the previous row's right-hand match."""
+    m, s = ("ustrregexm", "ustrregexs") if u else ("regexm", "regexs")
+    data = SEQ.format(miss=miss)
+    r = eng.run(
+        data + f'replace t = {s}(1) + cond({m}(s[_n-1] + t[_n-1] + "q", "(q)"), "!", "") if {m}(s, "([0-9])")\n'
+        f'assert t == cond(_n == {miss}, "", string(_n) + "!")'
+    )
+    assert r.rc == 0, r.log
+    # the right-hand match is the one read after it, in its row only; by groups; L.
+    r = eng.run(
+        data + f'replace t = {s}(1) + cond({m}(t[_n-1] + "q", "(q)"), {s}(1), "") if {m}(s, "([0-9])")\n'
+        f'assert t == cond(_n == {miss}, "", string(_n) + "q")\n'
+        f'gen b = ""\nby g, sort: replace b = {s}(1) + cond({m}(b[_n-1] + "q", "^(q)"), "+", "-") if {m}(s, "([0-9])")\n'
+        f'assert b == cond(_n == {miss}, "", string(_n) + cond(b[_n-1] == "" | _n == 3, "+", "-"))\n'
+        f"gen n = _n\ntsset n\ngen v = 0\n"
+        f'replace v = real({s}(1)) + 0*{m}("z" + string(L.v), "(z)") if {m}(s, "([0-9])")\nassert v == cond(_n == {miss}, 0, n)'
+    )
+    assert r.rc == 0, r.log
+
+
+@pytest.mark.parametrize("f", ["regex", "ustrregex"])
+def test_odt40_a_row_that_does_not_match_reads_an_empty_string_however_it_is_evaluated(eng, f):
+    data = SEQ.format(miss=3)
+    for rhs in (
+        f'cond({f}m(s, "([0-9])"), {f}s(1), substr(t[_n-1], 1, 0))',  # sequential
+        f'cond({f}m(s, "([0-9])"), {f}s(1), "")',
+        f'cond({f}m("none", "([0-9])"), "", {f}s(1)) + cond({f}m(s, "([0-9])"), {f}s(1), "")',
+    ):
+        r = eng.run(f'{data}replace t = {rhs}\nassert t == cond(_n == 3, "", string(_n))')
+        assert r.rc == 0, (rhs, r.log)
+
+
+def test_odt40_the_message_belongs_to_the_command_with_the_pattern(eng):
+    eng.run('clear\nset obs 3\ngen s = "a"')
+    for bad in (
+        'gen r = runiform() + runiform() + regexm(s, "(")',  # two random functions take a path of their own
+        'capture noisily gen r2 = regexm(s, "(") + "a"',
+        'capture noisily display regexr("a", "(", 1)',
+        'capture noisily mata: regexr(("a", "b"), "(", ("c", "d"))',
+    ):
+        log = eng.run(bad).log
+        assert log.count("regexp: ") == (0 if 'regexr("a"' in bad else 1), log
+        after = eng.run('display regexm("a", "a")')
+        assert after.rc == 0 and "regexp" not in after.log, (bad, after.log)
+
+
+def test_odt40_commands_that_take_an_expression_and_an_if(eng):
+    """The if is read before the expression, as in generate."""
+    r = eng.run(
+        'clear\nset obs 6\ngen s = "a" + string(_n)\ngen c = _n\n'
+        'local m if regexm(s, "([1-5])")\n'
+        'gen junk = regexm("b9", "([0-9])")\n'
+        "egen e = total(real(regexs(1))) `m'\nassert e == 15 if _n < 6\n"
+        "pctile p = real(regexs(1)) `m', nq(2)\nassert p[1] == 3\n"
+        "xtile x = real(regexs(1)) `m', nq(5)\nassert x == cond(_n < 6, _n, .)\n"
+        "expandcl =real(regexs(1)) `m', cluster(c) generate(c2)\ncount\nassert r(N) == 16"
+    )
+    assert r.rc == 0, r.log
+
+
+def test_odt38_braces_that_are_no_interval_are_invalid(eng):
+    """ICU's grammar needs a number after {, and { } quoted to be literal; Python reads the text or {0,3}."""
+    for p in ("a{,3}", "a{", "a}", "{", "a{x}"):
+        assert _shown(eng, f'ustrregexm("ab{{x}}", "{p}")', f'ustrregexra("a", "{p}", "b")') == ["-1", ""], p
+    ok = ["a{2}", "a{1,}", "a{1,2}?", "[{,}]a", "\\{a\\}|aa"]
+    assert _shown(eng, *(f'ustrregexm("{{aa", "{p}")' for p in ok)) == ["1"] * 5

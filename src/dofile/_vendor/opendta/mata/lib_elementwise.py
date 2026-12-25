@@ -43,11 +43,12 @@ def _elementwise(fname: str):
         try:
             out = vexpr._elementwise(fname, [f.astype(object) if v.t == "string" else f.astype(np.float64)
                                              for f, v in zip(flat, vals)], len(flat[0]))
-            vexpr.F.tell_bad_pattern(eng.s.output)   # dofile patch (ODT-40)
         except StataError as e:
             if e.rc == 109:
                 raise type_mismatch()
             raise
+        finally:
+            vexpr.F.tell_bad_pattern(eng.s.output)   # dofile patch (ODT-40)
         if isinstance(out[0], str):
             return MV(np.array(out, dtype=object).reshape(shape), "string")
         return real(np.array(out, dtype=np.float64).reshape(shape))

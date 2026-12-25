@@ -595,6 +595,8 @@ but `help foreach` stops with rc 111 `help for foreach not found`, as do `if`, `
   a set (`[[:alpha:]]`), `&&` and `--` in a set; `(?i)` after the start; a look-behind of variable width.
   **Read differently, without a message**: `.` and `$` know only `\n` as a line end (ICU also `\r`, U+0085, U+2028, ...); `\w` and `\b`
   leave out combining marks; ignoring case does not equate `ß` with `ss`; Python's own `(?P<x>...)` and `(?(1)...)` are accepted.
+  A `{` or `}` that is no interval (`a{,3}`, `a{x}`), which `re` accepts, is an invalid pattern, as in ICU: its user guide lists only
+  `{n}`, `{n,}` and `{n,m}` and has both quoted to be literal, and its grammar (`regexcst.txt`) makes a digit after `{` compulsory.
 - VERIFY: -1 for an invalid pattern (the manual gives no number; it counts as true in an `if`, as any negative number);
   `ustrregexs()` is `""` after a failed match; `$1`, `${name}` and `\` in the replacement act as in ICU, so a `$` that names no group is an
   error (`""`); the text `ustrregexs()` reads after a command with `if` or `in` (here the last observation's match, in the sample or not).
@@ -621,10 +623,14 @@ but `help foreach` stops with rc 111 `help for foreach not found`, as do `if`, `
   and lists a different match in every row; it also says that the `if` is evaluated first.
 - Patched (`opendta-odt40-regexs-rows.patch`, on top of ODT-38's): `regexm()` keeps one match per observation as `ustrregexm()`
   does, each in its own place, so neither disturbs the other. A later command reads the last row's match, or a `display`'s.
+  A `replace` that reads its own variable's lags runs row by row (`ObsContext`): each row starts from its own `if` match, and a
+  `regexm()` on the right-hand side holds for the rest of that row. `pctile`, `xtile` and `expandcl` now read the `if` before the expression.
 - An invalid pattern, `regexm("a", "(")`, was a Python exception, rc 9999. Now `regexm()` is 0, `regexr()` returns its text
   unchanged, and `regexp: <reason>` is printed once per command. Basis: a Statalist post (2009-01, msg00963) reports
   `regexp: unmatched []` for every observation, with the command going on and `_rc` 0. The manual says nothing, and the words after
   `regexp:` are Python's. An escape that Python lacks (`\y`) is rc 198 with a message: Stata reads it as the character.
+- Not covered: a `regexs()` left of the command's only `regexm()`, as in `gen t = regexs(1) + string(regexm(s, "(.)"))`, reads the
+  previous command's match in every row; row by row it would be the previous row's.
 - VERIFY: the value 0 for an invalid pattern (the post does not show it); `regexs()` is `""` in a row that did not match, but
   after a single failed match, `display regexs(1)` is still rc 198, as before.
 - Not covered: the pattern is still read by Python's `re`, not by Stata's older syntax ([FN]: Henry Spencer's), where for example `\d`

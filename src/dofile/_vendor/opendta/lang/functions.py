@@ -405,7 +405,8 @@ def _regexm(s: Value, pattern: Value) -> float:
 
 @register("regexr", 3)
 def _regexr(s: Value, pattern: Value, repl: Value) -> str:
-    s, rx, repl = _s(s), _compile(_s(pattern)), _s(repl)
+    s, pattern, repl = _s(s), _s(pattern), _s(repl)
+    rx = _compile(pattern)
     return rx.sub(repl.replace("\\", "\\\\"), s, count=1) if rx else s
 
 
@@ -421,7 +422,7 @@ register("regexs", 1)(lambda n: _group(_single_match("regexs"), n))
 
 # dofile patch (ODT-38): the Unicode regular expressions. Stata's are ICU's; Python's re reads the common syntax alike.
 # ICU syntax that re would misread or refuse is rc 198, so that a pattern valid in Stata never gives a wrong answer.
-_ICU_TOKEN = re.compile(r"\\k<|\\.|\(\?<(?![=!])|&&|--|.", re.S)
+_ICU_TOKEN = re.compile(r"\\k<|\\.|\(\?<(?![=!])|&&|--|\{\d+(?:,\d*)?\}|.", re.S)
 _ICU_SAME = {"\\k<": "(?P=", "(?<": "(?P<", "\\z": "\\Z", "\\Z": r"(?=\n?\Z)"}
 _ICU_ONLY = {"\\" + c for c in "pPXRhHvVNQEG"}
 
@@ -437,6 +438,8 @@ def _icu_compile(p: str, nocase: bool) -> re.Pattern[str] | None:
     for t in _ICU_TOKEN.findall(p):
         if t in _ICU_ONLY or (in_set and t in ("[", "&&", "--")):
             raise _icu_unsupported(t + " in a set" if in_set else t)
+        if not in_set and t in ("{", "}"):   # not an interval: a syntax error in ICU, literal for re
+            return None
         if in_ref and t == ">":
             t, in_ref = ")", False
         elif not in_set:

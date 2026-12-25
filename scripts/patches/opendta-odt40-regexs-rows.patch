@@ -1,19 +1,25 @@
 diff --git a/src/dofile/_vendor/opendta/commands/_util.py b/src/dofile/_vendor/opendta/commands/_util.py
-index 9cd24eb..d41582f 100644
+index 9cd24eb..b11cccc 100644
 --- a/src/dofile/_vendor/opendta/commands/_util.py
 +++ b/src/dofile/_vendor/opendta/commands/_util.py
-@@ -52,7 +52,9 @@ def eval_vector(s: "Session", text: str) -> Any:
-             return evaluate_vec(node, VectorContext(s, groups(s)))
-         finally:
-             s._rng_block = None
+@@ -48,11 +48,11 @@ def eval_vector(s: "Session", text: str) -> Any:
+         n = s.data.nobs
+         m = int(mask.sum()) if mask is not None and len(mask) == n else n
+         s._rng_block = [rng.RNG.uniform(m * k).reshape(m, k), 0]
+-        try:
+-            return evaluate_vec(node, VectorContext(s, groups(s)))
+-        finally:
+-            s._rng_block = None
 -    return evaluate_vec(node, VectorContext(s, groups(s)))
-+    v = evaluate_vec(node, VectorContext(s, groups(s)))
-+    F.tell_bad_pattern(s.output)   # dofile patch (ODT-40)
-+    return v
++    try:
++        return evaluate_vec(node, VectorContext(s, groups(s)))
++    finally:
++        s._rng_block = None
++        F.tell_bad_pattern(s.output)   # dofile patch (ODT-40)
  
  
  def eval_sample(s: "Session", text: str, mask: np.ndarray) -> Any:
-@@ -67,7 +69,7 @@ def eval_sample(s: "Session", text: str, mask: np.ndarray) -> Any:
+@@ -67,7 +67,7 @@ def eval_sample(s: "Session", text: str, mask: np.ndarray) -> Any:
  
  
  def touse(s: "Session", p: Parsed) -> np.ndarray:
@@ -22,7 +28,22 @@ index 9cd24eb..d41582f 100644
      n = s.data.nobs
      mask = np.ones(n, dtype=bool)
      if p.in_:
-@@ -184,10 +186,12 @@ class ObsContext:
+@@ -110,6 +110,14 @@ class ObsContext:
+         self.s = s
+         self.g = g
+         self.i = 0
++        # dofile patch (ODT-40): the if's matches, one per observation, and this command's last match so far
++        self.if_matches = {name: ms for name in F.last_match if (ms := F.row_matches(name, [0], s.data.nobs)) is not None}
++        self.match: dict[str, Any] = {}
++
++    def start_row(self, i: int) -> None:
++        """Stata evaluates the if for the observation just before the expression."""
++        self.i = i
++        self.match.update({name: ms[i] for name, ms in self.if_matches.items()})
+ 
+     def resolve_name(self, name: str) -> Any:
+         ds = self.s.data
+@@ -184,10 +192,13 @@ class ObsContext:
          return self.s.context.resolve_result(kind, raw)
  
      def call_function(self, name: str, args: list[Any]) -> Any:
@@ -30,20 +51,74 @@ index 9cd24eb..d41582f 100644
 -        if name == "ustrregexs" and len(args) == 1 and isinstance(matches, list) and len(matches) == self.s.data.nobs:
 -            return F.ustr_group(matches[self.i], args[0])
 -        return F.call(name, args)
-+        matches = F.row_matches(name, args, self.s.data.nobs)   # dofile patch (ODT-38): the if's match for this row
-+        if matches is not None:
-+            return F.row_group(name, matches[self.i], args[0])
++        if name in self.match and len(args) == 1:   # dofile patch (ODT-40)
++            return F.row_group(name, self.match[name], args[0])
 +        v = F.call(name, args)
-+        F.tell_bad_pattern(self.s.output)   # dofile patch (ODT-40)
++        if name in F.MATCH_READER:
++            self.match[F.MATCH_READER[name]] = F.last_match[F.MATCH_READER[name]]
++        F.tell_bad_pattern(self.s.output)
 +        return v
  
  
  def check_kind(value: Any, want_string: bool) -> None:
+diff --git a/src/dofile/_vendor/opendta/commands/data.py b/src/dofile/_vendor/opendta/commands/data.py
+index 45a1f0d..7c74565 100644
+--- a/src/dofile/_vendor/opendta/commands/data.py
++++ b/src/dofile/_vendor/opendta/commands/data.py
+@@ -173,7 +173,7 @@ def _replace_sequential(s: "Session", var: Variable, node, rows: np.ndarray) ->
+     out = []
+     try:
+         for i in rows:
+-            ctx.i = int(i)
++            ctx.start_row(int(i))   # dofile patch (ODT-40)
+             v = evaluate(node, ctx)
+             check_kind(v, var.is_string)
+             if not var.is_string:
+diff --git a/src/dofile/_vendor/opendta/commands/datacmds.py b/src/dofile/_vendor/opendta/commands/datacmds.py
+index a33d3ad..6045ebf 100644
+--- a/src/dofile/_vendor/opendta/commands/datacmds.py
++++ b/src/dofile/_vendor/opendta/commands/datacmds.py
+@@ -741,8 +741,8 @@ def cmd_expandcl(s: "Session", args: str) -> None:
+     exp = (p.exp or p.varlist.lstrip("=")).strip()
+     if not exp:
+         raise StataError(198, "invalid syntax")
++    mask = touse(s, p)   # dofile patch (ODT-40): the if first, for a regexs() in the expression
+     times = np.broadcast_to(np.asarray(eval_vector(s, exp), dtype=float), (ds.nobs,)).copy()
+-    mask = touse(s, p)
+     cl = s.expand_varlist(str(o["cluster"]))
+     keys = [tuple((ds.get(c).raw[i] if ds.get(c).is_string else float(ds.get(c).data[i])) for c in cl)
+             for i in range(ds.nobs)]
+diff --git a/src/dofile/_vendor/opendta/commands/summarize.py b/src/dofile/_vendor/opendta/commands/summarize.py
+index d945ae0..49298b0 100644
+--- a/src/dofile/_vendor/opendta/commands/summarize.py
++++ b/src/dofile/_vendor/opendta/commands/summarize.py
+@@ -432,8 +432,9 @@ def cmd_pctile(s: "Session", args: str) -> None:
+                                   "altdef": 3}) if p.options.strip() else {}
+     newname = p.varlist.split()[-1]
+     vtype = p.varlist.split()[0] if len(p.varlist.split()) == 2 else "float"
++    mask = touse(s, p)   # dofile patch (ODT-40): the if first, for a regexs() in the expression
+     x = np.broadcast_to(np.asarray(eval_vector(s, p.exp), dtype=np.float64), (s.data.nobs,))
+-    mask = touse(s, p) & S.valid(x)
++    mask &= S.valid(x)
+     w, wtype, mask = weights(s, p, mask, ("aweight", "fweight", "pweight"))
+     order = np.argsort(x[mask], kind="stable")
+     xs = x[mask][order]
+@@ -464,8 +465,9 @@ def cmd_xtile(s: "Session", args: str) -> None:
+         raise StataError(198, "invalid syntax")
+     o = match_options(p.options, {"nquantiles": 2, "cutpoints": 2, "altdef": 3}) if p.options.strip() else {}
+     newname = p.varlist.split()[-1]
++    mask = touse(s, p)   # dofile patch (ODT-40): the if first, for a regexs() in the expression
+     x = np.broadcast_to(np.asarray(eval_vector(s, p.exp), dtype=np.float64), (s.data.nobs,))
+-    mask = touse(s, p) & S.valid(x)
++    mask &= S.valid(x)
+     w, wtype, mask = weights(s, p, mask, ("aweight", "fweight", "pweight"))
+     if o.get("cutpoints"):
+         cv = s.data.get(s.expand_varlist(str(o["cutpoints"]))[0]).data
 diff --git a/src/dofile/_vendor/opendta/lang/functions.py b/src/dofile/_vendor/opendta/lang/functions.py
-index d43acc7..3ff7ebe 100644
+index 145a042..989c232 100644
 --- a/src/dofile/_vendor/opendta/lang/functions.py
 +++ b/src/dofile/_vendor/opendta/lang/functions.py
-@@ -345,34 +345,80 @@ def _abbrev(s: Value, n: Value) -> str:
+@@ -345,34 +345,81 @@ def _abbrev(s: Value, n: Value) -> str:
  
  
  # regular expressions: regexm keeps the captures for regexs()
@@ -113,7 +188,8 @@ index d43acc7..3ff7ebe 100644
  @register("regexr", 3)
  def _regexr(s: Value, pattern: Value, repl: Value) -> str:
 -    return re.sub(_stata_regex(_s(pattern)), _s(repl).replace("\\", "\\\\"), _s(s), count=1)
-+    s, rx, repl = _s(s), _compile(_s(pattern)), _s(repl)
++    s, pattern, repl = _s(s), _s(pattern), _s(repl)
++    rx = _compile(pattern)
 +    return rx.sub(repl.replace("\\", "\\\\"), s, count=1) if rx else s
  
  
@@ -133,8 +209,8 @@ index d43acc7..3ff7ebe 100644
 +
  # dofile patch (ODT-38): the Unicode regular expressions. Stata's are ICU's; Python's re reads the common syntax alike.
  # ICU syntax that re would misread or refuse is rc 198, so that a pattern valid in Stata never gives a wrong answer.
- _ICU_TOKEN = re.compile(r"\\k<|\\.|\(\?<(?![=!])|&&|--|.", re.S)
-@@ -438,34 +484,21 @@ def _icu_expand(m: re.Match[str], repl: str) -> str:
+ _ICU_TOKEN = re.compile(r"\\k<|\\.|\(\?<(?![=!])|&&|--|\{\d+(?:,\d*)?\}|.", re.S)
+@@ -440,34 +487,21 @@ def _icu_expand(m: re.Match[str], repl: str) -> str:
      return "".join(out)
  
  
@@ -172,10 +248,10 @@ index d43acc7..3ff7ebe 100644
  
  def _ustrregexr(count: int) -> Impl:
 diff --git a/src/dofile/_vendor/opendta/lang/vexpr.py b/src/dofile/_vendor/opendta/lang/vexpr.py
-index 9b252d2..36e4585 100644
+index 9b252d2..fc7d04d 100644
 --- a/src/dofile/_vendor/opendta/lang/vexpr.py
 +++ b/src/dofile/_vendor/opendta/lang/vexpr.py
-@@ -184,14 +184,14 @@ class VectorContext:
+@@ -184,14 +184,17 @@ class VectorContext:
              return self._running_sum(args[0])
          if name in _RANDOM:
              return self._random(name, args)
@@ -187,15 +263,19 @@ index 9b252d2..36e4585 100644
 +            return np.array([F.row_group(name, m, k) for m, k in zip(matches, broadcast(args[0], self.n))],
                              dtype=object)
          if not any(is_vec(a) for a in args):
-             return F.call(name, args)
+-            return F.call(name, args)
 -        if name == "ustrregexm":
 -            return self._ustrregexm(args)
++            v = F.call(name, args)
++            if name in F.MATCH_READER and self.n:   # dofile patch (ODT-40): every observation made this match
++                F.last_match[F.MATCH_READER[name]] = [F.last_match[F.MATCH_READER[name]]] * self.n
++            return v
 +        if name in F.MATCH_READER:
 +            return self._regex_match(name, args)
          fast = _FAST.get(name)
          if fast is not None:
              out = fast(*args)
-@@ -205,14 +205,14 @@ class VectorContext:
+@@ -205,14 +208,14 @@ class VectorContext:
              return np.array(results, dtype=object)
          return np.array(results, dtype=np.float64)
  
@@ -218,17 +298,18 @@ index 9b252d2..36e4585 100644
  
      def _random(self, name: str, args: list[Any]) -> np.ndarray:
 diff --git a/src/dofile/_vendor/opendta/mata/lib_elementwise.py b/src/dofile/_vendor/opendta/mata/lib_elementwise.py
-index 86eaff7..1cbe6f3 100644
+index 86eaff7..c7b25bf 100644
 --- a/src/dofile/_vendor/opendta/mata/lib_elementwise.py
 +++ b/src/dofile/_vendor/opendta/mata/lib_elementwise.py
-@@ -43,6 +43,7 @@ def _elementwise(fname: str):
-         try:
-             out = vexpr._elementwise(fname, [f.astype(object) if v.t == "string" else f.astype(np.float64)
-                                              for f, v in zip(flat, vals)], len(flat[0]))
-+            vexpr.F.tell_bad_pattern(eng.s.output)   # dofile patch (ODT-40)
-         except StataError as e:
+@@ -47,6 +47,8 @@ def _elementwise(fname: str):
              if e.rc == 109:
                  raise type_mismatch()
+             raise
++        finally:
++            vexpr.F.tell_bad_pattern(eng.s.output)   # dofile patch (ODT-40)
+         if isinstance(out[0], str):
+             return MV(np.array(out, dtype=object).reshape(shape), "string")
+         return real(np.array(out, dtype=np.float64).reshape(shape))
 diff --git a/src/dofile/_vendor/opendta/session.py b/src/dofile/_vendor/opendta/session.py
 index c655c7d..a3153d4 100644
 --- a/src/dofile/_vendor/opendta/session.py

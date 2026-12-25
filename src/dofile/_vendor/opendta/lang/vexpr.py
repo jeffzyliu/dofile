@@ -189,7 +189,10 @@ class VectorContext:
             return np.array([F.row_group(name, m, k) for m, k in zip(matches, broadcast(args[0], self.n))],
                             dtype=object)
         if not any(is_vec(a) for a in args):
-            return F.call(name, args)
+            v = F.call(name, args)
+            if name in F.MATCH_READER and self.n:   # dofile patch (ODT-40): every observation made this match
+                F.last_match[F.MATCH_READER[name]] = [F.last_match[F.MATCH_READER[name]]] * self.n
+            return v
         if name in F.MATCH_READER:
             return self._regex_match(name, args)
         fast = _FAST.get(name)
