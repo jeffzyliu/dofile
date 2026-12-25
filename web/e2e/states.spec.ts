@@ -346,7 +346,9 @@ test("a Reload that finds the file is no longer text: the banner stays in other 
   const reload = bannerOf(page, "The run changed t.csv.").getByRole("button", { name: "Reload from the run" });
   await reload.focus(); // the keyboard's way: a click does not focus a button in Safari
   await page.keyboard.press("Enter");
-  await expect(bannerOf(page, "The run changed t.csv, and it is no longer text.")).toBeVisible();
+  // on a phone every view draws the banner; the hidden views' copies are display: none
+  const words = "The run changed t.csv, and it is no longer text.";
+  await expect(page.locator(".banner:visible", { hasText: words })).toBeVisible();
   await expect(reload).toHaveCount(0);
   await expect.poll(() => inEditor(page)).toBe(true);
 });
