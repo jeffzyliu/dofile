@@ -14,16 +14,15 @@ import zlib from "node:zlib";
 import { loadPyodide } from "pyodide";
 
 import type { BundleIndex, SnapshotPy } from "#engine/snapshot.ts";
+import { patchAsm, unpackWasm } from "#engine/snapshot.ts";
 import {
   bundle,
   makeOptions,
   makeSnapshot,
   packGraphics,
-  patchAsm,
-  unpackWasm,
   zeroFreeMemory,
   zeroLibraryCopies,
-} from "#engine/snapshot.ts";
+} from "#engine/snapshot-build.ts";
 
 import { inputs, knobs } from "./build-id.ts";
 import { installEngine } from "./install-engine.ts";

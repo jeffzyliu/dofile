@@ -311,7 +311,7 @@ export interface SnapshotFiles {
   snapshot: SnapshotFile;
   bundle: SnapshotFile;
   /** A lazy snapshot only (docs/lazy-matplotlib.md): matplotlib and what only it needs, left out of the heap and the
-   *  bundle. Not a start file: the page fetches it after them. snapshot.ts, packGraphics, has its layout. */
+   *  bundle. Not a start file: the page fetches it after them. snapshot-build.ts, packGraphics, has its layout. */
   graphics?: SnapshotFile;
 }
 /** public/snapshot/manifest.json: what the snapshot was built from (scripts/build-id.ts, BuildInputs), its time and its
