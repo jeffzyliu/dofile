@@ -103,8 +103,8 @@ button {
 .i-more {
   --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='3' cy='8' r='1.5'/%3E%3Ccircle cx='8' cy='8' r='1.5'/%3E%3Ccircle cx='13' cy='8' r='1.5'/%3E%3C/svg%3E");
 }
-/* the theme button's icon says the choice: a screen for System (no data-theme), a sun for Light, a moon for Dark. Both
-   pages' scripts (app/state/theme.ts, site/site.ts) set <html data-theme>, so the icon follows it with no script of its own. */
+/* the theme button's icon says the choice (a screen: System, a sun: Light, a moon: Dark), from <html data-theme> alone,
+   which both pages' scripts set (app/state/theme.ts, site/site.ts) */
 .i-theme {
   --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1.7' y='2.2' width='12.6' height='8.8' rx='1.2' fill='none' stroke='black' stroke-width='1.4'/%3E%3Cpath d='M7.3 11h1.4v2.2H7.3zM4.8 13h6.4v1.4H4.8z'/%3E%3C/svg%3E");
 }
@@ -360,9 +360,8 @@ button {
   border-bottom: 1px solid var(--border);
   font-size: var(--text-sm);
 }
-/* the Log pane's head (the Output tabs unsplit, or the Log title) is a size container. As it narrows: first the three log
-   links give way to one "Log actions" ⋯ menu button (LogActions; both are drawn, one is display: none), then Split's word
-   goes and its icon stays (views/log/index.tsx: aria-label and title keep the word). The tabs are never clipped. */
+/* the Log pane's head is a size container. As it narrows, the three log links give way to a "Log actions" ⋯ button
+   (LogActions; both are drawn, one is display: none), then Split's word goes and its icon stays. Tabs are never clipped. */
 .log-pane > .pane-head {
   container-type: inline-size;
 }
@@ -556,10 +555,6 @@ button {
     background: var(--border);
   }
 }
-.files .file-ico {
-  color: var(--muted);
-  font-size: 13px;
-}
 .files .size {
   margin-left: auto;
   color: var(--muted);
@@ -654,7 +649,7 @@ button {
   font-size: var(--text-sm);
 }
 
-/* editor: the gutter keeps a gap between the error bar and the line number */
+/* .code (the landing page and the mockups): the gutter keeps a gap between the error bar and the line number */
 .code {
   font: var(--code) / 1.6 var(--font-mono);
   padding: var(--s2) 0;
@@ -1022,9 +1017,6 @@ button {
 .t .num {
   text-align: right;
 }
-.t tr.hl td {
-  background: var(--accent-soft);
-}
 .t tr.picked td {
   background: var(--accent-soft);
 }
@@ -1336,7 +1328,7 @@ dialog.dialog {
 dialog.dialog::backdrop {
   background: var(--scrim);
 }
-/* a bottom sheet on a phone (S 8): from the bottom edge, the buttons full width in thumb reach, the primary on top */
+/* a bottom sheet on a phone: from the bottom edge, the buttons full width in thumb reach, the primary on top */
 .sheet,
 dialog.dialog.sheet {
   margin: auto 0 0;
@@ -1395,20 +1387,6 @@ dialog.dialog.sheet {
   height: 14px;
   margin: 0;
   accent-color: var(--accent);
-}
-.check .box {
-  width: 14px;
-  height: 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-}
-.check .box.on {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-  display: grid;
-  place-items: center;
-  font-size: 11px;
 }
 .check {
   color: var(--ink);
@@ -1508,7 +1486,7 @@ dialog.dialog.sheet {
   color: var(--ink);
 }
 
-/* the phone's top bar and its tab bar "Views" (PH, WP; DS-7) */
+/* the phone's top bar and its tab bar "Views" */
 .topbar {
   padding: 6px var(--s3);
 }
@@ -1641,9 +1619,9 @@ dialog.dialog.sheet {
   }
 }
 
-/* toast: a short confirmation that asks nothing of the user ("Saved analysis.do", "Copied", "3 files uploaded").
-   No buttons: anything to act on or to read twice is a banner. It never takes focus; the page's hidden live region says
-   the same words. One at a time (a new one replaces it), bottom center above the status bar, 4 s, longer while hovered. */
+/* toast: a short confirmation that asks nothing of the user; anything to act on or read twice is a banner. It never takes
+   focus (the page's hidden live region says the same words). One at a time, bottom center above the status bar; how long:
+   state/notices.ts, toastMs. */
 .toasts {
   position: fixed;
   left: 50%;

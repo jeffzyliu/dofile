@@ -22,10 +22,9 @@ import { repo } from "./lib/paths.ts";
 import { runChild, runShards } from "./lib/shards.ts";
 
 const out = resolve(arg("--out", `${repo}/.dofile/pytest-wasm`));
-// dofile tests that make sense in the page's Python. Left out: those that start subprocesses, need the `mcp` package or
-// the repo's src/ tree (test_mcp, test_worker, test_sandbox, test_break, test_dofile_cli, test_vendor, test_conformance,
-// test_stata_compat, test_log_cut, test_pathshim), and those covered by web/test (test_browser, test_linalgshim).
-const WEB_TESTS = ["tests/test_engine.py"];
+// The repo's dofile tests that make sense in the page's Python. Left out: those that start subprocesses or need the `mcp`
+// package or the repo's src/ tree, and those web/test covers.
+const REPO_TESTS = ["tests/test_engine.py"];
 
 if (hasFlag("--child")) {
   const file = arg("--child", "");
@@ -77,7 +76,7 @@ const files = arg("--paths", null)?.split(",") ?? [
     .filter((f) => /^test_.*\.py$/.test(f))
     .sort()
     .map((f) => `tests_opendta/tests/${f}`),
-  ...WEB_TESTS,
+  ...REPO_TESTS,
 ];
 for (const f of files)
   if (!existsSync(`${repo}/${f}`)) {

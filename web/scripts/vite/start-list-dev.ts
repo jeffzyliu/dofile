@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 
 import type { BuildInputs } from "../build-id.ts";
-import { inputs as readInputs, staged, staleness } from "../build-id.ts";
+import { inputs as readInputs, stageStaleness, staleness } from "../build-id.ts";
 import { listStartFiles } from "../start-files.ts";
 
 /**
  * The dev server's start-files.json, made from public/ and made again whenever the snapshot was rebuilt: a stale snapshot is
  * then `updated` in the page, and one rebuilt to these inputs while the server runs is accepted without a restart (same
- * stamp, same inputs). Each call also checks that the staged files are still of the checkout's wheels (staged()) and warns
+ * stamp, same inputs). Each call also checks that the staged files are still of the checkout's wheels (stageStaleness()) and warns
  * once per reason: this server was started on the earlier ones, so it must be restarted after `npm run stage`.
  * @param publicDir - the folder with the snapshot and the page's files
  * @param stamp - the dev server's, one per start
@@ -20,7 +20,7 @@ export function startListDev(publicDir: string, stamp: string, inputs: () => Bui
   return () => {
     let stale: string | null;
     try {
-      stale = staged(readInputs(), publicDir);
+      stale = stageStaleness(readInputs(), publicDir);
     } catch (e) {
       stale = e instanceof Error ? e.message : String(e); // no wheel in .wheel/ any more
     }

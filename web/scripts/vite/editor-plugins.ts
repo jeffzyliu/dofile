@@ -87,7 +87,7 @@ export const editorPreview: Plugin = {
   name: "editor-preview",
   configurePreviewServer: (server) => {
     server.middlewares.use(isolate);
-    server.middlewares.use(slash("/"));
+    server.middlewares.use(slash());
     hideHeadersFile(server.middlewares);
   },
 };

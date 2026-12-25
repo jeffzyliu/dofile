@@ -1,7 +1,6 @@
-// The list of every file the snapshot start loads, with its size on disk and its compressed size. vite.config.ts writes
-// it as dist/start-files.json after a build (and serves it in dev); the page's download prompt and progress bar read
-// it. `node scripts/start-files.ts [dir]` prints it for a built editor (default dist/app/), with no build id.
-// A .ts file because test/build-id.test.ts imports it.
+// The list of every file the snapshot start loads, with its size on disk and compressed: the page's download prompt and
+// progress bar read it as start-files.json (scripts/vite/editor-plugins.ts).
+// `node scripts/start-files.ts [dir]` prints it for a built editor (default dist/app/), with no build id.
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,7 +34,7 @@ type PartialStartFiles = Omit<StartFiles, "built" | "buildId" | "snapshot"> & {
 };
 export function listStartFiles(
   dir: string,
-  { stamp = undefined, manifest = readManifest() }: { stamp?: string; manifest?: SnapshotManifest | null } = {},
+  { stamp, manifest = readManifest() }: { stamp?: string; manifest?: SnapshotManifest | null } = {},
 ): PartialStartFiles {
   const files: PartialStartFiles["files"] = [];
   const add = (path: string, download: boolean) => {
@@ -110,7 +109,7 @@ export function writeStartFiles(
   return list;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const list = listStartFiles(resolve(process.argv[2] ?? fileURLToPath(new URL(`../${EDITOR_OUT}`, import.meta.url))));
   const mb = (n: number) => (n / 1e6).toFixed(2).padStart(7);
   console.log("on disk  sent (MB)  fetched by download()");

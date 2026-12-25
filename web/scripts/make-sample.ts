@@ -22,7 +22,7 @@ ${entries.join("\n")}
 `;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (import.meta.main) {
   writeFileSync(fileURLToPath(new URL("../src/app/controllers/sample-files.ts", import.meta.url)), moduleText());
   console.log("wrote src/app/controllers/sample-files.ts");
 }

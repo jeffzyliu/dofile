@@ -6,6 +6,10 @@ import "./site.css";
 import type { Theme } from "./theme.ts";
 import { ARIA, KEY, NEXT, WORD } from "./theme.ts";
 
+/** Between emptying the live region and filling it again, so that it is read. */
+const ANNOUNCE_DELAY_MS = 50;
+const COPIED_MS = 2000;
+
 function stored(): Theme {
   try {
     const t = localStorage.getItem(KEY);
@@ -40,7 +44,7 @@ function themeButton() {
   apply();
 }
 
-/** Copy buttons: `data-copy` is the text; the button shows "Copied" for 2 s and the live region says it once. */
+/** Copy buttons: `data-copy` is the text; the button shows "Copied" for a moment and the live region says it once. */
 async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text);
@@ -71,9 +75,9 @@ function copyButtons() {
       if (status) status.textContent = ""; // so the same words are read again on a second press
       setTimeout(() => {
         if (status) status.textContent = "Copied to the clipboard";
-      }, 50);
+      }, ANNOUNCE_DELAY_MS);
       clearTimeout(timer);
-      timer = setTimeout(() => b.classList.remove("done"), 2000);
+      timer = setTimeout(() => b.classList.remove("done"), COPIED_MS);
     });
   }
 }

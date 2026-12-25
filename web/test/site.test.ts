@@ -14,7 +14,7 @@ import data from "#stata/commands.json" with { type: "json" };
 
 import { countText, filterNames } from "#site/filter.ts";
 
-import { bigFiles, LIMIT, NEAR } from "../scripts/check-sizes.ts";
+import { bigFiles, LIMIT_BYTES, NEAR_BYTES } from "../scripts/check-sizes.ts";
 import {
   canonicalURL,
   commandsHtml,
@@ -352,9 +352,9 @@ test("the size check before a deploy: an error over 25 MiB, a warning within 2 M
       truncateSync(join(dir, name), bytes); // sparse: no real 25 MB written
     };
     sized("small.js", 1000);
-    sized("snapshot/near.br", NEAR + 1);
-    sized("snapshot/limit.br", LIMIT);
-    sized("snapshot/over.br", LIMIT + 1);
+    sized("snapshot/near.br", NEAR_BYTES + 1);
+    sized("snapshot/limit.br", LIMIT_BYTES);
+    sized("snapshot/over.br", LIMIT_BYTES + 1);
     const found = Object.fromEntries(bigFiles([dir]).map((f) => [relative(dir, f.file), f.over]));
     assert.deepEqual(found, { "snapshot/near.br": false, "snapshot/limit.br": false, "snapshot/over.br": true });
   } finally {

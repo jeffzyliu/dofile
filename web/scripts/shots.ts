@@ -1,4 +1,4 @@
-// The screenshot run's two commands (docs/web-audit-plan.md, N7; kept out of `npm run e2e` and of CI):
+// The screenshot run's two commands (kept out of `npm run e2e` and of CI):
 //   npm run shots:baseline -- <commit> [--dir <folder>] [playwright args]   build the commit, take its screenshots
 //   npm run shots [-- --dir <folder>] [--app <web folder>] [playwright args]  build this tree, compare with the baseline
 // The baseline builds the commit in a worktree of its own for this E2E_PORT (<this checkout>/.claude/worktrees/
@@ -37,7 +37,7 @@ const diffs = resolve(dir, "..", "diffs.jsonl"); // one line for each shot of th
 const nearMisses = resolve(dir, "..", "near-misses.txt");
 
 /** The states whose diff is 1 to its allowance: they passed, and a small real change is among them. */
-function report() {
+function printNearMisses() {
   if (!existsSync(diffs)) return;
   const rows = readFileSync(diffs, "utf8")
     .trim()
@@ -52,16 +52,16 @@ function report() {
   console.log(`${text}(also in ${nearMisses}; every shot's count in ${diffs})`);
 }
 
-function screenshots(app: string, update: boolean) {
+function takeScreenshots(app: string, update: boolean) {
   rmSync(diffs, { force: true });
   try {
-    playwright(app, update);
+    runPlaywright(app, update);
   } finally {
-    if (!update) report();
+    if (!update) printNearMisses();
   }
 }
 
-function playwright(app: string, update: boolean) {
+function runPlaywright(app: string, update: boolean) {
   run(
     "npx",
     ["playwright", "test", "-c", "screenshots.config.ts", ...(update ? ["--update-snapshots=all"] : []), ...rest],
@@ -92,7 +92,7 @@ if (command === "baseline") {
     }
     sh(BUILD, wtWeb); // the wheel goes to the worktree's own web/.wheel/
     rmSync(dir, { recursive: true, force: true });
-    screenshots(wtWeb, true);
+    takeScreenshots(wtWeb, true);
   } catch (e) {
     console.error(
       `the baseline failed: the worktree ${worktree} may be half made; \`node scripts/shots.ts clean\` removes it`,
@@ -107,7 +107,7 @@ if (command === "baseline") {
     sh(BUILD, web);
     app = web;
   }
-  screenshots(app, false);
+  takeScreenshots(app, false);
 } else if (command === "clean") {
   if (existsSync(worktree)) out("git", ["worktree", "remove", "--force", worktree]);
 } else throw new Error("usage: node scripts/shots.ts baseline <commit> | compare | clean (all on E2E_PORT's worktree)");

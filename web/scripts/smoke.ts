@@ -5,13 +5,16 @@
 // custom domain's certificate, can take a while. It checks; it undoes nothing.
 import { PRODUCTION_EDITOR_URL, PRODUCTION_SITE_URL } from "./urls.ts";
 
+const FETCH_TIMEOUT_MS = 15_000;
+const RETRY_MS = 10_000;
+
 /** What is wrong with the two addresses now (empty: nothing). `get` is fetch, or a test's stand-in. */
 export async function problems(site: string, editor: string, get: typeof fetch = fetch): Promise<string[]> {
   const out: string[] = [];
   // a redirect is not followed: a login page or another site in its place must not count as the page
   const load = async (url: string) => {
     try {
-      const res = await get(url, { redirect: "manual", signal: AbortSignal.timeout(15_000) }); // a server that never answers must not hold the deploy group
+      const res = await get(url, { redirect: "manual", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }); // a server that never answers must not hold the deploy group
       if (res.status === 200) return res;
       out.push(`${url} answered ${res.status}`);
     } catch (e) {
@@ -40,11 +43,11 @@ export async function problems(site: string, editor: string, get: typeof fetch =
 if (import.meta.main) {
   const args = process.argv.slice(2);
   const at = args.indexOf("--wait");
-  const wait = at < 0 ? 60 : Number(args.splice(at, 2)[1]);
+  const waitS = at < 0 ? 60 : Number(args.splice(at, 2)[1]);
   const [site = PRODUCTION_SITE_URL, editor = PRODUCTION_EDITOR_URL] = args;
-  if (args.length % 2 || !(wait >= 0))
+  if (args.length % 2 || !(waitS >= 0))
     throw new Error("usage: node scripts/smoke.ts [<site URL> <editor URL>] [--wait <s>]");
-  const until = Date.now() + wait * 1000;
+  const until = Date.now() + waitS * 1000;
   for (;;) {
     const found = await problems(site, editor);
     if (!found.length) {
@@ -56,7 +59,7 @@ if (import.meta.main) {
       for (const p of found) console.log(`${mark}${p}`);
       process.exit(1);
     }
-    console.log(`not yet (${found.join("; ")}); again in 10 s`);
-    await new Promise((r) => setTimeout(r, 10_000));
+    console.log(`not yet (${found.join("; ")}); again in ${RETRY_MS / 1000} s`);
+    await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
   }
 }

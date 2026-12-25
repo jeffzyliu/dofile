@@ -7,7 +7,7 @@ import type { UserConfig } from "vite";
 import { defineConfig, searchForWorkspaceRoot } from "vite";
 
 import type { BuildInputs } from "./scripts/build-id.ts";
-import { about, buildId, inputs as readInputs, staged } from "./scripts/build-id.ts";
+import { about, buildId, inputs as readInputs, stageStaleness } from "./scripts/build-id.ts";
 import { SITE_FILES } from "./scripts/site-pages.ts";
 import {
   DEV_EDITOR_PORT,
@@ -30,19 +30,10 @@ import {
 import { canonical, siteFiles, sitePages, sitePagesDev, sitePreview } from "./scripts/vite/site-plugins.ts";
 import { startListDev } from "./scripts/vite/start-list-dev.ts";
 
-// Two builds make the site (`npm run build`), and two dev servers serve it (docs/design/SPEC.md, section 8, "URLs"):
-//  - the editor (`vite build`): a single-page app at the root of its own origin (scripts/urls.ts), built
-//    into dist/app/ (EDITOR_OUT, or `--outDir`) with its public/ files, start-files.json and _headers.
-//  - the landing and commands pages (`vite build --mode site`): static HTML at the root of another origin, in dist/site/
-//    (SITE_OUT, or `--outDir`). Built after the editor: they say its download size, read from its start-files.json
-//    (EDITOR_OUT, or DOFILE_EDITOR_DIR). It refuses to build into the editor's own folder.
-//  - Both builds refuse to start unless the environment names the addresses they link each other by (scripts/urls.ts). A
-//    production build gives each page a canonical link; any other build writes `X-Robots-Tag: noindex` into _headers.
-//  - `vite` (dev) serves the editor on DEV_EDITOR_PORT; `vite --mode site` the pages on DEV_SITE_PORT (`npm run dev` starts
-//    both).
-//  - `vite preview` serves the editor's folder, or with `--mode site` the pages'. It needs no wheel and no public/.
-//  - The config writes no file. public/ (the wheels and Pyodide's runtime) is staged by `npm run stage` (scripts/stage.ts), which
-//    `dev` and `build` run first; the editor's `vite` and `vite build` fail when it is not staged, or staged for other inputs.
+// Two builds make the site (`npm run build`), and two dev servers serve it: the editor, and the landing and commands
+// pages (`--mode site`), built after the editor since they say its download size (DOFILE_EDITOR_DIR: an editor built
+// elsewhere). The addresses, the folders and the headers: docs/design/SPEC.md, section 8, "URLs".
+// `vite preview` needs no wheel and no public/. The config writes no file: scripts/stage.ts stages public/.
 
 // What the page is built from (scripts/build-id.ts): the dofile wheel (the newest in .wheel/), the extra wheels
 // (web/wheels/: pyreadstat built for Pyodide) and the Pyodide version, with their hashes. Read when a command needs it: a
@@ -98,7 +89,7 @@ const site = (): UserConfig => ({
 const out = editorOut(editorDefault);
 const editor = (dev: boolean): UserConfig => {
   const now = inputs();
-  const unstaged = staged(now);
+  const unstaged = stageStaleness(now);
   if (unstaged) throw new Error(unstaged);
   const extraWheels = Object.keys(now.extraWheels);
   return {

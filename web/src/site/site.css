@@ -1,5 +1,4 @@
-/* The landing and commands pages (step 5; docs/design/mockups/landing.html is the drawing). Components are ui.css's; this file
-   holds only these two pages' own layout. The editor page does not load it. */
+/* The landing and commands pages' own layout; components are ui.css's. The editor page does not load it. */
 
 /* the hidden attribute wins over a component's own display (.btn, .theme): the theme and Copy buttons stay out of sight
    until the script that makes them work runs, and the filter hides names, lists and their headings */
@@ -203,7 +202,7 @@ body.landing main {
   display: none;
 }
 
-/* the banner B2 (book+drop+skew): each line slanted, moved right by its height above the last, so the strokes join */
+/* the banner art: each line slanted, moved right by its height above the last, so the strokes join */
 .landing .art {
   line-height: 1.1;
   margin: 0;

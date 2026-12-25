@@ -6,18 +6,18 @@ import { join } from "node:path";
 
 import { EDITOR_OUT, SITE_OUT } from "./urls.ts";
 
-export const LIMIT = 25 * 1024 * 1024; // 26214400 bytes
-export const NEAR = 23 * 1024 * 1024;
+export const LIMIT_BYTES = 25 * 1024 * 1024; // 26214400
+export const NEAR_BYTES = 23 * 1024 * 1024;
 
-/** Every file under `dirs` bigger than NEAR, with its size and whether it is over LIMIT. */
+/** Every file under `dirs` bigger than NEAR_BYTES, with its size and whether it is over LIMIT_BYTES. */
 export function bigFiles(dirs: string[]): { file: string; bytes: number; over: boolean }[] {
   return dirs.flatMap((dir) =>
     readdirSync(dir, { recursive: true, withFileTypes: true })
       .filter((e) => e.isFile())
       .map((e) => join(e.parentPath, e.name))
       .map((file) => ({ file, bytes: statSync(file).size }))
-      .filter((f) => f.bytes > NEAR)
-      .map((f) => ({ ...f, over: f.bytes > LIMIT })),
+      .filter((f) => f.bytes > NEAR_BYTES)
+      .map((f) => ({ ...f, over: f.bytes > LIMIT_BYTES })),
   );
 }
 
@@ -27,8 +27,8 @@ if (import.meta.main) {
   for (const { file, bytes, over } of files)
     console.log(
       over
-        ? `${ci ? "::error::" : "error: "}${file} is ${bytes} bytes; Cloudflare Workers static assets refuse files over 25 MiB (${LIMIT} bytes)`
-        : `${ci ? "::warning::" : "warning: "}${file} is ${bytes} bytes, over 23 MiB (${NEAR} bytes); the limit is 25 MiB`,
+        ? `${ci ? "::error::" : "error: "}${file} is ${bytes} bytes; Cloudflare Workers static assets refuse files over 25 MiB (${LIMIT_BYTES} bytes)`
+        : `${ci ? "::warning::" : "warning: "}${file} is ${bytes} bytes, over 23 MiB (${NEAR_BYTES} bytes); the limit is 25 MiB`,
     );
   if (files.some((f) => f.over)) process.exit(1);
 }

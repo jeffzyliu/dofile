@@ -11,14 +11,14 @@ import { readdirSync } from "node:fs";
 const what = process.argv[2] ?? "both";
 if (!["both", "unit", "e2e"].includes(what)) throw new Error(`usage: test-counts [unit|e2e], not "${what}"`);
 
-const table = (rows: [string, number][], unit: string): void => {
+const printTable = (rows: [string, number][], unit: string): void => {
   const width = Math.max(...rows.map(([name]) => name.length));
   for (const [name, n] of rows) console.log(`  ${name.padEnd(width)}  ${n}`);
   console.log(`  ${"total".padEnd(width)}  ${rows.reduce((sum, [, n]) => sum + n, 0)} ${unit}`);
 };
 
 /** One `node --test` per file, all at once; the count is the TAP summary's `# tests`. */
-const unit = async (): Promise<void> => {
+const countUnit = async (): Promise<void> => {
   const files = readdirSync("test")
     .filter((f) => f.endsWith(".test.ts"))
     .sort();
@@ -46,13 +46,13 @@ const unit = async (): Promise<void> => {
     ),
   );
   console.log("Unit tests (web/test/, as the runner counts them; a skipped test counts):");
-  table(rows, "tests");
+  printTable(rows, "tests");
 };
 
 type Spec = { file: string; tests: { projectName: string }[] };
 type Suite = { specs?: Spec[]; suites?: Suite[] };
 
-const e2e = (): void => {
+const countE2e = (): void => {
   const run = spawnSync("npx", ["playwright", "test", "--list", "--reporter=json"], {
     encoding: "utf8",
     maxBuffer: 1 << 28,
@@ -69,11 +69,11 @@ const e2e = (): void => {
   };
   for (const suite of (JSON.parse(run.stdout) as { suites: Suite[] }).suites) walk(suite);
   console.log("E2E tests (web/e2e/, each runs in every project):");
-  table([...perFile].sort(), "tests");
+  printTable([...perFile].sort(), "tests");
   console.log("E2E cases per project (skipped ones included; see the header for how to count those):");
-  table([...perProject], "cases");
+  printTable([...perProject], "cases");
 };
 
-if (what !== "e2e") await unit();
+if (what !== "e2e") await countUnit();
 if (what === "both") console.log();
-if (what !== "unit") e2e();
+if (what !== "unit") countE2e();

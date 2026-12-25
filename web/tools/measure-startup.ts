@@ -42,6 +42,10 @@ import { chromium, firefox, webkit } from "@playwright/test";
 import { arg } from "../scripts/lib/args.ts";
 import { EDITOR_OUT } from "../scripts/urls.ts";
 
+const WAIT_LIMIT_MS = 300_000; // for the engine, a first run, or a "graphics part" line
+const WARMED_NOTES_LIMIT_MS = 30_000;
+const BYTES_PER_S_PER_MBPS = 125_000;
+
 const here = fileURLToPath(new URL(".", import.meta.url));
 const dist = join(here, "..", EDITOR_OUT); // the editor's folder, served at the root of its own origin
 const out = arg("--out", join(here, "../../docs/img/startup-times.json"));
@@ -80,7 +84,7 @@ const TYPES: Record<string, string> = {
   ".css": "text/css",
 };
 const COMPRESS = new Set([".html", ".js", ".mjs", ".json", ".wasm", ".svg", ".css"]); // a host does not recompress .bin or .whl
-const memo = new Map<string, { raw: Buffer; br: Buffer | null }>(); // path -> { raw, br }
+const memo = new Map<string, { raw: Buffer; br: Buffer | null }>();
 const body = (path: string) => {
   if (!memo.has(path)) {
     const raw = readFileSync(path);
@@ -127,7 +131,7 @@ const server = createServer((req, res) => {
   served.bytes += payload.length;
   res.end(payload);
 });
-await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 // listening on a port: an address object, not a pipe name
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
@@ -153,8 +157,8 @@ const watchEngine = () => {
       window.__engineAt = { s, at: performance.now() };
   }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-engine"] }); // <html> may not exist yet
 };
-const readyIn = async (page: Page) => {
-  await page.waitForFunction(() => window.__engineAt, null, { timeout: 300_000 });
+const secondsToReady = async (page: Page) => {
+  await page.waitForFunction(() => window.__engineAt, null, { timeout: WAIT_LIMIT_MS });
   const { s, at } = (await page.evaluate(() => window.__engineAt))!;
   if (s !== "ready") {
     const why = await page.evaluate(() => {
@@ -175,7 +179,8 @@ const GRAPH = "clear\nset obs 10\ngen x = _n\nscatter x x";
 const CODES: Record<string, string> = { display: "display 1", graph: GRAPH };
 // a run through the test hook: resolves with when its result came back and when an image of it showed in the page
 const runAndTime = (code: string) =>
-  new Promise<Timed>((done) => {
+  new Promise<Timed>((resolve) => {
+    const imageLimitMs = 30_000; // declared here: the function is sent to the page as text
     const shown = () =>
       [...document.querySelectorAll("img")].filter(
         (i) => /^(data:image\/png|blob:)/.test(i.src) && i.complete && i.naturalWidth > 0,
@@ -186,10 +191,10 @@ const runAndTime = (code: string) =>
       const resultAt = performance.now();
       const n = r?.images?.length ?? 0;
       const out = { t0, resultAt, rc: r?.rc, images: n, newGraphs: r?.new_graphs ?? 0 };
-      if (!n) return done(out);
+      if (!n) return resolve(out);
       const poll = () => {
-        if (shown() > before) done({ ...out, imageAt: performance.now() });
-        else if (performance.now() - resultAt > 30_000) done(out);
+        if (shown() > before) resolve({ ...out, imageAt: performance.now() });
+        else if (performance.now() - resultAt > imageLimitMs) resolve(out);
         else requestAnimationFrame(poll);
       };
       poll();
@@ -206,7 +211,7 @@ const runAtReady = ({ code, delayMs }: { code: string; delayMs: number }) => {
         window.__firstRun = r;
       });
     if (delayMs) setTimeout(submit, delayMs);
-    else submit(); // in the observer itself, as before --first-run-delay-ms
+    else submit(); // in the observer itself: no timer in between
   }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-engine"] });
 };
 const sec = (ms: number) => Number((ms / 1000).toFixed(2));
@@ -297,8 +302,8 @@ async function visit(
     await cdp.send("Network.emulateNetworkConditions", {
       offline: false,
       latency: net.latency,
-      downloadThroughput: net.mbps * 125_000,
-      uploadThroughput: net.mbps * 125_000,
+      downloadThroughput: net.mbps * BYTES_PER_S_PER_MBPS,
+      uploadThroughput: net.mbps * BYTES_PER_S_PER_MBPS,
     });
   }
   const notes: string[] = []; // the snapshot start's own breakdown ("download 12.0s, decompress 0.6s, ..."), from the worker's console
@@ -308,31 +313,31 @@ async function visit(
     if (m.text().includes("[dofile] graphics part")) partNotes.push(m.text().replace("[dofile] ", ""));
   });
   // waits for a "graphics part: <what>" line at or after index `from` of partNotes
-  const partLine = async (what: string, from = 0, limitMs = 300_000) => {
+  const partLine = async (what: string, from = 0, limitMs = WAIT_LIMIT_MS) => {
     const t = Date.now();
     while (!partNotes.slice(from).some((n) => n.startsWith(`graphics part: ${what}`))) {
       if (Date.now() - t > limitMs) throw new Error(`no "graphics part: ${what}" line in ${limitMs / 1000} s`);
-      await new Promise((ok) => setTimeout(ok, 20));
+      await new Promise((resolve) => setTimeout(resolve, 20));
     }
   };
   const url = `${base}/?test${mode === "snapshot" ? "" : "&snapshot=0"}`; // the snapshot is the page's default; ?test: its state, for a failure's message
   served.bytes = 0;
   await page.goto(url);
-  const cold = await readyIn(page);
+  const cold = await secondsToReady(page);
   const coldBytes = served.bytes; // at ready: a lazy build's part may not be in yet
   if (during) {
     if (!lazy) throw new Error("--during-import needs a lazy build (a graphics part in start-files.json)");
     await partLine("landed");
     const coldParts = partNotes.length;
     await page.reload();
-    const warm = await readyIn(page);
+    const warm = await secondsToReady(page);
     const t = Date.now();
     await partLine("written", coldParts); // the import's idle steps follow
     const writtenAtMs = Date.now() - t;
-    await new Promise((ok) => setTimeout(ok, importDelayMs));
+    await new Promise((resolve) => setTimeout(resolve, importDelayMs));
     const warmedBeforeSubmit = partNotes.slice(coldParts).some((n) => n.startsWith("graphics part: warmed"));
     const x = await page.evaluate((code) => window.__runAndTime(code), CODES[during]);
-    await partLine("warmed", coldParts, 30_000).catch(() => {}); // only for its notes
+    await partLine("warmed", coldParts, WARMED_NOTES_LIMIT_MS).catch(() => {}); // only for its notes
     await ctx.close();
     return {
       ready: warm,
@@ -350,14 +355,14 @@ async function visit(
   }
   if (firstRun) {
     // the run submitted at ready (init script)
-    await page.waitForFunction(() => window.__firstRun, null, { timeout: 300_000 });
+    await page.waitForFunction(() => window.__firstRun, null, { timeout: WAIT_LIMIT_MS });
     const r = (await page.evaluate(() => window.__firstRun))!;
     if (lazy) await partLine("landed");
     const coldParts = partNotes.length;
     // the return visit: the init script submits the same run again
     await page.reload();
-    const warm = await readyIn(page);
-    await page.waitForFunction(() => window.__firstRun, null, { timeout: 300_000 });
+    const warm = await secondsToReady(page);
+    await page.waitForFunction(() => window.__firstRun, null, { timeout: WAIT_LIMIT_MS });
     const w = (await page.evaluate(() => window.__firstRun))!;
     if (lazy) await partLine("warmed", coldParts); // only for its notes: the run above did not wait for it
     await ctx.close();
@@ -382,7 +387,7 @@ async function visit(
   if (lazy) await partLine("landed");
   const coldParts = partNotes.length;
   await page.reload(); // the same context: its HTTP cache and Cache API are kept
-  const warm = await readyIn(page);
+  const warm = await secondsToReady(page);
   // the return visit's first graph: after the part is written and imported (lazy), or at ready
   if (lazy) await partLine("warmed", coldParts);
   const g = await page.evaluate((code) => window.__runAndTime(code), GRAPH);
