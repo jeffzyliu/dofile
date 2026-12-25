@@ -230,6 +230,8 @@ def expand_fv(ds: "Dataset", text: str, abbrev: bool = True) -> list[Term]:
     seen: set = set()
 
     def add(t: Term) -> None:
+        # c.x#i.g is g#c.x: the factors come first (compat 2015)
+        t.comps.sort(key=lambda c: not c.factor)
         k = t.key()
         if k not in seen:
             seen.add(k)
@@ -351,6 +353,10 @@ def _levels(ds: "Dataset", c: Component, x: np.ndarray) -> tuple[list[float], fl
     if not levels:
         return [], None
     b = c.base
+    if b == "":
+        # the base that fvset base stored with the variable (char _fv_base)
+        b = {"none": "n", "frequent": "freq", "default": ""}.get(
+            ds.chars.get(c.var, {}).get("_fv_base", ""), ds.chars.get(c.var, {}).get("_fv_base", ""))
     if b == "n":
         return levels, None
     if b == "" or b == "first":
@@ -424,7 +430,8 @@ def build_design(ds: "Dataset", terms: list[Term], mask: np.ndarray, *,
                 else:
                     if t.is_interaction or c.explicit_c:
                         pre = tsops.ops_name(c.ts)
-                        parts.append(f"c{pre}.{c.var}" if pre else f"c.{c.var}")
+                        op = "co" if is_base else "c"       # 1b.g#co.x (compat 2015)
+                        parts.append(f"{op}{pre}.{c.var}")
                     else:
                         parts.append(c.tsname)
                     y = y * vals[k]

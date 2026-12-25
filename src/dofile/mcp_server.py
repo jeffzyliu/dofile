@@ -160,7 +160,9 @@ class RunResult(TypedDict):
         Field(
             description="return code: 0 success, Stata's codes on error, 1 interrupted "
             "(timeout or cancel; data kept), 199 command disabled by the sandbox, "
-            "603 file not allowed, 9998 session reset, 9999 internal engine error"
+            "603 file not allowed, 9998 session reset, 9999 internal engine error (any other Python exception, "
+            "inside or outside a command; an IndexError, KeyError or ValueError inside a command is 198 with an "
+            "'engine error:' line in the log, which may be a value the command could not read or an engine fault)"
         ),
     ]
     error: Annotated[str | None, Field(description="the error message, or null on success")]
@@ -282,7 +284,9 @@ class Sessions:
         self.timeout = timeout
         kw = {"read_dirs": read_dirs, "sandbox": sandbox, "timeout": timeout}
         self.single = None if http else Worker(workdir, **kw)
-        self.pool = WorkerPool(max_workers=max_sessions, idle_seconds=idle_seconds, **kw) if http else None
+        self.pool = (
+            WorkerPool(max_workers=max_sessions, idle_seconds=idle_seconds, hide_host=True, **kw) if http else None
+        )
         self._queues: weakref.WeakKeyDictionary[Worker, anyio.Lock] = weakref.WeakKeyDictionary()
 
     def queue(self, w: Worker) -> anyio.Lock:

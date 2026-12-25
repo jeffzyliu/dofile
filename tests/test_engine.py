@@ -1,5 +1,4 @@
 import json
-import os
 from pathlib import Path
 
 import pytest
@@ -576,7 +575,8 @@ ODT28_DIRECTORY = [
 
 def test_odt28_a_missing_folder_or_a_directory_is_rc_603_not_an_internal_error(eng, tmp_path):
     """ODT-28: log, cmdlog, outfile, file open, copy, bcal create (missing folder) and use, append, type, ... (a directory
-    in place of a file) let a Python OSError escape: rc 9999. Stata: r(603) "file ... could not be opened"."""
+    in place of a file) let a Python OSError escape: rc 9999. Stata: r(603) "file ... could not be opened", with the
+    full path for `log using` (tests_opendta/compat/expected/2006_probe_errors_in_files.log)."""
     eng.run("clear\nset obs 3\ngen x = _n\nsave base, replace")
     for name in ("adir", "adir.dta", "adir.txt", "adir.raw", "adir.smcl"):
         (tmp_path / name).mkdir()
@@ -585,9 +585,9 @@ def test_odt28_a_missing_folder_or_a_directory_is_rc_603_not_an_internal_error(e
         eng.run("capture file close _all\ncapture log close _all\ncapture cmdlog close")
         assert r.rc == 603, (cmd, r.rc, r.error)
         assert "could not be opened" in r.error and "internal engine error" not in r.log, (cmd, r.error)
-    shown = os.path.join("nodir", "a.smcl")  # the message names the file with the OS separator
     assert (
-        eng.run("log using nodir/a, replace").error == f"file {shown} could not be opened (No such file or directory)"
+        eng.run("log using nodir/a, replace").error
+        == f"file {(tmp_path / 'nodir' / 'a.smcl').as_posix()} could not be opened"
     )
 
 
@@ -651,6 +651,74 @@ def test_a_memory_error_outside_a_command_is_rc_909_after_on_memory_error(eng, m
     assert calls == ["", ""]  # once per error, before it was written
     monkeypatch.setattr(eng.session, "run", lambda *a, **k: (_ for _ in ()).throw(OSError(errno.ENOENT, "gone")))
     assert eng.run("display 3").rc == 9999  # another OSError is still an engine error
+
+
+def test_patch5_a_python_error_in_a_command_is_rc_198_with_an_engine_error_line(eng, monkeypatch):
+    """PATCH-5: upstream turns an IndexError, KeyError or ValueError in a command into r(198) "invalid syntax"; the log
+    line "engine error: <Type>: <message>" tells an engine fault from the user's own syntax error."""
+    from dofile._vendor.opendta.core.dataset import Dataset
+
+    def broken(*args, **kwargs):
+        raise ValueError("boom")
+
+    eng.run("clear\nset obs 3\ngen x = _n")
+    syntax = eng.run("replace x =")
+    assert syntax.rc == 198 and "engine error" not in syntax.log, (syntax.rc, syntax.log)
+    monkeypatch.setattr(Dataset, "set_numeric", broken)
+    r = eng.run("replace x = 2")
+    assert (r.rc, r.error) == (198, "invalid syntax"), (r.rc, r.error)
+    assert "\nengine error: ValueError: boom\ninvalid syntax\n" in r.log and r.log.endswith("r(198);\n"), r.log
+    assert "engine error: ValueError: boom\n" in eng.run("quietly replace x = 2").log  # errors show under quietly
+    r = eng.run('capture replace x = 2\ndisplay "rc " _rc')  # capture takes the error and the line with it
+    assert r.rc == 0 and "engine error" not in r.log and r.log.strip().splitlines()[-1] == "rc 198", r.log
+    monkeypatch.setattr(Dataset, "set_numeric", lambda *a, **k: (_ for _ in ()).throw(KeyError("v")))
+    assert "engine error: KeyError: 'v'\n" in eng.run("replace x = 2").log
+    monkeypatch.setattr(Dataset, "set_numeric", lambda *a, **k: (_ for _ in ()).throw(IndexError()))
+    assert "engine error: IndexError\n" in eng.run("replace x = 2").log
+    r = eng.run("capture noisily replace x = 2")  # the error is shown, so its line is too
+    assert r.rc == 0 and "\nengine error: IndexError\ninvalid syntax\n" in r.log, r.log
+
+
+def test_patch5_the_error_fields_are_the_message_not_the_engine_error_line(eng, monkeypatch, tmp_path):
+    """The line is printed as error text just before the message; `error` must not take it for the code's own words."""
+    from dofile._vendor.opendta.core.dataset import Dataset
+
+    eng.run("clear\nset obs 3\ngen x = _n")
+    (tmp_path / "inner.do").write_text("replace x = 2\n")
+    monkeypatch.setattr(Dataset, "set_numeric", lambda *a, **k: (_ for _ in ()).throw(ValueError("boom")))
+    for code, command, line in (
+        ("display 1\nreplace x = 2", "replace x = 2", 2),
+        ("capture noisily replace x = 2\nexit _rc", "exit _rc", 2),
+        ("capture noisily replace x = 2\nerror _rc", "error _rc", 2),
+        ("do inner", "replace x = 2", None),
+    ):
+        r = eng.run(code)
+        assert (r.rc, r.error, r.error_command, r.error_line) == (198, "invalid syntax", command, line), (code, r.log)
+        assert r.log.count("engine error: ValueError: boom\n") == 1, (code, r.log)
+
+
+def test_patch5_no_engine_error_line_when_the_error_is_not_reported(eng, monkeypatch):
+    """PATCH-5: statsby (like bootstrap and the other replicate commands) counts a failed group and goes on; the line
+    goes with the error message, so a 198 that nobody reports leaves no line."""
+    from dofile._vendor.opendta.core.dataset import Dataset
+
+    eng.run("clear\nset obs 8\ngen x = _n\ngen g = mod(_n, 4)")
+    eng.run("program mycmd, rclass\n    replace x = 2\n    return scalar m = 1\nend")
+    monkeypatch.setattr(Dataset, "set_numeric", lambda *a, **k: (_ for _ in ()).throw(ValueError("boom")))
+    r = eng.run("statsby m=r(m), by(g) clear: mycmd")
+    assert r.rc == 0 and "engine error" not in r.log, (r.rc, r.log)
+
+
+def test_a_python_error_other_than_index_key_value_in_a_command_is_rc_9999(eng, monkeypatch):
+    """MCP-SCHEMA.md, rc 9999: upstream turns only OSError, IndexError, KeyError and ValueError in a command into a
+    Stata error; any other exception, inside a command or outside one, is 9999."""
+    from dofile._vendor.opendta.core.dataset import Dataset
+
+    eng.run("clear\nset obs 3\ngen x = _n")
+    for exc in (TypeError("t"), AttributeError("a"), ZeroDivisionError("z")):
+        monkeypatch.setattr(Dataset, "set_numeric", lambda *a, _e=exc, **k: (_ for _ in ()).throw(_e))
+        r = eng.run("replace x = 2")
+        assert r.rc == 9999 and type(exc).__name__ in r.error and "\nengine error:" not in r.log, (r.rc, r.error)
 
 
 def test_odt22_matrix_pseudofunction(eng):
@@ -883,11 +951,13 @@ def test_same_treats_nan_as_unchanged_and_names_match_whole_files():
         [
             ("/x/a.png", "dofile sandbox: cannot write /x/a.png"),
             ("/x/my plot.png", "dofile sandbox: cannot write /x/my plot.png"),
+            ("/x/b.dta.opendta-tmp", "dofile sandbox: cannot write /x/b.dta.opendta-tmp"),
         ]
     )
     assert _refusal_for("file my plot.png could not be opened").endswith("my plot.png")
     assert _refusal_for("file data.png could not be opened") is None  # a.png is not inside data.png
     assert _refusal_for("file ../a.png could not be opened").endswith("a.png")
+    assert _refusal_for("file ../b.dta could not be opened").endswith("b.dta.opendta-tmp")  # save writes a temp file
     sandbox.refusals.clear()
 
 
@@ -945,9 +1015,22 @@ def test_odt37_margins_uses_the_weights_of_the_regression(eng):
     for wt in ("aweight", "pweight", "fweight", "iweight"):
         assert abs(_margins(eng, f"regress y x [{wt}=w]")[0][0] - 21) < 1e-6, wt
     assert abs(_margins(eng, "regress y x")[0][0] - 91 / 6) < 1e-6
-    # svy: logit has e(wexp), svy: regress not yet (docs/opendta-issues.md)
     share = 13 / 21  # the weights of the rows with b = 1
     assert abs(_margins(eng, "svyset _n [pweight=w]\nsvy: logit b x")[0][0] - share) < 1e-4
+    assert abs(_margins(eng, "svy: regress y x")[0][0] - 21) < 1e-6
+    assert "=    4.333333 (mean)" in _margins(eng, "svy: regress y x", "margins, atmeans")[2]  # not 3.5, unweighted
+
+
+@pytest.mark.parametrize("model", ["logit b x", "regress y x", "glm y x"])
+def test_odt37_margins_after_svy_keeps_the_weight_the_model_ran_with(eng, model):
+    """svyset may name another weight, or none, by the time margins runs; estimates restore brings back an older model."""
+    eng.run(ODT37_DATA + "gen w2 = 7 - _n")
+    first = _margins(eng, f"svyset _n [pweight=w]\nsvy: {model}\nestimates store m1")[0]
+    other = _margins(eng, f"svyset _n [pweight=w2]\nsvy: {model}")[0]
+    assert abs(first[0] - other[0]) > 1e-3  # the two weights do give two answers
+    assert _margins(eng, "estimates restore m1")[0] == first
+    assert _margins(eng, "svyset, clear")[0] == first
+    assert _margins(eng, "replace w = . in 1")[0][0] < 1e6  # a weight gone missing drops its row, no more
 
 
 @pytest.mark.parametrize("model", ["ivregress 2sls y (x=z)", "glm y x", "nbreg w x", "tobit y x, ll(0)"])

@@ -1,5 +1,5 @@
 diff --git a/src/dofile/_vendor/opendta/commands/_util.py b/src/dofile/_vendor/opendta/commands/_util.py
-index 9cd24eb..b11cccc 100644
+index 912a4b4..767d442 100644
 --- a/src/dofile/_vendor/opendta/commands/_util.py
 +++ b/src/dofile/_vendor/opendta/commands/_util.py
 @@ -48,11 +48,11 @@ def eval_vector(s: "Session", text: str) -> Any:
@@ -28,7 +28,7 @@ index 9cd24eb..b11cccc 100644
      n = s.data.nobs
      mask = np.ones(n, dtype=bool)
      if p.in_:
-@@ -110,6 +110,14 @@ class ObsContext:
+@@ -117,6 +117,14 @@ class ObsContext:
          self.s = s
          self.g = g
          self.i = 0
@@ -43,7 +43,7 @@ index 9cd24eb..b11cccc 100644
  
      def resolve_name(self, name: str) -> Any:
          ds = self.s.data
-@@ -184,10 +192,13 @@ class ObsContext:
+@@ -191,10 +199,13 @@ class ObsContext:
          return self.s.context.resolve_result(kind, raw)
  
      def call_function(self, name: str, args: list[Any]) -> Any:
@@ -62,7 +62,7 @@ index 9cd24eb..b11cccc 100644
  
  def check_kind(value: Any, want_string: bool) -> None:
 diff --git a/src/dofile/_vendor/opendta/commands/data.py b/src/dofile/_vendor/opendta/commands/data.py
-index 45a1f0d..7c74565 100644
+index 141304d..4613ca6 100644
 --- a/src/dofile/_vendor/opendta/commands/data.py
 +++ b/src/dofile/_vendor/opendta/commands/data.py
 @@ -173,7 +173,7 @@ def _replace_sequential(s: "Session", var: Variable, node, rows: np.ndarray) ->
@@ -75,10 +75,10 @@ index 45a1f0d..7c74565 100644
              check_kind(v, var.is_string)
              if not var.is_string:
 diff --git a/src/dofile/_vendor/opendta/commands/datacmds.py b/src/dofile/_vendor/opendta/commands/datacmds.py
-index a33d3ad..6045ebf 100644
+index 9656595..9156be6 100644
 --- a/src/dofile/_vendor/opendta/commands/datacmds.py
 +++ b/src/dofile/_vendor/opendta/commands/datacmds.py
-@@ -741,8 +741,8 @@ def cmd_expandcl(s: "Session", args: str) -> None:
+@@ -742,8 +742,8 @@ def cmd_expandcl(s: "Session", args: str) -> None:
      exp = (p.exp or p.varlist.lstrip("=")).strip()
      if not exp:
          raise StataError(198, "invalid syntax")
@@ -89,7 +89,7 @@ index a33d3ad..6045ebf 100644
      keys = [tuple((ds.get(c).raw[i] if ds.get(c).is_string else float(ds.get(c).data[i])) for c in cl)
              for i in range(ds.nobs)]
 diff --git a/src/dofile/_vendor/opendta/commands/summarize.py b/src/dofile/_vendor/opendta/commands/summarize.py
-index d945ae0..49298b0 100644
+index ab0f12b..6589313 100644
 --- a/src/dofile/_vendor/opendta/commands/summarize.py
 +++ b/src/dofile/_vendor/opendta/commands/summarize.py
 @@ -432,8 +432,9 @@ def cmd_pctile(s: "Session", args: str) -> None:
@@ -115,10 +115,10 @@ index d945ae0..49298b0 100644
      if o.get("cutpoints"):
          cv = s.data.get(s.expand_varlist(str(o["cutpoints"]))[0]).data
 diff --git a/src/dofile/_vendor/opendta/lang/functions.py b/src/dofile/_vendor/opendta/lang/functions.py
-index 54877b5..7c7787d 100644
+index 81166b3..6b781e2 100644
 --- a/src/dofile/_vendor/opendta/lang/functions.py
 +++ b/src/dofile/_vendor/opendta/lang/functions.py
-@@ -345,34 +345,81 @@ def _abbrev(s: Value, n: Value) -> str:
+@@ -347,34 +347,81 @@ def _abbrev(s: Value, n: Value) -> str:
  
  
  # regular expressions: regexm keeps the captures for regexs()
@@ -207,10 +207,10 @@ index 54877b5..7c7787d 100644
 +register("regexs", 1)(lambda n: _group(_single_match("regexs"), n))
 +
 +
- # dofile patch (ODT-38): the Unicode regular expressions. Stata's are ICU's; Python's re reads the common syntax alike.
- # ICU syntax that re would misread or refuse is rc 198, so that a pattern valid in Stata never gives a wrong answer.
- _ICU_TOKEN = re.compile(r"\\k<|\\[xuU]\{|\\.|\(\?<(?![=!])|&&|--|\{\d+(?:,\d*)?\}|.", re.S)
-@@ -440,34 +487,21 @@ def _icu_expand(m: re.Match[str], repl: str) -> str:
+ @register("strrpos", 2)
+ def _strrpos(s1: Value, s2: Value) -> float:
+     return float(_s(s1).rfind(_s(s2)) + 1) if _s(s2) else 0.0
+@@ -563,34 +610,21 @@ def _icu_expand(m: re.Match[str], repl: str) -> str:
      return "".join(out)
  
  
@@ -311,10 +311,10 @@ index 86eaff7..c7b25bf 100644
              return MV(np.array(out, dtype=object).reshape(shape), "string")
          return real(np.array(out, dtype=np.float64).reshape(shape))
 diff --git a/src/dofile/_vendor/opendta/session.py b/src/dofile/_vendor/opendta/session.py
-index c655c7d..a3153d4 100644
+index 94bccc3..5301c9a 100644
 --- a/src/dofile/_vendor/opendta/session.py
 +++ b/src/dofile/_vendor/opendta/session.py
-@@ -150,7 +150,9 @@ class EvalContext:
+@@ -184,7 +184,9 @@ class EvalContext:
      def call_function(self, name: str, args: list[Value]) -> Value:
          if name == "scalar" and len(args) == 1:
              raise StataError(198, "invalid syntax")

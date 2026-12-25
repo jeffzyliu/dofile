@@ -1,8 +1,8 @@
 diff --git a/src/dofile/_vendor/opendta/lang/functions.py b/src/dofile/_vendor/opendta/lang/functions.py
-index 13d2722..f883d3f 100644
+index 2a97ac6..1fbc853 100644
 --- a/src/dofile/_vendor/opendta/lang/functions.py
 +++ b/src/dofile/_vendor/opendta/lang/functions.py
-@@ -375,7 +375,17 @@ def _regexs(n: Value) -> str:
+@@ -531,7 +531,17 @@ def _ustrregexs(n: Value) -> str:
  # -- distributions ---------------------------------------------------------------
  
  register("normal", 1)(_num(lambda z: stats.norm.cdf(z)))
@@ -21,6 +21,20 @@ index 13d2722..f883d3f 100644
  register("invnormal", 1)(_num(lambda p: stats.norm.ppf(p) if 0 < p < 1 else None))
  register("lnnormal", 1)(_num(lambda z: stats.norm.logcdf(z)))
  register("chi2", 2)(_num(lambda df, x: stats.chi2.cdf(x, df) if df > 0 else None))
+@@ -613,7 +623,12 @@ register("ibetatail", 3)(_num(lambda a, b, x: 1 - special.betainc(a, b, x)))
+ register("invibeta", 3)(_num(lambda a, b, p: special.betaincinv(a, b, p) if 0 <= p <= 1 else None))
+ register("invibetatail", 3)(_num(lambda a, b, p: special.betaincinv(a, b, 1 - p)
+                                  if 0 <= p <= 1 else None))
+-register("lnnormalden", 1, 3)(_num(lambda z, m=0.0, s=1.0: stats.norm.logpdf(z, m, s) if s > 0 else None))
++def _lnnormalden(z, *a):   # dofile patch (ODT-36)
++    m, s = normalden_args(*a)
++    return stats.norm.logpdf(z, m, s) if s > 0 else None
++
++
++register("lnnormalden", 1, 3)(_num(_lnnormalden))
+ register("binormal", 3)(_num(lambda h, k, r: stats.multivariate_normal.cdf(
+     [h, k], mean=[0, 0], cov=[[1, r], [r, 1]]) if -1 <= r <= 1 else None))
+ register("trigamma", 1)(_num(lambda x: float(special.polygamma(1, x))))
 diff --git a/src/dofile/_vendor/opendta/lang/vexpr.py b/src/dofile/_vendor/opendta/lang/vexpr.py
 index 7cc828f..550f7a2 100644
 --- a/src/dofile/_vendor/opendta/lang/vexpr.py
