@@ -637,8 +637,8 @@ class Engine:
         frames = [f for f in self._failure[1] if f] if self._failure else []
         if not (frames and self._cause and self._cause[0] == rc):
             return ""
-        code = _EXIT_CODE.search(frames[-1][0].text)
-        return self._cause[1] if code and not code[1].isdigit() else ""
+        codes = _EXIT_CODE.findall(frames[-1][0].text)  # the last: an `if` before it may hold such a word
+        return self._cause[1] if codes and not codes[-1].strip("()").isdigit() else ""
 
     def _graph_command(self) -> tuple[str, int | None]:
         """The command of this call's code that is drawing a graph, and its first line: the innermost one being run,

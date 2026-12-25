@@ -815,6 +815,8 @@ def test_error_fields_come_from_the_error_not_from_what_the_code_printed(eng, tm
         # an error with the same code that was dealt with is not the cause
         (program.format("capture noisily regress y x, bad\ndisplay 1\nexit 198"), "exit 198", "p"),
         ("capture noisily regress y x, bad\ndisplay 1\nexit 198", "exit 198", "exit 198"),
+        ("capture noisily regress y x, bad\ndisplay 1\nexit (198)", "exit 198", "exit (198)"),
+        ('capture noisily regress y x, bad\nif "error x" != "" exit 198', "exit 198", 'if "error x" != "" exit 198'),
         (own + "capture noisily regress y x, bad\ncapture noisily own\nexit _rc", "own msg", "exit _rc"),
         (own + 'mata: stata("own")', "own msg", 'mata: stata("own")'),
         ('mata:\nerrprintf("bad\\n")\nexit(198)\nx = 1\nend', "bad", "mata:"),
