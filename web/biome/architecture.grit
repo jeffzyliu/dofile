@@ -84,6 +84,7 @@ or {
     `export { $names } from $source` where { $names <: r"(?s).*\b(?:ranOver|reload)\b.*" },
     `import * as $_ from $source`,
     `export * from $source`,
+    `export * as $_ from $source`,
     `import($source)`
   } as $m where {
     $filename <: r".*/src/app/.*",
