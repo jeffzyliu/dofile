@@ -1,4 +1,4 @@
-// The engine controller (src/app/engine.ts): the page load, the download, the start, failures, the tab lock, Break and
+// The engine controller (src/app/controllers/engine.ts): the page load, the download, the start, failures, the tab lock, Break and
 // resets, on the stand-in transport.
 
 import assert from "node:assert/strict";
@@ -878,7 +878,7 @@ test('say(): what is said in one tick is heard together; a reset says "Engine re
 });
 
 test("the page's store is blocked until the tab lock answers", async () => {
-  const { store } = await import("#app/store.ts");
+  const { store } = await import("#app/controllers/store.ts");
   assert.equal(store.blocked, true);
   await assert.rejects(store.write("a.do", new Uint8Array(1)), /another tab/);
 });

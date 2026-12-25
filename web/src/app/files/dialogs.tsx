@@ -11,17 +11,16 @@ import { baseName, shortDate } from "#app/lib/files/tree.ts";
 import { files } from "#app/state/files.ts";
 import { closeDialog } from "#app/state/notices.ts";
 
-import { refresh } from "#app/files.ts";
+import { close as closeTab, save as saveTab, tabs } from "#app/controllers/documents.ts";
+import { deleteAll, deleteEntries } from "#app/controllers/file-ops.ts";
+import type { ClashAnswer } from "#app/controllers/file-upload.ts";
+import { answerClash, clashNow, WORDS } from "#app/controllers/file-upload.ts";
+import { refresh } from "#app/controllers/files.ts";
 
 import { Dialog } from "#app/ui/Dialog.tsx";
 
-import { close as closeTab, save as saveTab, tabs } from "#app/editor/documents.ts";
-
 import { focusAfterClose } from "./close-focus.ts";
-import { deleteAll, deleteEntries } from "./ops.ts";
 import { focusTree } from "./tree-state.ts";
-import type { ClashAnswer } from "./upload.ts";
-import { answerClash, clashNow, WORDS } from "./upload.ts";
 
 const close = () => {
   closeDialog();

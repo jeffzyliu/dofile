@@ -1962,7 +1962,7 @@ test("property: over every path, the effects never make a second worker while on
 
 // ---- what must not compile ----
 // Each line marked @ts-expect-error fails `npm run check` if it starts to compile: the compiler's refusals are not
-// lost. `dispatch` and `reply` stand for the controller's (src/app/engine.ts), with the same signatures.
+// lost. `dispatch` and `reply` stand for the controller's (src/app/controllers/engine.ts), with the same signatures.
 
 // @ts-expect-error an effect with a ticket and no row
 export type NoRow = Expect<AnswersOk<Omit<Answers, "interrupt">>>;

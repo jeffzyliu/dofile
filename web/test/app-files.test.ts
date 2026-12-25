@@ -1,4 +1,4 @@
-// The files controller (src/app/files.ts): the storage banner, what a run rewrites, Download all.
+// The files controller (src/app/controllers/files.ts): the storage banner, what a run rewrites, Download all.
 
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";

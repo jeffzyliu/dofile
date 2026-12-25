@@ -3,7 +3,7 @@
 
 import { ask, fromAnywhere, fromNothing, shownElement } from "#app/state/focus-targets.ts";
 
-import { activeTab } from "#app/editor/documents.ts";
+import { activeTab } from "#app/controllers/documents.ts";
 
 import { focusTree, treeShown } from "./tree-state.ts";
 

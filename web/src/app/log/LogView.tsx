@@ -12,10 +12,10 @@ import { runheadWords } from "#app/lib/run/words.ts";
 import { isPhone, wrap } from "#app/state/layout.ts";
 import { graphs, log } from "#app/state/run.ts";
 
+import { codeOf } from "#app/controllers/editor-commands.ts";
+
 import { useFocusTarget } from "#app/ui/focus-hooks.ts";
 import { isMac } from "#app/ui/Icon.tsx";
-
-import { codeOf } from "#app/editor/commands.ts";
 
 import { ABOUT } from "#app/env.ts";
 

@@ -7,16 +7,14 @@ import { fileCommand } from "#stata/quote.ts";
 
 import { files, fresh } from "#app/state/files.ts";
 
-import { runCommand } from "#app/run.ts";
-import { store } from "#app/store.ts";
+import { activeTab, tabs } from "#app/controllers/documents.ts";
+import { decodeText } from "#app/controllers/file-open.ts";
+import { downloadEntry } from "#app/controllers/file-ops.ts";
+import { runCommand } from "#app/controllers/run.ts";
+import { store } from "#app/controllers/store.ts";
 
 import { CommandBar } from "#app/ui/CommandBar.tsx";
 import { Icon } from "#app/ui/Icon.tsx";
-
-import { activeTab, tabs } from "#app/editor/documents.ts";
-
-import { decodeText } from "./open.ts";
-import { downloadEntry } from "./ops.ts";
 
 const TABLE = new Set([".csv", ".tsv"]);
 

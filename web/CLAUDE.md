@@ -48,11 +48,11 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   writing or reviewing code here.
 - **State.** One module of signals per owner, in `src/app/state/` (`engine.ts`, `files.ts`, `run.ts`, `layout.ts`,
   `notices.ts`, `saved.ts`, `theme.ts`, `clock.ts`; `output.ts`: the Output tabs; `focus-targets.ts`: who takes the focus), except the open tabs:
-  `src/app/editor/documents.ts` keeps one record per tab, its `tabs`, `activeTab` and `selection` are computeds over them,
+  `src/app/controllers/documents.ts` keeps one record per tab, its `tabs`, `activeTab` and `selection` are computeds over them,
   and a tab changes only through its functions (it needs no view; the editor attaches its view on mount). A state module
   imports only types, `src/app/lib/` (code with no state, in groups by what it is about), `engine/types.ts`, the signals package and other state modules. The tests read
   the modules joined as `S` (`test/state-all.ts`) (not yet in the join: `clock.ts`, `focus-targets.ts`, and `output.ts` but for `pickedVar`); the test hook's `state` is the same join. A signal with one owner is exported `ReadonlySignal`, so a view
-  that assigns it fails `npm run check`. The controllers (`src/app/engine.ts`, `run.ts`, `files.ts`, `start.ts`) are `.ts`
+  that assigns it fails `npm run check`. The controllers (`src/app/controllers/engine.ts`, `run.ts`, `files.ts`, `start.ts`) are `.ts`
   files that import no `.tsx`, tested in Node (`test/app-*.test.ts`, on `test/wiring.ts`; each file starts from
   `resetState()`). Views read signals and call the controllers' actions; they never call the transport or the machine.
   Dialogs and banners go through the registries `dialogs.tsx` and `banners.tsx`, one view per kind; shared UI pieces are in `src/app/ui/`. A phone piece sits next to its desktop
@@ -63,14 +63,14 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   and the effects. Its state names are the `engine` signal's, `<html data-engine>`'s and SPEC section 5's. **Nothing
   outside it decides a state**: no counter, flag or comparison of state names in the transport or the controllers, and
   a view asks `src/app/lib/engine/predicates.ts` (`engineUp`, `runOn`, `takesRun`, ...) rather than spell or compare names.
-  The groups are written once, in `machine.ts`'s `GROUPS`; `predicates.ts` and `app/engine.ts` are the only files in `src/app/` that
+  The groups are written once, in `machine.ts`'s `GROUPS`; `predicates.ts` and `app/controllers/engine.ts` are the only files in `src/app/` that
   import machine values. A control that exists to send an event asks `accepts(state, type)` (`takesRun`). To add a
   state, event or effect, change its tables (and place the state in SPEC section 5's states x groups table); the compiler and
   `test/machine.test.ts` then say what else must follow. After a change to a cell, run
   `PRINT_SPEC_MATRIX=1 node --test test/machine.test.ts` and paste the tables into SPEC section 5 (a test compares them).
 - **Who constructs, who connects, who decides.** Only `src/main.tsx` makes the transport (`EngineClient`,
   `src/engine/client.ts`) and the tab lock and calls `connectFiles`, `connectRun`, `connectEngine` and `open()`. The
-  transport decides nothing. The controller `src/app/engine.ts` feeds events in, performs effects, and writes the
+  transport decides nothing. The controller `src/app/controllers/engine.ts` feeds events in, performs effects, and writes the
   `engine` signal from the machine's state. A new failure path that needs a decision becomes an event, not a flag.
 - **Tickets.** Each asynchronous request gets a `Ticket` from the machine, and the machine drops an answer whose ticket
   is not current. Performers never write a ticket: they answer through the `reply` bound to their effect. Every event
@@ -83,9 +83,9 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   fails `npm run check`, `npm run lint:strict` or `npm test`: fix the code, not the rule, unless the rule has changed.
   A type a view needs lives in `src/app/types.ts`, not in a registry (type imports count as cycles). Tests that read
   source text must not depend on how a line is wrapped.
-- **Test-only code is one module, loaded only with the flag.** `src/app/test-hook.ts` holds the hook `window.__dofile`
-  (its keys: the object there), the tab seeds (`editor/seeds.ts`) and `<html data-engine>`; `main.tsx` imports it
-  dynamically only under `?test` (as it does `kblog.ts` under `?kblog`, which stays its own). `?test=manual` starts no
+- **Test-only code is one module, loaded only with the flag.** `src/app/dev/test-hook.ts` holds the hook `window.__dofile`
+  (its keys: the object there), the tab seeds (`dev/seeds.ts`) and `<html data-engine>`; `main.tsx` imports it
+  dynamically only under `?test` (as it does `keyboard-log.ts` under `?kblog`, which stays its own). `?test=manual` starts no
   engine until the test calls `start()`. Without the flag none of it is loaded or runs: **a spec that needs the hook or
   `data-engine` opens with `?test`**, and test code outside the module never writes either. The store is blocked until the tab
   lock answers: a test waits for `!store.blocked` before it writes. `data-engine` holds the state name (no CSS reads it).
@@ -131,7 +131,7 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
 - **The landing and commands pages are static HTML** (`landing.html`, `commands.html`) whose code is `src/site/`, kept
   apart from the editor's by the architecture rules. They work with scripts off. The build fills their `{{tokens}}`
   (`scripts/site-pages.ts`); an unknown one fails `test/site.test.ts`.
-- **The sample** is `sample/`; `npm run sample` rebuilds its data and the generated `src/app/sample-files.ts` (a test
+- **The sample** is `sample/`; `npm run sample` rebuilds its data and the generated `src/app/controllers/sample-files.ts` (a test
   fails when it is stale). Under `?test` the first-visit sample is off unless the URL has `?sample`.
 
 ## Python files the page runs (`src/dofile/`, web demo only)

@@ -7,11 +7,9 @@ import { isPhone, outputTab, showPhone } from "#app/state/layout.ts";
 import { addBanner, banners, dismiss, say, showToast } from "#app/state/notices.ts";
 import { showFullSize } from "#app/state/run.ts";
 
-import { activate, addDta, addText, tabs } from "#app/editor/documents.ts";
-
-import { addFileGraph } from "#app/graphs.ts";
-
-import { fileTurn } from "./turns.ts";
+import { activate, addDta, addText, tabs } from "./documents.ts";
+import { fileTurn } from "./file-turns.ts";
+import { addFileGraph } from "./graphs.ts";
 
 /** A file's text when its bytes are strict UTF-8, else null: the editor would change such a file, so it is not opened
  *  as text. A leading BOM is dropped, or with `keepBom` kept as "\uFEFF": the editor's text is decoded so

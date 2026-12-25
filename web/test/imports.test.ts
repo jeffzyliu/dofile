@@ -125,7 +125,7 @@ const LAYER = {
   pageTransport: /^src\/engine\/client/, // the page's side of it
   entry: "src/main.tsx",
   machine: "src/engine/machine.ts", // the one pure file
-  runController: "src/app/run.ts", // decides nothing about the engine's state
+  runController: "src/app/controllers/run.ts", // decides nothing about the engine's state
   engineState: "src/app/state/engine.ts",
 };
 
@@ -316,7 +316,7 @@ test("every :hover rule is inside (hover: hover)", () => {
 });
 
 test("one door: in src/app/ the store keeps its name (no renamed or namespace import, no copy, no destructuring), so the Biome rule on its writes sees each one", () => {
-  const app = SRC.filter((f) => f.startsWith("src/app/") && f !== "src/app/files/turns.ts");
+  const app = SRC.filter((f) => f.startsWith("src/app/") && f !== "src/app/controllers/file-turns.ts");
   const renamed = /\bstore\s+as\s+[A-Za-z_$]|\*\s*as\s+[A-Za-z_$][\w$]*\s+from\s*["'][^"']*\/store\.ts["']/;
   const copied = /\{[^{}]*\}\s*=\s*store\b|(?<![=!<>])=\s*store\s*!?\s*[;,)\]]/;
   assert.deepEqual(having(app, renamed, false), {}, "renamed");

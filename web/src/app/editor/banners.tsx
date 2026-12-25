@@ -9,11 +9,10 @@ import { baseName } from "#app/lib/files/tree.ts";
 
 import { dismiss } from "#app/state/notices.ts";
 
-import { reloadFromStore } from "#app/files.ts";
+import { savedIsText, textOf } from "#app/controllers/documents.ts";
+import { reloadFromStore } from "#app/controllers/files.ts";
 
 import { DismissibleBanner } from "#app/ui/DismissibleBanner.tsx";
-
-import { savedIsText, textOf } from "./documents.ts";
 
 export const SaveFailedBanner = ({ banner }: { banner: BannerOf<"save-failed"> }) => {
   const name = baseName(banner.path);

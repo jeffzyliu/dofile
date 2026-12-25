@@ -3,7 +3,7 @@
 // of which engine states are "no engine" and of what a press of "Start engine" does in each. Plain TypeScript, no DOM:
 // tested in Node (test/app-start.test.ts).
 
-import type { EngineState } from "./types.ts";
+import type { EngineState } from "#app/types.ts";
 
 import { takesRun } from "#app/lib/engine/predicates.ts";
 import { failedActions } from "#app/lib/engine/status-words.ts";

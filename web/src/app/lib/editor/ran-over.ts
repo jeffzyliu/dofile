@@ -24,7 +24,7 @@ export type FileForm = { br: LineBreak; bom: boolean };
 /** A new or empty file's form. */
 export const PLAIN: FileForm = { br: "\n", bom: false };
 
-/** The form of a file's text, decoded with its BOM kept (files/open.ts decodeText(bytes, true)). A file with both kinds
+/** The form of a file's text, decoded with its BOM kept (controllers/file-open.ts decodeText(bytes, true)). A file with both kinds
  *  of line break takes the more common one on its first Save. */
 export const formOf = (text: string): FileForm => ({ br: lineBreakOf(text), bom: text.startsWith(BOM) });
 

@@ -1,4 +1,4 @@
-// The engine's state: what the page knows of the engine and of its graphics part. Its writers are app/engine.ts's, through
+// The engine's state: what the page knows of the engine and of its graphics part. Its writers are app/controllers/engine.ts's, through
 // `engineWriter` and `graphicsWriter`; everything else reads.
 
 import type { ReadonlySignal } from "@preact/signals-core";

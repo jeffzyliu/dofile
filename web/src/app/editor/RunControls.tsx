@@ -16,15 +16,14 @@ import { engine, isolated } from "#app/state/engine.ts";
 import { showPhone } from "#app/state/layout.ts";
 import { showToast } from "#app/state/notices.ts";
 
-import * as eng from "#app/engine.ts";
-import { startEngine, startOffer } from "#app/start.ts";
+import { activeTab, save, selection, tabs } from "#app/controllers/documents.ts";
+import { editorCommands } from "#app/controllers/editor-commands.ts";
+import * as eng from "#app/controllers/engine.ts";
+import { activeRunRefusal } from "#app/controllers/runnable.ts";
+import { startEngine, startOffer } from "#app/controllers/start.ts";
 
 import { Icon, Key, Labels, modShortcut } from "#app/ui/Icon.tsx";
 import { ignoreHeldEnter } from "#app/ui/keys.ts";
-
-import { editorCommands } from "./commands.ts";
-import { activeTab, save, selection, tabs } from "./documents.ts";
-import { activeRunRefusal } from "./runnable.ts";
 
 /** The run controls' class: in the other-tab states they keep their place and are unseen (app.css). */
 const ctl = () => (otherTab(engine.value) ? "run-ctl unseen" : "run-ctl");

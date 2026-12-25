@@ -8,7 +8,7 @@ import { plainLog } from "#app/lib/log/classify.ts";
 import { openDialog } from "#app/state/notices.ts";
 import { log } from "#app/state/run.ts";
 
-import { canClearLog } from "#app/run.ts";
+import { canClearLog } from "#app/controllers/run.ts";
 
 import { Icon } from "#app/ui/Icon.tsx";
 import type { MenuItem } from "#app/ui/Menu.tsx";

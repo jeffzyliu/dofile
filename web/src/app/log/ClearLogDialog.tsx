@@ -5,7 +5,7 @@ import type { DialogOf } from "#app/types.ts";
 
 import { closeDialog } from "#app/state/notices.ts";
 
-import { clearLog } from "#app/run.ts";
+import { clearLog } from "#app/controllers/run.ts";
 
 import { Dialog } from "#app/ui/Dialog.tsx";
 

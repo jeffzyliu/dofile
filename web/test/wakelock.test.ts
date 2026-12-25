@@ -1,4 +1,4 @@
-// The screen wake lock (src/app/wakelock.ts) with a fake `wakeLock` and a fake document: the sentinels, the visibility
+// The screen wake lock (src/app/controllers/wakelock.ts) with a fake `wakeLock` and a fake document: the sentinels, the visibility
 // and the engine state are all driven here.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -7,7 +7,7 @@ import { signal } from "@preact/signals-core";
 
 import type { EngineState, EngineStateName } from "#app/types.ts";
 
-import { WAKE_LOCK, wantsWakeLock, watchWakeLock } from "#app/wakelock.ts";
+import { WAKE_LOCK, wantsWakeLock, watchWakeLock } from "#app/controllers/wakelock.ts";
 
 /** Every engine state name. A name missing here does not compile (the check below), and the table must have the
  *  same. */

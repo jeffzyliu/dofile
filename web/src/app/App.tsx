@@ -22,7 +22,8 @@ import {
 } from "#app/state/layout.ts";
 import { cycleTheme, THEME_ARIA, THEME_LABEL, theme } from "#app/state/theme.ts";
 
-import { downloadAll } from "./files.ts";
+import { activeTab, tabs } from "#app/controllers/documents.ts";
+import { downloadAll } from "#app/controllers/files.ts";
 
 import { useFocusTarget } from "#app/ui/focus-hooks.ts";
 import { Icon } from "#app/ui/Icon.tsx";
@@ -31,7 +32,6 @@ import type { MenuItem } from "#app/ui/Menu.tsx";
 import { MenuButton, MenuHost } from "#app/ui/Menu.tsx";
 import { Tablist, tabpanelProps } from "#app/ui/Tablist.tsx";
 
-import { activeTab, tabs } from "#app/editor/documents.ts";
 import { Editor } from "#app/editor/Editor.tsx";
 import { PhoneRun, RunControls } from "#app/editor/RunControls.tsx";
 import { StatusBar } from "#app/editor/StatusBar.tsx";

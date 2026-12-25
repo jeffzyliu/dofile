@@ -16,13 +16,13 @@ import { files } from "#app/state/files.ts";
 import { showToast } from "#app/state/notices.ts";
 import { dtaInfo } from "#app/state/output.ts";
 
-import { runCommand } from "#app/run.ts";
+import { readDta } from "#app/controllers/dta.ts";
+import { runCommand } from "#app/controllers/run.ts";
 
 import { CommandBar } from "#app/ui/CommandBar.tsx";
 import { useFocusTarget } from "#app/ui/focus-hooks.ts";
 import { Icon } from "#app/ui/Icon.tsx";
 
-import { readDta } from "./dta.ts";
 import { VarTable } from "./VarTable.tsx";
 
 const NOTE = " the data in memory is untouched until you press Load.";

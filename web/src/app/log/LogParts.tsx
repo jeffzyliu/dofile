@@ -14,13 +14,13 @@ import { isPhone, outputTab } from "#app/state/layout.ts";
 import { showToast } from "#app/state/notices.ts";
 import { graphs, selectGraph, showFullSize } from "#app/state/run.ts";
 
-import { runCommand } from "#app/run.ts";
-import { startFirst, startOffer } from "#app/start.ts";
+import { editorCommands } from "#app/controllers/editor-commands.ts";
+import { runCommand } from "#app/controllers/run.ts";
+import { startFirst, startOffer } from "#app/controllers/start.ts";
 
 import { Icon } from "#app/ui/Icon.tsx";
 import { ignoreHeldEnter } from "#app/ui/keys.ts";
 
-import { editorCommands } from "#app/editor/commands.ts";
 import { cardTheme } from "#app/output/GraphTab.tsx";
 
 import { matches } from "./find.ts";

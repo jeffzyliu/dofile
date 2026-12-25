@@ -25,16 +25,15 @@ import { hasFiles } from "#app/state/files.ts";
 import { focusStable } from "#app/state/focus-targets.ts";
 import { dismiss } from "#app/state/notices.ts";
 
-import * as eng from "#app/engine.ts";
-import { downloadAll } from "#app/files.ts";
+import { tabs } from "#app/controllers/documents.ts";
+import { editorCommands } from "#app/controllers/editor-commands.ts";
+import * as eng from "#app/controllers/engine.ts";
+import { downloadAll } from "#app/controllers/files.ts";
+import { canRunFile } from "#app/controllers/runnable.ts";
 
 import { DismissibleBanner } from "#app/ui/DismissibleBanner.tsx";
 import { useFocusOnLeave, useFocusOnMount } from "#app/ui/focus-hooks.ts";
 import { Banner } from "#app/ui/Live.tsx";
-
-import { editorCommands } from "#app/editor/commands.ts";
-import { tabs } from "#app/editor/documents.ts";
-import { canRunFile } from "#app/editor/runnable.ts";
 
 import { LANDING_URL } from "#app/env.ts";
 

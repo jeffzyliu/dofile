@@ -1,12 +1,12 @@
-// The Files pane's banner for a file the editor cannot open (docs/design/SPEC.md, section 3.11). open.ts adds it.
+// The Files pane's banner for a file the editor cannot open (docs/design/SPEC.md, section 3.11). file-open.ts adds it.
 
 import type { BannerOf } from "#app/types.ts";
 
 import { baseName } from "#app/lib/files/tree.ts";
 
-import { DismissibleBanner } from "#app/ui/DismissibleBanner.tsx";
+import { downloadEntry } from "#app/controllers/file-ops.ts";
 
-import { downloadEntry } from "./ops.ts";
+import { DismissibleBanner } from "#app/ui/DismissibleBanner.tsx";
 
 export function NotTextBanner({ banner }: { banner: BannerOf<"not-text"> }) {
   return (

@@ -1,14 +1,14 @@
-// The order of the page's file changes (src/app/files/turns.ts) on the real store module over fake-indexeddb, no view:
+// The order of the page's file changes (src/app/controllers/file-turns.ts) on the real store module over fake-indexeddb, no view:
 // how a turn's body runs, what it is refused, its time limit, the store's own order, and the turns of the file actions.
 
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "fake-indexeddb/auto";
 
-const { store } = await import("#app/store.ts");
-const { connectFiles, refresh } = await import("#app/files.ts");
-const Ops = await import("#app/files/ops.ts");
-const { fileTurn } = await import("#app/files/turns.ts");
+const { store } = await import("#app/controllers/store.ts");
+const { connectFiles, refresh } = await import("#app/controllers/files.ts");
+const Ops = await import("#app/controllers/file-ops.ts");
+const { fileTurn } = await import("#app/controllers/file-turns.ts");
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const dec = (b: Uint8Array) => new TextDecoder().decode(b);

@@ -5,9 +5,9 @@ import { beforeEach, test } from "node:test";
 import "fake-indexeddb/auto";
 
 const { S } = await import("./state-all.ts");
-const { store } = await import("#app/store.ts");
-const { connectFiles, refresh } = await import("#app/files.ts");
-const D = await import("#app/editor/documents.ts");
+const { store } = await import("#app/controllers/store.ts");
+const { connectFiles, refresh } = await import("#app/controllers/files.ts");
+const D = await import("#app/controllers/documents.ts");
 const R = await import("#app/files/rename.ts");
 const TS = await import("#app/files/tree-state.ts");
 const { cancel } = await import("#app/state/focus-targets.ts");

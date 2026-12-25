@@ -1,5 +1,5 @@
 // The editor's view (docs/design/SPEC.md, sections 3.3 and 4): one CodeMirror 6 view, mounted once, which shows the
-// active text tab of editor/documents.ts (attachView). mount() fills editorCommands.
+// active text tab of controllers/documents.ts (attachView). mount() fills editorCommands.
 
 import type { StateEffect } from "@codemirror/state";
 import { EditorState, Prec } from "@codemirror/state";
@@ -16,18 +16,17 @@ import { engine } from "#app/state/engine.ts";
 import { shownElement } from "#app/state/focus-targets.ts";
 import { dialog, showToast } from "#app/state/notices.ts";
 
-import { requestRun } from "#app/run.ts";
-import { startEngine } from "#app/start.ts";
+import { activeTab, attachView, edited, save, selection, stateOf, tabs } from "#app/controllers/documents.ts";
+import { codeOf, editorAsked, editorCommands } from "#app/controllers/editor-commands.ts";
+import { openFile } from "#app/controllers/file-open.ts";
+import { requestRun } from "#app/controllers/run.ts";
+import { activeRunRefusal } from "#app/controllers/runnable.ts";
+import { startEngine } from "#app/controllers/start.ts";
 
 import { useFocusTarget } from "#app/ui/focus-hooks.ts";
 import { openMenuState } from "#app/ui/Menu.tsx";
 
-import { openFile } from "#app/files/open.ts";
-
-import { codeOf, editorAsked, editorCommands } from "./commands.ts";
-import { activeTab, attachView, edited, save, selection, stateOf, tabs } from "./documents.ts";
 import { isRunKey, isSaveKey } from "./keys.ts";
-import { activeRunRefusal } from "./runnable.ts";
 
 let view: EditorView | null = null;
 let empty: HTMLElement | null = null;

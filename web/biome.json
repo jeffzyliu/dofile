@@ -12,7 +12,7 @@
       "!.phone",
       "!playwright-report",
       "!src/stata/commands.json",
-      "!src/app/sample-files.ts",
+      "!src/app/controllers/sample-files.ts",
       "!src/styles/fonts"
     ]
   },
@@ -60,7 +60,7 @@
               ":BLANK_LINE:",
               ["#app/state/**"],
               ":BLANK_LINE:",
-              ["#engine/**", "**/engine.ts", "**/run.ts", "**/store.ts", "**/files.ts", "**/start.ts"],
+              ["#engine/**", "#app/controllers/**"],
               ":BLANK_LINE:",
               ["#app/ui/**"],
               ":BLANK_LINE:",

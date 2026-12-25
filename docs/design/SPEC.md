@@ -137,7 +137,7 @@ Files and the editor work in every engine state except `other-tab` (section 5).
   another view, also when the active tab changed while the Editor view was hidden. A tab opened, and a tab a rename
   retyped (.dta to text), starts at the top. A reload ("Replace with uploaded", "Restore the sample" over it, "Reload from
   the run") keeps the tab's place in the new text as near as that text allows (the line that was at the top, by its
-  position), and a run's text shown in a clean tab keeps it as it is. `editor/documents.ts` keeps each hidden tab's
+  position), and a run's text shown in a clean tab keeps it as it is. `controllers/documents.ts` keeps each hidden tab's
   `EditorView.scrollSnapshot()`; the view hands it the last one it saw while its pane is hidden.
 
 ### 3.3 Editor (P1, step 4b)
@@ -161,9 +161,9 @@ Files and the editor work in every engine state except `other-tab` (section 5).
   pressed by keyboard after a failed start becomes "Starting…"), and a press of it then says why in a toast, in the
   words Ctrl/Cmd+Enter gives, except while a run is on. "Start engine" is one of the labels the
   button holds in its one cell, so the button is as wide with "Run" as with "Start engine" and the toolbar does not
-  move. The table of states is in section 5; the code's one statement of it is `app/start.ts`, and the flow is in
+  move. The table of states is in section 5; the code's one statement of it is `app/controllers/start.ts`, and the flow is in
   `docs/web-page-flows.md`, section 2.
-- **Run is for .do and .ado tabs** (the maintainer, 2026-11-23: one rule for every Run control; greyed with the reason, not hidden, as Save is for a .dta). One computed from the active tab's path (`app/editor/runnable.ts`, `activeRunRefusal`) decides it for Run, Run selection, the phone's Run, the reset banner's "Run the file again" (on its own file's path) and Ctrl/Cmd+Enter; the engine's gate (`takesRun`) combines with it in `canRunFile`. On any other tab (a .txt, .csv, .log, .md, .json or .dta) with an engine that takes a run, Run is `aria-disabled` with `.off` and Run selection is disabled, both with the `title` "Only .do and .ado files can run" (Run's name is "Run is not available: only .do and .ado files can run", the reason lower case after the colon); a press of Run, and Ctrl/Cmd+Enter, show that sentence in an error toast and run nothing; on such a tab these words win even while a run is on, since the file can never run there. With no engine "Start engine" and its key still start it, on any tab. Not gated: a typed `do x.txt` in the command line (Stata's behaviour). The words are the maintainer's, 2026-11-23.
+- **Run is for .do and .ado tabs** (the maintainer, 2026-11-23: one rule for every Run control; greyed with the reason, not hidden, as Save is for a .dta). One computed from the active tab's path (`app/controllers/runnable.ts`, `activeRunRefusal`) decides it for Run, Run selection, the phone's Run, the reset banner's "Run the file again" (on its own file's path) and Ctrl/Cmd+Enter; the engine's gate (`takesRun`) combines with it in `canRunFile`. On any other tab (a .txt, .csv, .log, .md, .json or .dta) with an engine that takes a run, Run is `aria-disabled` with `.off` and Run selection is disabled, both with the `title` "Only .do and .ado files can run" (Run's name is "Run is not available: only .do and .ado files can run", the reason lower case after the colon); a press of Run, and Ctrl/Cmd+Enter, show that sentence in an error toast and run nothing; on such a tab these words win even while a run is on, since the file can never run there. With no engine "Start engine" and its key still start it, on any tab. Not gated: a typed `do x.txt` in the command line (Stata's behaviour). The words are the maintainer's, 2026-11-23.
 - **Break** (`.btn.stop`): outlined and disabled when idle, filled red (`.live`) while running; its other labels are in
   section 5. **Save** has the dot when the active tab is unsaved, and the "⌘ S" chip.
 - **⋯ menu** (`S 12`): "Download all (.zip)" (disabled while the store has no file), "Wrap lines" (a switch, below), "Reset the engine…",
@@ -218,7 +218,7 @@ Files and the editor work in every engine state except `other-tab` (section 5).
   download, a start, a run) the field stays on, so a draft can be typed, the button is off (`aria-disabled`), and
   Enter with text, or a press of the off button, says why in a toast (the words Ctrl/Cmd+Enter gives; the text stays);
   a paste of several lines is refused whole then, with the field left exactly as it was and the toast "3 of 3 pasted
-  lines not run: the engine can't take a command now". **With no engine** (section 5; `app/start.ts`) the field is off
+  lines not run: the engine can't take a command now". **With no engine** (section 5; `app/controllers/start.ts`) the field is off
   (`aria-disabled` and read-only, not `disabled`: a field that has the focus when a start fails keeps it),
   with the hint "Start the engine to run code" as its placeholder, a dashed border, `cursor: not-allowed` and a muted (not accent) focus ring, so the hint shows only while the field is empty.
   Enter in the off field says the hint in a toast. Turning the field off never changes its text: a typed draft stays, greyed, and is usable when the engine is back. The
@@ -335,7 +335,7 @@ focus returns to what opened it (`DS`). A destructive button is `.btn.stop.live`
   the error color, with "…" when it asks first. The trigger has `aria-haspopup="menu"` and `aria-expanded`.
 
 ### 3.11 Opening files (P1, step 4a; .dta and .png with 4c)
-A file is text when its bytes decode as strict UTF-8: `decodeText` in `web/src/app/files/open.ts`.
+A file is text when its bytes decode as strict UTF-8: `decodeText` in `web/src/app/controllers/file-open.ts`.
 
 | File | Opens as | Drawn |
 |---|---|---|
@@ -420,7 +420,7 @@ matrix after it; no mapping stands between them. A row below that lists two stat
 | `other-tab-idle`, `other-tab-taking` | "**Paused** · another tab has the engine" | `WS 6`, blocking: "dofile is open in another tab" / "Only one tab can use your files at a time, so they are not overwritten. The other tab keeps its data until you take over here." / "Close editor" (focused, so a stray Enter does not take over), "Use dofile in this tab". WS 6 draws "Close this tab", but a page may close only a tab a script opened: "Close editor" goes to the landing page (`landing.html`, built in step 5) | none shown (hidden, under the blocking dialog). "Start engine" in `other-tab-idle` (Ctrl/Cmd+Enter, the command line's button, should the dialog not be up) opens this dialog again and takes no lock; off in `other-tab-taking` | none |
 
 **With no engine nothing offers to run** (decided 2026-11-12). "No engine" is `none`, `asking`, `declined`, `failed`,
-`failed-twice`, `other-tab-idle` and `other-tab-taking` (`app/start.ts` `startOffer`; not the page load, nor a download
+`failed-twice`, `other-tab-idle` and `other-tab-taking` (`app/controllers/start.ts` `startOffer`; not the page load, nor a download
 or a start in progress, where the engine is on its way and Run is disabled). In those states: Run is "Start engine" (the
 Run column above), Run selection is disabled, the command line is disabled with its hint (section 3.5), a paste into
 it is an ordinary paste, and Load, Import and the log's `help x` links are off and say why in a toast. Nothing runs
@@ -458,7 +458,7 @@ this table with the code, and each group with what the transition table does in 
 ### Transition matrix
 
 What each event does in each state: the state it leads to. The machine's function `transition(machine, event)` is pure and
-is the only place that decides; the engine controller (`web/src/app/engine.ts`) feeds it events and performs the effects it
+is the only place that decides; the engine controller (`web/src/app/controllers/engine.ts`) feeds it events and performs the effects it
 returns. This matrix is generated from that function by `web/test/machine.test.ts`, and the same test reads it back from
 this file and fails, naming the cell, when a cell differs. To regenerate it after a change to the machine:
 `PRINT_SPEC_MATRIX=1 node --test test/machine.test.ts` (from `web/`), and paste the five tables below. What each cell
@@ -1048,7 +1048,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   writes through a writer object (`engineWriter`, `runWriter`, `filesWriter` in `state/engine.ts`, `state/run.ts`, `state/files.ts`), which only its owner imports (a
   test checks it). The others stay writable by views: `split`,
   `outputTab`, `wrap`, `pickedVar`, `theme`. (`layout` is set through `setLayout`; `isolated` is set once at load.)
-- **The open tabs** are not in `state/`: `editor/documents.ts` keeps one record per tab (its path and its document,
+- **The open tabs** are not in `state/`: `controllers/documents.ts` keeps one record per tab (its path and its document,
   or nothing for a .dta tab) and exports `tabs: ReadonlySignal<OpenTab[]>`, `activeTab: ReadonlySignal<string | null>`
   and `selection` (the shown text tab's whole selected lines), all computed from the records; a tab's `dirty` is its
   text against the store's, stored nowhere. Tabs change only through its functions (`addText`, `addDta`, `activate`,
@@ -1072,7 +1072,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     take-over is in progress does nothing), `lost` (the tab lock was taken), `breakRun`, `keepWaiting`, `reset` (only in
     `ready`, `running`, `breaking`, `waiting`). `run(code, head)` is run.ts's way in: it answers true (the engine was
     ready and the run began) or false (any other state: nothing runs, then or later, and no prompt opens); `ask()` is
-    "Start engine" (`app/start.ts` `startEngine`, which also calls `start` after a failed start): the download prompt in
+    "Start engine" (`app/controllers/start.ts` `startEngine`, which also calls `start` after a failed start): the download prompt in
     `none`, `asking` and `declined`, the take-over dialog in `other-tab-idle`; views call `runCode` and `runCommand`, not `run`. It
     throws, before it queues anything, when called while a step of the machine is in progress: inside a handler given to
     `connectRun`, and also inside a signal effect on `engine` or `lastRun`, which are written only during a step, or on a
@@ -1117,7 +1117,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     banner. No toast: it offers "Try again", and what the visitor can act on is a banner, 3.10. It never rejects), `saveAs`. With no file in the store (folders do not
     count) `downloadAll` makes no zip, shows and says nothing and resolves false; the ⋯ menu's item is disabled then
     (`hasFiles`).
-  - The page's one store: `web/src/app/store.ts`; views change files through it. It starts `blocked` and is unblocked
+  - The page's one store: `web/src/app/controllers/store.ts`; views change files through it. It starts `blocked` and is unblocked
     once the tab lock is this tab's (`files.ts` `own()`).
   - Helpers in `state/notices.ts`: `say`, `showToast`, `holdToast`, `addBanner`, `dismiss`; `saved` is in `state/saved.ts`
     (localStorage); computed `isPhone` (the layout is the phone's: read it, never pass a `phone` prop) and `hasFiles`
@@ -1128,22 +1128,22 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   - **4a** `files/FilesPane.tsx` (`FilesHead`, `FilesBody`), `files/TreeRow.tsx` (a row and its rename field), `files/drop.ts`
     (the drop listeners), `files/rename.ts` (the inline rename and the draft rows, plain TypeScript), `files/tree-state.ts` (what
     is folded, the current folder, the focus request), `files/EditorTabs.tsx` (`EditorTabs`, the phone's
-    `FileSwitcher`), `files/FileBar.tsx` (`FileBar`: the bars over an open .csv, .tsv or .log), `files/open.ts`
+    `FileSwitcher`), `files/FileBar.tsx` (`FileBar`: the bars over an open .csv, .tsv or .log), `controllers/file-open.ts`
     (`openFile(path)`, the one way a file opens, 3.11; `decodeText(bytes)`, built), `files/dialogs.tsx` (clash, delete,
     delete-all, close-tab; the words of the last two are decided in 3.10), `files/banners.tsx` (not-text). Opens, closes,
-    renames and activates tabs through `editor/documents.ts`; opens `dialog`s (its four kinds, `openDialog`) and closes them (`closeDialog`), writes `banners` (not-text); `openFile` calls `showPhone("editor")` on
+    renames and activates tabs through `controllers/documents.ts`; opens `dialog`s (its four kinds, `openDialog`) and closes them (`closeDialog`), writes `banners` (not-text); `openFile` calls `showPhone("editor")` on
     a phone when a text or .dta tab opens, and for a .png `outputTab` "graph" (desktop) or `showFullSize()` (phone); the phone's
     `FileSwitcher` calls `showPhone("files")` ("Show all files"). Calls `store.*`, `downloadAll`, `saveAs`,
-    `editor/documents.ts` `save(path)`, `focusAfterClose()` (`files/close-focus.ts`: after a tab closes the selected tab takes
+    `controllers/documents.ts` `save(path)`, `focusAfterClose()` (`files/close-focus.ts`: after a tab closes the selected tab takes
     the focus, else the tree, and only when neither can `ask("editor")`), `addFileGraph`,
     `runCommand` (Import), `addBanner`, `dismiss`, `showToast`, `say`. Its "Download all (.zip)" is disabled while
     `hasFiles` is false. In the file list at 700 to 1199 px, Esc folds the list: a handler of 4a's that uses Esc itself (the
     inline rename) calls `preventDefault()`. The Node tests of the close-tab and reload paths make
-    an edit with `editor/documents.ts` `update`, as the view would.
+    an edit with `controllers/documents.ts` `update`, as the view would.
     **As built in step 4a:** the plain logic is in `lib/files/tree.ts` (the rows: in each folder its folders first, then its
     files, by name with numbers in order and case ignored; sizes in decimal units, "41 KB"; free names; what is wrong
-    with a new name; tab labels, the folder added when two open files share a name), `files/ops.ts` (rename, new,
-    delete, a folder's .zip from the store with `engine/zip.ts`) and `files/upload.ts` (upload: the files that clash with none
+    with a new name; tab labels, the folder added when two open files share a name), `controllers/file-ops.ts` (rename, new,
+    delete, a folder's .zip from the store with `engine/zip.ts`) and `controllers/file-upload.ts` (upload: the files that clash with none
     are written first (so is none that holds the uploaded bytes already, unless it is open with unsaved edits), then each clash
     is asked; what the clash dialog shows beyond the `dialog` value, its words included (`upload(items, "sample")` is "Restore
     the sample"), is `clashNow()`, its answer `answerClash()`; uploads run one after the other, a clash waits while another dialog is
@@ -1170,14 +1170,14 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     data/?" / "The folder and its files exist only in this browser. This can't be undone."); an upload with files
     the store refused ("2 files uploaded · 1 failed", the pattern "N files uploaded · M failed"); the live region's "survey.xlsx can't be opened in the
     editor" and "Couldn't create the file", "Couldn't create the folder", "The upload failed". The rename's refusal from the store is "That name isn't allowed.", the same sentence as for `.` and `..` (`NAME_NOT_ALLOWED`).
-  - **4b** `editor/Editor.tsx`, `editor/commands.ts` (fills `editorCommands`), `editor/RunControls.tsx`
+  - **4b** `editor/Editor.tsx`, `controllers/editor-commands.ts` (fills `editorCommands`), `editor/RunControls.tsx`
     (built for the section 5 states, each button at one size, 3.4; 4b adds the timers, and the pill's time goes into
     its `Labels` with a sizer of its widest form), `editor/StatusBar.tsx` (built: draws the status bar; 4b adds the
     timers, last run, memory, the right side, and the "Not affiliated with StataCorp" line from 1200 px; the words are
     `editor/status.ts`, one model with a full form for the bar and a short form for the phone's strip),
     `editor/banners.tsx` (save-failed; run-changed, which files.ts adds), `log/LogView.tsx` (the log),
     `log/CommandLine.tsx` (`CommandLine`), `log/LogActions.tsx` (`LogActions`: Find and Download log, `logMenuItems` for the phone strip's "Log ⋯" button; "Clear" too),
-    `log/PhoneStrip.tsx` (`PhoneStrip`: draws the short form), `log/find.ts` (Find's signals and `openFind`). The dot is derived (`editor/documents.ts`); writes `banners` (`addBanner` for save-failed; `dismiss` for
+    `log/PhoneStrip.tsx` (`PhoneStrip`: draws the short form), `log/find.ts` (Find's signals and `openFind`). The dot is derived (`controllers/documents.ts`); writes `banners` (`addBanner` for save-failed; `dismiss` for
     save-failed and run-changed), `outputTab` (a graph link; `outputTab` "log" when Find opens with the
     Output pane unsplit), and selects a graph with `selectGraph` (a graph link), and opens the full-size view with `showFullSize` (a tap on an inline graph, phone), `showPhone("log")` (a tap on the phone's Break
     pill). Calls `runCode`, `runCommand` (the command line clears its field only when it answers `how: "started"`), `breakRun`, `reset`
@@ -1201,7 +1201,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     down, so the walk gets back in step after a mata block; lines never echoed are passed over (a `/* */` comment's inside,
     the body of a `quietly { }` or `capture { }` outside a loop or a program), and a local's or global's braces open no
     block; the code is indexed by text, so the walk is linear, and the log keeps each run's answer; the code is kept by the
-    run's head, `editor/commands.ts` `codeOf`), `log/paste.ts` (the command line's pasted lines),
+    run's head, `controllers/editor-commands.ts` `codeOf`), `log/paste.ts` (the command line's pasted lines),
     `log/find.ts`, `lib/editor/csv.ts` (a .csv's columns), `lib/run/words.ts` (the run-head, last-run, time and memory words).
     `lib/editor/codemirror.ts` has the CodeMirror pieces (the languages by extension, the line marks as a state field mapped through
     edits, the drop guard) and `state/clock.ts` the 100 ms clock of the timers (it reads `breaking`'s `resetAt`, as does 4d's `states/banners.tsx`, for
@@ -1221,7 +1221,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     clears every mark; a run the reset cut is `lastRun` again in the same step, rc 9998 with no line), and when the marked line is
     deleted; it moves with edits; a command from the command line and a run of another file leave it; it lives in the
     tab's editor state, so it goes when the tab closes (a file opened again has none) and stays with a renamed tab. **A run that
-    rewrites an open file** (files.ts `afterRun`, from the run's `files`, through `ranOver` of `editor/documents.ts`; the decision
+    rewrites an open file** (files.ts `afterRun`, from the run's `files`, through `ranOver` of `controllers/documents.ts`; the decision
     in `lib/editor/ran-over.ts`, Node-tested, on the texts with their line breaks as CodeMirror holds them, `\n`, so a clean
     tab of a `\r\n` file follows a run as any other; Save keeps the file's form, noted when its text is read
     (`formOf`): its line break (`lineBreakOf`: `\r\n` or `\n`, the more common one in a file with both, `\n` on a tie, for
@@ -1400,7 +1400,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     says it (`browser.py` TEMPFILE_HINT, "(a tempfile lasts one run: save it under a name to use it in a later run)"), so
     the draft "A tempfile, tempvar or tempname lasts one run. …" was dropped when 4b and 4d were joined.
   - **Start engine: decided words**, decided by the maintainer on 2026-11-13 (written 2026-11-12, with the queued run's removal; the words
-    are in `app/start.ts`, `editor/RunControls.tsx`, `editor/StatusBar.tsx`, `log/CommandLine.tsx` and
+    are in `app/controllers/start.ts`, `editor/RunControls.tsx`, `editor/StatusBar.tsx`, `log/CommandLine.tsx` and
     `states/banners.tsx`): the button "Start engine" (the toolbar's Run, the command line's button on a desktop and a
     phone, and the declined banner's button, which was "Download the engine"); the command line's hint "Start the
     engine to run code", and "The engine isn't running" where nothing can start it from here (a failed start whose
@@ -1424,13 +1424,13 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   - A dialog kind or banner kind maps to its view in `dialogs.tsx` and `banners.tsx`; a new kind goes there, in
     `types.ts` and here together. A kind's entry there has its place (files, editor, log) and may add `phone: "every"`:
     on a phone every view draws it (store-failed, download-failed, run-changed); the hidden views are `display: none`, so it is read and tabbed once.
-- **The editor's interface.** The tabs' documents are `editor/documents.ts`'s, which needs no view: `addText(path, text)`
+- **The editor's interface.** The tabs' documents are `controllers/documents.ts`'s, which needs no view: `addText(path, text)`
   (a text file was opened), `reload(path, text)` (an upload replaced an open file, F 3.3: edits dropped), `moved(from,
   to)` (an open file or a folder was renamed or moved: the tabs keep text, edits and undo), `retype(path, text?)` (a
   rename changed how a tab opens), `close(path)` (a tab closed, the close-tab dialog's "Don't save" too, or its file
   deleted), `ranOver(path, text)` (a run rewrote an open text file; `text` is null when the run's version is not text; it
   answers "same", "shown" or "kept", and files.ts adds the banner `run-changed` on "kept"), `save(path?)` (resolves true
-  once written; the Save rule is in 4b). `reload` does nothing when the file has no text tab. What needs the mounted view is `editor/commands.ts` (no-op defaults until the editor mounts):
+  once written; the Save rule is in 4b). `reload` does nothing when the file has no text tab. What needs the mounted view is `controllers/editor-commands.ts` (no-op defaults until the editor mounts):
   `runFile()`, `runSelection()`, `focus()`, and for 4b's log and 4d `goToLine(line, path?)`. The editor fills
   `editorCommands` field by field when it mounts: call through the object (`editorCommands.runFile(path)`) and never destructure it or keep a field, or the caller keeps the no-op.
 - **Slots in `App.tsx`.** `FileBar` above the editor; the editor sits in `.editor-slot`, hidden (never unmounted) while a
@@ -1483,7 +1483,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     change it). A page that cannot ask a run to stop (no `SharedArrayBuffer`) resets at once on Break. Every exit from
     `breaking` cancels the Break timer.
   - **No run is held, and with no engine nothing offers to run.** A `run` is valid in `ready` alone. With no engine
-    (`app/start.ts`) the one action is "Start engine": the event `ask` (the download prompt; in `other-tab-idle` the
+    (`app/controllers/start.ts`) the one action is "Start engine": the event `ask` (the download prompt; in `other-tab-idle` the
     take-over dialog) or, after a failed start that can be tried again, `start`. No state keeps a run or a mark that a
     run was wanted (`asking` has no fields, the prompt one title), so when the engine is ready nothing runs by itself.
     (Until 2026-11-12 the machine held the run and sent it when the engine had started, and dropped it when the start
@@ -1515,7 +1515,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   bar); the toast sits above the command line and the tab bar (lower on the views with no command line). The page itself never scrolls or bounces, only panes do:
   `.app` is fixed to the window. iOS Safari, and by default Chrome (108+) and Firefox (132+) on Android, keep the page's
   height when the on-screen keyboard opens (only the visual viewport shrinks; the viewport meta sets no
-  `interactive-widget`, so Android keeps that default), so on a phone `app/viewport.ts` follows `window.visualViewport`:
+  `interactive-widget`, so Android keeps that default), so on a phone `app/controllers/viewport.ts` follows `window.visualViewport`:
   while it is shorter than the layout viewport by more than 120 px at a zoom of 1, `<html data-keyboard>` is set with
   `--vv-height`, `.app` takes that height from the top, the tab bar is hidden, so the command line sits right above the
   keyboard, and the toast goes above the command line at that area's foot. A browser that shrinks the layout viewport
@@ -1526,7 +1526,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   (iPhone measurements: `docs/phone-keyboard-experiment.md`; `?kblog` shows the viewport's events on screen). The editor page's viewport meta has `minimum-scale=1, maximum-scale=1, user-scalable=no` (the maintainer's choice on 2026-11-12, to steady the phone keyboard; it limits pinch zoom, and axe's `meta-viewport` would flag it if axe ran on the editor). The theme button's labels for light and dark follow the spec's for system:
   "Theme: light. Press for dark, then to follow the system." and "Theme: dark. Press to follow the system, then light."
   A tab controls its panel only while selected (`aria-controls`).
-- **Screen wake lock (`app/wakelock.ts`).** On a phone a locked screen suspends the page and the browser may discard it,
+- **Screen wake lock (`app/controllers/wakelock.ts`).** On a phone a locked screen suspends the page and the browser may discard it,
   which would lose a download of about 48 MB, an engine start or a long run. So while the engine is working for the
   visitor the page asks the browser to keep the screen awake (`navigator.wakeLock.request("screen")`). The policy is one
   table in that file, `WAKE_LOCK`, over the sixteen state names (a new state does not compile until it has an answer):
@@ -1699,8 +1699,8 @@ questions" (`docs/phase2-history.md`); the first real deploy's checks are below,
   `web/sample/make_sample.py` with numpy's `default_rng(2026)` and written by the engine itself, with a fixed time in the .dta
   header, so every run makes the same bytes; `--check` says whether the committed file is what the script makes, and
   `tests/test_sample_data.py` checks it in CI. The draws repeat while numpy is the version `uv.lock` pins). `npm run sample` runs the script and `scripts/make-sample.ts`, which writes the generated
-  module `src/app/sample-files.ts` (text as strings, the .dta as base64) so the sample is in the page's own bundle and needs no
-  request. `src/app/sample.ts`: `seedSample()` is called by `files.ts own()` once the tab lock is this tab's; it writes the three
+  module `src/app/controllers/sample-files.ts` (text as strings, the .dta as base64) so the sample is in the page's own bundle and needs no
+  request. `src/app/controllers/sample.ts`: `seedSample()` is called by `files.ts own()` once the tab lock is this tab's; it writes the three
   files and opens `analysis.do` when the store has no entry at all and the localStorage mark `dofile.sample` is not set, and sets
   the mark once the three files are written (a seed that fails sets none and never rejects). A store with a file of the
   visitor's is never written (the mark is set so it never will be); a visitor who deleted everything is not given it again.

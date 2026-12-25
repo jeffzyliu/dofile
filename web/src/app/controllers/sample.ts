@@ -5,13 +5,11 @@
 import { showToast } from "#app/state/notices.ts";
 import { saved } from "#app/state/saved.ts";
 
-import { store } from "./store.ts";
-
-import { openFile } from "#app/files/open.ts";
-import { fileTurn } from "#app/files/turns.ts";
-import { upload } from "#app/files/upload.ts";
-
+import { openFile } from "./file-open.ts";
+import { fileTurn } from "./file-turns.ts";
+import { upload } from "./file-upload.ts";
 import { SAMPLE } from "./sample-files.ts";
+import { store } from "./store.ts";
 
 /** The file the first visit opens. */
 export const SAMPLE_MAIN = "analysis.do";

@@ -9,8 +9,8 @@ import { takesRun } from "#app/lib/engine/predicates.ts";
 import { engine } from "#app/state/engine.ts";
 import { lastRun } from "#app/state/run.ts";
 
-import { runCommand } from "#app/run.ts";
-import { noEngine } from "#app/start.ts";
+import { runCommand } from "#app/controllers/run.ts";
+import { noEngine } from "#app/controllers/start.ts";
 
 import type { InTurn, RunOne } from "./paste.ts";
 import { inTurnWords, pastedLines } from "./paste.ts";

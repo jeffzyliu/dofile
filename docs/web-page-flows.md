@@ -127,7 +127,7 @@ Written from the code. Paths are relative to `web/src/app/` unless they start wi
 | `log/LogView.tsx` `FindBar` open | `openFind` (`log/find.ts`) asks `find-field` | `useFocusTarget`; once per `openFind`, so the Log drawn again with Find open takes no focus | the field |
 | `log/LogView.tsx` `FindBar` close | Esc or Close | synchronous | what opened Find (`openFind`'s `from`, kept as `findReturn` in `log/find.ts`, else the focus at that time), if it is visible; else the log `<pre>` |
 | `editor/Editor.tsx` `goToLine` | "Go to line N" | sets `editorAsked` (`{ path, line }`) after `openFile`; the Editor takes it in a layout effect of its next render, after the render that shows its pane | CodeMirror, at the line, if that file is shown |
-| `output/clip.ts` `fallbackCopy` | a copy without the clipboard API (plain HTTP): Results, Copy on a .dta tab or a file's bar | synchronous: the hidden field takes the focus to copy, then gives it back only to an element that had keyboard focus (`:focus-visible`) | that element; after a click the focus stays off (the page body), so no ring shows. The Results tab moves no other focus: every value is a Tab stop, no arrow keys (SPEC 3.9) |
+| `controllers/clip.ts` `fallbackCopy` | a copy without the clipboard API (plain HTTP): Results, Copy on a .dta tab or a file's bar | synchronous: the hidden field takes the focus to copy, then gives it back only to an element that had keyboard focus (`:focus-visible`) | that element; after a click the focus stays off (the page body), so no ring shows. The Results tab moves no other focus: every value is a Tab stop, no arrow keys (SPEC 3.9) |
 
 A mouse click on a tab's × that closes a clean tab calls no `focusAfterClose` (`EditorTabs` passes `keyboard: false`).
 
@@ -171,7 +171,7 @@ dialog replaces any dialog (the host keys each view on the whole `dialog` value)
 sequenceDiagram
   participant V as Visitor
   participant C1 as clash 1 view
-  participant U as files/upload.ts uploadNow
+  participant U as controllers/file-upload.ts uploadNow
   participant D as ui/Dialog.tsx
   participant C2 as clash 2 view
   V->>C1: Keep mine
@@ -249,7 +249,7 @@ sequenceDiagram
   participant V as Visitor
   participant CT as CloseTabDialog
   participant Ed as editor/Editor.tsx
-  participant A as editor/documents.ts
+  participant A as controllers/documents.ts
   participant ET as files/EditorTabs.tsx
   participant D as ui/Dialog.tsx
   alt Save
@@ -257,7 +257,7 @@ sequenceDiagram
     CT->>Ed: await documents.ts save(path), the dialog stays open
     Ed-->>CT: true
     CT->>CT: dialog = null
-    CT->>A: close(path) (editor/documents.ts): the record, the active tab, its banners
+    CT->>A: close(path) (controllers/documents.ts): the record, the active tab, its banners
     CT->>ET: focusAfterClose(): ask("open-file-tab"), or the tree, or ask("editor")
   else Do not save
     V->>CT: Don't save
@@ -289,7 +289,7 @@ On a phone one view shows at a time, so the Editor pane is often hidden and `foc
 | A dialog opened from a menu (Reset, Delete all, Clear log) | the menu's trigger: ⋯ for Reset, "File actions" for Delete all, "Log actions" for Clear log | the ⋯ trigger for Reset; the strip's "Files ⋯" ("File actions") for Delete all; the strip's "Log ⋯" ("Log actions") for Clear log |
 | The Clear log dialog opened from the Log head's "Clear…" | the button, back on Cancel and Esc | after "Clear log" the button is disabled (nothing is left to clear), so the trap (`ui/modal-trap.ts`) hands the focus to `focusStable()` |
 | Find opened from the phone strip's "Log ⋯" | (desktop: the Log head's Find button) | `openFind(null)` takes the focused element, the "Log ⋯" button that `closeMenu` just focused |
-| A tap on the command line while it does not have the focus | the browser's own focus | `log/CommandLine.tsx` takes the tap (`touchend`) and focuses the field itself with `preventScroll`, the caret at the end: the browser's focus would scroll the page up to the field, which iOS does before the page can stop it (`app/viewport.ts`, `docs/phone-keyboard-experiment.md`) |
+| A tap on the command line while it does not have the focus | the browser's own focus | `log/CommandLine.tsx` takes the tap (`touchend`) and focuses the field itself with `preventScroll`, the caret at the end: the browser's focus would scroll the page up to the field, which iOS does before the page can stop it (`app/controllers/viewport.ts`, `docs/phone-keyboard-experiment.md`) |
 
 ### Tests that hold this
 
@@ -366,7 +366,7 @@ On a phone one view shows at a time, so the Editor pane is often hidden and `foc
 ### With no engine: "Start engine"
 
 What the page shows with no engine is in SPEC 3.4 (Run), 3.5 (the command line) and section 5 (the states). In the
-code, `app/start.ts` is the one statement of it: `startOffer(state)` says what "Start engine" does in a state, or null
+code, `app/controllers/start.ts` is the one statement of it: `startOffer(state)` says what "Start engine" does in a state, or null
 when the state is not "no engine"; `startEngine()` does it (the toolbar's button, the command line's button and
 Ctrl/Cmd+Enter all call it); `noEngine()` is `startOffer() !== null`. It runs nothing, and nothing runs when the engine
 becomes ready.
@@ -625,7 +625,7 @@ the line.
 
 ## 3. An open file's state in the editor
 
-`editor/documents.ts` keeps one record per open tab (its path and its content: a text tab's document, or nothing for a
+`controllers/documents.ts` keeps one record per open tab (its path and its content: a text tab's document, or nothing for a
 .dta tab), with no DOM. A text tab's document has:
 
 - `state`: the `EditorState`, always current. While it is shown the view's changes reach it through `edited()`.
@@ -637,10 +637,10 @@ A reload, a rename's retype and a run's text shown put a new document in the rec
 (`documents.ts` `save`) holds the record and the document it took when pressed: it writes under the record's path when
 its turn comes, so a Save that answers after a rename leaves its outcome on the renamed tab, and it writes nothing (and
 applies no answer) when the record was closed or holds another document by then (the Save rule: the later action wins,
-SPEC 4b). A Save writes in its turn (`files/turns.ts` `fileTurn`): a rename or a delete keeps the turn until the tabs have followed
+SPEC 4b). A Save writes in its turn (`controllers/file-turns.ts` `fileTurn`): a rename or a delete keeps the turn until the tabs have followed
 it, so a Save pressed meanwhile writes under the new name, or nothing when its tab was closed; a Save's turn ends once
 its write is issued, and the store applies changes in the order they are called, so a rename after it moves the bytes it
-wrote. The file code (`files/open.ts`, `files/ops.ts`, `files/upload.ts`, `files.ts`) calls the owner's functions; the view attaches to
+wrote. The file code (`controllers/file-open.ts`, `controllers/file-ops.ts`, `controllers/file-upload.ts`, `files.ts`) calls the owner's functions; the view attaches to
 it when the Editor mounts (`attachView`).
 
 ### The three text forms
@@ -702,7 +702,7 @@ What "the run changed" means: the worker compares `/work` before and after the r
 writes the changes in `store.applyRun` (`engine/store.ts`), leaving out any path the page changed during the run (the
 page's version wins). `RunResult.files` lists only what it wrote. `files.ts` `afterRun` calls `followOpen` for each
 listed path open in a text tab; `followOpen` reads it, decodes it strictly (BOM kept, null when not UTF-8), and calls
-`ranOver` (`editor/documents.ts`), which applies `ran-over.ts` `followRun`.
+`ranOver` (`controllers/documents.ts`), which applies `ran-over.ts` `followRun`.
 
 ### Rules a change must keep
 
@@ -714,7 +714,7 @@ listed path open in a text tab; `followOpen` reads it, decodes it strictly (BOM 
   (`ranOver`).
 - **A `.do` or `.ado` file is written without its BOM,** by the name it is saved under (`savedForm`). After a Save,
   the noted form is the one written.
-- **One record per tab, changed only by `editor/documents.ts`.** `tabs`, `activeTab`, `selection` and the dot are
+- **One record per tab, changed only by `controllers/documents.ts`.** `tabs`, `activeTab`, `selection` and the dot are
   computed from the records; a new field written as a plain value would leave them stale.
 - **A null `saved` means "the store's version is not text".** Keep it null when the tab moves (`moved`), and keep
   `?? null` where it is read.
@@ -758,7 +758,7 @@ listed path open in a text tab; `followOpen` reads it, decodes it strictly (BOM 
 - **A Save holds its record and the document it took** (`documents.ts` `save`), never a path. Code that awaits between
   taking a tab and writing to its document holds the record and compares the document with `content` after the await,
   or it writes under the old name or over a reload.
-- **A change that tabs follow takes a turn** (`fileTurn`, a generator body over `Io`: `files/turns.ts`; the page writes
+- **A change that tabs follow takes a turn** (`fileTurn`, a generator body over `Io`: `controllers/file-turns.ts`; the page writes
   the store nowhere else, a Biome rule). A store read whose answer a tab takes shares that turn. A new action that renames, moves or removes files and then
   updates the tabs must hold a turn until the tabs have followed it, or a Save pressed in between writes under the old
   name (and brings a deleted file back).
@@ -780,7 +780,7 @@ walks the log's echoes beside the code to find, for each code line, the index of
     echo;
   - the text `end of do-file`, which is classed `out`.
 - **`runError(lines)`:** the last `err` line that is not `r(N);`.
-- **The code** (`editor/commands.ts` `codeOf`): a `WeakMap` from the run's `RunHead` to the code sent, which
+- **The code** (`controllers/editor-commands.ts` `codeOf`): a `WeakMap` from the run's `RunHead` to the code sent, which
   `Editor.tsx` `start` fills before `runCode`. A command has no run-head: `runParts` takes its first echo's text as
   the code. A run started from elsewhere (the test hook) has no code, so its links go to the run's end.
 - **Per code line** (`blocks`, `comments`):

@@ -34,7 +34,7 @@ export type RunPartsInput = {
   graphs: readonly Graph[];
   /** Whether a key chip says ⌘ (true) or Ctrl. */
   mac: boolean;
-  /** The code a run sent, by its head (editor/commands.ts codeOf). */
+  /** The code a run sent, by its head (controllers/editor-commands.ts codeOf). */
   sentCode: (run: RunHead) => string | undefined;
 };
 

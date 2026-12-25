@@ -10,7 +10,7 @@ import { graphAlt, graphSubject, graphTitle } from "#app/lib/output/format.ts";
 
 import { graphIndex, graphs, selectGraph, showFullSize } from "#app/state/run.ts";
 
-import { exportPng } from "./clip.ts";
+import { exportPng } from "#app/controllers/clip.ts";
 
 const NO_GRAPHS = "Graphs drawn by a run appear here, for example ";
 const FILE_HINT = ". A .png from the file list opens here too.";

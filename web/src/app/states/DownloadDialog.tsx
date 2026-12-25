@@ -14,7 +14,7 @@ import { megabytes } from "#app/lib/files/bytes.ts";
 import { engine, engineBytes, graphicsPart } from "#app/state/engine.ts";
 import { closeDialog } from "#app/state/notices.ts";
 
-import * as eng from "#app/engine.ts";
+import * as eng from "#app/controllers/engine.ts";
 
 import { Dialog } from "#app/ui/Dialog.tsx";
 

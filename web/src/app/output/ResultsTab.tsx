@@ -12,9 +12,10 @@ import type { OpenMatrix } from "#app/state/output.ts";
 import { copiedRow, folds } from "#app/state/output.ts";
 import { macros, results } from "#app/state/run.ts";
 
+import { copyText } from "#app/controllers/clip.ts";
+
 import { Icon } from "#app/ui/Icon.tsx";
 
-import { copyText } from "./clip.ts";
 import { closeMatrix, copyRow, matrixFor, readMatrix } from "./matrix.ts";
 
 const EMPTY = "e() and r() appear after an estimation or a command such as ";

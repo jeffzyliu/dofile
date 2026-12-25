@@ -1,8 +1,8 @@
-// The files of a file input or a drop, read into the items an upload takes (upload.ts). The browser's File and entry
+// The files of a file input or a drop, read into the items an upload takes (file-upload.ts). The browser's File and entry
 // APIs only: no store, no tabs.
 import { joinPath } from "#app/lib/files/tree.ts";
 
-import type { Incoming } from "./upload.ts";
+import type { Incoming } from "#app/controllers/file-upload.ts";
 
 /** The files of a file input (`webkitRelativePath` keeps a folder upload's folders) put under the folder `dir`. */
 export async function fromFileList(list: Iterable<File>, dir = ""): Promise<Incoming[]> {

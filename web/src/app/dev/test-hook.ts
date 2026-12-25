@@ -1,21 +1,21 @@
 // Everything the page has only for the e2e tests, in one module that main.tsx loads only with ?test in the URL (as it
-// loads kblog.ts only with ?kblog): the hook `window.__dofile`, the tab seeds behind it, and the engine's state on <html>.
+// loads keyboard-log.ts only with ?kblog): the hook `window.__dofile`, the tab seeds behind it, and the engine's state on <html>.
 // Without the flag none of it is loaded, so none of it runs (test/test-hook.test.ts).
 import { effect } from "@preact/signals";
 
 import * as Engine from "#app/state/engine.ts";
 import * as Files from "#app/state/files.ts";
 
+import { selection } from "#app/controllers/documents.ts";
+import { breakRun, drops, reset, start } from "#app/controllers/engine.ts";
+import { runCode } from "#app/controllers/run.ts";
+import { store } from "#app/controllers/store.ts";
 import type { EngineClient } from "#engine/client.ts";
-import { breakRun, drops, reset, start } from "./engine.ts";
-import { runCode } from "./run.ts";
-import { store } from "./store.ts";
 
-import { selection } from "#app/editor/documents.ts";
-import { documentSeeds } from "#app/editor/seeds.ts";
 import { focusWanted } from "#app/files/tree-state.ts";
 
 import { hookState } from "./hook-state.ts";
+import { documentSeeds } from "./seeds.ts";
 
 /** Set `window.__dofile` and keep `<html data-engine>` at the engine's state name (no CSS reads it). With ?test=manual the
  *  page starts no engine until the test calls start(). The store is blocked until the tab lock answers: wait for

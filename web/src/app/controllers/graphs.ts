@@ -1,6 +1,6 @@
 // The session's graphs: a run's, and a .png opened from the files. Their numbers count from 1 until "Clear log".
 
-import type { Graph } from "./types.ts";
+import type { Graph } from "#app/types.ts";
 
 import { selectGraph, runWriter as W } from "#app/state/run.ts";
 import { resolvedTheme } from "#app/state/theme.ts";

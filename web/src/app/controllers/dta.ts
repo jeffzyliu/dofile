@@ -2,7 +2,7 @@
 
 import { dtaInfo } from "#app/state/output.ts";
 
-import { call } from "#app/engine.ts";
+import { call } from "./engine.ts";
 
 const asking = new Map<string, string>(); // path -> key of the describe_file in flight
 

@@ -1,5 +1,5 @@
 // The transport: the page's side of the engine worker (worker.ts), and the build's start files before a worker exists.
-// It decides nothing: the controller (app/engine.ts) calls it when the state machine says. One worker is live at a
+// It decides nothing: the controller (app/controllers/engine.ts) calls it when the state machine says. One worker is live at a
 // time; `n` is that worker's ticket, which the transport only compares.
 
 import type {
@@ -21,8 +21,6 @@ import type {
   Wheel,
 } from "./types.ts";
 
-import type { FileStore } from "./store.ts";
-
 import type { PartEvent, PartFacts, PartFetch } from "./lazy-part.ts";
 import {
   failPart,
@@ -37,6 +35,7 @@ import {
 import type { Ending, Reply } from "./machine.ts";
 import type { SeqRegion } from "./seqlock.ts";
 import { isStorageRefusal, openCache } from "./snapshot.ts";
+import type { FileStore } from "./store.ts";
 
 /** One file of the build's list of start files. */
 type StartFile = StartFiles["files"][number];

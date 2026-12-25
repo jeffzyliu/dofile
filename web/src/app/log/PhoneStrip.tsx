@@ -2,7 +2,8 @@
 // status bar): draws the parts of status.ts's short form. Its children go at its right end.
 import type { ComponentChildren } from "preact";
 
-import { editorCommands } from "#app/editor/commands.ts";
+import { editorCommands } from "#app/controllers/editor-commands.ts";
+
 import { GraphsLoading, statusNow } from "#app/editor/StatusBar.tsx";
 import type { StatusPart } from "#app/editor/status.ts";
 

@@ -5,9 +5,9 @@
 // Events come in by two doors: dispatch() for an action or lost() (no ticket), and reply() for an answer to an effect
 // (the one place a ticket is put on an event). Both enqueue, then transition, then the signal, then perform.
 
+import type { EngineState, RunHead } from "#app/types.ts";
 import type { ClientError, ReadOps, RunResult, ViewOp } from "#engine/types.ts";
 import { BREAK_GRACE_MS } from "#engine/types.ts";
-import type { EngineState, RunHead } from "./types.ts";
 
 import { FAILED, FAILED_TWICE, SAY, stageNow } from "#app/lib/engine/status-words.ts";
 import type {
@@ -33,6 +33,7 @@ import * as Notices from "#app/state/notices.ts";
 import { resolvedTheme } from "#app/state/theme.ts";
 
 import type { Builds, Lifecycle, Reader } from "#engine/client.ts";
+
 import { block, own } from "./files.ts";
 
 // ---- the wiring ----

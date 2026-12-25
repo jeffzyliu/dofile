@@ -1,6 +1,6 @@
 // What the file panel does to files and folders (docs/design/SPEC.md, sections 3.1 and 3.10): rename, new, delete, a
 // folder's .zip, download. Plain TypeScript, so the Node tests run it. Files change through the store in turns
-// (turns.ts), which lists itself again (files.ts); the tabs follow (editor/documents.ts).
+// (file-turns.ts), which lists itself again (files.ts); the tabs follow (controllers/documents.ts).
 import { batch } from "@preact/signals-core";
 
 import { movedPath, within } from "#app/lib/files/paths.ts";
@@ -11,15 +11,14 @@ import { files } from "#app/state/files.ts";
 import { addBanner, banners, say } from "#app/state/notices.ts";
 import { runMoved } from "#app/state/run.ts";
 
-import { store } from "#app/store.ts";
 import { StoreConflict } from "#engine/store.ts";
 import { zipParts } from "#engine/zip.ts";
 
-import { close, closeUnder, moved, retype, tabs } from "#app/editor/documents.ts";
-
-import { decodeText, noteNotText } from "./open.ts";
-import type { Io, Turn } from "./turns.ts";
-import { fileTurn } from "./turns.ts";
+import { close, closeUnder, moved, retype, tabs } from "./documents.ts";
+import { decodeText, noteNotText } from "./file-open.ts";
+import type { Io, Turn } from "./file-turns.ts";
+import { fileTurn } from "./file-turns.ts";
+import { store } from "./store.ts";
 
 /** A failure handler for a call whose promise nobody awaits: the cause to the console, `said` to the visitor. */
 export const fail = (what: string, said: string) => (e: unknown) => {
@@ -27,7 +26,7 @@ export const fail = (what: string, said: string) => (e: unknown) => {
   say(said);
 };
 
-/** How a file opens by its name: a .dta tab, the editor (open.ts says which text files the editor takes), or no tab (a
+/** How a file opens by its name: a .dta tab, the editor (file-open.ts says which text files the editor takes), or no tab (a
  *  .png goes to the Graph tab). */
 const kindOf = (path: string) => {
   const ext = extOf(path);

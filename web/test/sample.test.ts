@@ -1,4 +1,4 @@
-// The sample project's page logic (src/app/sample.ts) on the real store over fake-indexeddb, no DOM: the first visit
+// The sample project's page logic (src/app/controllers/sample.ts) on the real store over fake-indexeddb, no DOM: the first visit
 // writes it into an empty store and opens analysis.do, and never over a visitor's own files; "Restore the sample" is an
 // upload of it. Also: the generated module is what scripts/make-sample.ts makes from web/sample/, and the files hold
 // only our own words.
@@ -11,7 +11,7 @@ import "fake-indexeddb/auto";
 
 import { effect } from "@preact/signals-core";
 
-import type { ClashAnswer } from "#app/files/upload.ts";
+import type { ClashAnswer } from "#app/controllers/file-upload.ts";
 
 import { moduleText } from "../scripts/make-sample.ts";
 
@@ -28,13 +28,13 @@ Object.assign(globalThis, {
 const page = (search = "") => Object.assign(globalThis, { location: { search } });
 
 const { S } = await import("./state-all.ts");
-const { store } = await import("#app/store.ts");
-const { afterRun, connectFiles, keep, own, refresh } = await import("#app/files.ts");
-const D = await import("#app/editor/documents.ts");
-const { openFile } = await import("#app/files/open.ts");
-const Up = await import("#app/files/upload.ts");
+const { store } = await import("#app/controllers/store.ts");
+const { afterRun, connectFiles, keep, own, refresh } = await import("#app/controllers/files.ts");
+const D = await import("#app/controllers/documents.ts");
+const { openFile } = await import("#app/controllers/file-open.ts");
+const Up = await import("#app/controllers/file-upload.ts");
 const { answerClash, clashNow } = Up;
-const sample = await import("#app/sample.ts");
+const sample = await import("#app/controllers/sample.ts");
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const dec = (b: Uint8Array) => new TextDecoder().decode(b);
@@ -68,7 +68,7 @@ beforeEach(async () => {
 const ALL = ["analysis.do", "data/wages.dta", "helpers.do"];
 
 test("the generated module is what scripts/make-sample.ts makes from web/sample/", () => {
-  const file = fileURLToPath(new URL("../src/app/sample-files.ts", import.meta.url));
+  const file = fileURLToPath(new URL("../src/app/controllers/sample-files.ts", import.meta.url));
   assert.equal(readFileSync(file, "utf8"), moduleText(), "run `npm run sample`");
 });
 

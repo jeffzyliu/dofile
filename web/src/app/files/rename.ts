@@ -17,12 +17,12 @@ import { files } from "#app/state/files.ts";
 import { cancel } from "#app/state/focus-targets.ts";
 import { say, showToast } from "#app/state/notices.ts";
 
-import { refresh } from "#app/files.ts";
-import { store } from "#app/store.ts";
+import { openFile } from "#app/controllers/file-open.ts";
+import { createEntry, fail, NEW_NAMES, renameEntry } from "#app/controllers/file-ops.ts";
+import { refresh } from "#app/controllers/files.ts";
+import { store } from "#app/controllers/store.ts";
 import { isConflict } from "#engine/store.ts";
 
-import { openFile } from "./open.ts";
-import { createEntry, fail, NEW_NAMES, renameEntry } from "./ops.ts";
 import { currentDir, focusRow, focusTree, rovingPath, unfold } from "./tree-state.ts";
 
 export interface Renaming {
