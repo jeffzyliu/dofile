@@ -9,6 +9,10 @@ import { files } from "#app/state/files.ts";
 import type { From } from "#app/state/focus-targets.ts";
 import { ask, cancel, focusRequest, fromAnywhere, fromNothing, shownElement } from "#app/state/focus-targets.ts";
 
+/** A tree request lands only where the focus is free: on the page body, where a removed rename field leaves it, or in the
+ *  tree. */
+const fromTree: From = (at) => fromNothing(at) || !!at?.closest('[role="tree"]');
+
 export const folded = signal<ReadonlySet<string>>(new Set());
 export const rovingPath = signal<string | null>(null); // the row in the tab order, once one was focused
 // the current folder ("" is the top): where the "+", New .do file and New folder make their file
@@ -20,10 +24,6 @@ export const focusWanted = computed<{ path: string | null; anywhere?: boolean } 
   if (request?.name !== "tree") return null;
   return request.key !== undefined ? { path: request.key } : { path: null, anywhere: request.from === fromAnywhere };
 });
-
-/** A tree request lands only where the focus is free: on the page body, where a removed rename field leaves it, or in the
- *  tree. */
-const fromTree: From = (at) => fromNothing(at) || !!at?.closest('[role="tree"]');
 
 /** Whether the tree is on screen with its rows (not folded away, not on another phone view, not empty). */
 export const treeShown = () => !!shownElement("tree")?.closest('[role="tree"]');

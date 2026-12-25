@@ -50,24 +50,6 @@ const MATA = /^mata\s*:?\s*$/;
 const LOOP = /^(?:foreach|forv(?:a|al|alu|alue|alues)?|while)\b/;
 const MACRO = /^(?:loc(?:a|al)?|gl(?:o|ob|oba|obal)?)\s/; // local and global: a brace there is the macro's text
 
-/** Whether a line (comments and strings left in) opens a block that closes at an `end` line: `program define` or `mata`
- *  on its own (`mata: x = 1` is one line). */
-export const opensEndBlock = (line: string) => {
-  const { rest } = prefixed(line.replace(/\s*\/\/.*$/, ""));
-  return PROGRAM.test(rest) || MATA.test(rest);
-};
-
-/** The code's line as an echo shows it, in any of the echo's forms (`. `, a loop's or program's body `  2. `, a
- *  continued `> `), or null for a line that is not an echo. LogView reads a nested `do` from it. */
-export function echoed(l: LogLine): string | null {
-  if (l.kind !== "echo") return null;
-  const t = l.text;
-  if (t === "." || t === ">") return "";
-  if (t.startsWith(". ") || t.startsWith("> ")) return t.slice(2);
-  const m = BODY.exec(t);
-  return m ? t.slice(m[0].length) : null;
-}
-
 /** Per code line: `skip`, it may be left out of the echoes (empty, or inside or opening a block comment); `inside`, it
  *  is inside a block comment opened on an earlier line (then echoed only as a continued `> ` line). */
 function comments(code: string[]): { skip: boolean[]; inside: boolean[] } {
@@ -138,9 +120,6 @@ function blocks(code: string[]): { inside: boolean[]; silent: boolean[] } {
   return { inside, silent };
 }
 
-/** Whether each code line is inside a block (see blocks()). */
-export const inBlocks = (code: string[]): boolean[] => blocks(code).inside;
-
 /** The first index in the ascending `list` that is at least `from`. */
 function atLeast(list: readonly number[], from: number): number {
   let lo = 0;
@@ -152,6 +131,27 @@ function atLeast(list: readonly number[], from: number): number {
   }
   return lo;
 }
+
+/** Whether a line (comments and strings left in) opens a block that closes at an `end` line: `program define` or `mata`
+ *  on its own (`mata: x = 1` is one line). */
+export const opensEndBlock = (line: string) => {
+  const { rest } = prefixed(line.replace(/\s*\/\/.*$/, ""));
+  return PROGRAM.test(rest) || MATA.test(rest);
+};
+
+/** The code's line as an echo shows it, in any of the echo's forms (`. `, a loop's or program's body `  2. `, a
+ *  continued `> `), or null for a line that is not an echo. LogView reads a nested `do` from it. */
+export function echoed(l: LogLine): string | null {
+  if (l.kind !== "echo") return null;
+  const t = l.text;
+  if (t === "." || t === ">") return "";
+  if (t.startsWith(". ") || t.startsWith("> ")) return t.slice(2);
+  const m = BODY.exec(t);
+  return m ? t.slice(m[0].length) : null;
+}
+
+/** Whether each code line is inside a block (see blocks()). */
+export const inBlocks = (code: string[]): boolean[] => blocks(code).inside;
 
 /** For each 1-based line of `code`, the index in `lines` of its echo. A line with no echo found is not in the map. */
 export function echoLines(lines: readonly LogLine[], code: string): Map<number, number> {

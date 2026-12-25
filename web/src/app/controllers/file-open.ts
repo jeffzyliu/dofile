@@ -11,6 +11,12 @@ import { activate, addDta, addText, tabs } from "./documents.ts";
 import { fileTurn } from "./file-turns.ts";
 import { addFileGraph } from "./graphs.ts";
 
+/** Make `path` the active tab; on a phone show the Editor view. */
+function show(path: string) {
+  activate(path);
+  if (isPhone.value) showPhone("editor");
+}
+
 /** A file's text when its bytes are strict UTF-8, else null: the editor would change such a file, so it is not opened
  *  as text. A leading BOM is dropped, or with `keepBom` kept as "\uFEFF": the editor's text is decoded so
  *  (lib/editor/ran-over.ts formOf notes the BOM, which Save writes back). */
@@ -27,12 +33,6 @@ export function toBase64(bytes: Uint8Array): string {
   let s = "";
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
-}
-
-/** Make `path` the active tab; on a phone show the Editor view. */
-function show(path: string) {
-  activate(path);
-  if (isPhone.value) showPhone("editor");
 }
 
 /** Open `path` from the store as section 3.11 says. Resolves once it is shown; a file

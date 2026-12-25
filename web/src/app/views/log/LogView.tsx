@@ -61,8 +61,9 @@ function FindBar({ total, pre }: { total: number; pre: RefObject<HTMLPreElement 
   const close = () => {
     findOpen.value = false;
     findText.value = "";
+    const back = findReturn();
     // back to what opened Find (the Log head's button, or the phone's ⋯); else the log itself, never the page
-    (findReturn?.isConnected && findReturn.getClientRects().length ? findReturn : pre.current)?.focus();
+    (back?.isConnected && back.getClientRects().length ? back : pre.current)?.focus();
   };
   return (
     <div class="findbar">
@@ -106,7 +107,7 @@ export function LogView() {
   const m: Marker = { n: 0, query: findOpen.value ? findText.value : "", at: findAt.value };
   let head: RunHead | null = null;
   const placed = new Set<number>(); // the graphs drawn inside their run's text
-  for (const i of items) if (i.t === "text") for (const g of graphs.value) if (g.run === i.run) placed.add(g.n);
+  for (const i of items) if (i.t === "text") for (const g of graphs.value) if (g.runId === i.runId) placed.add(g.n);
   // every part is drawn here, in the log's order, so Find numbers and counts its matches as they are shown
   const body = items.map((item, k) => {
     switch (item.t) {

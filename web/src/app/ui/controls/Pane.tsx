@@ -1,13 +1,13 @@
 import type { ComponentChildren } from "preact";
 
-import type { PhoneTab } from "#app/types.ts";
+import type { PhoneView } from "#app/types.ts";
 
-import { isPhone, phoneTab } from "#app/state/layout.ts";
+import { isPhone, phoneView } from "#app/state/layout.ts";
 
 import { tabpanelProps } from "./Tablist.tsx";
 
 interface PaneProps {
-  view: PhoneTab;
+  view: PhoneView;
   class: string;
   label: string;
   children: ComponentChildren;
@@ -20,7 +20,7 @@ interface PaneProps {
 export function Pane({ view, class: cls, label, children, ...rest }: PaneProps) {
   const phone = isPhone.value;
   const panel = phone ? tabpanelProps("views", view) : {};
-  const hidden = phone && phoneTab.value !== view;
+  const hidden = phone && phoneView.value !== view;
   return (
     <section class={`pane ${cls}`} aria-label={label} {...rest} {...panel} hidden={hidden}>
       {children}

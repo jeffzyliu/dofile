@@ -8,8 +8,13 @@ import { EditorState, StateEffect } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { effect } from "@preact/signals-core";
 
+import type { EngineState } from "#app/types.ts";
+
+import { lineMarksField } from "#app/lib/editor/codemirror.ts";
+
 const { S } = await import("./state-all.ts");
 const D = await import("#app/controllers/documents.ts");
+D.startDocuments();
 
 const type = (path: string, at: number, insert: string) => D.update(path, { changes: { from: at, insert } });
 
@@ -271,4 +276,41 @@ test("attachView: a tab opened before it gets the view's extensions; the view sh
   } finally {
     detach();
   }
+});
+
+test("a selection run marks its lines while it runs, in its own tab; a tab set aside while the run ends comes back without them", () => {
+  const show = (state: object) => {
+    S.engineWriter.engine.value = state as EngineState;
+  };
+  const running = (path: string, lines: [number, number]) => ({
+    s: "running",
+    t0: 0,
+    run: { kind: "selection", path, lines, fresh_locals: false },
+  });
+  const marked = (path: string) => D.stateOf(path)!.field(lineMarksField).run.size;
+  D.addText("a.do", "1\n2\n3\n");
+  D.addText("b.do", "1\n2\n3\n");
+
+  const first = running("a.do", [2, 3]);
+  show(first);
+  assert.deepEqual([marked("a.do"), marked("b.do")], [2, 0]);
+  D.update("a.do", { changes: { from: 0, to: 4 } }); // lines 1 and 2 deleted
+  const left = marked("a.do");
+  show({ ...first, s: "breaking" });
+  assert.equal(marked("a.do"), left, "the same run: its lines are not marked again");
+  show({ s: "ready" });
+  assert.equal(marked("a.do"), 0);
+
+  show(running("a.do", [1, 1]));
+  const aside = D.setAside(["a.do"]);
+  show({ s: "ready" });
+  aside.putBack();
+  assert.equal(marked("a.do"), 0, "its run ended meanwhile");
+  const second = running("b.do", [1, 2]);
+  show(second);
+  assert.deepEqual([marked("a.do"), marked("b.do")], [0, 2]);
+  D.close("b.do");
+  D.addText("b.do", "1\n2\n");
+  show({ s: "ready" });
+  assert.equal(marked("b.do"), 0);
 });

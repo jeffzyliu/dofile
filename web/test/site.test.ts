@@ -427,7 +427,7 @@ test("the theme button of the landing and commands pages has the editor's words,
     removeItem: (k: string) => kept.delete(k),
   };
   await withGlobals({ localStorage: storage }, async () => {
-    const stop = app.applyTheme();
+    const stop = app.startTheme();
     setTheme("dark");
     assert.equal(kept.get(site.KEY), "dark");
     setTheme("system");

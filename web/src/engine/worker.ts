@@ -25,7 +25,7 @@ let py: SnapshotPy;
 let errnoCodes: Record<string, number> | undefined; // py's, read once: reading a name of a dead `py` throws
 let browser: Browser;
 let interrupt: Int32Array | null = null;
-let fromSnapshot = false;
+let snapshotStart = false;
 let mirror: WorkMirror | undefined; // /work: made in mount, once Pyodide is there
 let resultsRunId = 0; // the run that made the engine's results now: counted as each run starts
 
@@ -87,11 +87,11 @@ const graphics = graphicsWorker({
 const startup: Partial<Startup> = {};
 
 // Each op's entry: the lifecycle ops, then the read ops, then the journal's (the three sets of Ops, types.ts).
-export const table: OpTable = {
+const table: OpTable = {
   mount: {
     queued: true,
     async handle(args) {
-      fromSnapshot = Boolean(args.snapshot);
+      snapshotStart = Boolean(args.snapshot);
       const python = await startPython(args, stage, startup);
       py = python.py;
       errnoCodes = py.ERRNO_CODES;
@@ -118,7 +118,7 @@ export const table: OpTable = {
       interrupt = args.interruptBuffer ?? null;
       let about: About;
       ({ browser, about } = await startEngine(py, args, {
-        fromSnapshot,
+        snapshotStart,
         stage,
         startup,
         ...graphics.bootHooks(),
@@ -309,3 +309,5 @@ self.onerror = (_message, _source, _line, _column, thrown) => {
   self.postMessage({ uncaught: errorForPage(thrown) });
   return true; // handled: the page's onerror does not fire as well
 };
+
+export { table };

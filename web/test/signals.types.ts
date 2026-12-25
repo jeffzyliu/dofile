@@ -1,4 +1,5 @@
-// Compile-time only (npm run check): the writable signals the state modules export are the views' own state. A signal with an
+// Compile-time only (npm run check): the writable signals the state modules and the controllers export are the views' own
+// state, or shared by views and controllers. A signal with an
 // owner is exported as ReadonlySignal, so a view that assigns it fails to compile; a new writable export fails here
 // until it is named below, on purpose.
 import type { S as AllState } from "./state-all.ts";
@@ -12,4 +13,28 @@ type Writable<T> = Same<OnlyValue<T>, { -readonly [K in keyof OnlyValue<T>]: Onl
 type Flags = { [K in keyof S]: "value" extends keyof S[K] ? Writable<S[K]> : false };
 type WritableSignals = { [K in keyof Flags]: Flags[K] extends true ? K : never }[keyof Flags];
 
-export type OnlyTheViewsOwnSignalsAreWritable = Expect<Same<WritableSignals, "split" | "outputTab" | "wrap">>;
+type LayoutSignals = "split" | "outputTab" | "wrap";
+type OutputSignals =
+  | "filterText"
+  | "focusVar"
+  | "openCells"
+  | "loadingRows"
+  | "folds"
+  | "copiedRow"
+  | "openMatrices"
+  | "dtaInfo";
+// what a view and a controller both write
+type ControllerSignals =
+  | "editorAsked"
+  | "filesOpen"
+  | "renaming"
+  | "currentDir"
+  | "folded"
+  | "rovingPath"
+  | "findAt"
+  | "findOpen"
+  | "findText";
+
+export type OnlyTheViewsOwnSignalsAreWritable = Expect<
+  Same<WritableSignals, LayoutSignals | OutputSignals | ControllerSignals>
+>;

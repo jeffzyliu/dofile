@@ -4,6 +4,16 @@
 import type { SeqRead, SeqReader, SeqRegion } from "./seqlock.ts";
 import { readSeq, seqRegion, writeSeq } from "./seqlock.ts";
 
+declare const partReasonTag: unique symbol;
+
+// The browser's decoder takes a landed copy it may unpack whose bytes are brotli-sized (else the wasm step says what is
+// wrong). A read made without the bytes, to decide whether to copy up to 33 MB, passes on its copy alone.
+function nativeFits(w: PartWork, now: SeqRead<PartRead>): now is { seq: number; value: LandedPart } {
+  if (!("value" in now) || now.value.state !== "landed" || !w.useNative(now.value.copy)) return false;
+  const { bytes } = now.value;
+  return bytes === null || (bytes.length === w.file.size && bytes.length !== w.file.raw);
+}
+
 // The shared buffer the page hands the part over in (BootArgs.graphics.sab): an Int32 header [state, length, copy,
 // counter] of PART_HEADER bytes, then the compressed part (landed) or the reason it failed, as UTF-8 (failed). The page
 // writes it (client.ts), the worker reads it (worker.ts), each through the SeqRegion it wraps the buffer in.
@@ -26,8 +36,6 @@ export const PART_HEADER = 16;
 
 /** Each thread wraps the buffer it holds once, and reads and writes the part only through the region. */
 export const partRegion = (sab: SharedArrayBuffer) => seqRegion(sab, HDR_SEQ + 1);
-
-declare const partReasonTag: unique symbol;
 /** Why a fetch failed: never "", which is waitGraphics's answer for "written". Only partReason makes one. */
 export type PartReason = string & { readonly [partReasonTag]: true };
 
@@ -222,14 +230,6 @@ export type PartWork = {
 
 /** The part as it landed, from a read. */
 export type LandedPart = Extract<PartRead, { state: "landed" }>;
-
-// The browser's decoder takes a landed copy it may unpack whose bytes are brotli-sized (else the wasm step says what is
-// wrong). A read made without the bytes, to decide whether to copy up to 33 MB, passes on its copy alone.
-function nativeFits(w: PartWork, now: SeqRead<PartRead>): now is { seq: number; value: LandedPart } {
-  if (!("value" in now) || now.value.state !== "landed" || !w.useNative(now.value.copy)) return false;
-  const { bytes } = now.value;
-  return bytes === null || (bytes.length === w.file.size && bytes.length !== w.file.raw);
-}
 
 /**
  * The native gate: the part the browser's decoder starts on, or null. Started, nothing unpacked or under way, the

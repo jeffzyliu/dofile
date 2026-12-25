@@ -17,7 +17,7 @@ export const statusNow = (form: StatusForm) =>
       memory: memory.value,
       graphics: graphicsPart.value,
       persisted: persisted.value,
-      snapshot: snapshotStart,
+      snapshotStart,
       since,
       resetsIn,
     },

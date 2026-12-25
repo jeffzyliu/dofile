@@ -21,7 +21,7 @@ import { clearGraphs, keepGraphs, nextGraphNumber } from "./graphs.ts";
 
 /** The run in progress: its number, how it was started, what streamed in, and its promise. */
 type Current = {
-  id: number;
+  runId: number;
   head: RunHead;
   theme: "light" | "dark";
   t0: number;
@@ -30,81 +30,46 @@ type Current = {
   done: (result: RunResult) => void;
 };
 
-let runs = 0; // runs so far in this page: each run's items carry its number
-let current: Current | null = null;
-
-/** What the engine controller calls (connectRun). */
-export const handlers: engine.RunHandlers = { began, log: streamed, ended, engineReady, engineGone };
-
-/** What asking for a run gave, known at once. "started": `done` settles with its result, after the after-run reads.
- *  "refused": the engine was not ready; nothing happens, now or later, and `done` is null at once. */
-export type Requested = { how: "started"; done: Promise<RunResult> } | { how: "refused"; done: Promise<null> };
-
-/** Ask the engine controller for a run. */
-export function requestRun(code: string, head: RunHead): Requested {
-  if (!engine.run(code, head)) return { how: "refused", done: Promise.resolve(null) };
-  // began() ran in the step that run() made, so the run is `current`, unless connectRun got other handlers
-  if (!current)
-    throw new Error(
-      "a run started and run.ts's began() was not called: the engine controller is not connected to run.ts's handlers (connectRun(handlers))",
-    );
-  return { how: "started", done: current.promise };
-}
-
-/** Run `code` as `head` says (SPEC section 4). Resolves with the result, or null when it did not run. */
-export async function runCode(code: string, head: RunHead): Promise<RunResult | null> {
-  return requestRun(code, head).done;
-}
-
-/** One command, as the command line, Load and Import send it: kind "command", the locals kept. A command that runs is
- *  added to `history` (not twice in a row), also when it ends in an error; one that is refused is not, and an empty
- *  command is refused. */
-export function runCommand(text: string): Requested {
-  const command = text.trim();
-  if (!command) return { how: "refused", done: Promise.resolve(null) };
-  const requested = requestRun(command, { kind: "command", fresh_locals: false });
-  if (requested.how === "started" && W.history.value.at(-1) !== command)
-    W.history.value = [...W.history.value, command];
-  return requested;
-}
+const progress: { lastRunId: number; current: Current | null } = { lastRunId: 0, current: null };
 
 /** A run started: its items go into the log. `theme` is what the run is sent as plot_theme. */
 function began(head: RunHead, theme: "light" | "dark") {
-  const id = ++runs;
+  const runId = ++progress.lastRunId; // the run's items carry it
   if (head.kind !== "command" && layout.value === "phone") showPhone("log"); // Run opens the Log tab
   const add: LogItem[] = head.kind === "command" ? [] : [{ t: "runhead", run: head, first: W.engineRuns.value === 0 }];
   // now, not after the run: a reset that cuts it starts the count again, and the next run is first
   W.engineRuns.value++;
   const unsaved = tabs.value.filter((t) => t.dirty).map((t) => t.path); // for the note under a nested do
-  W.log.value = [...W.log.value, ...add, { t: "text", text: "", run: id, streaming: true, unsaved }];
+  W.log.value = [...W.log.value, ...add, { t: "text", text: "", runId, streaming: true, unsaved }];
   say("Run started");
   let done!: (result: RunResult) => void;
   const promise = new Promise<RunResult>((ok) => {
     done = ok;
   });
-  current = { id, head, theme, t0: performance.now(), streamed: "", promise, done };
+  progress.current = { runId, head, theme, t0: performance.now(), streamed: "", promise, done };
 }
 
 /** A chunk of the running run's log. */
 function streamed(chunk: string) {
+  const { current } = progress;
   if (!current) return;
   current.streamed += chunk;
-  setText(current.id, current.streamed);
+  setText(current.runId, current.streamed);
 }
 
 /** The run ended, with the engine's result, or with the machine's own (rc 9998) when it was cut. When a reset or
  *  another tab cut it, engineGone came first, in the same step. */
 function ended(r: RunResult) {
-  const run = current;
+  const run = progress.current;
   if (!run) return;
-  current = null;
-  const { id } = run;
+  progress.current = null;
+  const { runId } = run;
   const seconds = (performance.now() - run.t0) / 1000;
   const own = engine.fromClient(r); // no log of its own
   const reset = own && r.kind !== "run-failed"; // the engine is gone (or another tab has it); run-failed keeps it
 
   // a rename during the run moved the log's run head (state/run.ts runMoved), not `run.head`
-  const at = W.log.value.findIndex((i) => i.t === "text" && i.run === id);
+  const at = W.log.value.findIndex((i) => i.t === "text" && i.runId === runId);
   const shown = W.log.value[at - 1];
   const head = shown?.t === "runhead" ? shown.run : run.head;
   const offset = head.kind === "selection" && head.lines ? head.lines[0] - 1 : 0;
@@ -112,9 +77,9 @@ function ended(r: RunResult) {
   const end: LastRun = { ...head, rc: r.rc, line, seconds };
   if (r.skipped?.length) end.skipped = r.skipped;
   if (r.store_error) end.store_error = r.store_error;
-  setText(id, own ? run.streamed : r.log, end);
+  setText(runId, own ? run.streamed : r.log, end);
   if (own && r.error) W.log.value = [...W.log.value, { t: "note", text: r.error }];
-  addGraphs(r, id, run.theme);
+  addGraphs(r, runId, run.theme);
   // a run cut because another tab took the lock (kind "stopped") is not this tab's last run: engine-gone cleared
   // lastRun, and a quick take-over may already have started a new engine
   if (!(own && r.kind === "stopped")) W.lastRun.value = end;
@@ -166,26 +131,62 @@ function engineGone() {
   W.lastRun.value = null;
 }
 
-/** The text item of run `id`: still streaming, or (with `end`) the run has ended. */
-function setText(id: number, text: string, end: LastRun | undefined = undefined) {
+/** The text item of the run `runId`: still streaming, or (with `end`) the run has ended. */
+function setText(runId: number, text: string, end: LastRun | undefined = undefined) {
   W.log.value = W.log.value.map((i) =>
-    i.t === "text" && i.run === id ? { ...i, text, streaming: !end, ...(end ? { end } : {}) } : i,
+    i.t === "text" && i.runId === runId ? { ...i, text, streaming: !end, ...(end ? { end } : {}) } : i,
   );
 }
 
-function addGraphs(r: RunResult, id: number, theme: "light" | "dark") {
+function addGraphs(r: RunResult, runId: number, theme: "light" | "dark") {
   if (!r.images.length) return;
   const added: Graph[] = r.images.map((png, i) => ({
     n: nextGraphNumber(),
     png,
     theme,
     from: "run",
-    run: id,
+    runId,
     command: r.graph_commands[i],
     line: r.graph_lines[i] ?? null,
   }));
   W.log.value = [...W.log.value, ...added.map((g) => ({ t: "graph", n: g.n }) as LogItem)];
   keepGraphs(added);
+}
+
+/** What the engine controller calls (connectRun). */
+export const handlers: engine.RunHandlers = { began, log: streamed, ended, engineReady, engineGone };
+
+/** What asking for a run gave, known at once. "started": `done` settles with its result, after the after-run reads.
+ *  "refused": the engine was not ready; nothing happens, now or later, and `done` is null at once. */
+export type Requested = { how: "started"; done: Promise<RunResult> } | { how: "refused"; done: Promise<null> };
+
+/** Ask the engine controller for a run. */
+export function requestRun(code: string, head: RunHead): Requested {
+  if (!engine.run(code, head)) return { how: "refused", done: Promise.resolve(null) };
+  // began() ran in the step that run() made, so the run is `current`, unless connectRun got other handlers
+  const { current } = progress;
+  if (!current)
+    throw new Error(
+      "a run started and run.ts's began() was not called: the engine controller is not connected to run.ts's handlers (connectRun(handlers))",
+    );
+  return { how: "started", done: current.promise };
+}
+
+/** Run `code` as `head` says (SPEC section 4). Resolves with the result, or null when it did not run. */
+export async function runCode(code: string, head: RunHead): Promise<RunResult | null> {
+  return requestRun(code, head).done;
+}
+
+/** One command, as the command line, Load and Import send it: kind "command", the locals kept. A command that runs is
+ *  added to `history` (not twice in a row), also when it ends in an error; one that is refused is not, and an empty
+ *  command is refused. */
+export function runCommand(text: string): Requested {
+  const command = text.trim();
+  if (!command) return { how: "refused", done: Promise.resolve(null) };
+  const requested = requestRun(command, { kind: "command", fresh_locals: false });
+  if (requested.how === "started" && W.history.value.at(-1) !== command)
+    W.history.value = [...W.history.value, command];
+  return requested;
 }
 
 /** Read the data, its first rows, the macros and the memory. With no engine, or when it is reset meanwhile, nothing is

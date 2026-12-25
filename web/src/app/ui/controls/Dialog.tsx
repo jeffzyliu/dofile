@@ -6,6 +6,12 @@ import { useId, useLayoutEffect, useRef } from "preact/hooks";
 import { isHeldEnter } from "#app/ui/focus/keys.ts";
 import { useModalTrap } from "#app/ui/focus/modal-trap.ts";
 
+/** A held Enter presses no button of a dialog: the key that opened it (Ctrl/Cmd+Enter with no engine opens the download
+ *  prompt, whose "Download" has the focus) would answer it with its repeats. */
+const heldEnter = (e: KeyboardEvent) => {
+  if (isHeldEnter(e)) e.preventDefault();
+};
+
 /** Props of `Dialog`. Mark the safe button `data-autofocus` (Cancel for Delete and Reset); without one, the first
  *  button has the focus. A destructive button is `.btn.stop.live` and never the default. */
 export interface DialogProps {
@@ -17,12 +23,6 @@ export interface DialogProps {
   class?: string;
   describedBy?: string; // id of the sentence that says what the dialog is about (default: none)
 }
-
-/** A held Enter presses no button of a dialog: the key that opened it (Ctrl/Cmd+Enter with no engine opens the download
- *  prompt, whose "Download" has the focus) would answer it with its repeats. */
-const heldEnter = (e: KeyboardEvent) => {
-  if (isHeldEnter(e)) e.preventDefault();
-};
 
 /** Render it while it should be open: the `dialog` signal decides that (app/views/dialogs/index.tsx maps each kind to its view).
  *  Esc calls `onCancel`; without it the dialog is blocking. A dialog unmounted with no answer (another replaced it in

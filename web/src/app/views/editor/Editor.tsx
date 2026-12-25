@@ -5,6 +5,7 @@ import type { StateEffect } from "@codemirror/state";
 import { EditorState, Prec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { signal } from "@preact/signals-core";
+import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 
 import type { RunHead } from "#app/types.ts";
@@ -28,8 +29,6 @@ import { useFocusTarget } from "#app/ui/focus/hooks.ts";
 
 import { isRunKey, isSaveKey } from "./keys.ts";
 
-let view: EditorView | null = null;
-let empty: HTMLElement | null = null;
 const showing = signal(false); // the view shows a text tab (else the empty view)
 
 // Ctrl or Cmd on every platform, not CodeMirror's "Mod" (Cmd alone on Apple devices)
@@ -54,10 +53,6 @@ const keys = [
   ),
 ];
 
-// the shown document takes each change of the view's state
-const follow = EditorView.updateListener.of((u) => {
-  if (u.view === view && u.state !== u.startState) edited(u.state);
-});
 const emptyState = EditorState.create({ doc: "", extensions: [EditorState.readOnly.of(true)] });
 
 /** `path` when it is an open text tab. */
@@ -121,7 +116,7 @@ async function goToLine(line: number, path: string | undefined = activeTab.value
 }
 
 /** Take a request in `editorAsked`, from Editor's render: Go to line in the file shown. */
-function takeAsk(ask: { path: string; line: number }) {
+function takeAsk(view: EditorView | null, ask: { path: string; line: number }) {
   editorAsked.value = null;
   if (!view || !showing.value || activeTab.value !== ask.path) return;
   const n = Math.min(Math.max(1, ask.line), view.state.doc.lines);
@@ -137,14 +132,15 @@ function takeAsk(ask: { path: string; line: number }) {
  *  - a .dta tab active: its tab in "Open files", else the first enabled button of its view (Load); neither is
  *    `[data-editor]`;
  *  - the Editor pane hidden (a phone on another view): the element is not shown, so the focus does not move. */
-function focusTarget(): HTMLElement | null {
+function focusTarget(view: EditorView | null, empty: HTMLElement | null): HTMLElement | null {
   if (view && showing.value) return view.contentDOM;
   const active = tabs.value.find((t) => t.path === activeTab.value);
   if (!active || active.kind === "text") return empty;
   return shownElement("open-file-tab") ?? shownElement("dta-load");
 }
 
-const focusIn = (el: HTMLElement) => (view && el === view.contentDOM ? view.focus() : el.focus());
+const focusIn = (view: EditorView | null, el: HTMLElement) =>
+  view && el === view.contentDOM ? view.focus() : el.focus();
 
 /** Ctrl/Cmd+S anywhere on the page, the editor too, saves the active tab, once while the key is held. With a dialog
  *  open it saves nothing, so no Save begins behind a dialog that is about to decide what happens to the file. Not
@@ -180,11 +176,15 @@ function onRunKey(e: KeyboardEvent) {
   if (!e.repeat) runEither();
 }
 
-/** Make the view in `host`, attach it to the documents and fill editorCommands. Called once, when Editor mounts. */
-function mount(host: HTMLElement, emptyView: HTMLElement) {
-  empty = emptyView;
+/** Make the view in `host`, keep it in `view` until the unmount, attach it to the documents and fill editorCommands.
+ *  Called once, when Editor mounts. */
+function mount(host: HTMLElement, view: RefObject<EditorView | null>) {
   const v = new EditorView({ parent: host, state: emptyState });
-  view = v;
+  view.current = v;
+  // the shown document takes each change of the view's state
+  const follow = EditorView.updateListener.of((u) => {
+    if (u.view === v && u.state !== u.startState) edited(u.state);
+  });
   editorCommands.runFile = (path) => runFile(false, path);
   editorCommands.runSelection = () => runSelection();
   editorCommands.goToLine = (line, path) => {
@@ -220,7 +220,7 @@ function mount(host: HTMLElement, emptyView: HTMLElement) {
     v.scrollDOM.removeEventListener("scroll", onScroll);
     removeEventListener("keydown", onKey);
     v.destroy();
-    view = null;
+    view.current = null;
     showing.value = false;
   };
 }
@@ -228,11 +228,15 @@ function mount(host: HTMLElement, emptyView: HTMLElement) {
 export function Editor() {
   const host = useRef<HTMLDivElement>(null);
   const emptyRef = useRef<HTMLDivElement>(null);
-  useEffect(() => mount(host.current!, emptyRef.current!), []);
-  useFocusTarget("editor", { get: focusTarget, focus: focusIn });
+  const view = useRef<EditorView | null>(null);
+  useEffect(() => mount(host.current!, view), []);
+  useFocusTarget("editor", {
+    get: () => focusTarget(view.current, emptyRef.current),
+    focus: (el) => focusIn(view.current, el),
+  });
   const ask = editorAsked.value;
   useLayoutEffect(() => {
-    if (ask) takeAsk(ask);
+    if (ask) takeAsk(view.current, ask);
   }, [ask]);
   const none = !showing.value;
   return (

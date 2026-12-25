@@ -27,7 +27,7 @@ import type {
 } from "#engine/machine.ts";
 import { initial, RC_RESET, transition } from "#engine/machine.ts";
 
-import { engineBytes, engineWriter, graphicsWriter } from "#app/state/engine.ts";
+import { engineBytes, engineWriter } from "#app/state/engine.ts";
 import { ask as askFocus, fromAnywhere } from "#app/state/focus-targets.ts";
 import * as Notices from "#app/state/notices.ts";
 import { resolvedTheme } from "#app/state/theme.ts";
@@ -40,7 +40,7 @@ import { block, own } from "./files.ts";
 
 /** What run.ts does for the engine (connectRun). `ended` comes after the `engine` signal has the new state, and when
  *  the machine cut the run, after engineGone. A handler must not call run(): a step is in progress. */
-export interface RunHandlers {
+interface RunHandlers {
   began(head: RunHead, theme: "light" | "dark"): void;
   log(text: string): void;
   ended(result: RunResult): void;
@@ -49,49 +49,49 @@ export interface RunHandlers {
 }
 type Lock = { take(o?: { steal?: boolean }): Promise<boolean> };
 /** An event that changed nothing: its type, the ticket it presented (when it has one), the state it found, and why. */
-export type Drop = { type: Event["type"]; n?: number; row: RowName; why: "stale" | "not-valid" };
+type Drop = { type: Event["type"]; ticket?: number; row: RowName; why: "stale" | "not-valid" };
 
 /** Handles made by one effect and released by another; the next connectEngine releases them all. */
 type Handles = {
   breakTimer: ReturnType<typeof setTimeout> | undefined; // start-break-timer, cancel-break-timer
-  download: { n: Ticket; stop: AbortController } | null; // start-download, abort-download
+  download: { ticket: Ticket; stop: AbortController } | null; // start-download, abort-download
   offGraphics: (() => void) | null; // the transport's graphics subscription
 };
-/** What one connectEngine was given, its performer and that performer's handles. A reply captures the wiring that
- *  performed its effect and does nothing once it has been replaced: every machine counts its tickets from 1, so a ticket
- *  says which request, not which machine. */
+/** What one connectEngine was given, its performer and that performer's handles, and its machine at work. A reply
+ *  captures the wiring that performed its effect and does nothing once it has been replaced: every machine counts its
+ *  tickets from 1, so a ticket says which request, not which machine. */
 type Wiring = {
   env: Env;
   reader: Reader; // the transport's read ops: `call`
   perform: (effect: Effect) => void;
   handles: Handles;
+  machine: Machine | null; // null until open()
+  queue: Event[]; // events raised while a step's effects are performed
+  stepping: boolean; // a step is in progress: its effects are being performed
+  dropped: Drop[]; // the last DROPS_KEPT
 };
 let wiring: Wiring | null = null; // null until connectEngine
-let machine: Machine | null = null; // null until open()
-let queue: Event[] = []; // events raised while a step's effects are performed
-let stepping = false; // a step is in progress: its effects are being performed
-let dropped: Drop[] = []; // the last DROPS_KEPT
 const DROPS_KEPT = 200;
-let runs: RunHandlers = { began() {}, log() {}, ended() {}, engineReady() {}, engineGone() {} };
+const runHandlers: RunHandlers = { began() {}, log() {}, ended() {}, engineReady() {}, engineGone() {} }; // connectRun fills it
 
-/** Wire the controller to the page's transport and tab lock. A second call replaces the wiring: the machine, the queue,
+/** Wire the controller to the page's transport and engine lock. A second call replaces the wiring: the machine, the queue,
  *  the handles and the drop record are cleared, and nothing of the earlier wiring can act any more. open() then starts
  *  the new machine.
  *  @param snapshot - the snapshot start (not ?snapshot=0)
  *  @param manual - ?test=manual: no start until the test calls start()
  *  @param graceMs - how long Break waits before the engine is reset
  *  @param canInterrupt - whether Break can ask a run to stop (a SharedArrayBuffer exists; the tests may say) */
-export function connectEngine({
+function connectEngine({
   client,
   lock,
-  snapshot,
+  snapshotStart,
   manual,
   graceMs = BREAK_GRACE_MS,
   canInterrupt = typeof SharedArrayBuffer !== "undefined",
 }: {
   client: Reader & Lifecycle & Builds;
   lock: Lock;
-  snapshot: boolean;
+  snapshotStart: boolean;
   manual: boolean;
   graceMs?: number;
   canInterrupt?: boolean;
@@ -107,18 +107,19 @@ export function connectEngine({
     download: null,
     offGraphics:
       client.onGraphics?.((p) => {
-        graphicsWriter.part.value = p;
+        engineWriter.graphicsPart.value = p;
       }) ?? null,
   };
   wiring = {
-    env: { snapshot, canInterrupt, graceMs, engineBytes, manual },
+    env: { snapshotStart, canInterrupt, graceMs, engineBytes, manual },
     reader: client,
     perform: performer(client, client, lock, handles),
     handles,
+    machine: null,
+    queue: [],
+    stepping: false,
+    dropped: [],
   };
-  machine = null;
-  queue = [];
-  dropped = [];
 }
 
 /** The current wiring. */
@@ -128,28 +129,28 @@ function connected(): Wiring {
 }
 
 /** Give the controller what run.ts does for it. */
-export function connectRun(handlers: RunHandlers) {
-  runs = handlers;
+function connectRun(handlers: RunHandlers) {
+  Object.assign(runHandlers, handlers);
 }
 
 /** The events that changed nothing since connectEngine, oldest first (the last 200): a stale answer, or an event that
  *  is not valid in the state it found. */
-export const drops = (): Drop[] => [...dropped];
+const drops = (): Drop[] => [...(wiring?.dropped ?? [])];
 
 // ---- events in, effects out ----
 
-/** The page load: the machine starts, and asks for the tab lock. Once for each wiring. */
-export function open(): void {
-  const { env } = connected();
-  if (machine) throw new Error("open() was called twice on one wiring");
-  const first = initial(env);
-  stepping = true;
+/** The page load: the machine starts, and asks for the engine lock. Once for each wiring. */
+function open(): void {
+  const mine = connected();
+  if (mine.machine) throw new Error("open() was called twice on one wiring");
+  const first = initial(mine.env);
+  mine.stepping = true;
   try {
-    apply(first, null);
+    apply(mine, first, null);
   } finally {
-    stepping = false;
+    mine.stepping = false;
   }
-  drain(null);
+  drain(mine, null);
 }
 
 /** An event without a ticket. Returns its step when it ran at once, or null when it had to wait for a step in
@@ -164,33 +165,36 @@ const reply = <K extends Answered>(effect: TicketedEffect & { do: K }): Reply<K>
   return (answer) => {
     if (mine !== wiring) return; // a reply of an earlier wiring does nothing
     const said: AnyAnswer = answer;
-    enqueue({ ...said, n: effect.n }); // the one place a ticket is put on an event
+    enqueue({ ...said, ticket: effect.ticket }); // the one place a ticket is put on an event
   };
 };
 
 /** Queue an event, stamped with the time. It runs now unless a step is in progress: then it runs after that step's
  *  effects, in order. */
-function enqueue(happening: PlainEvent | (AnyAnswer & { n: Ticket })): Step | null {
-  if (!machine) throw new Error("the engine controller is not open: call open() first");
+function enqueue(happening: PlainEvent | (AnyAnswer & { ticket: Ticket })): Step | null {
+  if (!wiring?.machine) throw new Error("the engine controller is not open: call open() first");
   const event: Event = { ...happening, at: Date.now() };
-  queue.push(event);
-  return stepping ? null : drain(event);
+  wiring.queue.push(event);
+  return wiring.stepping ? null : drain(wiring, event);
 }
 
-/** Run the queue: one step for each event, in order. Returns the step of `watched`. */
-function drain(watched: Event | null): Step | null {
-  let mine: Step | null = null;
-  stepping = true;
+/** Run the queue of `mine`: one step for each event, in order, until it is empty or another wiring has taken its place.
+ *  Returns the step of `watched`. */
+function drain(mine: Wiring, watched: Event | null): Step | null {
+  let watchedStep: Step | null = null;
+  mine.stepping = true;
   try {
-    for (let event = queue.shift(); event && machine; event = queue.shift()) {
-      const step = transition(machine, event);
-      if (event === watched) mine = step;
-      apply(step, event);
+    while (mine === wiring && mine.machine) {
+      const event = mine.queue.shift();
+      if (!event) break;
+      const step = transition(mine.machine, event);
+      if (event === watched) watchedStep = step;
+      apply(mine, step, event);
     }
   } finally {
-    stepping = false;
+    mine.stepping = false;
   }
-  return mine;
+  return watchedStep;
 }
 
 /** One step: the machine, then the `engine` signal, then the effects, in order. An event that changed nothing is
@@ -198,23 +202,26 @@ function drain(watched: Event | null): Step | null {
  *  run() during the step, say): a state shown with its effects not performed would leave, on a reset, the old worker
  *  live. The subscriber's error still goes to whoever raised the event. A performer that throws is a bug in the wiring:
  *  the step's later effects are not performed, and the events queued behind it run with the next event. */
-function apply(step: Step, event: Event | null) {
-  const before = machine;
-  machine = step.machine;
+function apply(mine: Wiring, step: Step, event: Event | null) {
+  const before = mine.machine;
+  mine.machine = step.machine;
   if (event && step.outcome !== "taken") {
-    dropped.push({
+    mine.dropped.push({
       type: event.type,
-      ...("n" in event ? { n: event.n } : {}),
+      ...("ticket" in event ? { ticket: event.ticket } : {}),
       row: step.machine.state.s,
       why: step.outcome,
     });
-    if (dropped.length > DROPS_KEPT) dropped.shift();
+    if (mine.dropped.length > DROPS_KEPT) mine.dropped.shift();
     return;
   }
   try {
     if (step.machine.state !== before?.state) engineWriter.engine.value = view(step.machine.state);
   } finally {
-    for (const effect of step.effects) connected().perform(effect);
+    for (const effect of step.effects) {
+      if (mine !== wiring) break; // an effect replaced the wiring: nothing of this one acts any more
+      mine.perform(effect);
+    }
   }
 }
 
@@ -257,13 +264,13 @@ const failReason = (e: ClientError): "download" | "updated" | "unknown" =>
 
 const ENDINGS = new Set<ClientError["kind"] | undefined>(["reset", "stopped", "failed", "failed-twice"]);
 
-/** The effect performer: the only holder of the transport's Lifecycle and Builds, and the tab lock. It keeps its
+/** The effect performer: the only holder of the transport's Lifecycle and Builds, and the engine lock. It keeps its
  *  handles in its wiring's `handles`. */
 function performer(lifecycle: Lifecycle, builds: Builds, lock: Lock, handles: Handles): (effect: Effect) => void {
   /** An AbortError (abort-download) raises nothing. */
-  function startDownload(n: Ticket, say: Reply<"start-download">) {
+  function startDownload(ticket: Ticket, say: Reply<"start-download">) {
     const stop = new AbortController();
-    handles.download = { n, stop };
+    handles.download = { ticket, stop };
     builds
       .download({
         signal: stop.signal,
@@ -282,11 +289,11 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: Lock, handles: Ha
       );
   }
   /** A run whose worker was ended says nothing: the machine has cut it already. */
-  function sendRun({ n, code, head }: Extract<Effect, { do: "send-run" }>, say: Reply<"send-run">) {
+  function sendRun({ ticket, code, head }: Extract<Effect, { do: "send-run" }>, say: Reply<"send-run">) {
     const theme = resolvedTheme.value;
-    runs.began(head, theme);
+    runHandlers.began(head, theme);
     lifecycle
-      .run(n, { code, fresh_locals: head.fresh_locals, plot_theme: theme }, (text) => runs.log(text))
+      .run(ticket, { code, fresh_locals: head.fresh_locals, plot_theme: theme }, (text) => runHandlers.log(text))
       .then(
         (result) => say({ type: "run-ended", result }),
         (e: ClientError) => {
@@ -314,9 +321,9 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: Lock, handles: Ha
         return;
       }
       case "start-download":
-        return startDownload(effect.n, reply(effect));
+        return startDownload(effect.ticket, reply(effect));
       case "abort-download":
-        if (handles.download?.n === effect.n) handles.download.stop.abort();
+        if (handles.download?.ticket === effect.ticket) handles.download.stop.abort();
         return;
       case "fetch-list": {
         const say = reply(effect);
@@ -335,13 +342,13 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: Lock, handles: Ha
         builds.forgetDownload();
         return;
       case "start-worker":
-        return lifecycle.start(effect.n, effect.build, reply(effect));
+        return lifecycle.start(effect.ticket, effect.build, reply(effect));
       case "end-worker":
-        return lifecycle.end(effect.n, effect.ending);
+        return lifecycle.end(effect.ticket, effect.ending);
       case "send-run":
         return sendRun(effect, reply(effect));
       case "interrupt":
-        return lifecycle.interrupt(effect.n);
+        return lifecycle.interrupt(effect.ticket);
       case "start-break-timer": {
         const say = reply(effect);
         handles.breakTimer = setTimeout(() => say({ type: "break-timeout" }), effect.ms);
@@ -352,13 +359,13 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: Lock, handles: Ha
         handles.breakTimer = undefined;
         return;
       case "end-run":
-        return runs.ended(effect.result);
+        return runHandlers.ended(effect.result);
       case "engine-ready":
         // this start has its store (banners match by kind, whatever the cause); a start that has none adds it again next
         Notices.dismiss({ b: "store-failed", cause: "open" });
-        return runs.engineReady();
+        return runHandlers.engineReady();
       case "engine-gone":
-        return runs.engineGone();
+        return runHandlers.engineGone();
       case "show-dialog":
         Notices.openDialog({ d: effect.dialog });
         return;
@@ -391,49 +398,49 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: Lock, handles: Ha
 
 /** "Download 48 MB", "Try again", and every start the visitor begins. Acts in `none`, `asking`, `declined` and
  *  `failed`. */
-export function start(): void {
+function start(): void {
   dispatch({ type: "start" });
 }
 
 /** Show the engine's prompt: the download prompt in `none`, `asking` and `declined`; the take-over dialog in
  *  `other-tab-idle` (the state stays). It starts nothing. */
-export function ask(): void {
+function ask(): void {
   dispatch({ type: "ask" });
 }
 
 /** "Not now". Acts in `asking`, and in `downloading`, where it also aborts the download (what arrived stays cached). */
-export function decline(): void {
+function decline(): void {
   dispatch({ type: "decline" });
 }
 
 /** "Stop download": the fetches are aborted, and the state goes to `declined` (what arrived stays cached). */
-export function stopDownload(): void {
+function stopDownload(): void {
   dispatch({ type: "stop-download" });
 }
 
 /** A new worker: the data in memory is lost, the files stay. Acts in `ready`, `running`, `breaking` and `waiting`. */
-export function reset(): void {
+function reset(): void {
   dispatch({ type: "reset" });
 }
 
 /** "Use dofile in this tab": take the lock from the other tab, then go on as a page load. Acts in `other-tab-idle`. */
-export function takeOver(): void {
+function takeOver(): void {
   dispatch({ type: "take-over" });
 }
 
-/** The tab lock was taken by another tab: whatever this tab was doing ends, and it is blocked. */
-export function lost(): void {
+/** The engine lock was taken by another tab: whatever this tab was doing ends, and it is blocked. */
+function lost(): void {
   dispatch({ type: "lock-lost" });
 }
 
 /** Break: ask the run to stop. `breaking` until it stops or the grace time runs out (`resetAt`), and then a reset. A
  *  page that cannot ask (not cross-origin isolated) is reset at once. Acts in `running`. */
-export function breakRun(): void {
+function breakRun(): void {
   dispatch({ type: "break" });
 }
 
 /** "Don't reset: wait for it": the run stops after this command. Acts in `breaking`. */
-export function keepWaiting(): void {
+function keepWaiting(): void {
   dispatch({ type: "keep-waiting" });
 }
 
@@ -441,8 +448,8 @@ export function keepWaiting(): void {
  *  @returns true when the engine was ready and the run began; false in any other state, and nothing happens, now or
  *  later.
  *  @throws when a step is in progress (from a handler given to connectRun), before anything is queued. */
-export function run(code: string, head: RunHead): boolean {
-  if (stepping)
+function run(code: string, head: RunHead): boolean {
+  if (wiring?.stepping)
     throw new Error(
       "run() was called while a step of the engine's state machine is in progress: call it after the step, for example when the run's promise has resolved",
     );
@@ -451,10 +458,30 @@ export function run(code: string, head: RunHead): boolean {
 
 /** A read op: the page's one way to ask the engine for data. It raises no event. Rejects with the transport's error:
  *  kind "no-engine" with no worker, "reset" when a reset cut it. */
-export async function call<K extends ViewOp>(op: K, args?: ReadOps[K]["args"]): Promise<ReadOps[K]["result"]> {
+async function call<K extends ViewOp>(op: K, args?: ReadOps[K]["args"]): Promise<ReadOps[K]["result"]> {
   return connected().reader.query(op, args);
 }
 
 /** Whether a result is the machine's own rc 9998, with no log of its own: a run cut (a reset, another tab) or, with
  *  kind "run-failed", a run whose op failed in the worker (the worker stays). */
-export const fromClient = (r: RunResult) => r.rc === RC_RESET && "kind" in r;
+const fromClient = (r: RunResult) => r.rc === RC_RESET && "kind" in r;
+
+export type { Drop, RunHandlers };
+export {
+  ask,
+  breakRun,
+  call,
+  connectEngine,
+  connectRun,
+  decline,
+  drops,
+  fromClient,
+  keepWaiting,
+  lost,
+  open,
+  reset,
+  run,
+  start,
+  stopDownload,
+  takeOver,
+};

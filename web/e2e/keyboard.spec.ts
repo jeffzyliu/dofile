@@ -5,7 +5,7 @@
 import type { Page } from "@playwright/test";
 
 import { expect, settled, test, unblocked } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
-import { seedGraphs, showPhoneTab } from "./seed.ts";
+import { seedGraphs, showPhoneView } from "./seed.ts";
 
 const PHONE = { width: 390, height: 844 };
 /** The editor page at a phone's size with the test hook and no engine, `query` added to the URL. */
@@ -33,7 +33,7 @@ test("the keyboard's layout: with the keyboard open, .app is the visible area fr
 }) => {
   await open(page);
   await expect(page.locator("#kblog")).toHaveCount(0);
-  await showPhoneTab(page, "log", { toast: "Saved analysis.do" });
+  await showPhoneView(page, "log", { toast: "Saved analysis.do" });
   await keyboard(page, 400);
   await settled(page);
   expect(await rect(page, ".app")).toEqual({ top: 0, bottom: 400, height: 400 });
@@ -58,7 +58,7 @@ test("the keyboard's layout: the full-size graph view covers the visible area wi
 }) => {
   const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
   await open(page);
-  await seedGraphs(page, [{ n: 1, png: PNG, theme: "light", from: "run", run: 1, command: "scatter y x", line: 1 }], {
+  await seedGraphs(page, [{ n: 1, png: PNG, theme: "light", from: "run", runId: 1, command: "scatter y x", line: 1 }], {
     full: true,
   });
   await expect(page.getByRole("dialog", { name: "Full-size graph" })).toBeVisible();
@@ -78,7 +78,7 @@ test("a tap on the phone's command line focuses it without scrolling the page, t
 }) => {
   test.skip(!hasTouch, "taps need a touch profile");
   await open(page);
-  await showPhoneTab(page, "log", { engine: { s: "ready" } }); // with no engine the field is read-only
+  await showPhoneView(page, "log", { engine: { s: "ready" } }); // with no engine the field is read-only
   const field = page.getByRole("textbox", { name: "Command" });
   await field.fill("display 1");
   await field.evaluate((el) => (el as HTMLInputElement).blur());
@@ -102,7 +102,7 @@ test("?kblog: the overlay lists the events, takes no taps, and is not there with
   expect(through.pointer).toBe("none");
   expect(through.under).not.toBe("kblog");
   // a focus is listed
-  await showPhoneTab(page, "log");
+  await showPhoneView(page, "log");
   await page.getByRole("textbox", { name: "Command" }).focus();
   await expect(log).toContainText("focusin");
   expect(await page.evaluate(() => document.activeElement?.id)).not.toBe("kblog");

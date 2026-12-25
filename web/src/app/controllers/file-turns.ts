@@ -38,30 +38,6 @@ import type { Expect, FileStore } from "#engine/store.ts";
 import { store } from "./store.ts";
 
 declare const opBrand: unique symbol;
-/** A store operation a body asks for; only `Io` makes one. */
-export interface Op {
-  readonly [opBrand]: true;
-}
-/** A turn's body, or a helper it calls with `yield*`: yields operations, returns `T`. */
-export type Turn<T> = Generator<Op, T, unknown>;
-
-/** A write issued and not waited for: the store's answer, for the caller to await after the turn. */
-export interface Issued {
-  answer: Promise<FileInfo>;
-}
-
-/** The store operations a turn may make; each answers as the store's method of that name does. */
-export interface Io {
-  list(): Turn<FileInfo[]>;
-  read(path: string): Turn<Uint8Array<ArrayBuffer>>;
-  write(path: string, data: Uint8Array, expect?: Expect): Turn<FileInfo>;
-  info(path: string): Turn<FileInfo | null>;
-  mkdir(path: string): Turn<void>;
-  rename(from: string, to: string): Turn<void>;
-  remove(path: string): Turn<void>;
-  /** Write `data` to `path` without waiting for it: the store applies it before any later call. */
-  issue(path: string, data: Uint8Array): Turn<Issued>;
-}
 
 interface Request {
   name: string;
@@ -76,38 +52,24 @@ function* op<T>(name: string, run: () => Promise<T>): Turn<T> {
 }
 
 type Target = Pick<FileStore, "list" | "info" | "read" | "write" | "mkdir" | "rename" | "remove">;
-let target: Target = store;
-
-/** The store the turns call: the page's (app/controllers/store.ts) until files.ts is connected to one (connectFiles: main.tsx
- *  gives it the page's, a controller test its stand-in). */
-export function turnsOn(s: Target): void {
-  target = s;
-}
+const turns: {
+  store: Target;
+  inBody: { nested: boolean } | null; // the turn whose body is running now (synchronously)
+} = { store, inBody: null };
 
 // the method is looked up at each call, so a test that replaces one is seen
 const io: Io = {
-  list: () => op("list", () => target.list()),
-  read: (path) => op(`read ${path}`, () => target.read(path)),
-  write: (path, data, expect) => op(`write ${path}`, () => target.write(path, data, expect)),
-  info: (path) => op(`info ${path}`, () => target.info(path)),
-  mkdir: (path) => op(`mkdir ${path}`, () => target.mkdir(path)),
-  rename: (from, to) => op(`rename ${from}`, () => target.rename(from, to)),
-  remove: (path) => op(`remove ${path}`, () => target.remove(path)),
-  issue: (path, data) => op(`issue ${path}`, async () => ({ answer: target.write(path, data) })),
+  list: () => op("list", () => turns.store.list()),
+  read: (path) => op(`read ${path}`, () => turns.store.read(path)),
+  write: (path, data, expect) => op(`write ${path}`, () => turns.store.write(path, data, expect)),
+  info: (path) => op(`info ${path}`, () => turns.store.info(path)),
+  mkdir: (path) => op(`mkdir ${path}`, () => turns.store.mkdir(path)),
+  rename: (from, to) => op(`rename ${from}`, () => turns.store.rename(from, to)),
+  remove: (path) => op(`remove ${path}`, () => turns.store.remove(path)),
+  issue: (path, data) => op(`issue ${path}`, async () => ({ answer: turns.store.write(path, data) })),
 };
 
 const turnQueue = new SequentialPromiseQueue();
-let inBody: { nested: boolean } | null = null; // the turn whose body is running now (synchronously)
-
-/** Run `body` once the turns started before it have ended (a rejection ends one too). Resolves as `body` returns, or
- *  rejects with what it throws, a store error it does not catch, or a TurnTimeout. */
-export async function fileTurn<T>(body: (io: Io) => Turn<T>): Promise<T> {
-  if (inBody) {
-    inBody.nested = true;
-    throw new Error("a turn cannot start inside another turn");
-  }
-  return turnQueue.enqueue(() => perform(body));
-}
 
 class TurnTimeout extends Error {
   override name = "TurnTimeout";
@@ -133,11 +95,11 @@ async function perform<T>(body: (io: Io) => Turn<T>): Promise<T> {
   const it = body(io);
   /** Resume the body; while its code runs, fileTurn refuses to start a turn. */
   const resume = (move: () => IteratorResult<Op, T>) => {
-    inBody = self;
+    turns.inBody = self;
     try {
       return move();
     } finally {
-      inBody = null;
+      turns.inBody = null;
     }
   };
   const end = (e: Error) => {
@@ -161,4 +123,45 @@ async function perform<T>(body: (io: Io) => Turn<T>): Promise<T> {
     }
     next = resume(() => it.next(value));
   }
+}
+
+/** A store operation a body asks for; only `Io` makes one. */
+export interface Op {
+  readonly [opBrand]: true;
+}
+/** A turn's body, or a helper it calls with `yield*`: yields operations, returns `T`. */
+export type Turn<T> = Generator<Op, T, unknown>;
+
+/** A write issued and not waited for: the store's answer, for the caller to await after the turn. */
+export interface Issued {
+  answer: Promise<FileInfo>;
+}
+
+/** The store operations a turn may make; each answers as the store's method of that name does. */
+export interface Io {
+  list(): Turn<FileInfo[]>;
+  read(path: string): Turn<Uint8Array<ArrayBuffer>>;
+  write(path: string, data: Uint8Array, expect?: Expect): Turn<FileInfo>;
+  info(path: string): Turn<FileInfo | null>;
+  mkdir(path: string): Turn<void>;
+  rename(from: string, to: string): Turn<void>;
+  remove(path: string): Turn<void>;
+  /** Write `data` to `path` without waiting for it: the store applies it before any later call. */
+  issue(path: string, data: Uint8Array): Turn<Issued>;
+}
+
+/** The store the turns call: the page's (app/controllers/store.ts) until files.ts is connected to one (connectFiles: main.tsx
+ *  gives it the page's, a controller test its stand-in). */
+export function turnsOn(s: Target): void {
+  turns.store = s;
+}
+
+/** Run `body` once the turns started before it have ended (a rejection ends one too). Resolves as `body` returns, or
+ *  rejects with what it throws, a store error it does not catch, or a TurnTimeout. */
+export async function fileTurn<T>(body: (io: Io) => Turn<T>): Promise<T> {
+  if (turns.inBody) {
+    turns.inBody.nested = true;
+    throw new Error("a turn cannot start inside another turn");
+  }
+  return turnQueue.enqueue(() => perform(body));
 }

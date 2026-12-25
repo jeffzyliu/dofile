@@ -8,20 +8,6 @@ import { saveAs } from "#app/lib/files/save-as.ts";
 import { isPhone } from "#app/state/layout.ts";
 import { showToast } from "#app/state/notices.ts";
 
-/** Copy `text`. The clipboard API where the page may use it, else the old way through a hidden field. A toast says
- *  "Copied", or that the browser refused. Resolves whether it was copied. */
-export async function copyText(text: string, done = "Copied"): Promise<boolean> {
-  let ok = false;
-  try {
-    await navigator.clipboard.writeText(text);
-    ok = true;
-  } catch {
-    ok = fallbackCopy(text);
-  }
-  showToast(ok ? done : "Couldn't copy: the browser refused", ok ? undefined : "error");
-  return ok;
-}
-
 function fallbackCopy(text: string): boolean {
   const field = Object.assign(document.createElement("textarea"), { value: text });
   field.setAttribute("aria-hidden", "true");
@@ -41,6 +27,20 @@ function fallbackCopy(text: string): boolean {
   }
   field.remove();
   keep?.focus();
+  return ok;
+}
+
+/** Copy `text`. The clipboard API where the page may use it, else the old way through a hidden field. A toast says
+ *  "Copied", or that the browser refused. Resolves whether it was copied. */
+export async function copyText(text: string, done = "Copied"): Promise<boolean> {
+  let ok = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    ok = true;
+  } catch {
+    ok = fallbackCopy(text);
+  }
+  showToast(ok ? done : "Couldn't copy: the browser refused", ok ? undefined : "error");
   return ok;
 }
 

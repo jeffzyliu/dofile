@@ -8,6 +8,7 @@ const { S } = await import("./state-all.ts");
 const { store } = await import("#app/controllers/store.ts");
 const { connectFiles, refresh } = await import("#app/controllers/files.ts");
 const D = await import("#app/controllers/documents.ts");
+D.startDocuments();
 const R = await import("#app/controllers/file-rename.ts");
 const TS = await import("#app/controllers/file-tree.ts");
 const { cancel } = await import("#app/state/focus-targets.ts");

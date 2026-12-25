@@ -6,6 +6,7 @@ import { beforeEach, test } from "node:test";
 
 const { S } = await import("./state-all.ts");
 const D = await import("#app/controllers/documents.ts");
+D.startDocuments();
 const G = await import("#app/controllers/runnable.ts");
 
 beforeEach(() => {

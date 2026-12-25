@@ -16,7 +16,7 @@ import {
   toolbarOf,
 } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
 import type { EngineSeed, Selection } from "./seed.ts";
-import { seedEditorBox, seedLog, seedStatusBar, showEngine, showPhoneTab } from "./seed.ts";
+import { seedEditorBox, seedLog, seedStatusBar, showEngine, showPhoneView } from "./seed.ts";
 
 test("first visit: Esc does not dismiss the prompt; Not now leaves the page usable with no engine; Run is Start engine, which brings the prompt back; a run does nothing and opens no prompt", async ({
   page,
@@ -485,7 +485,7 @@ test("phone: the page cannot scroll; only panes do", async ({ page, isMobile }) 
   await page.goto("?test=manual");
   await settled(page);
   for (const view of ["files", "editor", "log", "data", "results"] as const) {
-    await showPhoneTab(page, view);
+    await showPhoneView(page, view);
     await settled(page);
     const sizes = await page.evaluate(() => {
       const d = document.scrollingElement!;
@@ -586,7 +586,7 @@ for (const [view, keyboard] of [
     await page.emulateMedia({ reducedMotion: "reduce" }); // the toast's place, not its way in
     await page.goto("?test=manual");
     await page.waitForFunction(() => "__dofile" in window);
-    await showPhoneTab(page, view, { toast: "Saved analysis.do" });
+    await showPhoneView(page, view, { toast: "Saved analysis.do" });
     await settled(page);
     const VISIBLE = 400; // the visible area above the keyboard
     if (keyboard) {
@@ -621,7 +621,7 @@ test("key hints: none in sight on a phone (the top bar, a file's menu, the ⋯ m
   await putFiles(page, { "a.do": "display 1\n" });
   // a run's log with a nested do of a file that has unsaved edits: its note says how to save
   await seedLog(page, [
-    { t: "text", run: 1, text: ". do a.do\n\n. display 1\n1\n\nend of do-file\n", unsaved: ["a.do"] },
+    { t: "text", runId: 1, text: ". do a.do\n\n. display 1\n1\n\nend of do-file\n", unsaved: ["a.do"] },
   ]);
   // every text in sight that names a key: a text node in the page (.app) whose element and all its ancestors up to .app
   // that have a box (not display: contents) are bigger than the 1 px of a visually hidden one, and which is not

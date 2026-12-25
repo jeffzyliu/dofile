@@ -9,15 +9,13 @@ import { saved } from "./saved.ts";
 
 const asTheme = (v: string | null): Theme => (v === "light" || v === "dark" ? v : "system");
 const chosen = signal<Theme>(asTheme(saved.get("dofile.theme"))); // kept in localStorage
+const darkQuery = globalThis.matchMedia?.("(prefers-color-scheme: dark)");
+const systemDark = signal(Boolean(darkQuery?.matches));
+
 export const theme: ReadonlySignal<Theme> = chosen;
 export function setTheme(t: Theme) {
   chosen.value = t;
 }
-const darkQuery = globalThis.matchMedia?.("(prefers-color-scheme: dark)");
-const systemDark = signal(Boolean(darkQuery?.matches));
-darkQuery?.addEventListener?.("change", (e) => {
-  systemDark.value = e.matches;
-});
 /** The theme in effect, "light" or "dark": what a run sends as plot_theme. */
 export const resolvedTheme = computed(() =>
   theme.value === "system" ? (systemDark.value ? "dark" : "light") : theme.value,
@@ -38,9 +36,15 @@ export function cycleTheme() {
   setTheme(THEME_NEXT[theme.value]);
 }
 
-/** Keep <html data-theme> and localStorage in step with the signal. */
-export function applyTheme(root = globalThis.document?.documentElement) {
-  return effect(() => {
+/** Follow the system's theme, and keep <html data-theme> and localStorage in step with the signal. Returns the stop. */
+export function startTheme(root = globalThis.document?.documentElement): () => void {
+  const followSystem = () => {
+    systemDark.value = Boolean(darkQuery?.matches);
+  };
+  followSystem();
+  darkQuery?.addEventListener("change", followSystem);
+
+  const stopEffect = effect(() => {
     const t = theme.value;
     if (root) {
       if (t === "system") delete root.dataset.theme;
@@ -48,4 +52,9 @@ export function applyTheme(root = globalThis.document?.documentElement) {
     }
     saved.set("dofile.theme", t === "system" ? null : t);
   });
+
+  return () => {
+    stopEffect();
+    darkQuery?.removeEventListener("change", followSystem);
+  };
 }

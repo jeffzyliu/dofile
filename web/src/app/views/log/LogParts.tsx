@@ -25,60 +25,6 @@ import { ignoreHeldEnter } from "#app/ui/focus/keys.ts";
 
 import type { RunPart } from "./run-parts.ts";
 
-/** The marks of Find: a counter over the whole render, so each match has its number. */
-export type Marker = { n: number; query: string; at: number };
-
-export function marked(text: string, m: Marker): ComponentChildren {
-  const found = matches(text, m.query);
-  if (!found.length) return text;
-  const out: ComponentChildren[] = [];
-  let last = 0;
-  for (const [from, to] of found) {
-    out.push(text.slice(last, from));
-    const k = m.n++;
-    out.push(
-      <mark key={k} class={k === m.at ? "on" : undefined} data-find={k}>
-        {text.slice(from, to)}
-      </mark>,
-    );
-    last = to;
-  }
-  out.push(text.slice(last));
-  return out;
-}
-
-export function GraphLink({ g }: { g: Graph }) {
-  const all = graphs.value;
-  if (isPhone.value)
-    return (
-      <button
-        type="button"
-        class="inline-graph"
-        data-theme={cardTheme(g)}
-        aria-label={graphOpenName(g, all)}
-        onClick={() => {
-          selectGraph(g.n);
-          showFullSize();
-        }}
-      >
-        <img src={`data:image/png;base64,${g.png}`} alt="" />
-      </button>
-    );
-  return (
-    <button
-      type="button"
-      class="glink"
-      onClick={() => {
-        selectGraph(g.n);
-        outputTab.value = "graph";
-      }}
-    >
-      <Icon name="graph" />
-      {`graph ${g.n}`}
-    </button>
-  );
-}
-
 const Jump = ({ line, path }: { line: number; path?: string }) => (
   <button type="button" class="jump" onClick={() => editorCommands.goToLine(line, path)}>
     {`Go to line ${line}`}
@@ -136,12 +82,6 @@ interface DrawnBlock {
   on: number; // the current match, when it is one of its own, else -1
 }
 const drawnBlocks = new WeakMap<readonly RunPart[], DrawnBlock>();
-
-/** The blocks of one run's parts (run-parts.ts), drawn in order: a plain function that LogView calls, not a component,
- *  so every match of Find is numbered while LogView renders and counted before FindBar uses the count (a child component
- *  would render after LogView had read it). */
-export const drawRunParts = (blocks: readonly (readonly RunPart[])[], m: Marker): ComponentChildren =>
-  blocks.map((parts, i) => drawBlock(parts, i, i === blocks.length - 1, m));
 
 function drawBlock(parts: readonly RunPart[], key: number, isLast: boolean, m: Marker): VNode {
   const query = m.query && searchedText(parts).includes(m.query.toLowerCase()) ? m.query : "";
@@ -241,3 +181,63 @@ function drawPart(p: RunPart, m: Marker): ComponentChildren {
       );
   }
 }
+
+/** The marks of Find: a counter over the whole render, so each match has its number. */
+export type Marker = { n: number; query: string; at: number };
+
+export function marked(text: string, m: Marker): ComponentChildren {
+  const found = matches(text, m.query);
+  if (!found.length) return text;
+  const out: ComponentChildren[] = [];
+  let last = 0;
+  for (const [from, to] of found) {
+    out.push(text.slice(last, from));
+    const k = m.n++;
+    out.push(
+      <mark key={k} class={k === m.at ? "on" : undefined} data-find={k}>
+        {text.slice(from, to)}
+      </mark>,
+    );
+    last = to;
+  }
+  out.push(text.slice(last));
+  return out;
+}
+
+export function GraphLink({ g }: { g: Graph }) {
+  const all = graphs.value;
+  if (isPhone.value)
+    return (
+      <button
+        type="button"
+        class="inline-graph"
+        data-theme={cardTheme(g)}
+        aria-label={graphOpenName(g, all)}
+        onClick={() => {
+          selectGraph(g.n);
+          showFullSize();
+        }}
+      >
+        <img src={`data:image/png;base64,${g.png}`} alt="" />
+      </button>
+    );
+  return (
+    <button
+      type="button"
+      class="glink"
+      onClick={() => {
+        selectGraph(g.n);
+        outputTab.value = "graph";
+      }}
+    >
+      <Icon name="graph" />
+      {`graph ${g.n}`}
+    </button>
+  );
+}
+
+/** The blocks of one run's parts (run-parts.ts), drawn in order: a plain function that LogView calls, not a component,
+ *  so every match of Find is numbered while LogView renders and counted before FindBar uses the count (a child component
+ *  would render after LogView had read it). */
+export const drawRunParts = (blocks: readonly (readonly RunPart[])[], m: Marker): ComponentChildren =>
+  blocks.map((parts, i) => drawBlock(parts, i, i === blocks.length - 1, m));

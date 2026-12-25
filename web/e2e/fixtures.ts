@@ -101,7 +101,7 @@ export const settle = (page: Page, { store = false }: { store?: boolean } = {}) 
  *  region). */
 export const toolbarOf = (page: Page) => page.getByRole("banner");
 
-/** Wait until the tab lock has answered, so the store takes writes. */
+/** Wait until the engine lock has answered, so the store takes writes. */
 export const unblocked = (page: Page) => page.waitForFunction(() => window.__dofile?.store.blocked === false);
 
 /** Write files into the store: text, or bytes as an array of numbers. */

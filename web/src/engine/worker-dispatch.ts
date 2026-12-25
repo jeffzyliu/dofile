@@ -3,6 +3,17 @@
 
 import type { FromWorker, Op, Ops, PageError, SavedRun, ToWorker } from "./types.ts";
 
+function asJson(value: unknown): string {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return "an error that cannot be shown"; // cyclic
+  }
+}
+
+/** The handler as the dispatch calls it: the message's op picks the entry, so its args fit. */
+type Loose = Omit<OpEntry<Op>, "handle"> & { handle: (args: unknown, id: number) => unknown };
+
 /** How the worker answers one op. */
 export interface OpEntry<K extends Op> {
   /** Its answer. The arguments and the result are the op's own in Ops. */
@@ -37,17 +48,6 @@ export function errorForPage(e: any, errnoCodes?: Record<string, number>): PageE
   const name = String(e?.name ?? "Error"); // text, or the answer may not be sent
   return { message: String(message), name, ...(name === "PythonError" && { type: e?.type }) };
 }
-
-function asJson(value: unknown): string {
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return "an error that cannot be shown"; // cyclic
-  }
-}
-
-/** The handler as the dispatch calls it: the message's op picks the entry, so its args fit. */
-type Loose = Omit<OpEntry<Op>, "handle"> & { handle: (args: unknown, id: number) => unknown };
 
 /** The worker's onmessage over `table`. An op with no entry is answered in the queue with an error. */
 export function dispatcher(table: OpTable, { post, errorOf, afterResult, afterError }: DispatchHooks) {

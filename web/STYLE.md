@@ -29,6 +29,19 @@ before writing or reviewing code in `web/`. A rule that a check enforces names t
   (`handle: async (args) => ...`), unless it needs the enclosing `this`. No rule checks it; convert an older file's
   arrow properties when you change the file.
 
+## Exports
+
+**A file in `src/` exports inline, in one block at its end** (Biome `useExportsLast`): imports, then the private types,
+state and helpers, then what it exports. `grep -n '^export' <file>` lists what a module offers
+(in a file that ends with a list, read the list).
+
+- **The file's logic comes first.** Where that order would break it up, one of two exceptions:
+  - A pure file whose order follows a spec, with its private helpers beside the exports they serve, starts with
+    `// biome-ignore-all lint/style/useExportsLast: <reason>` (`engine/machine.ts`).
+  - A file written as a story, with few exports for its length, keeps its order and ends with one `export { ... }` list
+    (`controllers/engine.ts`). So does a file whose own statements must follow the exported value (`controllers/store.ts`).
+- **A `// ---- section ----` header moves with its items:** after a reorder, check that each still heads what it names.
+
 ## UI helpers (`app/ui/`)
 
 The shared pieces (components, hooks) are a small library: a consumer learns one contract.

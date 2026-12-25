@@ -429,14 +429,14 @@ becomes ready.
 | Run selection | `runSelection()`: the selected whole lines, `kind: "selection"`, locals kept | enabled in `ready` with a selection; `disabled` (not `aria-disabled`) in every other state, `running` too |
 | Ctrl/Cmd+Enter (anywhere on the page) | `runEither()`: with no engine `startEngine()`; else Run selection with a selection, else Run; held, it acts once | any state: with no engine as "Start engine"; in `ready` it runs; in the other states the run is refused (`run.ts` `requestRun`) with a toast by the state (`refusedRunWords`) |
 | Break | `running`: `breakRun()` ("Break", or "Break (reset)" with no cross-origin isolation); `waiting`: "Reset now", `eng.reset()` with no question | disabled in `breaking` ("Stopping…") and when no run is on |
-| The phone's pill | replaces the phone's Run in `running`, `breaking` and `waiting`; does what Break does, then sets `phoneTab` to `"log"` | a tap within 600 ms of the run's `t0` is ignored, so a double tap on Run does not break the run |
+| The phone's pill | replaces the phone's Run in `running`, `breaking` and `waiting`; does what Break does, then sets `phoneView` to `"log"` | a tap within 600 ms of the run's `t0` is ignored, so a double tap on Run does not break the run |
 | "Run the file again" (the reset banner) | `editorCommands.runFile(path)` for the file whose run the reset cut (`rerunPath`), then the banner is dismissed | drawn only for a Break or a crash that cut a file run (not after a Reset the visitor asked for); enabled in `ready` with that file open as a text tab |
 | The command line | `runCommand(text)` | in `ready` it runs. With an engine not ready, or on its way, the field is on and the command is refused with a toast (the button is off). Off with no engine |
 | A hint's `help x` link (`views/log/LogParts.tsx`) | `runCommand(text)` | in `ready` it runs; during a run or a start the machine refuses it with the command line's toast (`refusedRunWords`). Off with no engine |
 | Load (`views/dta/index.tsx`), Import (`views/editor/FileBar.tsx`) | `runCommand(text)` | enabled in `ready`; off with no engine (`aria-disabled`, a toast); `disabled` in the other states |
 
-The error mark's hooks are signal effects in `views/editor/Editor.tsx`: `followRuns` on `engine`, `followErrors` on
-`lastRun`. Both run inside a step.
+The error mark's hooks are signal effects in `controllers/documents.ts` (`startDocuments()`): `followRuns` on `engine`,
+`followErrors` on `lastRun`. Both run inside a step.
 
 ### One command's fate
 
@@ -449,7 +449,7 @@ The error mark's hooks are signal effects in `views/editor/Editor.tsx`: `followR
 | Cut by another tab (`lock-lost`) | `started` | the machine's rc 9998, kind `stopped` | null (`engine-gone`), and not written again | + | cleared |
 
 `runCode` (Run, Run selection) is the same without `history` and the field. Its head is `kind: "file"` or
-`"selection"`, and `began` adds a run-head to the log and, on a phone, sets `phoneTab` to `"log"`.
+`"selection"`, and `began` adds a run-head to the log and, on a phone, sets `phoneView` to `"log"`.
 
 ### An ordinary run, from Enter to the after-run reads
 
@@ -464,7 +464,7 @@ sequenceDiagram
   CL->>R: Enter, runCommand(text)
   R->>E: run(code, head)
   E->>T: transition, ready to running, effect send-run
-  E->>V: engine = running, signal effects run now (Editor followRuns)
+  E->>V: engine = running, signal effects run now (documents.ts followRuns)
   E->>R: began, a text item (streaming) into the log
   E->>C: run, posted now
   E-->>R: started
@@ -576,7 +576,7 @@ the line.
   - "Stop download declines; a run then is refused and opens no prompt; …"
   - "Start engine: what each engine state offers (start.ts startOffer), …"
   - "Start engine pressed (startEngine, the buttons' and Ctrl/Cmd+Enter's one action) in each state: …"
-  - "C1: a run cut by losing the tab lock does not set lastRun, …"
+  - "C1: a run cut by losing the engine lock does not set lastRun, …"
   - "J1: pasted lines: a line cut because another tab took the engine stops the rest; …"
   - "a paste is decided before anything changes (pastePlan): …"
   - "J5: a run's promise settles even when the after-run work throws (…)"
@@ -886,7 +886,7 @@ matching `end of do-file` is passed over. A `do` echoed inside that file raises 
 
 `views/log/run-parts.ts` `runParts` (LogView draws its parts: `views/log/LogParts.tsx`), for each text item:
 
-- **Graph links.** Each graph of this run (`graphs` with `from: "run"` and this `run`) goes after
+- **Graph links.** Each graph of this run (`graphs` with `from: "run"` and this `runId`) goes after
   `commandEnd(lines, echoes.get(g.line))`, the last `> ` line of that command. When the line has no echo, or the graph
   has no line, it goes after the item's last line (the one before the text's final line break, which may be blank). A
   graph drawn inside its run's text is not drawn again by its `{t: "graph"}` log item (`placed`).

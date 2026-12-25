@@ -44,14 +44,18 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   types; one `tsconfig.json` covers them all); Node strips the types, so imports spell the `.ts` extension and only erasable syntax is allowed (no `enum`,
   `namespace` or constructor parameter properties; `npm run check` enforces it). The engine's types are
   `src/engine/types.ts`; keep them and SPEC section 6 in step.
-- **Code style: `web/STYLE.md`** (comments, functions, the contract of the shared UI helpers in `src/app/ui/`). Read it before
+- **Code style: `web/STYLE.md`** (comments, functions, where exports go, the contract of the shared UI helpers in `src/app/ui/`). Read it before
   writing or reviewing code here.
 - **State.** One module of signals per owner, in `src/app/state/` (`engine.ts`, `files.ts`, `run.ts`, `layout.ts`,
   `notices.ts`, `saved.ts`, `theme.ts`, `clock.ts`; `output.ts`: the Output tabs; `focus-targets.ts`: who takes the focus), except the open tabs:
   `src/app/controllers/documents.ts` keeps one record per tab, its `tabs`, `activeTab` and `selection` are computeds over them,
   and a tab changes only through its functions (it needs no view; the editor attaches its view on mount). A state module
-  imports only types, `src/app/lib/` (code with no state, in groups by what it is about), `engine/types.ts`, the signals package and other state modules. The tests read
-  the modules joined as `S` (`test/state-all.ts`) (not yet in the join: `clock.ts`, `focus-targets.ts`, and `output.ts` but for `pickedVar`); the test hook's `state` is the same join. A signal with one owner is exported `ReadonlySignal`, so a view
+  imports only types, `src/app/lib/` (code with no state, in groups by what it is about), `engine/types.ts`, the signals package and other state modules. It has one of two shapes: a controller owns the state (read-only exports and one `...Writer` object,
+  which only that controller names), or the module does (private signals and exported functions that write them); `run.ts` has both. The views' own signals
+  (`split`, `outputTab` and `wrap` in `layout.ts`, and `output.ts`'s) are exported writable. No module of `state/`,
+  `lib/`, `ui/` or `views/` has a top-level `let`; a controller has at most one, for its run-time data (a record when it is more than one value). None starts
+  anything when imported: `main.tsx` calls the `start...()` functions. The tests read
+  the modules joined as `S` (`test/state-all.ts`); the test hook's `state` is the same join, with the controllers' writable signals (`resetState()` resets them all). A signal with one owner is exported `ReadonlySignal`, so a view
   that assigns it fails `npm run check`. The controllers (`src/app/controllers/engine.ts`, `run.ts`, `files.ts`, `start.ts`) are `.ts`
   files that import no `.tsx`, tested in Node (`test/app-*.test.ts`, on `test/wiring.ts`; each file starts from
   `resetState()`). Views read signals and call the controllers' actions; they never call the transport or the machine.
@@ -72,7 +76,7 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   `test/machine.test.ts` then say what else must follow. After a change to a cell, run
   `PRINT_SPEC_MATRIX=1 node --test test/machine.test.ts` and paste the tables into SPEC section 5 (a test compares them).
 - **Who constructs, who connects, who decides.** Only `src/main.tsx` makes the transport (`EngineClient`,
-  `src/engine/client.ts`) and the tab lock and calls `connectFiles`, `connectRun`, `connectEngine` and `open()`. The
+  `src/engine/client.ts`) and the engine lock and calls `connectFiles`, `connectRun`, `connectEngine` and `open()`. The
   transport decides nothing. The controller `src/app/controllers/engine.ts` feeds events in, performs effects, and writes the
   `engine` signal from the machine's state. A new failure path that needs a decision becomes an event, not a flag.
 - **Tickets.** Each asynchronous request gets a `Ticket` from the machine, and the machine drops an answer whose ticket
@@ -115,7 +119,7 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   in-memory copy, no IDBFS. **The journal is the only way a page change reaches `/work`** (a `pending` row, then the op
   `sync`). Never write a file through the worker alone. A run's changes are found by **modification time and size**; do
   not drop either (`test/files.test.ts`, "a run that empties a file"). Contract: SPEC section 7.
-- **One tab owns the files and the engine**: the Web Lock `dofile-engine` (`src/engine/tab.ts`). A tab without it starts
+- **One tab owns the files and the engine**: the Web Lock `dofile-engine` (`src/engine/lock.ts`). A tab without it starts
   no worker and writes nothing (`store.blocked`).
 - **Errors from `client.ts` carry a `kind`** (`ClientError` in `src/engine/types.ts` lists them); the worker answers
   `{id, error, name, type?, saved?}` (`type`: the Python exception class of a `PythonError`; `saved`: a failed run's files). Keep these on a new failure path: the page decides from them, never from the text.

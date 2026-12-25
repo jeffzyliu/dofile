@@ -403,3 +403,25 @@ test("a state module imports values only from the signals package, lib/, engine/
   );
   assert.deepEqual(stray, []);
 });
+
+// a call at the start of a line, or one whose result a top-level name keeps
+const STARTS =
+  /^(?:(?:export\s+)?const\s[^=\n]+=\s*)?\[?(?:(?:globalThis|window)\.)?(?:effect|setTimeout|setInterval|addEventListener)\(|^\S*\.(?:addEventListener|subscribe)\b/m;
+
+test("no module of the page has a variable at the top level but a controller, which has one, and none starts an effect, timer or listener when it is imported", () => {
+  const layers = ["state", "lib", "ui", "views", "controllers"].map((l) => files(`src/app/${l}`));
+  assert.ok(
+    layers.every((l) => l.length > 5),
+    "the scan found every layer",
+  );
+  const controllers = layers.pop()!;
+  const others = layers.flat();
+  const VARIABLE = /^(export\s+)?(let|var)\s/m;
+  assert.deepEqual(having(others, VARIABLE), {});
+  // a controller's one variable is the record its connect...() (or the like) replaces
+  assert.deepEqual(
+    controllers.filter((f) => count(source(f, true), VARIABLE) > 1),
+    [],
+  );
+  assert.deepEqual(having([...others, ...controllers], STARTS), {});
+});

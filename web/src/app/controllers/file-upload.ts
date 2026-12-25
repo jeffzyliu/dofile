@@ -19,66 +19,8 @@ import { followStored, openUnsaved, replaceStored } from "./file-follow.ts";
 import type { Io, Turn } from "./file-turns.ts";
 import { fileTurn } from "./file-turns.ts";
 
-export interface Incoming {
-  path: string; // where it goes in the store: a folder upload keeps its folders
-  data: Uint8Array;
-}
-
-/** The words of an upload's clash dialog and toast: an upload's own, or the sample's (a restore, sample.ts). */
-export const WORDS = {
-  upload: {
-    title: (path: string) => `${path} is already here`,
-    openTitle: (path: string) => `${path} is still open here`, // its file is gone, its tab has unsaved edits
-    question: "The upload has a file with the same name. Keep yours, or replace it with the uploaded one?",
-    replace: "Replace with uploaded",
-    theirs: "uploaded",
-    others: (n: number) => `the other ${n === 1 ? "file is" : `${n} files are`} uploaded`,
-    changedTitle: (path: string) => `${path} changed while you were deciding`,
-    changedQuestion: "It was saved again since you were asked. Keep yours, or replace it with the uploaded one?",
-  },
-  sample: {
-    title: (path: string) => `${path} differs from the sample`,
-    openTitle: (path: string) => `${path} is still open here`,
-    question: "Keep yours, or replace it with the sample's? Your other files are untouched.",
-    replace: "Replace with the sample",
-    theirs: "sample",
-    others: (n: number) => `the other ${n === 1 ? "file is" : `${n} files are`} in place`,
-    changedTitle: (path: string) => `${path} changed while you were deciding`,
-    changedQuestion: "It was saved again since you were asked. Keep yours, or replace it with the sample's?",
-  },
-};
-
-/** Whose words: "upload" (the default) or "sample". */
-export type WordsOf = keyof typeof WORDS;
-
-/** What the open clash dialog shows beyond the `dialog` value. */
-export interface ClashFacts {
-  path: string;
-  yours: { size: number; mtime: number } | null; // null: the store has no such file now (its tab has unsaved edits)
-  uploadedBytes: number; // the uploaded file's size
-  unaskedCount: number; // the files of the upload that clashed with none, or with a file of the same bytes (in place)
-  remainingCount: number; // the clashes after this one
-  hasUnsavedEdits: boolean; // the file is open with unsaved edits
-  changedWhileAsked: boolean; // asked again: the file changed while its dialog was open
-  words: (typeof WORDS)[WordsOf];
-}
-
-/** The dialog's answer: replace this one or keep it; `isForRest`: the box "Do the same for the other n clashes".
- *  "stop" is Esc: keep yours for every clash left, and ask no more. */
-export type ClashAnswer = { replace: boolean; isForRest: boolean } | "stop";
-
-let askedClash: ClashFacts | null = null;
-let answerWith: ((a: ClashAnswer) => void) | null = null;
-
-/** The clash the dialog is asking about, or null. */
-export const clashNow = () => askedClash;
-
-/** The clash dialog's answer (Esc and an unmount with no answer give "stop"). A second answer does nothing. */
-export function answerClash(a: ClashAnswer) {
-  const give = answerWith;
-  answerWith = null;
-  give?.(a);
-}
+/** The clash being asked; `answer` is null once it was given. */
+let asked: { facts: ClashFacts; answer: ((a: ClashAnswer) => void) | null } | null = null;
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
@@ -95,28 +37,6 @@ const noDialog = () =>
   });
 
 const uploadQueue = new SequentialPromiseQueue();
-
-/** Upload `items` into the store. Files that clash with none are written first; then each clash is asked in its own
- *  dialog (Keep mine is the default). A clash whose stored bytes are the uploaded ones is neither asked nor written
- *  (it counts as uploaded), unless the file is open with unsaved edits. A clash over an open file with unsaved edits is
- *  asked even after "Do the same" with Replace. After Esc, or "Do the same" with Keep mine, the clashes left are kept
- *  with no question: keeping loses nothing. A clash waits while another dialog is open: it never replaces one. A Replace writes only over the file the dialog showed: one changed while it was open is asked again ("changed while you were deciding"), even after "Do the same" with Replace; one deleted meanwhile is written without asking. Each write takes a turn (controllers/file-turns.ts), with the list it was checked against.
- *  Replacing an open file reloads it in the editor; one that is no longer UTF-8 text closes its tab. Text typed there
- *  after the answer is kept (file-follow.ts). A free path whose tab is still open (its file deleted) is followed in the tab,
- *  or asked about like a clash when the tab has unsaved edits. Ends with the
- *  toast "3 files uploaded". A file the store refuses (a path where a folder is, the quota) or whose name holds a
- *  control character is counted, and its reason goes to the console. Uploads run one at a time, in the order of the
- *  calls: two quick drops of one path apply in drop order, whichever read ends first.
- *  @param items - the items, or their read still under way (intake.ts), which the upload waits for in its place; a read
- *  that fails rejects the upload, and the uploads after it go on.
- *  @param words - "sample" (a restore, sample.ts) has the dialog and the toast say "Sample restored", "The sample is
- *  already here" (nothing to write, nothing asked), "Couldn't restore the sample".
- *  @returns the paths written */
-export async function upload(items: Incoming[] | Promise<Incoming[]>, words: WordsOf = "upload"): Promise<string[]> {
-  const read = Promise.resolve(items);
-  read.catch(() => {}); // a read that fails while it waits for its place is not an unhandled rejection: the task takes it
-  return uploadQueue.enqueue(async () => uploadNow(await read, words));
-}
 
 async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
   if (!items.length) return [];
@@ -266,10 +186,9 @@ async function askClash(
   clashCount: number,
   facts: ClashFacts,
 ): Promise<{ answer: ClashAnswer; shown: Dialog }> {
-  askedClash = facts;
   const shown: Dialog = { d: "clash", path: clash.path, index: index + 1, total: clashCount };
   const answer = await new Promise<ClashAnswer>((resolve) => {
-    answerWith = resolve;
+    asked = { facts, answer: resolve };
     openDialog(shown);
     // another dialog put in its place (another tab took the engine), with no answer: Esc's meaning. Here, not only
     // in the view, so an upload never waits for an answer that cannot come (the uploads after it would wait too).
@@ -277,11 +196,11 @@ async function askClash(
       if (dialog.value === shown) return;
       queueMicrotask(() => {
         stop();
-        if (answerWith === resolve) answerClash("stop");
+        if (asked?.answer === resolve) answerClash("stop");
       });
     });
   });
-  askedClash = null;
+  asked = null;
   return { answer, shown };
 }
 
@@ -293,4 +212,84 @@ function* holds(io: Io, { path, data }: Incoming): Turn<boolean> {
   } catch {
     return false;
   }
+}
+
+export interface Incoming {
+  path: string; // where it goes in the store: a folder upload keeps its folders
+  data: Uint8Array;
+}
+
+/** The words of an upload's clash dialog and toast: an upload's own, or the sample's (a restore, sample.ts). */
+export const WORDS = {
+  upload: {
+    title: (path: string) => `${path} is already here`,
+    openTitle: (path: string) => `${path} is still open here`, // its file is gone, its tab has unsaved edits
+    question: "The upload has a file with the same name. Keep yours, or replace it with the uploaded one?",
+    replace: "Replace with uploaded",
+    theirs: "uploaded",
+    others: (n: number) => `the other ${n === 1 ? "file is" : `${n} files are`} uploaded`,
+    changedTitle: (path: string) => `${path} changed while you were deciding`,
+    changedQuestion: "It was saved again since you were asked. Keep yours, or replace it with the uploaded one?",
+  },
+  sample: {
+    title: (path: string) => `${path} differs from the sample`,
+    openTitle: (path: string) => `${path} is still open here`,
+    question: "Keep yours, or replace it with the sample's? Your other files are untouched.",
+    replace: "Replace with the sample",
+    theirs: "sample",
+    others: (n: number) => `the other ${n === 1 ? "file is" : `${n} files are`} in place`,
+    changedTitle: (path: string) => `${path} changed while you were deciding`,
+    changedQuestion: "It was saved again since you were asked. Keep yours, or replace it with the sample's?",
+  },
+};
+
+/** Whose words: "upload" (the default) or "sample". */
+export type WordsOf = keyof typeof WORDS;
+
+/** What the open clash dialog shows beyond the `dialog` value. */
+export interface ClashFacts {
+  path: string;
+  yours: { size: number; mtime: number } | null; // null: the store has no such file now (its tab has unsaved edits)
+  uploadedBytes: number; // the uploaded file's size
+  unaskedCount: number; // the files of the upload that clashed with none, or with a file of the same bytes (in place)
+  remainingCount: number; // the clashes after this one
+  hasUnsavedEdits: boolean; // the file is open with unsaved edits
+  changedWhileAsked: boolean; // asked again: the file changed while its dialog was open
+  words: (typeof WORDS)[WordsOf];
+}
+
+/** The dialog's answer: replace this one or keep it; `isForRest`: the box "Do the same for the other n clashes".
+ *  "stop" is Esc: keep yours for every clash left, and ask no more. */
+export type ClashAnswer = { replace: boolean; isForRest: boolean } | "stop";
+
+/** The clash the dialog is asking about, or null. */
+export const clashNow = () => asked?.facts ?? null;
+
+/** The clash dialog's answer (Esc and an unmount with no answer give "stop"). A second answer does nothing. */
+export function answerClash(a: ClashAnswer) {
+  const give = asked?.answer;
+  if (asked) asked.answer = null;
+  give?.(a);
+}
+
+/** Upload `items` into the store. Files that clash with none are written first; then each clash is asked in its own
+ *  dialog (Keep mine is the default). A clash whose stored bytes are the uploaded ones is neither asked nor written
+ *  (it counts as uploaded), unless the file is open with unsaved edits. A clash over an open file with unsaved edits is
+ *  asked even after "Do the same" with Replace. After Esc, or "Do the same" with Keep mine, the clashes left are kept
+ *  with no question: keeping loses nothing. A clash waits while another dialog is open: it never replaces one. A Replace writes only over the file the dialog showed: one changed while it was open is asked again ("changed while you were deciding"), even after "Do the same" with Replace; one deleted meanwhile is written without asking. Each write takes a turn (controllers/file-turns.ts), with the list it was checked against.
+ *  Replacing an open file reloads it in the editor; one that is no longer UTF-8 text closes its tab. Text typed there
+ *  after the answer is kept (file-follow.ts). A free path whose tab is still open (its file deleted) is followed in the tab,
+ *  or asked about like a clash when the tab has unsaved edits. Ends with the
+ *  toast "3 files uploaded". A file the store refuses (a path where a folder is, the quota) or whose name holds a
+ *  control character is counted, and its reason goes to the console. Uploads run one at a time, in the order of the
+ *  calls: two quick drops of one path apply in drop order, whichever read ends first.
+ *  @param items - the items, or their read still under way (intake.ts), which the upload waits for in its place; a read
+ *  that fails rejects the upload, and the uploads after it go on.
+ *  @param words - "sample" (a restore, sample.ts) has the dialog and the toast say "Sample restored", "The sample is
+ *  already here" (nothing to write, nothing asked), "Couldn't restore the sample".
+ *  @returns the paths written */
+export async function upload(items: Incoming[] | Promise<Incoming[]>, words: WordsOf = "upload"): Promise<string[]> {
+  const read = Promise.resolve(items);
+  read.catch(() => {}); // a read that fails while it waits for its place is not an unhandled rejection: the task takes it
+  return uploadQueue.enqueue(async () => uploadNow(await read, words));
 }

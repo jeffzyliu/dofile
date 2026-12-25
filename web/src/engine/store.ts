@@ -11,56 +11,8 @@ import type { FileChange, FileInfo, PendingRow } from "./types.ts";
 
 import { zipParts } from "./zip.ts";
 
-/** What a run did to one path in /work, for applyRun. `data`: a file's bytes, unless removed. */
-export interface RunChange {
-  path: string;
-  dir: boolean;
-  size: number;
-  mtime: number;
-  status: FileChange["status"];
-  data?: Uint8Array;
-}
-export interface StoreCopy {
-  infos: FileInfo[];
-  data: [IDBValidKey, ArrayBuffer][];
-}
-export interface AppliedRun {
-  files: FileChange[];
-  skipped: string[];
-  resync: { paths: string[]; infos: FileInfo[]; data: [string, ArrayBuffer][]; dirs: string[] };
-}
-
-export const DB_NAME = "dofile";
 const HIDDEN = ".dofile"; // never listed, copied or zipped
 const ALL = ["info", "data", "pending"];
-
-/** The name of the error a change rejects with when the store does not hold what the caller expected: a name taken
- *  (`rename`'s `to`, `write` expecting "absent") or a file changed since it was read (`write` expecting its info). The
- *  page decides from the name, never from the text. */
-export const CONFLICT = "StoreConflict";
-
-/** What `write` expects at its path: "absent" (no file or folder), or the file as it was read. Two writes of one path never
- *  share an mtime (`write` moves it on by 1 ms when the clock has not), so the size and mtime tell them apart. */
-export type Expect = "absent" | Pick<FileInfo, "size" | "mtime">;
-
-export class StoreConflict extends Error {
-  declare now: FileInfo | null; // what the store holds at the path
-  constructor(message: string, now: FileInfo | null) {
-    super(message);
-    this.name = CONFLICT;
-    this.now = now;
-  }
-}
-
-export const isConflict = (e: unknown): e is StoreConflict => (e as Error | null)?.name === CONFLICT;
-
-/** Throws unless `path` is inside the working folder: relative, with "/", no "..", not in the hidden folder. */
-export function cleanPath(path: string): string {
-  const parts = typeof path === "string" ? path.split("/") : [""];
-  if (parts[0] === HIDDEN || parts.some((p) => p === "" || p === "." || p === ".."))
-    throw new Error(`not in the working folder: ${path}`);
-  return path;
-}
 
 const req = <T>(r: IDBRequest<T>) =>
   new Promise<T>((ok, err) => {
@@ -126,6 +78,55 @@ function open(factory: IDBFactory | null | undefined, closed: () => void) {
   });
 }
 
+/** What a run did to one path in /work, for applyRun. `data`: a file's bytes, unless removed. */
+export interface RunChange {
+  path: string;
+  dir: boolean;
+  size: number;
+  mtime: number;
+  status: FileChange["status"];
+  data?: Uint8Array;
+}
+export interface StoreCopy {
+  infos: FileInfo[];
+  data: [IDBValidKey, ArrayBuffer][];
+}
+export interface AppliedRun {
+  files: FileChange[];
+  skipped: string[];
+  resync: { paths: string[]; infos: FileInfo[]; data: [string, ArrayBuffer][]; dirs: string[] };
+}
+
+export const DB_NAME = "dofile";
+
+/** The name of the error a change rejects with when the store does not hold what the caller expected: a name taken
+ *  (`rename`'s `to`, `write` expecting "absent") or a file changed since it was read (`write` expecting its info). The
+ *  page decides from the name, never from the text. */
+export const CONFLICT = "StoreConflict";
+
+/** What `write` expects at its path: "absent" (no file or folder), or the file as it was read. Two writes of one path never
+ *  share an mtime (`write` moves it on by 1 ms when the clock has not), so the size and mtime tell them apart. */
+export type Expect = "absent" | Pick<FileInfo, "size" | "mtime">;
+
+export class StoreConflict extends Error {
+  declare now: FileInfo | null; // what the store holds at the path
+  constructor(message: string, now: FileInfo | null) {
+    super(message);
+    this.name = CONFLICT;
+    this.now = now;
+  }
+}
+
+export const isConflict = (e: unknown): e is StoreConflict => (e as Error | null)?.name === CONFLICT;
+
+/** Throws unless `path` is inside the working folder: relative, with "/", no "..", not in the hidden folder. */
+export function cleanPath(path: string): string {
+  const parts = typeof path === "string" ? path.split("/") : [""];
+  if (parts[0] === HIDDEN || parts.some((p) => p === "" || p === "." || p === ".."))
+    throw new Error(`not in the working folder: ${path}`);
+  return path;
+}
+
 export class FileStore {
   declare factory: IDBFactory | null | undefined;
   declare opened: Promise<IDBDatabase> | undefined;
@@ -137,7 +138,7 @@ export class FileStore {
     this.factory = factory;
     this.opened = undefined; // the open database, once asked for
     this.sync = null; // tells the live worker to take the journal; null while there is none
-    this.blocked = false; // true in a tab that does not own the files (the tab lock): it writes nothing
+    this.blocked = false; // true in a tab that does not own the files (the engine lock): it writes nothing
     this.onChange = () => {}; // called after every change this page made, with its journal row (what it changed)
     this.onClosed = null; // the engine client's: called when the browser closed the database under us
   }

@@ -1,4 +1,4 @@
-// inflate and unpack (src/engine/snapshot.ts): the brotli decoding of the snapshot's two big files, with the same
+// unpackWasm and unpack (src/engine/snapshot.ts): the brotli decoding of the snapshot's two big files, with the same
 // brotli-wasm module the worker loads. No snapshot needs to be built for these.
 
 import assert from "node:assert/strict";
@@ -10,7 +10,6 @@ import zlib from "node:zlib";
 import type { SnapshotPy } from "#engine/snapshot.ts";
 import {
   hasNativeBrotli,
-  inflate,
   isDeadWeight,
   isStorageRefusal,
   packGraphics,
@@ -18,6 +17,7 @@ import {
   unpackAsync,
   unpackNative,
   unpackSteps,
+  unpackWasm,
   writeGraphics,
   zeroFreeMemory,
   zeroLibraryCopies,
@@ -32,9 +32,9 @@ const random = crypto.randomBytes(3_000_000);
 const data = Buffer.concat([random, Buffer.alloc(9_000_000, "dofile snapshot "), Buffer.alloc(5_000_000), random]);
 const packed = compress(data);
 
-test("inflate gives back the original bytes, in steps of any size", () => {
+test("unpackWasm gives back the original bytes, in steps of any size", () => {
   for (const steps of [{}, { inStep: 1000, outStep: 1 << 20 }, { inStep: 1 << 24, outStep: 5000 }]) {
-    const out = inflate(brotli, packed, data.length, steps);
+    const out = unpackWasm(brotli, packed, data.length, steps);
     assert.equal(Buffer.compare(Buffer.from(out.buffer, out.byteOffset, out.length), data), 0, JSON.stringify(steps));
   }
 });
@@ -51,11 +51,14 @@ test("unpackSteps decodes in steps (the lazy graphics part: a run or a Break bet
   assert.throws(() => unpackSteps(brotli, packed.subarray(1), file, 1024).next(), /the manifest says/);
 });
 
-test("inflate refuses a damaged, truncated or wrongly sized file", () => {
-  assert.throws(() => inflate(brotli, packed.subarray(0, packed.length - 1000), data.length), /truncated or damaged/);
-  assert.throws(() => inflate(brotli, new Uint8Array(crypto.randomBytes(5000)), data.length), /decompress/i);
-  assert.throws(() => inflate(brotli, packed, data.length - 1), /larger than the/);
-  assert.throws(() => inflate(brotli, packed, data.length + 1), /truncated or damaged/);
+test("unpackWasm refuses a damaged, truncated or wrongly sized file", () => {
+  assert.throws(
+    () => unpackWasm(brotli, packed.subarray(0, packed.length - 1000), data.length),
+    /truncated or damaged/,
+  );
+  assert.throws(() => unpackWasm(brotli, new Uint8Array(crypto.randomBytes(5000)), data.length), /decompress/i);
+  assert.throws(() => unpackWasm(brotli, packed, data.length - 1), /larger than the/);
+  assert.throws(() => unpackWasm(brotli, packed, data.length + 1), /truncated or damaged/);
 });
 
 test("unpack decodes a file, passes through one a host already decoded, and checks the manifest's size", () => {
@@ -75,8 +78,8 @@ test("unpackNative and unpackAsync give the same bytes as brotli-wasm, and a dam
   await assert.rejects(unpackNative(packed.subarray(0, packed.length - 1000), data.length));
   await assert.rejects(unpackNative(packed, data.length - 1), /larger than the/);
   const file = { raw: data.length, size: packed.length };
-  const [viaNative, how] = await unpackAsync(brotli, packed, file, true);
-  assert.equal(how, "native");
+  const [viaNative, decoder] = await unpackAsync(brotli, packed, file, true);
+  assert.equal(decoder, "native");
   assert.equal(Buffer.compare(Buffer.from(viaNative), data), 0);
   const [viaWasm, how2] = await unpackAsync(brotli, packed, file, false);
   assert.equal(how2, "wasm");

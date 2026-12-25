@@ -12,8 +12,9 @@ import { runParts } from "#app/views/log/run-parts.ts";
 const desktop: RunPartsInput = { head: null, phone: false, graphs: [], mac: false, sentCode: () => undefined };
 const phone: RunPartsInput = { ...desktop, phone: true };
 
-const text = (t: string, more: Partial<TextItem> = {}): TextItem => ({ t: "text", text: t, run: 1, ...more });
-const graph = (n: number, line: number): Graph => ({ n, from: "run", run: 1, line, png: "", theme: "light" }) as Graph;
+const text = (t: string, more: Partial<TextItem> = {}): TextItem => ({ t: "text", text: t, runId: 1, ...more });
+const graph = (n: number, line: number): Graph =>
+  ({ n, from: "run", runId: 1, line, png: "", theme: "light" }) as Graph;
 const ended = (rc: number, more: Partial<LastRun> = {}): LastRun =>
   ({ kind: "file", path: "a.do", rc, line: 3, seconds: 1, ...more }) as LastRun;
 
@@ -68,7 +69,7 @@ test("a graph's link goes after the end of its command's echo, or after the last
   };
   const second = shape(runParts(log, { ...withCode, graphs: [graph(1, 2)] }));
   assert.deepEqual(second.slice(0, 5), ["echo:. scatter x y", "\\n", "echo:. display 1", "\\n", "graph 1"]);
-  const other = { ...graph(2, 1), run: 2 } as Graph;
+  const other = { ...graph(2, 1), runId: 2 } as Graph;
   assert.deepEqual(
     shape(runParts(log, { ...withCode, graphs: [other] })).filter((x) => x.startsWith("graph")),
     [],
@@ -201,14 +202,14 @@ test("a run's text drawn chunk by chunk has the parts it has when drawn at once,
     for (let at = 0; at < whole.length; ) {
       at = Math.min(whole.length, at + 1 + random(300));
       const grown = runParts(text(whole.slice(0, at), { streaming: true, unsaved }), input);
-      const atOnce = runParts(text(whole.slice(0, at), { run: 2, unsaved }), input);
+      const atOnce = runParts(text(whole.slice(0, at), { runId: 2, unsaved }), input);
       assert.deepEqual(grown.flat(), atOnce.flat(), `${input.phone ? "phone" : "desktop"}, cut at ${at}`);
     }
     const last = { unsaved, end: ended(199) };
-    const graphs = [graph(1, 1), { ...graph(1, 1), run: 2 } as Graph];
+    const graphs = [graph(1, 1), { ...graph(1, 1), runId: 2 } as Graph];
     assert.deepEqual(
       shape(runParts(text(whole, last), { ...input, graphs })),
-      shape(runParts(text(whole, { ...last, run: 2 }), { ...input, graphs })),
+      shape(runParts(text(whole, { ...last, runId: 2 }), { ...input, graphs })),
     );
   }
 });
@@ -225,9 +226,9 @@ test("a chunk costs what it changed: the lines before it are not classified agai
   assert.ok(made < 1000, `${made} parts made for a chunk of two lines`);
   assert.ok(matched < 1000, `${matched} patterns tried for a chunk of two lines`);
 
-  const finished = text(long, { run: 5, end: ended(0) });
+  const finished = text(long, { runId: 5, end: ended(0) });
   const drawn = runParts(finished, { ...desktop, graphs: [] });
-  const others = [{ ...graph(1, 1), run: 6 } as Graph];
+  const others = [{ ...graph(1, 1), runId: 6 } as Graph];
   assert.equal(
     runParts(finished, { ...desktop, graphs: others }),
     drawn,

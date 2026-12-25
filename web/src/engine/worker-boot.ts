@@ -20,6 +20,180 @@ import {
 } from "./snapshot.ts";
 import { ROOT } from "./work-mirror.ts";
 
+type Io = { stdout: (line: string) => void; stderr: (line: string) => void };
+type StageOf = (id: Stage) => void;
+const fetchJSON = async (url: string, cache?: Cache) =>
+  JSON.parse(new TextDecoder().decode(await fetchBytes(url, cache)));
+
+// In a browser the patched loader is imported from the cached bytes (a blob: URL), so the start does not fetch it
+// twice; if the browser will not import that, from its own URL.
+async function importLoader(
+  url: string,
+  cache: Cache | undefined,
+  isFile: boolean,
+  built: number,
+): Promise<CreateModule> {
+  if (isFile) return (await import(/* @vite-ignore */ `${url}?v=${built}`)).default;
+  const blob = URL.createObjectURL(new Blob([await fetchBytes(url, cache)], { type: "text/javascript" }));
+  try {
+    return (await import(/* @vite-ignore */ blob)).default;
+  } catch (e: any) {
+    console.warn(`[dofile] the loader could not be imported from the cache (${e?.message ?? e}); using ${url}`);
+    return (await import(/* @vite-ignore */ `${url}?v=${built}`)).default;
+  } finally {
+    URL.revokeObjectURL(blob);
+  }
+}
+
+// In Node (the tests) the package's own entry is the one that works: the browser entry fetches its wasm by URL, which
+// Node's fetch cannot do for files.
+async function loadBrotli(): Promise<BrotliWasmType> {
+  if (typeof process !== "undefined" && process.versions?.node) {
+    const mod = "node:module"; // a variable so the bundler leaves it alone
+    return (await import(/* @vite-ignore */ mod)).createRequire(import.meta.url)("brotli-wasm");
+  }
+  return (await import("brotli-wasm")).default;
+}
+
+// `built` and `files` come from the build's list (start-files.json), which the page already checked against its own
+// build.
+async function loadFromSnapshot(
+  base: string,
+  built: number,
+  files: SnapshotFiles,
+  indexURL: string | undefined,
+  io: Io,
+  brotliMode: string | undefined,
+  capBytes: number,
+  stage: StageOf,
+) {
+  const t0 = performance.now();
+  let last = t0;
+  const laps: string[] = [];
+  const secs: [string, number][] = []; // laps: text for the console; secs: [name, seconds] for the page's summary
+  const notCached: string[] = []; // why there is no Cache to read, if there is none
+  const isFile = base.startsWith("file:"); // Node, the tests: no Cache API by design
+  const refused = (e: any, url?: string) => {
+    if (!isStorageRefusal(e)) throw e; // a bug, not the browser saying no
+    const why = `${e.name}: ${e.message}${url ? ` (${url.split("/").pop()})` : ""}`;
+    if (!isFile) {
+      notCached.push(why);
+      console.warn(`[dofile] snapshot not cached: ${why}`);
+    }
+  };
+  const lap = (what: string) => {
+    const t = performance.now();
+    const s = (t - last) / 1000;
+    laps.push(`${what} ${s.toFixed(2)}s`);
+    secs.push([what, s]);
+    last = t;
+  };
+  stage("download"); // also names reading from the cache
+  const { snapshot: heapFile, bundle: bundleFile } = files;
+  const cache = isFile ? undefined : await snapshotCache(built, refused);
+  const hadCache = Boolean(cache) && Boolean(await cache!.match(`${base}${heapFile.name}`));
+  const fetches = isFile ? { failed: new Promise(() => {}), restore() {} } : watchFetch({ cache });
+  try {
+    // The two big files are cached compressed (about 42 MB, not 229) and unpacked here.
+    const [heapPacked, dso, index, bundlePacked, create, brotli] = await Promise.all([
+      fetchBytes(`${base}${heapFile.name}`, cache),
+      fetchJSON(`${base}dso.json`, cache),
+      fetchJSON(`${base}files.json`, cache),
+      fetchBytes(`${base}${bundleFile.name}`, cache),
+      importLoader(`${base}pyodide.asm.patched.mjs`, cache, isFile, built),
+      loadBrotli(),
+    ]);
+    lap(hadCache ? "read from cache" : "download");
+    stage("unpack");
+    // The browser's own brotli decoder when it has one (brotli-wasm took 25 s for the 229 MB on an iPhone);
+    // `?brotli=wasm` forces brotli-wasm. Node keeps the wasm decoder, so the tests run what the build checks.
+    const native = !isFile && brotliMode !== "wasm" && hasNativeBrotli();
+    const timed = async (
+      file: SnapshotFile,
+      packed: Uint8Array<ArrayBuffer>,
+    ): Promise<[Uint8Array, number, "native" | "wasm" | "none"]> => {
+      const t = performance.now();
+      try {
+        const [out, decoder] = await unpackAsync(brotli, packed, file, native);
+        return [out, since(t), decoder];
+      } catch (e: any) {
+        // A damaged or wrong file: the next start fetches it again. A RangeError is the browser refusing the memory: the
+        // file is not at fault. Any other error drops it (brotli-wasm's own have no fixed name), or damage would stay.
+        if (e?.name !== "RangeError") await cache?.delete(`${base}${file.name}`).catch(() => {});
+        throw e;
+      }
+    };
+    const [heap, heapS, decoder] = await timed(heapFile, heapPacked);
+    const [blob, sitePackagesS] = await timed(bundleFile, bundlePacked);
+    lap("decompress");
+    console.info(
+      `[dofile] unpack with ${decoder}: heap ${heapS.toFixed(2)}s (${(heapFile.raw / 1e6 / heapS).toFixed(0)} MB/s out), ` +
+        `site-packages ${sitePackagesS.toFixed(2)}s (${(bundleFile.raw / 1e6 / sitePackagesS).toFixed(0)} MB/s out), ` +
+        `native brotli available ${hasNativeBrotli()}, hardwareConcurrency ${navigator.hardwareConcurrency}, deviceMemory ${(navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? "n/a"}`,
+    );
+    stage("python");
+    const options = restoreOptions(capBytes ? withHeapCap(create, capBytes) : create, { heap, dso, index, blob }, lap);
+    const loaded = (await Promise.race([loadPyodide({ indexURL, ...options, ...io }), fetches.failed])) as SnapshotPy;
+    lap("copy the heap");
+    console.info(
+      `[dofile] snapshot start: ${laps.join(", ")}, total ${((performance.now() - t0) / 1000).toFixed(2)}s` +
+        (notCached.length ? `, NOT CACHED: ${[...new Set(notCached)].join("; ")}` : ""),
+    );
+    // The first lap is the download (or cache read), "decompress" is the unpack, every lap after it is the restore.
+    const [[fetched, fetchS], [, unpackS], ...rest] = secs;
+    const summary = {
+      fetched,
+      fetchS,
+      unpackS,
+      heapS,
+      sitePackagesS,
+      decoder,
+      restoreS: rest.reduce((a, [, s]) => a + s, 0),
+      notCached: [...new Set(notCached)],
+    };
+    return { loaded, summary, brotli };
+  } finally {
+    fetches.restore();
+  }
+}
+
+// Without a shared buffer (no cross-origin isolation) the graphics part is a start file: read as the heap is (the
+// snapshot's Cache first, else the network; a file: base from disk), unpacked and written before `boot` answers. A
+// part that will not unpack or write fails the start, and is deleted from the Cache or kept by the heap's rule
+// (loadFromSnapshot).
+async function writePartAtStart(
+  py: SnapshotPy,
+  file: SnapshotFile,
+  { snapshotURL, built, brotliWasm, brotliMode }: PartSource,
+): Promise<void> {
+  const t0 = performance.now();
+  const url = `${snapshotURL}${file.name}`;
+  const isFile = snapshotURL.startsWith("file:"); // Node, the tests: no Cache API by design
+
+  // a refusal was said already, by mount's read of the heap
+  const cache = isFile
+    ? undefined
+    : await snapshotCache(built, (e) => {
+        if (!isStorageRefusal(e)) throw e;
+      });
+  const packed = await fetchBytes(url, cache);
+  const readS = since(t0);
+  try {
+    const tUnpack = performance.now();
+    const native = !isFile && brotliMode !== "wasm" && hasNativeBrotli();
+    const [raw, decoder] = await unpackAsync(brotliWasm!, packed, file, native); // a snapshot start has brotli-wasm
+    const unpackS = since(tUnpack);
+    const tWrite = performance.now();
+    const n = writeGraphics(py, raw);
+    console.info(
+      `[dofile] graphics part: written at the start (no shared buffer): read ${readS.toFixed(2)}s, unpack (${decoder}) ${unpackS.toFixed(2)}s; write ${n} files ${since(tWrite).toFixed(2)}s`,
+    );
+  } catch (e: any) {
+    if (e?.name !== "RangeError") await cache?.delete(url).catch(() => {});
+    throw e;
+  }
+}
+
 /** dofile.browser (src/dofile/browser.py): JSON text in and out. */
 export interface Browser {
   start(root: string): string;
@@ -41,8 +215,6 @@ export interface Browser {
   browse(vars: string | undefined, offset: number, limit: number): string;
   memory(): string;
 }
-type Io = { stdout: (line: string) => void; stderr: (line: string) => void };
-type StageOf = (id: Stage) => void;
 /** A lazy snapshot's graphics part, as `boot` was given it. */
 export type GraphicsArgs = NonNullable<BootArgs["graphics"]>;
 /** Where the graphics part is and how to unpack it, from `mount`, for boot's fetch of it without a shared buffer. */
@@ -73,8 +245,6 @@ export async function fetchBytes(url: string, cache?: Cache, init?: RequestInit)
   if (!res.ok) throw failedDownload(`${url}: ${res.status}`);
   return new Uint8Array(await res.arrayBuffer());
 }
-const fetchJSON = async (url: string, cache?: Cache) =>
-  JSON.parse(new TextDecoder().decode(await fetchBytes(url, cache)));
 
 // The Cache of this build's start files (openCache). A refusal (private mode, blocked storage) is reported; any other
 // error is thrown.
@@ -146,26 +316,6 @@ export function watchFetch({ cache }: { cache?: Cache } = {}): { failed: Promise
   };
 }
 
-// In a browser the patched loader is imported from the cached bytes (a blob: URL), so the start does not fetch it
-// twice; if the browser will not import that, from its own URL.
-async function importLoader(
-  url: string,
-  cache: Cache | undefined,
-  isFile: boolean,
-  version: number,
-): Promise<CreateModule> {
-  if (isFile) return (await import(/* @vite-ignore */ `${url}?v=${version}`)).default;
-  const blob = URL.createObjectURL(new Blob([await fetchBytes(url, cache)], { type: "text/javascript" }));
-  try {
-    return (await import(/* @vite-ignore */ blob)).default;
-  } catch (e: any) {
-    console.warn(`[dofile] the loader could not be imported from the cache (${e?.message ?? e}); using ${url}`);
-    return (await import(/* @vite-ignore */ `${url}?v=${version}`)).default;
-  } finally {
-    URL.revokeObjectURL(blob);
-  }
-}
-
 // The `?snapshot=0` boot's loader with the heap cap (snapshot.ts, HEAP_MAX). Used only when there is a cap.
 export async function importCapped(indexURL: string | undefined, bytes: number): Promise<CreateModule> {
   if (!indexURL) throw new Error("a memory cap on the normal boot needs the URL of Pyodide's runtime (indexURL)");
@@ -179,140 +329,24 @@ export async function importCapped(indexURL: string | undefined, bytes: number):
   }
 }
 
-// In Node (the tests) the package's own entry is the one that works: the browser entry fetches its wasm by URL, which
-// Node's fetch cannot do for files.
-async function loadBrotli(): Promise<BrotliWasmType> {
-  if (typeof process !== "undefined" && process.versions?.node) {
-    const mod = "node:module"; // a variable so the bundler leaves it alone
-    return (await import(/* @vite-ignore */ mod)).createRequire(import.meta.url)("brotli-wasm");
-  }
-  return (await import("brotli-wasm")).default;
-}
-
-// `built` and `files` come from the build's list (start-files.json), which the page already checked against its own
-// build.
-async function loadFromSnapshot(
-  base: string,
-  built: number,
-  files: SnapshotFiles,
-  indexURL: string | undefined,
-  io: Io,
-  brotliMode: string | undefined,
-  capBytes: number,
-  stage: StageOf,
-) {
-  const t0 = performance.now();
-  let last = t0;
-  const laps: string[] = [];
-  const secs: [string, number][] = []; // laps: text for the console; secs: [name, seconds] for the page's summary
-  const notCached: string[] = []; // why there is no Cache to read, if there is none
-  const isFile = base.startsWith("file:"); // Node, the tests: no Cache API by design
-  const refused = (e: any, url?: string) => {
-    if (!isStorageRefusal(e)) throw e; // a bug, not the browser saying no
-    const why = `${e.name}: ${e.message}${url ? ` (${url.split("/").pop()})` : ""}`;
-    if (!isFile) {
-      notCached.push(why);
-      console.warn(`[dofile] snapshot not cached: ${why}`);
-    }
-  };
-  const lap = (what: string) => {
-    const t = performance.now();
-    const s = (t - last) / 1000;
-    laps.push(`${what} ${s.toFixed(2)}s`);
-    secs.push([what, s]);
-    last = t;
-  };
-  stage("download"); // also names reading from the cache
-  const { snapshot: snapFile, bundle: bundleFile } = files;
-  const cache = isFile ? undefined : await snapshotCache(built, refused);
-  const hadCache = Boolean(cache) && Boolean(await cache!.match(`${base}${snapFile.name}`));
-  const fetches = isFile ? { failed: new Promise(() => {}), restore() {} } : watchFetch({ cache });
-  try {
-    // The two big files are cached compressed (about 42 MB, not 229) and decompressed here.
-    const [snapPacked, dso, index, bundlePacked, create, brotli] = await Promise.all([
-      fetchBytes(`${base}${snapFile.name}`, cache),
-      fetchJSON(`${base}dso.json`, cache),
-      fetchJSON(`${base}files.json`, cache),
-      fetchBytes(`${base}${bundleFile.name}`, cache),
-      importLoader(`${base}pyodide.asm.patched.mjs`, cache, isFile, built),
-      loadBrotli(),
-    ]);
-    lap(hadCache ? "read from cache" : "download");
-    stage("unpack");
-    // The browser's own brotli decoder when it has one (brotli-wasm took 25 s for the 229 MB on an iPhone);
-    // `?brotli=wasm` forces brotli-wasm. Node keeps the wasm decoder, so the tests run what the build checks.
-    const native = !isFile && brotliMode !== "wasm" && hasNativeBrotli();
-    const timed = async (
-      file: SnapshotFile,
-      packed: Uint8Array<ArrayBuffer>,
-    ): Promise<[Uint8Array, number, "native" | "wasm" | "none"]> => {
-      const t = performance.now();
-      try {
-        const [out, decoder] = await unpackAsync(brotli, packed, file, native);
-        return [out, since(t), decoder];
-      } catch (e: any) {
-        // A damaged or wrong file: the next start fetches it again. A RangeError is the browser refusing the memory: the
-        // file is not at fault. Any other error drops it (brotli-wasm's own have no fixed name), or damage would stay.
-        if (e?.name !== "RangeError") await cache?.delete(`${base}${file.name}`).catch(() => {});
-        throw e;
-      }
-    };
-    const [snapshot, heapS, decoder] = await timed(snapFile, snapPacked);
-    const [blob, sitePackagesS] = await timed(bundleFile, bundlePacked);
-    lap("decompress");
-    console.info(
-      `[dofile] unpack with ${decoder}: heap ${heapS.toFixed(2)}s (${(snapFile.raw / 1e6 / heapS).toFixed(0)} MB/s out), ` +
-        `site-packages ${sitePackagesS.toFixed(2)}s (${(bundleFile.raw / 1e6 / sitePackagesS).toFixed(0)} MB/s out), ` +
-        `native brotli available ${hasNativeBrotli()}, hardwareConcurrency ${navigator.hardwareConcurrency}, deviceMemory ${(navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? "n/a"}`,
-    );
-    stage("python");
-    const options = restoreOptions(
-      capBytes ? withHeapCap(create, capBytes) : create,
-      { snapshot, dso, index, blob },
-      lap,
-    );
-    const loaded = (await Promise.race([loadPyodide({ indexURL, ...options, ...io }), fetches.failed])) as SnapshotPy;
-    lap("copy the heap");
-    console.info(
-      `[dofile] snapshot start: ${laps.join(", ")}, total ${((performance.now() - t0) / 1000).toFixed(2)}s` +
-        (notCached.length ? `, NOT CACHED: ${[...new Set(notCached)].join("; ")}` : ""),
-    );
-    // The first lap is the download (or cache read), "decompress" is the unpack, every lap after it is the restore.
-    const [[fetched, fetchS], [, unpackS], ...rest] = secs;
-    const summary = {
-      fetched,
-      fetchS,
-      unpackS,
-      heapS,
-      sitePackagesS,
-      decoder,
-      restoreS: rest.reduce((a, [, s]) => a + s, 0),
-      notCached: [...new Set(notCached)],
-    };
-    return { loaded, summary, brotli };
-  } finally {
-    fetches.restore();
-  }
-}
-
-/** The `mount` op's Python: from the snapshot when `snapshot` is given, else the normal boot. Writes where the time
+/** The `mount` op's Python: from the snapshot when mount's `snapshot` is given, else the normal boot. Writes where the time
  *  went into `startup` once Python is there.
  *  @returns Pyodide, and brotli-wasm (null on the normal boot), which the graphics part's unpack needs */
 export async function startPython(
-  { indexURL, snapshot, built, files, brotli, memcap }: MountArgs,
+  { indexURL, snapshot: snapshotURL, built, files, brotli, memcap }: MountArgs,
   stage: StageOf,
   startup: Partial<Startup>,
 ): Promise<{ py: SnapshotPy; brotli: BrotliWasmType | null }> {
-  if (!snapshot) stage("python"); // a snapshot start names its own steps (loadFromSnapshot)
+  if (!snapshotURL) stage("python"); // a snapshot start names its own steps (loadFromSnapshot)
   const io: Io = { stdout: (l) => console.log(l), stderr: (l) => console.warn(l) };
   const tRuntime = performance.now();
   const capBytes = (memcap ?? 0) * MIB;
-  if (snapshot) {
+  if (snapshotURL) {
     const {
       loaded,
       summary,
       brotli: wasm,
-    } = await loadFromSnapshot(snapshot, built, files, indexURL, io, brotli, capBytes, stage);
+    } = await loadFromSnapshot(snapshotURL, built, files, indexURL, io, brotli, capBytes, stage);
     Object.assign(startup, { mode: "snapshot", ...summary });
     return { py: loaded, brotli: wasm };
   }
@@ -331,43 +365,6 @@ export async function startPython(
   return { py, brotli: null };
 }
 
-// Without a shared buffer (no cross-origin isolation) the graphics part is a start file: read as the heap is (the
-// snapshot's Cache first, else the network; a file: base from disk), unpacked and written before `boot` answers. A
-// part that will not unpack or write fails the start, and is deleted from the Cache or kept by the heap's rule
-// (loadFromSnapshot).
-async function writePartAtStart(
-  py: SnapshotPy,
-  file: SnapshotFile,
-  { snapshotURL, built, brotliWasm, brotliMode }: PartSource,
-): Promise<void> {
-  const t0 = performance.now();
-  const url = `${snapshotURL}${file.name}`;
-  const isFile = snapshotURL.startsWith("file:"); // Node, the tests: no Cache API by design
-
-  // a refusal was said already, by mount's read of the heap
-  const cache = isFile
-    ? undefined
-    : await snapshotCache(built, (e) => {
-        if (!isStorageRefusal(e)) throw e;
-      });
-  const packed = await fetchBytes(url, cache);
-  const readS = since(t0);
-  try {
-    const tUnpack = performance.now();
-    const native = !isFile && brotliMode !== "wasm" && hasNativeBrotli();
-    const [raw, decoder] = await unpackAsync(brotliWasm!, packed, file, native); // a snapshot start has brotli-wasm
-    const unpackS = since(tUnpack);
-    const tWrite = performance.now();
-    const n = writeGraphics(py, raw);
-    console.info(
-      `[dofile] graphics part: written at the start (no shared buffer): read ${readS.toFixed(2)}s, unpack (${decoder}) ${unpackS.toFixed(2)}s; write ${n} files ${since(tWrite).toFixed(2)}s`,
-    );
-  } catch (e: any) {
-    if (e?.name !== "RangeError") await cache?.delete(url).catch(() => {});
-    throw e;
-  }
-}
-
 /** The `boot` op's work: the wheels (the normal boot only: a snapshot has them), then dofile.browser in /work. Writes
  *  where the time went into `startup`.
  *  @param part - where the graphics part is, for its fetch without a shared buffer
@@ -379,14 +376,14 @@ export async function startEngine(
   py: SnapshotPy,
   { wheel, extraWheels = [], interruptBuffer, graphics }: BootArgs,
   {
-    fromSnapshot,
+    snapshotStart,
     stage,
     startup,
     part,
     partWritten,
     lazyGraphics,
   }: {
-    fromSnapshot: boolean;
+    snapshotStart: boolean;
     stage: StageOf;
     startup: Partial<Startup>;
     part: PartSource;
@@ -395,7 +392,7 @@ export async function startEngine(
   },
 ): Promise<{ browser: Browser; about: About }> {
   const tPackages = performance.now();
-  if (!fromSnapshot) {
+  if (!snapshotStart) {
     stage("packages");
     // No pandas: only export sasxport needs it (about 5 MB more to download and 2 s on a cold start,
     // docs/pyodide-snapshot.md, "Packages added"), so that command is not available here.
@@ -411,7 +408,7 @@ export async function startEngine(
     py.globals.set("wheel_urls", py.toPy(names));
     await py.runPythonAsync(`import micropip; await micropip.install(list(wheel_urls))`);
   }
-  if (!fromSnapshot) startup.packagesS = since(tPackages);
+  if (!snapshotStart) startup.packagesS = since(tPackages);
   stage("engine");
   const tEngine = performance.now();
   const browser: Browser = py.pyimport("dofile.browser");

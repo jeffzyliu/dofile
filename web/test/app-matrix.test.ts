@@ -2,7 +2,7 @@
 // Copy of an open and a closed matrix, and the copied check's timer.
 
 import assert from "node:assert/strict";
-import { beforeEach, test } from "node:test";
+import { test } from "node:test";
 
 import type { Results } from "#app/types.ts";
 
@@ -15,10 +15,6 @@ import { COPIED_MS, closeMatrix, copyRow, matrixFor, NO_ENGINE, readMatrix } fro
 import { client, readyEngine, S, tick, useWiring, writable } from "./wiring.ts";
 
 useWiring();
-beforeEach(() => {
-  openMatrices.value = {}; // `S` does not hold these signals of state/output.ts: resetState() leaves them
-  copiedRow.value = null;
-});
 
 let runCount = 0;
 const results = (): Results =>

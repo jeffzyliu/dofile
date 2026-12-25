@@ -14,6 +14,7 @@ const { S } = await import("./state-all.ts");
 const { store } = await import("#app/controllers/store.ts");
 const { connectFiles, refresh, reloadFromStore } = await import("#app/controllers/files.ts");
 const D = await import("#app/controllers/documents.ts");
+D.startDocuments();
 const { openFile, toBase64 } = await import("#app/controllers/file-open.ts");
 const Ops = await import("#app/controllers/file-ops.ts");
 const Up = await import("#app/controllers/file-upload.ts");
@@ -171,7 +172,7 @@ test("openFile: a text file gets a tab with its document, made active; opened ag
   await openFile("a.do");
   assert.equal(D.activeTab.value, "a.do");
   assert.equal(D.stateOf("a.do"), a, "an open file is not opened again");
-  assert.equal(S.phoneTab.value, "files", "the desktop leaves the phone's view alone");
+  assert.equal(S.phoneView.value, "files", "the desktop leaves the phone's view alone");
 });
 
 test("openFile on a phone shows the Editor view for a text or .dta tab; a .png goes to the graphs (desktop: the Graph tab; phone: full size)", async () => {
@@ -179,17 +180,17 @@ test("openFile on a phone shows the Editor view for a text or .dta tab; a .png g
   await reset({ "a.do": "x", "data/w.dta": Uint8Array.from([0x72, 0xff]), "out/g.png": png });
   S.setLayout("phone");
   await openFile("a.do");
-  assert.equal(S.phoneTab.value, "editor");
+  assert.equal(S.phoneView.value, "editor");
   S.showPhone("files");
   await openFile("data/w.dta");
-  assert.equal(S.phoneTab.value, "editor");
+  assert.equal(S.phoneView.value, "editor");
   assert.deepEqual(D.tabs.value.at(-1), { path: "data/w.dta", kind: "dta", dirty: false });
   assert.equal(D.activeTab.value, "data/w.dta");
   assert.equal(D.stateOf("data/w.dta"), undefined, "a .dta tab has no document");
   S.showPhone("files");
   await openFile("out/g.png");
   assert.equal(S.graphFull.value, true);
-  assert.equal(S.phoneTab.value, "files", "a graph is no tab");
+  assert.equal(S.phoneView.value, "files", "a graph is no tab");
   const g = S.graphs.value.at(-1)!;
   assert.deepEqual([g.from, g.path, g.png], ["file", "out/g.png", Buffer.from(png).toString("base64")]);
   S.setLayout("desktop");
@@ -281,7 +282,7 @@ test("rename: the last run and the log's run heads follow the file (Go to line o
   S.runWriter.log.value = [
     { t: "head" },
     { t: "runhead", run: { kind: "file", path: "data/x.do", fresh_locals: true }, first: true },
-    { t: "text", text: "", run: 1, end: run("data/x.do") },
+    { t: "text", text: "", runId: 1, end: run("data/x.do") },
     { t: "runhead", run: { kind: "file", path: "a.do", fresh_locals: true }, first: false },
     { t: "runhead", run: { kind: "command", fresh_locals: false }, first: false },
   ];
@@ -1372,7 +1373,7 @@ test("rename: a .dta tab renamed to .csv opens again as text in its place; an un
     ],
   );
   assert.equal(D.activeTab.value, "a.do", "the active tab stays");
-  assert.equal(S.phoneTab.value, "files");
+  assert.equal(S.phoneView.value, "files");
   assert.equal(D.textOf("w.csv"), "a,b\n1,2\n", "the store's text, read in the rename's turn");
   edit("c.do");
   await Ops.renameEntry("c.do", "c.dta");

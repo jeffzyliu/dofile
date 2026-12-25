@@ -144,7 +144,7 @@ const client = (fetch: Fetch, caches: object | null | undefined, more: Partial<C
   new EngineClient({
     createWorker: noWorker,
     wheel: "dofile.whl",
-    snapshot: `${BASE}snapshot/`,
+    snapshotURL: `${BASE}snapshot/`,
     startFiles: { base: `${BASE}start-files.json`, ...LIST } as StartFiles & { base: string },
     fetch: fetch as typeof globalThis.fetch,
     caches: caches as CacheStorage | null | undefined,
@@ -213,7 +213,7 @@ test("download: with a worker live, which may be reading the Cache, nothing is d
   const cache = await caches.open("dofile-snapshot-777");
   await cache.put("https://dofile.test/snapshot/heap.bin", new Response("the same build, at the old address"));
   const { eng } = scripted(starts, {
-    snapshot: `${BASE}snapshot/`,
+    snapshotURL: `${BASE}snapshot/`,
     startFiles: { base: `${BASE}start-files.json`, ...LIST } as StartFiles & { base: string },
     fetch: fetch as typeof globalThis.fetch,
     caches: caches as unknown as CacheStorage,
@@ -354,7 +354,7 @@ test("cached(): true only when every download file of the list's build is in its
   assert.equal(await client(offline, caches, { startFiles: `${BASE}start-files.json` }).cached(), false, "offline");
   // no Cache API, or no snapshot start (?snapshot=0)
   assert.equal(await client(fetch, null).cached(), false, "no Cache API");
-  assert.equal(await client(fetch, caches, { snapshot: undefined }).cached(), false, "no snapshot start");
+  assert.equal(await client(fetch, caches, { snapshotURL: undefined }).cached(), false, "no snapshot start");
 });
 
 test("forgetDownload(): every dofile-snapshot-* Cache is deleted, nothing else; it never rejects", async () => {
@@ -458,7 +458,7 @@ test("download: with nowhere to keep the files it resolves with the reason; a bu
   );
   calls.length = 0;
   assert.deepEqual(
-    await client(fetch, fakeCaches(), { snapshot: undefined }).download(),
+    await client(fetch, fakeCaches(), { snapshotURL: undefined }).download(),
     { cached: false, why: "the normal start loads from the CDN", build: null },
     "the normal start (?snapshot=0) has nothing to download here, and no list",
   );
@@ -780,7 +780,7 @@ test("a worker's error is said as `crashed`, with the reason; the transport neit
   });
 });
 
-test("interrupt(n) puts SIGINT into the buffer the live worker was given at boot; another number, or no worker, does nothing", async () => {
+test("interrupt(ticket) puts SIGINT into the buffer the live worker was given at boot; another number, or no worker, does nothing", async () => {
   let buffer!: Int32Array;
   const { eng } = scripted((m, post) => {
     if (m.op === "boot") buffer = m.args.interruptBuffer;
@@ -1015,7 +1015,7 @@ const snapshotStart = (fetch: typeof globalThis.fetch, store = fakeStore()) =>
       starts(m, post);
     },
     {
-      snapshot: `${BASE}snapshot/`,
+      snapshotURL: `${BASE}snapshot/`,
       startFiles: `${BASE}start-files.json`,
       buildId: "w",
       fetch,
@@ -1033,7 +1033,7 @@ test("build(): the list, fetched fresh, gives what mount needs; start() puts it 
       starts(m, post);
     },
     {
-      snapshot: `${BASE}snapshot/`,
+      snapshotURL: `${BASE}snapshot/`,
       startFiles: `${BASE}start-files.json`,
       buildId: "w",
       fetch,
@@ -1086,11 +1086,11 @@ test("build(): a list of another build rejects with kind updated; one that does 
   const offline = snapshotStart(listFetch({ offline: true }).fetch);
   await assert.rejects(offline.eng.build(), { kind: "failed", reason: "download" });
   // a snapshot start with no list
-  const none = scripted(starts, { snapshot: `${BASE}snapshot/`, fetch: listFetch().fetch });
+  const none = scripted(starts, { snapshotURL: `${BASE}snapshot/`, fetch: listFetch().fetch });
   await assert.rejects(none.eng.build(), { kind: "failed", reason: "unknown", message: /no snapshot in this build/ });
   // a list of another build that also lacks the snapshot is "updated": the comparison comes first
   const both = scripted(starts, {
-    snapshot: `${BASE}snapshot/`,
+    snapshotURL: `${BASE}snapshot/`,
     buildId: "w",
     startFiles: { ...LIST, buildId: "newer", snapshot: undefined } as unknown as StartFiles,
   });

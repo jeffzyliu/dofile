@@ -5,6 +5,9 @@ import type { FileInfo } from "#app/types.ts";
 
 import { CONTROL } from "#stata/quote.ts";
 
+const byName = (a: string, b: string) =>
+  a.localeCompare(b, "en", { numeric: true, sensitivity: "base" }) || (a < b ? -1 : 1);
+
 export interface Row {
   path: string;
   name: string; // the last part of the path
@@ -33,9 +36,6 @@ export const extOf = (path: string) => {
   const dot = name.lastIndexOf(".");
   return dot > 0 ? name.slice(dot).toLowerCase() : "";
 };
-
-const byName = (a: string, b: string) =>
-  a.localeCompare(b, "en", { numeric: true, sensitivity: "base" }) || (a < b ? -1 : 1);
 
 /** The rows of the tree: in each folder its folders first, then its files, each by name (numbers in order, case
  *  ignored). A folder that has no record of its own (the store makes them, but a list may lack one) is made up from its

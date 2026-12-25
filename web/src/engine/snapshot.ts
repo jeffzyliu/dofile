@@ -7,41 +7,8 @@ import type { PyodideAPI, PyodideConfig } from "pyodide";
 
 import type { SnapshotFile } from "./types.ts";
 
-// Pyodide's Emscripten module, plus what its types leave out: patchAsm's library log and replay, and the loader's
-// functions.
+// Pyodide's Emscripten module.
 type PyodideModule = Awaited<ReturnType<NonNullable<PyodideConfig["createPyodideModule"]>>>;
-/** One library load, as patchAsm's log records it (dso.json). */
-export interface DsoRecord {
-  libName: string;
-  handle: number;
-  memoryBase: number;
-  memorySize: number;
-  tableBase: number;
-  global: boolean;
-  nodelete: boolean;
-  allowUndefined: boolean;
-}
-export type AsmModule = PyodideModule & {
-  growMemory(size: number): void;
-  _malloc(size: number): number;
-  _free(ptr: number): void;
-  _sbrk(increment: number): number;
-  dofileHeapMax?: number;
-  loadDynamicLibrary(
-    name: string,
-    flags: { global: boolean; nodelete: boolean; allowUndefined: boolean },
-    localScope: object | null,
-  ): unknown;
-  LDSO: PyodideModule["LDSO"] & { loadedLibsByHandle: Record<number, unknown> };
-  __dsoLog?: DsoRecord[];
-  __dsoReplay?: (DsoRecord & { used?: boolean })[] | null;
-};
-export type SnapshotPy = PyodideAPI & { _module: AsmModule };
-export type CreateModule = (
-  settings: Parameters<NonNullable<PyodideConfig["createPyodideModule"]>>[0],
-) => Promise<AsmModule>;
-/** Each file's path and size, in the order of the blob. */
-export type BundleIndex = { path: string; size: number }[];
 
 const ALLOC =
   "var memoryBase=metadata.memorySize?alignMemory(getMemory(metadata.memorySize+memAlign),memAlign):0;" +
@@ -82,22 +49,8 @@ function replaceAll(src: string, pairs: readonly (readonly string[])[]): string 
   return src;
 }
 
-/** pyodide.asm.mjs's text with only the heap cap added (the `?snapshot=0` boot with a cap). */
-export const patchHeapMax = (src: string): string => replaceAll(src, [HEAP_MAX]);
-
-/** `create` with the heap capped at `bytes`. */
-export const withHeapCap =
-  (create: CreateModule, bytes: number): CreateModule =>
-  (cfg) =>
-    create(Object.assign(cfg, { dofileHeapMax: bytes }));
-
 // A snapshot that cannot be used (damaged, cut short, made for another Pyodide). The page decides from the name.
 const snapshotError = (message: string) => Object.assign(new Error(message), { name: "SnapshotError" });
-
-/** pyodide.asm.mjs's text with the library log and the re-link added. Throws if Pyodide's loader looks different. */
-export function patchAsm(src: string, { noTrampoline = false } = {}): string {
-  return replaceAll(src, [[ALLOC, ALLOC_PATCHED], ...SKIPS, HEAP_MAX, ...(noTrampoline ? [NO_TRAMPOLINE] : [])]);
-}
 
 // Pyodide writes the pointer of a WebAssembly trampoline function into the Python runtime (in the heap) at start,
 // except on iOS, where it writes 0 (getPyEMTrampolinePtr tests the user agent). A snapshot restores the heap of the
@@ -115,6 +68,54 @@ const STORAGE_REFUSALS = new Set([
   "NoCacheAPI",
   "UnknownError",
 ]); // UnknownError: Chrome's damaged cache storage
+
+/** One library load, as patchAsm's log records it (dso.json). */
+export interface DsoRecord {
+  libName: string;
+  handle: number;
+  memoryBase: number;
+  memorySize: number;
+  tableBase: number;
+  global: boolean;
+  nodelete: boolean;
+  allowUndefined: boolean;
+}
+/** The module plus what its types leave out: patchAsm's library log and replay, and the loader's functions. */
+export type AsmModule = PyodideModule & {
+  growMemory(size: number): void;
+  _malloc(size: number): number;
+  _free(ptr: number): void;
+  _sbrk(increment: number): number;
+  dofileHeapMax?: number;
+  loadDynamicLibrary(
+    name: string,
+    flags: { global: boolean; nodelete: boolean; allowUndefined: boolean },
+    localScope: object | null,
+  ): unknown;
+  LDSO: PyodideModule["LDSO"] & { loadedLibsByHandle: Record<number, unknown> };
+  __dsoLog?: DsoRecord[];
+  __dsoReplay?: (DsoRecord & { used?: boolean })[] | null;
+};
+export type SnapshotPy = PyodideAPI & { _module: AsmModule };
+export type CreateModule = (
+  settings: Parameters<NonNullable<PyodideConfig["createPyodideModule"]>>[0],
+) => Promise<AsmModule>;
+/** Each file's path and size, in the order of the blob. */
+export type BundleIndex = { path: string; size: number }[];
+
+/** pyodide.asm.mjs's text with only the heap cap added (the `?snapshot=0` boot with a cap). */
+export const patchHeapMax = (src: string): string => replaceAll(src, [HEAP_MAX]);
+
+/** `create` with the heap capped at `bytes`. */
+export const withHeapCap =
+  (create: CreateModule, bytes: number): CreateModule =>
+  (cfg) =>
+    create(Object.assign(cfg, { dofileHeapMax: bytes }));
+
+/** pyodide.asm.mjs's text with the library log and the re-link added. Throws if Pyodide's loader looks different. */
+export function patchAsm(src: string, { noTrampoline = false } = {}): string {
+  return replaceAll(src, [[ALLOC, ALLOC_PATCHED], ...SKIPS, HEAP_MAX, ...(noTrampoline ? [NO_TRAMPOLINE] : [])]);
+}
 export const isStorageRefusal = (e: any): boolean => STORAGE_REFUSALS.has(e?.name);
 
 /** The Cache that holds one build's start files. A rebuild has a new `built`; the older builds' Caches are dropped. */
@@ -247,7 +248,7 @@ export function bundle(
   return { dso: py._module.__dsoLog, index, blob };
 }
 
-// The graphics part of a lazy snapshot (docs/lazy-matplotlib.md), decompressed, as one file: the index's length (4
+// The graphics part of a lazy snapshot (docs/lazy-matplotlib.md), unpacked, as one file: the index's length (4
 // bytes, little-endian), the index (JSON, a BundleIndex of absolute paths under site-packages), then the files in its
 // order.
 export function packGraphics(index: BundleIndex, blob: Uint8Array): Uint8Array {
@@ -277,18 +278,18 @@ export function writeGraphics(py: PyodideAPI, raw: Uint8Array): number {
 }
 
 /**
- * loadPyodide options for a restore. The second argument is {snapshot, dso, index, blob} as the build script wrote
+ * loadPyodide options for a restore. The second argument is {heap, dso, index, blob} as the build script wrote
  * them.
  * @param create - the patched module's default export.
  * @param lap - called after each step, for timing.
  */
 export function restoreOptions(
   create: CreateModule,
-  { snapshot, dso, index, blob }: { snapshot: Uint8Array; dso: DsoRecord[]; index: BundleIndex; blob: Uint8Array },
+  { heap, dso, index, blob }: { heap: Uint8Array; dso: DsoRecord[]; index: BundleIndex; blob: Uint8Array },
   lap: (name: string) => void = () => {},
 ): PyodideConfig {
-  const e = new Uint32Array(snapshot.buffer, snapshot.byteOffset, 3);
-  const image = snapshot.length - e[1];
+  const e = new Uint32Array(heap.buffer, heap.byteOffset, 3);
+  const image = heap.length - e[1];
   const createPyodideModule = async (cfg: Parameters<CreateModule>[0]) => {
     const m = await create(cfg);
     lap("start the wasm module");
@@ -323,32 +324,32 @@ export function restoreOptions(
     lap(`re-link ${dso.length} libraries`);
     return m;
   };
-  return { _loadSnapshot: snapshot, createPyodideModule, _snapshotDeserializer: () => null };
+  return { _loadSnapshot: heap, createPyodideModule, _snapshotDeserializer: () => null };
 }
 
 // ---- compressed files ----
-// The snapshot and the bundle are stored and sent brotli-compressed (quality 11: 229 MB -> 46 MB) and decompressed on
+// The snapshot and the bundle are stored and sent brotli-compressed (quality 11: 229 MB -> 46 MB) and unpacked on
 // every start. The browser's own Content-Encoding is not used, so the Cache API keeps the compressed bytes and no host
 // setting changes the size. brotli-wasm runs the same decoder in the browser and in Node.
 
-/** Decodes brotli `input` into exactly `rawSize` bytes, in steps: the peak memory is about the output plus one step (a
- *  one-shot decode holds the output in wasm memory and again as a copy). */
-export function inflate(
+/** Unpacks brotli `input` into exactly `rawSize` bytes, in steps: the peak memory is about the output plus one step (a
+ *  one-shot unpack holds the output in wasm memory and again as a copy). */
+export function unpackWasm(
   brotli: BrotliWasmType,
   input: Uint8Array,
   rawSize: number,
   steps: { inStep?: number; outStep?: number } = {},
 ): Uint8Array {
-  const it = inflateSteps(brotli, input, rawSize, steps);
+  const it = unpackWasmSteps(brotli, input, rawSize, steps);
   for (;;) {
     const r = it.next();
     if (r.done) return r.value;
   }
 }
 
-// `inflate`, resumable: each next() decodes `inStep` bytes of input and yields the output's length so far; the last
-// returns the output. The graphics part is decoded so: between two steps a run can start or a Break be taken.
-export function* inflateSteps(
+// `unpackWasm`, resumable: each next() unpacks `inStep` bytes of input and yields the output's length so far; the last
+// returns the output. The graphics part is unpacked so: between two steps a run can start or a Break be taken.
+export function* unpackWasmSteps(
   brotli: BrotliWasmType,
   input: Uint8Array,
   rawSize: number,
@@ -391,7 +392,7 @@ export function hasNativeBrotli() {
   }
 }
 
-/** `inflate` with the native decoder. */
+/** `unpackWasm` with the native decoder. */
 export async function unpackNative(input: Uint8Array<ArrayBuffer>, rawSize: number): Promise<Uint8Array> {
   const out = new Uint8Array(rawSize);
   const reader = new Blob([input])
@@ -412,7 +413,7 @@ export async function unpackNative(input: Uint8Array<ArrayBuffer>, rawSize: numb
   return out;
 }
 
-/** `file` is a manifest entry. A host that applied its own Content-Encoding hands over bytes already decoded (length
+/** `file` is a manifest entry. A host that applied its own Content-Encoding hands over bytes already unpacked (length
  *  === raw). */
 export function unpack(
   brotli: BrotliWasmType,
@@ -424,10 +425,10 @@ export function unpack(
     throw snapshotError(
       `snapshot: a file is ${bytes.length} bytes, the manifest says ${file.size}; run \`npm run snapshot\` again`,
     );
-  return inflate(brotli, bytes, file.raw);
+  return unpackWasm(brotli, bytes, file.raw);
 }
 
-// `unpack` in steps of `inStep` input bytes (inflateSteps).
+// `unpack` in steps of `inStep` input bytes (unpackWasmSteps).
 export function* unpackSteps(
   brotli: BrotliWasmType,
   bytes: Uint8Array,
@@ -439,11 +440,11 @@ export function* unpackSteps(
     throw snapshotError(
       `snapshot: a file is ${bytes.length} bytes, the manifest says ${file.size}; run \`npm run snapshot\` again`,
     );
-  return yield* inflateSteps(brotli, bytes, file.raw, { inStep });
+  return yield* unpackWasmSteps(brotli, bytes, file.raw, { inStep });
 }
 
 /** `unpack` with the native decoder when `native` is set; a failure of it falls back to brotli-wasm, which then reports
- *  a damaged file. Returns the bytes and the decoder used ("none": already decoded). */
+ *  a damaged file. Returns the bytes and the decoder used ("none": already unpacked). */
 export async function unpackAsync(
   brotli: BrotliWasmType,
   bytes: Uint8Array<ArrayBuffer>,

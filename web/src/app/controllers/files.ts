@@ -10,7 +10,7 @@ import { baseName } from "#app/lib/files/tree.ts";
 import { persisted, filesWriter as W } from "#app/state/files.ts";
 import * as Notices from "#app/state/notices.ts";
 
-import { keepFiles } from "#engine/tab.ts";
+import { keepFiles } from "#engine/lock.ts";
 
 import { seenText, tabs } from "./documents.ts";
 import type { Writer } from "./file-follow.ts";
@@ -27,61 +27,83 @@ type Store = {
 };
 type Storage = Parameters<typeof keepFiles>[0];
 
-let store: Store | null = null;
-let storage: Storage; // navigator.storage, or the tests' own
-let warned = false; // the storage banner was added in this visit
-// the sample's paths while the first visit writes them: those writes bring no storage banner; any other change made
-// meanwhile (an upload, a run) does
-let seeding: ReadonlySet<string> = new Set();
+/** What one connectFiles was given, and what this visit did with it. */
+type Connection = {
+  store: Store;
+  storage: Storage; // navigator.storage, or the tests' own
+  warned: boolean; // the storage banner was added in this visit
+  // the sample's paths while the first visit writes them: those writes bring no storage banner; any other change made
+  // meanwhile (an upload, a run) does
+  seeding: ReadonlySet<string>;
+};
+let connection: Connection | null = null; // null until connectFiles
+
+// the files changed (the page's change, `row`, or a run's): the storage banner, once per visit, if the browser may
+// clear them
+function changed(row?: PendingRow) {
+  if (!connection || (row && connection.seeding.has(row.path)) || connection.warned || persisted.value !== false)
+    return;
+  connection.warned = true;
+  Notices.addBanner({ b: "storage" });
+}
+
+// the read and what the tab does with it share a turn, so a Save or a rename cannot land between them
+async function followOpen(path: string, by: Writer) {
+  const textTab = () => tabs.value.some((t) => t.path === path && t.kind === "text");
+  if (!textTab() || !connection) return;
+  await fileTurn(function* (io) {
+    if (!textTab()) return; // closed (or renamed) before the turn
+    let bytes: Uint8Array;
+    try {
+      bytes = yield* io.read(path);
+    } catch {
+      return; // the store cannot give it now (or the other tab deleted it): nothing is known of a new version
+    }
+    if (!textTab()) return; // closed meanwhile
+    followStored(path, bytes, by);
+  });
+}
 
 /** Use `s` as the page's store (its changes list it again) and `manager` as the browser's storage manager. */
 export function connectFiles(
   s: Store & Parameters<typeof turnsOn>[0],
   manager: Storage = globalThis.navigator?.storage,
 ) {
-  store = s;
+  connection = { store: s, storage: manager, warned: false, seeding: new Set() };
   turnsOn(s);
-  storage = manager;
-  warned = false;
   s.onChange = (row) => {
     changed(row);
     refresh();
   };
 }
 
-/** The tab lock is this tab's: unblock the store, ask the browser to keep the files, list the store. After a take-over
+/** The engine lock is this tab's: unblock the store, ask the browser to keep the files, list the store. After a take-over
  *  the open text tabs follow what the other tab saved. Nothing waits for the list or the tabs. */
 export function own() {
-  if (!store) return;
-  store.blocked = false;
-  keep(storage);
+  const mine = connection;
+  if (!mine) return;
+  mine.store.blocked = false;
+  keep(mine.storage);
   refresh();
   for (const t of tabs.value) void followOpen(t.path, "other-tab");
 
   // Writing the sample is not a change of the visitor's, so it does not bring the storage banner before they have done
   // anything. seedSample never rejects.
-  seeding = new Set(SAMPLE_PATHS);
+  mine.seeding = new Set(SAMPLE_PATHS);
   seedSample().finally(() => {
-    seeding = new Set();
+    mine.seeding = new Set();
   });
 }
 
-/** Another tab took the tab lock: this tab writes nothing from now on. */
+/** Another tab took the engine lock: this tab writes nothing from now on. */
 export function block() {
-  if (store) store.blocked = true;
-}
-
-// the files changed (the page's change, `row`, or a run's): the storage banner, once per visit, if the browser may
-// clear them
-function changed(row?: PendingRow) {
-  if ((row && seeding.has(row.path)) || warned || persisted.value !== false) return;
-  warned = true;
-  Notices.addBanner({ b: "storage" });
+  if (connection) connection.store.blocked = true;
 }
 
 /** List the store into `files`. A store that cannot be read leaves the list as it was (the reason goes to the console).
  *  A blocked tab does not list: the files are another tab's now (so a run that losing the lock cut lists nothing). */
 export async function refresh() {
+  const store = connection?.store;
   if (!store || store.blocked) return;
   try {
     W.files.value = await store.list();
@@ -109,30 +131,13 @@ export function afterRun(changes: FileChange[] | undefined) {
   return Promise.all([refresh(), ...rewritten.map((c) => followOpen(c.name, undefined))]);
 }
 
-// the read and what the tab does with it share a turn, so a Save or a rename cannot land between them
-async function followOpen(path: string, by: Writer) {
-  const textTab = () => tabs.value.some((t) => t.path === path && t.kind === "text");
-  if (!textTab() || !store) return;
-  await fileTurn(function* (io) {
-    if (!textTab()) return; // closed (or renamed) before the turn
-    let bytes: Uint8Array;
-    try {
-      bytes = yield* io.read(path);
-    } catch {
-      return; // the store cannot give it now (or the other tab deleted it): nothing is known of a new version
-    }
-    if (!textTab()) return; // closed meanwhile
-    followStored(path, bytes, by);
-  });
-}
-
 /** The run-changed banner's Reload: the text tab `path` shows the store's copy of the file, written by `by`, and its edits
  *  go, as the visitor just asked. What they type before that copy is read stays, and so does a tab whose copy cannot be
  *  read (a toast says so) or is not text. True when the banner has nothing more to say; false when the tab kept its
  *  text. */
 export async function reloadFromStore(path: string, by: Writer): Promise<boolean> {
   const seen = seenText(path); // now, not when the turn comes
-  if (!store || !seen) return true;
+  if (!connection || !seen) return true;
   try {
     return await fileTurn(function* (io) {
       return replaceStored(path, yield* io.read(path), seen, { by, notText: "keep" });
@@ -151,6 +156,7 @@ export async function reloadFromStore(path: string, by: Writer): Promise<boolean
  *  no message, the buttons are disabled then) or when the store cannot be read (the banner `download-failed`, the live
  *  region and the console say so). A later download that works removes the banner. */
 export async function downloadAll(): Promise<boolean> {
+  const store = connection?.store;
   if (!store) return false;
   try {
     if (!(await store.list()).some((f) => !f.dir)) return false; // nothing to download: no empty zip

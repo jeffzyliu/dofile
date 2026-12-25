@@ -253,7 +253,7 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       );
       await d.closed("Log");
       await d.tap(".phone-strip .jump");
-      await d.until("the Editor view", () => window.__dofile.state.phoneTab.value === "editor");
+      await d.until("the Editor view", () => window.__dofile.state.phoneView.value === "editor");
       await d.until("the caret in the editor", () => Boolean(document.activeElement?.matches(".cm-content")));
       same("the file shown", await d.ask(() => window.__dofile.state.activeTab.value), "renamed.do");
       const caret = () =>
@@ -292,6 +292,8 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       await d.until("a toast", () => window.__phone.toasts.length > 0);
       same("the toasts", await d.ask(() => window.__phone.toasts), ["The results changed: copy again"]);
 
+      // the agent notes the toast on show at any change of the page: gone first, or the cleared list gets it again
+      await d.until("the toast gone", () => window.__dofile.state.toast.value === null);
       await d.ask(() => {
         window.__phone.toasts = [];
       });

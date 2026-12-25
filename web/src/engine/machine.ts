@@ -1,5 +1,6 @@
 // The engine's state machine: transition(machine, event) gives the machine after the event and the effects the caller
 // must perform. Pure; its tables mirror SPEC section 5 (web/CLAUDE.md has the rules).
+// biome-ignore-all lint/style/useExportsLast: its order is SPEC section 5's, and each private helper sits beside the export it serves
 
 import type {
   Build,
@@ -27,7 +28,7 @@ const issue = (m: Machine): Ticket => mint(m.issued + 1);
 
 /** Fixed at load; given once to initial(). */
 export interface Env {
-  snapshot: boolean; // the snapshot start: the first stage is "download" (a cache read), else "python"
+  snapshotStart: boolean; // the snapshot start: the first stage is "download" (a cache read), else "python"
   canInterrupt: boolean; // SharedArrayBuffer exists; without it Break resets at once
   graceMs: number; // 5000: how long Break waits before the engine is reset
   engineBytes: number | null; // the total shown before the first progress event
@@ -35,22 +36,22 @@ export interface Env {
 }
 /** One member per row of the transition table. */
 export type State =
-  | { s: "checking-lock"; id: Ticket }
-  | { s: "checking-cache"; id: Ticket }
+  | { s: "checking-lock"; ticket: Ticket }
+  | { s: "checking-cache"; ticket: Ticket }
   | { s: "none" }
   | { s: "asking" }
   | { s: "declined" }
-  | { s: "downloading"; download: Ticket; received: number; total: number; t0: number }
-  | { s: "starting-list"; worker: Ticket; stage: Stage; t0: number; done: Partial<Record<Stage, number>> }
-  | { s: "starting-worker"; worker: Ticket; stage: Stage; t0: number; done: Partial<Record<Stage, number>> }
-  | { s: "ready"; worker: Ticket }
-  | { s: "running"; worker: Ticket; run: RunHead; t0: number }
-  | { s: "breaking"; worker: Ticket; run: RunHead; t0: number; resetAt: number }
-  | { s: "waiting"; worker: Ticket; run: RunHead; t0: number }
+  | { s: "downloading"; ticket: Ticket; received: number; total: number; t0: number }
+  | { s: "starting-list"; ticket: Ticket; stage: Stage; t0: number; done: Partial<Record<Stage, number>> }
+  | { s: "starting-worker"; ticket: Ticket; stage: Stage; t0: number; done: Partial<Record<Stage, number>> }
+  | { s: "ready"; ticket: Ticket }
+  | { s: "running"; ticket: Ticket; run: RunHead; t0: number }
+  | { s: "breaking"; ticket: Ticket; run: RunHead; t0: number; resetAt: number }
+  | { s: "waiting"; ticket: Ticket; run: RunHead; t0: number }
   | { s: "failed"; reason: FailReason; detail: string }
   | { s: "failed-twice"; reason: FailReason; detail: string }
   | { s: "other-tab-idle" }
-  | { s: "other-tab-taking"; take: Ticket };
+  | { s: "other-tab-taking"; ticket: Ticket };
 
 export type RowName = State["s"];
 /** One member of State, by its tag. */
@@ -121,42 +122,42 @@ type Happening =
   | { type: "run"; code: string; head: RunHead }
   | { type: "break" }
   | { type: "keep-waiting" }
-  // the tab lock and the cache check
-  | { type: "lock-answered"; n: Ticket; owned: boolean }
+  // the engine lock and the cache check
+  | { type: "lock-answered"; ticket: Ticket; owned: boolean }
   | { type: "lock-lost" }
-  | { type: "cache-checked"; n: Ticket; cached: boolean }
+  | { type: "cache-checked"; ticket: Ticket; cached: boolean }
   // the download and the build's list
-  | { type: "download-progress"; n: Ticket; received: number; total: number }
-  | { type: "download-done"; n: Ticket; build: Build | null }
-  | { type: "download-failed"; n: Ticket; reason: "download" | "updated" | "unknown"; detail: string }
-  | { type: "list-checked"; n: Ticket; build: Build | null }
-  | { type: "list-failed"; n: Ticket; reason: "download" | "updated" | "unknown"; detail: string }
+  | { type: "download-progress"; ticket: Ticket; received: number; total: number }
+  | { type: "download-done"; ticket: Ticket; build: Build | null }
+  | { type: "download-failed"; ticket: Ticket; reason: "download" | "updated" | "unknown"; detail: string }
+  | { type: "list-checked"; ticket: Ticket; build: Build | null }
+  | { type: "list-failed"; ticket: Ticket; reason: "download" | "updated" | "unknown"; detail: string }
   // the worker
-  | { type: "stage"; n: Ticket; stage: Stage }
-  | { type: "started"; n: Ticket; storeFailed?: StoreCause } // storeFailed: the worker has no file store, and why
+  | { type: "stage"; ticket: Ticket; stage: Stage }
+  | { type: "started"; ticket: Ticket; storeFailed?: StoreCause } // storeFailed: the worker has no file store, and why
   | {
       type: "start-failed";
-      n: Ticket;
+      ticket: Ticket;
       reason: "no-wasm" | "download" | "memory" | "updated" | "unknown";
       detail: string;
     }
   | {
       type: "crashed";
-      n: Ticket;
+      ticket: Ticket;
       cause: CrashCause;
       reason: "download" | "memory" | "unknown";
       detail: string;
     }
   // a run's answer, and the Break timer
-  | { type: "run-ended"; n: Ticket; result: RunResult }
-  | { type: "run-failed"; n: Ticket; message: string; saved?: SavedRun } // saved: of the run's files, all the same
-  | { type: "break-timeout"; n: Ticket };
+  | { type: "run-ended"; ticket: Ticket; result: RunResult }
+  | { type: "run-failed"; ticket: Ticket; message: string; saved?: SavedRun } // saved: of the run's files, all the same
+  | { type: "break-timeout"; ticket: Ticket };
 /** at: Date.now(), stamped once, where the controller queues the event. */
 export type Event = Happening & { at: number };
 
 /** The events that present a ticket, and those that do not. */
-export type TicketedEvent = Extract<Happening, { n: Ticket }>;
-export type PlainEvent = Exclude<Happening, { n: Ticket }>;
+export type TicketedEvent = Extract<Happening, { ticket: Ticket }>;
+export type PlainEvent = Exclude<Happening, { ticket: Ticket }>;
 
 // ---- Effect ----
 
@@ -167,19 +168,19 @@ export type Ending =
 /** What the live region says: one of the fixed lines, or a start-up stage. The words are the controller's. */
 export type Line = "ready" | "reset" | "download-stopped" | "failed" | "failed-twice" | { stage: Stage };
 export type Effect =
-  | { do: "take-lock"; n: Ticket; steal: boolean }
+  | { do: "take-lock"; ticket: Ticket; steal: boolean }
   | { do: "own-files" }
   | { do: "block-store" }
-  | { do: "check-cache"; n: Ticket }
-  | { do: "start-download"; n: Ticket }
-  | { do: "abort-download"; n: Ticket }
-  | { do: "fetch-list"; n: Ticket }
+  | { do: "check-cache"; ticket: Ticket }
+  | { do: "start-download"; ticket: Ticket }
+  | { do: "abort-download"; ticket: Ticket }
+  | { do: "fetch-list"; ticket: Ticket }
   | { do: "forget-download" }
-  | { do: "start-worker"; n: Ticket; build: Build | null }
-  | { do: "end-worker"; n: Ticket; ending: Ending }
-  | { do: "send-run"; n: Ticket; code: string; head: RunHead }
-  | { do: "interrupt"; n: Ticket }
-  | { do: "start-break-timer"; n: Ticket; ms: number }
+  | { do: "start-worker"; ticket: Ticket; build: Build | null }
+  | { do: "end-worker"; ticket: Ticket; ending: Ending }
+  | { do: "send-run"; ticket: Ticket; code: string; head: RunHead }
+  | { do: "interrupt"; ticket: Ticket }
+  | { do: "start-break-timer"; ticket: Ticket; ms: number }
   | { do: "cancel-break-timer" }
   | { do: "end-run"; result: RunResult }
   | { do: "engine-ready" }
@@ -191,7 +192,7 @@ export type Effect =
   | { do: "say"; line: Line }
   | { do: "warn"; text: string };
 
-export type TicketedEffect = Extract<Effect, { n: Ticket }>;
+export type TicketedEffect = Extract<Effect, { ticket: Ticket }>;
 
 /** The events each effect with a ticket may be answered with; `never`: it is not answered. */
 export interface Answers {
@@ -241,7 +242,7 @@ export type Answered = { [K in keyof Answers]: [Answers[K]] extends [never] ? ne
 /** Omit for each member of a union; plain Omit would keep only the keys all members share. */
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 /** Every event with a ticket, without the ticket. */
-export type AnyAnswer = DistributiveOmit<TicketedEvent, "n">;
+export type AnyAnswer = DistributiveOmit<TicketedEvent, "ticket">;
 /** What the performer of effect K may say: one of K's answers, without the ticket. */
 export type Answer<K extends Answered> = Extract<AnyAnswer, { type: Answers[K] }>;
 /** What a performer answers through; the controller binds it to the effect's ticket. */
@@ -273,38 +274,14 @@ export const cutResult = (error: string, kind: CutKind, saved?: SavedRun): RunRe
 
 /** The ticket this state waits on or uses; null when it has none. */
 export function ticketOf(state: State): Ticket | null {
-  switch (state.s) {
-    case "checking-lock":
-    case "checking-cache":
-      return state.id;
-    case "downloading":
-      return state.download;
-    case "starting-list":
-    case "starting-worker":
-    case "ready":
-    case "running":
-    case "breaking":
-    case "waiting":
-      return state.worker;
-    case "other-tab-taking":
-      return state.take;
-    case "none":
-    case "asking":
-    case "declined":
-    case "failed":
-    case "failed-twice":
-    case "other-tab-idle":
-      return null;
-    default:
-      return state satisfies never;
-  }
+  return "ticket" in state ? state.ticket : null;
 }
 
 export function initial(env: Env): Step {
   const first = mint(1); // never zero
   return {
-    machine: { env, state: { s: "checking-lock", id: first }, issued: first, crashes: 0 },
-    effects: [{ do: "take-lock", n: first, steal: false }],
+    machine: { env, state: { s: "checking-lock", ticket: first }, issued: first, crashes: 0 },
+    effects: [{ do: "take-lock", ticket: first, steal: false }],
     outcome: "taken",
   };
 }
@@ -316,7 +293,7 @@ export type EventOf<T extends Event["type"]> = Extract<Event, { type: T }>;
 
 const step = (machine: Machine, effects: Effect[] = []): Step => ({ machine, effects, outcome: "taken" });
 const same = (machine: Machine, outcome: "stale" | "not-valid"): Step => ({ machine, effects: [], outcome });
-const firstStage = (env: Env): Stage => (env.snapshot ? "download" : "python");
+const firstStage = (env: Env): Stage => (env.snapshotStart ? "download" : "python");
 
 function DOWNLOAD(m: Machine, at: number): Step {
   const next = issue(m);
@@ -324,9 +301,9 @@ function DOWNLOAD(m: Machine, at: number): Step {
     {
       ...m,
       issued: next,
-      state: { s: "downloading", download: next, received: 0, total: m.env.engineBytes ?? 0, t0: at },
+      state: { s: "downloading", ticket: next, received: 0, total: m.env.engineBytes ?? 0, t0: at },
     },
-    [{ do: "start-download", n: next }],
+    [{ do: "start-download", ticket: next }],
   );
 }
 
@@ -335,19 +312,19 @@ const ASK = (m: Machine): Step => step({ ...m, state: { s: "asking" } }, [{ do: 
 
 const STOP = (m: In<"downloading">): Step =>
   step({ ...m, state: { s: "declined" } }, [
-    { do: "abort-download", n: m.state.download },
+    { do: "abort-download", ticket: m.state.ticket },
     { do: "close-dialog", dialog: "download", focusEditor: false },
     { do: "say", line: "download-stopped" },
   ]);
 
-/** OWN: the tab lock is this tab's. `before`: the effects that come first (a take-over closes its dialog). */
+/** OWN: the engine lock is this tab's. `before`: the effects that come first (a take-over closes its dialog). */
 function OWN(m: Machine, before: Effect[]): Step {
   if (m.env.manual) return step({ ...m, state: { s: "none" } }, [...before, { do: "own-files" }]);
   const next = issue(m);
-  return step({ ...m, issued: next, state: { s: "checking-cache", id: next } }, [
+  return step({ ...m, issued: next, state: { s: "checking-cache", ticket: next } }, [
     ...before,
     { do: "own-files" },
-    { do: "check-cache", n: next },
+    { do: "check-cache", ticket: next },
   ]);
 }
 
@@ -362,10 +339,10 @@ function BREAK(m: In<"running">, at: number): Step {
       null,
     );
   }
-  const { worker, run, t0 } = m.state;
-  return step({ ...m, state: { s: "breaking", worker, run, t0, resetAt: at + m.env.graceMs } }, [
-    { do: "interrupt", n: worker },
-    { do: "start-break-timer", n: worker, ms: m.env.graceMs },
+  const { ticket, run, t0 } = m.state;
+  return step({ ...m, state: { s: "breaking", ticket, run, t0, resetAt: at + m.env.graceMs } }, [
+    { do: "interrupt", ticket },
+    { do: "start-break-timer", ticket, ms: m.env.graceMs },
   ]);
 }
 
@@ -374,14 +351,14 @@ function END(m: In<Grouped<"runOn">>, result: RunResult): Step {
   const effects: Effect[] = [];
   if (m.state.s === "breaking") effects.push({ do: "cancel-break-timer" });
   effects.push({ do: "end-run", result });
-  return step({ ...m, state: { s: "ready", worker: m.state.worker } }, effects);
+  return step({ ...m, state: { s: "ready", ticket: m.state.ticket } }, effects);
 }
 
 /** FAIL: the download, the list or the start failed. The crash count stays. */
 function FAIL(m: In<Grouped<"engineStarting">>, reason: FailReason, detail: string): Step {
   const effects: Effect[] = [];
   if (m.state.s === "starting-worker")
-    effects.push({ do: "end-worker", n: m.state.worker, ending: { kind: "failed", reason: detail } });
+    effects.push({ do: "end-worker", ticket: m.state.ticket, ending: { kind: "failed", reason: detail } });
   effects.push(
     { do: "close-dialog", dialog: "download", focusEditor: false },
     { do: "say", line: "failed" },
@@ -393,7 +370,9 @@ function FAIL(m: In<Grouped<"engineStarting">>, reason: FailReason, detail: stri
 /** TWICE: a second crash before a start finished. It is not started again. */
 function TWICE(m: In<"starting-worker">, reason: FailReason, cause: string): Step {
   const detail = `the engine's worker failed twice (${cause}); reload the page`;
-  const effects: Effect[] = [{ do: "end-worker", n: m.state.worker, ending: { kind: "failed-twice", reason: detail } }];
+  const effects: Effect[] = [
+    { do: "end-worker", ticket: m.state.ticket, ending: { kind: "failed-twice", reason: detail } },
+  ];
   // the start files may be at fault (not for memory or WebAssembly): a reload then downloads them fresh
   if (reason !== "memory" && reason !== "no-wasm") effects.push({ do: "forget-download" });
   effects.push(
@@ -418,8 +397,8 @@ function RESET(
   const effects: Effect[] = [];
   if (old.s === "breaking") effects.push({ do: "cancel-break-timer" });
   effects.push(
-    { do: "end-worker", n: old.worker, ending: { kind: "reset", reset: kind, reason: lost(reason) } },
-    { do: "fetch-list", n: next },
+    { do: "end-worker", ticket: old.ticket, ending: { kind: "reset", reset: kind, reason: lost(reason) } },
+    { do: "fetch-list", ticket: next },
   );
   if (isIn("engineUp", old))
     effects.push(
@@ -433,22 +412,22 @@ function RESET(
       ...m,
       issued: next,
       crashes: kind === "crash" ? 1 : 0,
-      state: { s: "starting-list", worker: next, stage: firstStage(m.env), t0: at, done: {} },
+      state: { s: "starting-list", ticket: next, stage: firstStage(m.env), t0: at, done: {} },
     },
     effects,
   );
 }
 
-/** LOST: another tab took the tab lock. Whatever this tab was doing ends. */
+/** LOST: another tab took the engine lock. Whatever this tab was doing ends. */
 function LOST(m: In<Exclude<RowName, Grouped<"otherTab">>>): Step {
   const old = m.state;
   const effects: Effect[] = [];
-  if (old.s === "downloading") effects.push({ do: "abort-download", n: old.download });
+  if (old.s === "downloading") effects.push({ do: "abort-download", ticket: old.ticket });
   if (old.s === "breaking") effects.push({ do: "cancel-break-timer" });
   if (isIn("workerReachable", old)) {
     effects.push({
       do: "end-worker",
-      n: old.worker,
+      ticket: old.ticket,
       ending: { kind: "stopped", reason: lost("another tab took over") },
     });
   }
@@ -513,14 +492,14 @@ const TABLE: { [R in RowName]: Row<R> } = {
           issued: next,
           state: {
             s: "starting-worker",
-            worker: next,
+            ticket: next,
             stage,
             t0: e.at,
             done: { download: (e.at - m.state.t0) / 1000 },
           },
         },
         [
-          { do: "start-worker", n: next, build: e.build },
+          { do: "start-worker", ticket: next, build: e.build },
           { do: "say", line: { stage } },
         ],
       );
@@ -531,7 +510,7 @@ const TABLE: { [R in RowName]: Row<R> } = {
     "lock-lost": LOST,
     "list-checked": (m, e) =>
       step({ ...m, state: { ...m.state, s: "starting-worker" } }, [
-        { do: "start-worker", n: m.state.worker, build: e.build },
+        { do: "start-worker", ticket: m.state.ticket, build: e.build },
       ]),
     "list-failed": (m, e) => FAIL(m, e.reason, e.detail),
   },
@@ -562,7 +541,7 @@ const TABLE: { [R in RowName]: Row<R> } = {
         { do: "engine-ready" },
       ];
       if (e.storeFailed) effects.push({ do: "add-store-banner", cause: e.storeFailed });
-      return step({ ...m, crashes: 0, state: { s: "ready", worker: m.state.worker } }, effects);
+      return step({ ...m, crashes: 0, state: { s: "ready", ticket: m.state.ticket } }, effects);
     },
     "start-failed": (m, e) => FAIL(m, e.reason, e.detail),
     crashed: (m, e) =>
@@ -573,8 +552,8 @@ const TABLE: { [R in RowName]: Row<R> } = {
     "lock-lost": LOST,
     crashed: (m, e) => RESET(m, "crash", crashReason(e), e.at, e.cause),
     run: (m, e) =>
-      step({ ...m, state: { s: "running", worker: m.state.worker, run: e.head, t0: e.at } }, [
-        { do: "send-run", n: m.state.worker, code: e.code, head: e.head },
+      step({ ...m, state: { s: "running", ticket: m.state.ticket, run: e.head, t0: e.at } }, [
+        { do: "send-run", ticket: m.state.ticket, code: e.code, head: e.head },
       ]),
   },
   running: {
@@ -590,7 +569,7 @@ const TABLE: { [R in RowName]: Row<R> } = {
     "lock-lost": LOST,
     crashed: (m, e) => RESET(m, "crash", crashReason(e), e.at, e.cause),
     "keep-waiting": (m) =>
-      step({ ...m, state: { s: "waiting", worker: m.state.worker, run: m.state.run, t0: m.state.t0 } }, [
+      step({ ...m, state: { s: "waiting", ticket: m.state.ticket, run: m.state.run, t0: m.state.t0 } }, [
         { do: "cancel-break-timer" },
       ]),
     "run-ended": (m, e) => END(m, e.result),
@@ -616,8 +595,8 @@ const TABLE: { [R in RowName]: Row<R> } = {
     ask: (m) => step(m, [{ do: "show-dialog", dialog: "other-tab" }]),
     "take-over": (m) => {
       const next = issue(m);
-      return step({ ...m, issued: next, state: { s: "other-tab-taking", take: next } }, [
-        { do: "take-lock", n: next, steal: true },
+      return step({ ...m, issued: next, state: { s: "other-tab-taking", ticket: next } }, [
+        { do: "take-lock", ticket: next, steal: true },
       ]);
     },
   },
@@ -633,7 +612,7 @@ const TABLE: { [R in RowName]: Row<R> } = {
 
 /** An event that changes nothing says why in `outcome`: "stale" (its ticket is not the state's) or "not-valid". */
 export function transition(m: Machine, e: Event): Step {
-  if ("n" in e && e.n !== ticketOf(m.state)) return same(m, "stale");
+  if ("ticket" in e && e.ticket !== ticketOf(m.state)) return same(m, "stale");
   const cell = TABLE[m.state.s][e.type] as Cell<RowName, Event["type"]> | undefined;
   return cell ? cell(m, e) : same(m, "not-valid");
 }

@@ -140,8 +140,8 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
   // and a brotli-wasm unpack's steps; a native unpack runs during it. Timers do not fire early: a lower bound.
   const sent = await page.evaluate(() => window.__runAtReadySent);
   const [writtenAt, written] = stamped.find(([, l]) => l.includes("written while idle"))!;
-  const [, how, unpackS, writeS] = written.match(/unpack \((\w+)\) ([\d.]+)s.*write \d+ files ([\d.]+)s/)!;
-  const idle = (writtenAt - sent) / 1000 - Number(writeS) - (how === "wasm" ? Number(unpackS) : 0);
+  const [, decoder, unpackS, writeS] = written.match(/unpack \((\w+)\) ([\d.]+)s.*write \d+ files ([\d.]+)s/)!;
+  const idle = (writtenAt - sent) / 1000 - Number(writeS) - (decoder === "wasm" ? Number(unpackS) : 0);
   const timeline = stamped.map(([t, l]) => `${((t - sent) / 1000).toFixed(3)}s ${l}`).join("\n");
   expect(idle, `idle before the written line's work, after the run was sent:\n${timeline}`).toBeGreaterThan(0.15);
   const again = await run(page, "clear\nset obs 5\ngen x = _n\nscatter x x");
@@ -452,7 +452,7 @@ test("without a SharedArrayBuffer, a damaged part fails the start as a damaged h
   });
   await page.goto("?test=manual");
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(false);
-  await page.waitForFunction(() => window.__dofile && !window.__dofile.store.blocked); // the tab lock answered
+  await page.waitForFunction(() => window.__dofile && !window.__dofile.store.blocked); // the engine lock answered
   const partCached = () =>
     page.evaluate(
       async ([name, built]) =>

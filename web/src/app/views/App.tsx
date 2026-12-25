@@ -3,7 +3,7 @@
 // holds a part of another view's: no view imports its neighbor.
 import { OUTPUT_TABS } from "#app/lib/output/tabs.ts";
 
-import { isPhone, layout, outputTab, phoneTab, showPhone, split } from "#app/state/layout.ts";
+import { isPhone, layout, outputTab, phoneView, showPhone, split } from "#app/state/layout.ts";
 
 import { activeTab, tabs } from "#app/controllers/documents.ts";
 import { filesOpen } from "#app/controllers/file-fold.ts";
@@ -56,11 +56,11 @@ const PhoneOutputViews = () => (
   <>
     <Pane view="data" class="out-pane" label="Data">
       <BannerSlot place="output" />
-      <div class="pane-body">{phoneTab.value === "data" && <OutputPanel tab="data" />}</div>
+      <div class="pane-body">{phoneView.value === "data" && <OutputPanel tab="data" />}</div>
     </Pane>
     <Pane view="results" class="out-pane" label="Results">
       <BannerSlot place="output" />
-      <div class="pane-body">{phoneTab.value === "results" && <OutputPanel tab="results" />}</div>
+      <div class="pane-body">{phoneView.value === "results" && <OutputPanel tab="results" />}</div>
     </Pane>
   </>
 );
@@ -79,7 +79,7 @@ const PhoneViews = () => (
       class="tabbar"
       tabClass="view"
       tabs={VIEWS}
-      value={phoneTab.value}
+      value={phoneView.value}
       onChange={showPhone}
     />
   </nav>
@@ -93,8 +93,8 @@ export function App() {
       <Toolbar />
       {phone && (
         <PhoneStrip>
-          {phoneTab.value === "files" && <FileActions place="strip" />}
-          {phoneTab.value === "log" && <LogActions place="strip" />}
+          {phoneView.value === "files" && <FileActions place="strip" />}
+          {phoneView.value === "log" && <LogActions place="strip" />}
         </PhoneStrip>
       )}
       {/* no data-files on a phone: there the file list is a view, never folded */}

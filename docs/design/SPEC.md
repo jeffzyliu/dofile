@@ -480,7 +480,7 @@ Rows are states, columns are events. A cell is one of:
   that cannot ask a run to stop. The same state as the row is a cell that changes only a field (`downloading` on progress,
   `starting-worker` on a stage).
 
-A request has a ticket, a number the machine issues (the tab lock, the cache check, the download, each worker, each
+A request has a ticket, a number the machine issues (the engine lock, the cache check, the download, each worker, each
 take-over); an answer presents it, and an answer whose ticket is not the state's current one is stale and is dropped, in
 every state. So an event with a ticket that is not the state's is dropped whatever the cell says; `STALE` marks the states
 that hold no ticket at all. `lock-lost` (another tab took the lock) is valid in every state but `other-tab-idle`.
@@ -506,7 +506,7 @@ that hold no ticket at all. `lock-lost` (another tab took the lock) is valid in 
 | `other-tab-idle` | · | other-tab-idle | · | · | · | other-tab-taking |
 | `other-tab-taking` | · | · | · | · | · | · |
 
-**B. Tab lock and cache check**
+**B. Engine lock and cache check**
 
 | State | `lock-answered` | `lock-lost` | `cache-checked` |
 |---|---|---|---|
@@ -594,7 +594,7 @@ What the cells mean as a visitor meets them:
 
 | From | Event | To, and what happens |
 |---|---|---|
-| `checking-lock` | the tab lock is taken by another tab | `other-tab-idle`. "Use dofile in this tab" (`take-over`) takes the lock with `steal` (`other-tab-taking`) and goes on as a page load; the tab that lost it ends its worker and shows the same dialog (`lock-lost`). "Close editor" leaves for the landing page; the other tab keeps the lock. A tab that loses the lock while it asks for it (`checking-lock`, `other-tab-taking`) drops the late answer. |
+| `checking-lock` | the engine lock is taken by another tab | `other-tab-idle`. "Use dofile in this tab" (`take-over`) takes the lock with `steal` (`other-tab-taking`) and goes on as a page load; the tab that lost it ends its worker and shows the same dialog (`lock-lost`). "Close editor" leaves for the landing page; the other tab keeps the lock. A tab that loses the lock while it asks for it (`checking-lock`, `other-tab-taking`) drops the late answer. |
 | `checking-lock` | the lock is this tab's | `checking-cache` (or `none` with `?test=manual`): the store is unblocked and listed, and `client.cached()` is asked. |
 | `checking-cache` | this build's start files are not all in the Cache (`client.cached()`: every file `start-files.json` marks `download` is in `dofile-snapshot-<built>`; false offline, with no Cache API, storage refused or `?snapshot=0`) | `asking`. Otherwise `downloading` then `starting-worker`, with no dialog (`S 4`). There is no "downloaded" flag: evicted or cleared files, a partial download, or a new build ask again. |
 | `asking` | "Download 48 MB"; "Not now" | `downloading`; `declined`. From `declined` (and `none`), "Start engine" (the toolbar's, the command line's, the banner's, Ctrl/Cmd+Enter: the event `ask`) leads back to `asking`; a `run` is not valid with no engine, so nothing is run or kept. |
@@ -643,23 +643,23 @@ handler with another op's arguments or result, fails the type check (`web/test/d
 | `files`, `read` | read | none; `{path}` | `FileInfo[]`; bytes | | `mount` | Page: `store.list()`, `store.read()`. The worker keeps them as views of `/work` for the Node tests only; `ViewOp` (the ops the controller's `call` accepts) leaves them out. |
 | `sync` | page changes | none | none | a `/work` that cannot take the store's version is said on the console | `mount` | Page first (a `store.*` change and a journal row, one transaction), then this op, which carries nothing: the worker reads the journal and takes the store's version of what it names (section 7). With no store (`mount` could not open it) it does nothing. |
 
-Not worker ops: the zip (`store.zip()`, OQ-12), the engine download, the tab lock, `storage.persist()`.
+Not worker ops: the zip (`store.zip()`, OQ-12), the engine download, the engine lock, `storage.persist()`.
 
 **The transport** (`web/src/engine/client.ts`, class `EngineClient`) is the page's side of the worker and of the build's files
 before a worker exists. It decides nothing: the state machine (section 5) says when a worker starts and ends, and the engine
 controller performs that through the transport. Its interface is three parts:
 
 - **`Reader`**: `query(op, args)`, the read ops only. Safe at any time, from anywhere.
-- **`Lifecycle`**: `start(n, build, reply)`, `end(n, ending)`, `run(n, args, onLog)` and `interrupt(n)`. Only the effect
-  performer holds this part. `n` is the worker's number (the effect's ticket); the transport only compares it with the live
+- **`Lifecycle`**: `start(ticket, build, reply)`, `end(ticket, ending)`, `run(ticket, args, onLog)` and `interrupt(ticket)`. Only the effect
+  performer holds this part. `ticket` is the worker's (the effect's); the transport only compares it with the live
   worker's. It never puts a ticket on an event: what a worker has to say goes through `reply`, which the controller bound to
   the ticket.
 - **`Builds`**: `cached()`, `download({onProgress, signal})`, `build()` and `forgetDownload()`: the build's list and its files in
   the Cache; `onGraphics?(listener)`, the progress of a lazy snapshot's graphics part (optional: a fake may have none).
 
 The transport does not restart, count crashes, hold a timer, make run results or know a state name, and it awaits nothing
-before it makes a worker. One worker is live at a time: `start()` with one still live throws, and so does `end(n)` for a
-number that is not the live worker's. The worker is posted to in one place (`#send`, tested on the source text).
+before it makes a worker. One worker is live at a time: `start()` with one still live throws, and so does `end(ticket)` for a
+ticket that is not the live worker's. The worker is posted to in one place (`#send`, tested on the source text).
 
 As built:
 - `download()` resolves `{cached: true, received, total, build}`, or `{cached: false, why, build}` (no Cache API, storage
@@ -706,7 +706,7 @@ As built:
   no Cache API, or a list that cannot be fetched (offline, say). `forgetDownload()` deletes every `dofile-snapshot-*` Cache,
   logging any error; the machine's effect `forget-download` calls it after `failed-twice` whose reason is not `memory` or
   `no-wasm`.
-- `start(n, build, reply)` makes worker `n` and sends `mount`, `boot` and `startup` to it in order. It says what happens
+- `start(ticket, build, reply)` makes the worker of `ticket` and sends `mount`, `boot` and `startup` to it in order. It says what happens
   through `reply`: `stage` as each stage begins, then `started` (with `storeFailed`, `storeError.cause`, when it is set);
   `start-failed` when there is no WebAssembly, the worker cannot be made, `mount`, `boot` or `startup` fails in the worker,
   or the store is of a newer version (`storeError.name` `VersionError`: reason `updated`); `crashed` when the worker errors
@@ -717,13 +717,13 @@ As built:
   files the store kept but whose `/work` could not then take the page's version), now or at any time while it is live. The worker is made before `start()`
   returns, so calls made right after it queue behind `mount`. A worker that failed is not ended by the transport: the machine
   says so (`end()`). The store is attached to the worker with `store.attach(sync, {onClosed})`.
-- `end(n, ending)` terminates worker `n`, detaches the store, and rejects every call of it still pending with a `ClientError`
+- `end(ticket, ending)` terminates that worker, detaches the store, and rejects every call of it still pending with a `ClientError`
   of the ending's kind (`reset`, `stopped`, `failed` or `failed-twice`). With no live worker it does nothing.
-- `run(n, args, onLog)` runs code on worker `n`; `onLog(text)` gets each chunk of the log while the run prints (a preview: the
+- `run(ticket, args, onLog)` runs code on that worker; `onLog(text)` gets each chunk of the log while the run prints (a preview: the
   result's `log` replaces it). It resolves with the worker's `RunResult`, and rejects with kind `op` when the worker answered
-  with an error (that worker stays), with the ending's kind when the worker was ended meanwhile, and with `no-engine` when `n`
+  with an error (that worker stays), with the ending's kind when the worker was ended meanwhile, and with `no-engine` when that worker
   is not live. The transport makes no run result: rc 9998 results are the machine's (`cutResult`).
-- `interrupt(n)` puts SIGINT in the shared interrupt buffer, which `run(n, ...)` clears as it posts the run, so a Break
+- `interrupt(ticket)` puts SIGINT in the shared interrupt buffer, which `run(ticket, ...)` clears as it posts the run, so a Break
   belongs to the run sent last, however long that run waits in the worker's queue: the worker lets Python read the buffer
   only during a run, and `browser.py` puts back a Break it reads before the run is busy (`keep_breaks`). It writes SIGINT
   again every 100 ms until that run answers: Pyodide reads and clears the buffer in two steps, so a store can be lost. Without
@@ -923,7 +923,7 @@ interface FileStore {                                // the page's API: works wi
 | After each run | Inside the `run` op, the worker (its `/work` mirror, `web/src/engine/work-mirror.ts`) lists `/work` (path, size, mtime) before and after the run. It writes created and changed files to the store, and deletes from the store only files that were in the "before" list and are gone; in the same transaction it takes the journal, as `sync` does. A file counts as changed when its modification time or its size changed. Before the run the worker waits until the clock is past the newest mtime in the list that is not more than 10 ms in the future (a page's second write in one ms is stamped ahead; one clock step, up to 100 ms with a clamped clock; 200 ms at most, for a system clock that is set back meanwhile): that makes the time enough for any write of one byte or more, which gets a later time than any file had (or, for a time in the future, another one), so a same-size rewrite is seen. The size catches a truncation (a file the run empties), which MEMFS does not stamp with a time. `RunResult.files` lists what it wrote. When the store refuses the changes together for the quota, the files go again apart, the one that needs the least more room first (the bytes the store has of it count, also when an earlier run's version was refused), each in its own transaction with the folders it needs, until one does not fit. What takes a stored file away (a deletion, a folder where a file was or a file where a folder was) waits until all the other files are kept; a stored folder that a run deleted and a later one made again is no change; a file the run changed does not wait, so its new version replaces the stored one even when another file did not fit. A write the store refused is tried again by the next run, unless the page changes that path first, or makes a folder where the run left a file or writes in a stored folder that the run replaced by a file (then the page's version wins in `/work` and the store: `/work` gets all the store has in that folder, and nothing is owed for it). A folder the run deleted stays once the page writes or makes something in it; the run's deletion of the files in it holds. |
 | A page change during a run wins | The page's syncs wait behind the run in the worker's queue. The after-run write reads `pending` and leaves those paths (both names of a rename) out of the difference: a changed path is left out when it is a pending path, under one, or above one (for a `mkdir` row: the path and the paths above it only). The store's records for those paths go into `/work`, and the waiting syncs then find the journal empty. A run's file under a folder the page removed, or under a folder's old name after a page rename, is not saved and is listed in `RunResult.skipped`; the other dropped cases are not listed (see `RunResult.skipped`). So after a save during a run that writes the same file, the store and `/work` both hold the user's text. |
 | A run that is cut | A reset, a crash or a closed tab while the run's code is still running: nothing is written to the store and nothing deleted from it, for a file in `/work` may be half written. When Python died the worker can still answer the run, and `store_error` says that its files were not kept. A reset that lands during the after-run write may leave that run's files in the store although the machine reports rc 9998. |
-| Tab lock | The tab that holds the Web Lock `dofile-engine` (*proposed*) owns the engine. A tab that cannot get it shows the take-over dialog (section 5), starts no worker and writes nothing to the store (OQ-16). "Use dofile in this tab" takes the lock with `steal`; the tab that loses it ends its worker and shows the same dialog. The open text tabs of the tab that took over then follow the store as they follow a run (section 4, `run-changed`): one with no unsaved edits shows the stored text, one with edits keeps them and gets the banner. A closed tab frees the lock. Without Web Locks (not a secure context: plain HTTP on a LAN, the dev server only) every tab owns the engine; accepted. |
+| Engine lock | The tab that holds the Web Lock `dofile-engine` (*proposed*) owns the engine. A tab that cannot get it shows the take-over dialog (section 5), starts no worker and writes nothing to the store (OQ-16). "Use dofile in this tab" takes the lock with `steal`; the tab that loses it ends its worker and shows the same dialog. The open text tabs of the tab that took over then follow the store as they follow a run (section 4, `run-changed`): one with no unsaved edits shows the stored text, one with edits keeps them and gets the banner. A closed tab frees the lock. Without Web Locks (not a secure context: plain HTTP on a LAN, the dev server only) every tab owns the engine; accepted. |
 | Persistence | The page calls `navigator.storage.persist()` once at start (a browser may show its own prompt, `F1` branches) and puts `persisted()` in the `persisted` signal. |
 | Failures | A failed write (quota exceeded) rejects with the browser's error, keeps the old record and writes no row; the tab stays unsaved. A failed after-run write sets `RunResult.store_error`, which names the files that were not kept, or could not be read from `/work` (the log says "The files this run wrote couldn't be kept in this browser"); the next run tries them again. A run whose op fails in the worker has its files written too, and its error's `saved` has `files`, `skipped` and `store_error`; not when Python died, which is a run that is cut ("A run that is cut"). A worker that cannot open the store still mounts, with an empty `/work`, and sets the client's `storeError` (the error's name and message); it cannot read the journal, so the client detaches the store from it: the page's changes stay in the store and do not reach `/work`, and the `store-failed` banner says so (section 5). A run whose files the store kept but whose `/work` then cannot take the page's version, and a failed `sync`, leave `/work` out of step with the store: the worker is replaced (`crashed`, cause `folder`), and the run's result has no `store_error`. When the browser closes the database, the worker is replaced (`crashed`, cause `storage`). If another page deleted it ("Clear site data"), `/work` may hold files the store no longer has, which no row says, and the new worker's `mount` copies the store as it is now (empty, with what the page wrote since). If another page upgraded it to a newer version, this page still opens version 1, which fails (`VersionError`) in both threads: the start fails with reason `updated` ("Reload the page"). A database that cannot be opened (storage refused, some private modes) leaves nowhere to keep files. The page's own failure to list the store is not drawn (OQ-16). |
 
@@ -940,7 +940,7 @@ system and store: `test/work-mirror.test.ts`):
 6. Restart (rc 9998): `/work` is rebuilt from the store, `pending` is empty, the cut run wrote nothing.
 7. The old `/work` database is left as it was.
 8. A failing transaction rejects the page's write, and gives a run `store_error`.
-9. Tab lock (e2e, two pages, each browser): the second gets no engine; take-over ends the first one's worker.
+9. Engine lock (e2e, two pages, each browser): the second gets no engine; take-over ends the first one's worker.
 10. Download: the counts reach the total; abort leads to `declined`; a second try reuses finished files; the snapshot start
     makes no request to another origin (e2e).
 11. Break: `keepWaiting()` after `breakRun()` lets a long command end with rc 1 and its data; a reset gives rc 9998.
@@ -970,7 +970,7 @@ interface RunHead { kind: "file" | "selection" | "command"; path?: string; lines
 // The engine's state as views see it (step 3.5 C): the sixteen state names of the engine's state machine
 // (web/src/engine/machine.ts), without its tickets. Written out by hand in web/src/app/types.ts.
 type EngineState =
-  | { s: "checking-lock" }                                                    // the page load: waiting for the tab lock
+  | { s: "checking-lock" }                                                    // the page load: waiting for the engine lock
   | { s: "checking-cache" }                                                   // then for the cache check
   | { s: "none" }                                                             // only with ?test=manual
   | { s: "asking" }                                                           // the download prompt is open
@@ -988,12 +988,12 @@ type EngineState =
   | { s: "other-tab-taking" };                                                // a take-over is in progress
 type FailReason = "no-wasm" | "download" | "memory" | "updated" | "unknown";            // "updated": reload the page
 interface LastRun extends RunHead { rc: number; line: number | null; seconds: number; skipped?: string[]; store_error?: string }
-interface OpenTab { path: string; kind: "text" | "dta"; dirty: boolean }               // the text lives in CodeMirror
+interface EditorTab { path: string; kind: "text" | "dta"; dirty: boolean }               // the text lives in CodeMirror
 type LogItem = { t: "head" } | { t: "runhead"; run: RunHead; first: boolean }
-             | { t: "text"; text: string; run?: number; streaming?: boolean; unsaved?: string[]; end?: LastRun }
+             | { t: "text"; text: string; runId?: number; streaming?: boolean; unsaved?: string[]; end?: LastRun }
              | { t: "note"; text: string } | { t: "graph"; n: number };
 interface Graph { n: number; png: string; theme: "light" | "dark"; from: "run" | "file"; path?: string;
-                  command?: string; line?: number | null; run?: number }
+                  command?: string; line?: number | null; runId?: number }
 type Dialog = null | { d: "download" } | { d: "clash"; path: string; index: number; total: number }
             | { d: "delete"; paths: string[] } | { d: "delete-all"; count: number } | { d: "clear-log" } | { d: "reset" }
             | { d: "close-tab"; path: string } | { d: "other-tab" };
@@ -1003,7 +1003,7 @@ type Banner = { b: "reset"; reason: string; kind: "break" | "crash" | "user"; ca
 
 // A signal with one owner is a ReadonlySignal (step 3.5 C): a view that assigns one fails `npm run check`.
 export const engine: ReadonlySignal<EngineState>;        // the engine controller, from the state machine's state; starts as checking-lock
-export const isolated: Signal<boolean>;          // set once at load from crossOriginIsolated
+export const isolated: ReadonlySignal<boolean>;          // set once at load from crossOriginIsolated
 export const engineBytes: number | null;         // the download size, from the page's meta tag written at build (OQ-12)
 export const memory: ReadonlySignal<Memory | null>;      // run controller, after the start and after each run
 export const files: ReadonlySignal<FileInfo[]>;          // file service, after every store change and every run
@@ -1011,7 +1011,7 @@ export const fresh: ReadonlySignal<Set<string>>;         // file service: paths 
 export const persisted: ReadonlySignal<boolean | null>;  // file service, from storage.persist() and persisted()
 export const split: Signal<boolean>;             // the Log head's Split and Unsplit; kept in localStorage
 export const outputTab: Signal<"log" | "graph" | "data" | "results" | "help">;   // the Output tablist; "log" only unsplit; Unsplit always shows it
-export const phoneTab: ReadonlySignal<"files" | "editor" | "log" | "data" | "results">;  // the phone's tab bar, through showPhone(tab); Run sets "log";
+export const phoneView: ReadonlySignal<"files" | "editor" | "log" | "data" | "results">;  // the phone's tab bar, through showPhone(view); Run sets "log";
                                                  // 4a's openFile sets "editor" (a text or .dta tab)
 export const log: ReadonlySignal<LogItem[]>;             // run controller; "Clear log" empties it but the head
 export const lastRun: ReadonlySignal<LastRun | null>;    // run controller
@@ -1021,11 +1021,11 @@ export const macros: ReadonlySignal<Macros | null>;      // run controller, afte
 export const data: ReadonlySignal<DataSummary | null>;   // run controller, after each run; null when the engine is gone
 export const rows: ReadonlySignal<BrowseRows | null>;    // run controller alone: after each run (null as data), and
                                                  // moreRows() for the Data tab's "Show 50 more"
-export const pickedVar: Signal<string | null>;   // the Data tab
+export const pickedVar: ReadonlySignal<string | null>;   // the Data tab
 export const graphs: ReadonlySignal<Graph[]>;            // run controller: a run's, and addFileGraph() for a .png; "Clear log" empties
 export const graphIndex: ReadonlySignal<number>; // the shown graph's place in `graphs` (computed from the picked `n`; the last when none or gone); selectGraph(n), selectGraphAt(place)
 export const graphFull: ReadonlySignal<boolean>; // the full-size view is open: showFullSize() (4c's Open full size, 4b's inline tap), closeFullSize()
-export const theme: Signal<"system" | "light" | "dark">;   // the theme button
+export const theme: ReadonlySignal<"system" | "light" | "dark">;   // the theme button
 export const wrap: Signal<boolean>;              // "Wrap lines" in the ⋯ menus (state/layout.ts toggleWrap); views read it; kept in localStorage
 export const toast: ReadonlySignal<string | null>;       // anyone, through showToast(text, kind?); it clears itself (toastMs: 4 to 10 s)
 export const toastError: ReadonlySignal<boolean>;        // the toast reports an error (warning icon), not a confirmation
@@ -1040,23 +1040,26 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   `web/src/engine/types.ts`. Everything in `web/src/engine/`, the controllers and `web/test/` is TypeScript, which Node runs by
   removing the types. The controllers are `.ts` files that import no `.tsx`, tested in `web/test/app-*.test.ts`.
 - **The wiring.** `web/src/main.tsx` is the only module that constructs or connects anything (a source-text test checks it):
-  the transport (`EngineClient`, with its worker factory), the tab lock, and `connectFiles(store)`, `connectRun(handlers)` and
-  `connectEngine({client, lock, snapshot, manual})`, each once, in that order, then `open()`. Views never reach the
+  the transport (`EngineClient`, with its worker factory), the engine lock, and `connectFiles(store)`, `connectRun(handlers)` and
+  `connectEngine({client, lock, snapshotStart, manual})`, each once, in that order, then `open()`. No module starts an effect,
+  timer or listener when it is imported: `main.tsx` calls `startTheme()`, `startClock()` and `startDocuments()`. Views never reach the
   transport or the machine (an import-graph test checks it).
 - **Who writes a signal.** A signal with one owner is a `ReadonlySignal`, so a view that assigns one fails `npm run check`:
   `engine`; `memory`, `log`, `lastRun`, `history`, `results`, `macros`, `data`, `rows`, `graphs`; `files`, `fresh`,
-  `persisted`; `banners`, `toast`, `announce` (these three through `addBanner`/`dismiss`, `showToast` and `say`); `dialog`
-  (`openDialog`, `closeDialog`); `phoneTab` (`showPhone`). The owner
+  `persisted`, `graphicsPart`; `now` (the clock, `state/clock.ts`); `banners`, `toast`, `announce` (these three through `addBanner`/`dismiss`, `showToast` and `say`); `dialog`
+  (`openDialog`, `closeDialog`); `phoneView` (`showPhone`); `layout` (`setLayout`); `theme` (`setTheme`, `cycleTheme`); `pickedVar`
+  (`pickVar`). A controller that owns one
   writes through a writer object (`engineWriter`, `runWriter`, `filesWriter` in `state/engine.ts`, `state/run.ts`, `state/files.ts`), which only its owner imports (a
-  test checks it). The others stay writable by views: `split`,
-  `outputTab`, `wrap`, `pickedVar`, `theme`. (`layout` is set through `setLayout`; `isolated` is set once at load.)
+  Biome rule checks it); a state module that owns one writes it in its own functions. The others stay writable by views: `split`,
+  `outputTab`, `wrap`, the Output tabs' own in `state/output.ts`, and those a view and a controller share, exported by the controller (Find's, the file tree's, the rename
+  field's, `filesOpen`, `editorAsked`) (`web/test/signals.types.ts` lists them all). (`isolated` is set once at load.)
 - **The open tabs** are not in `state/`: `controllers/documents.ts` keeps one record per tab (its path and its document,
-  or nothing for a .dta tab) and exports `tabs: ReadonlySignal<OpenTab[]>`, `activeTab: ReadonlySignal<string | null>`
+  or nothing for a .dta tab) and exports `tabs: ReadonlySignal<EditorTab[]>`, `activeTab: ReadonlySignal<string | null>`
   and `selection` (the shown text tab's whole selected lines), all computed from the records; a tab's `dirty` is its
   text against the store's, stored nowhere. Tabs change only through its functions (`addText`, `addDta`, `activate`,
   `close`, `askClose`, `closeUnder`, `moved`, `retype`, `reload`, `ranOver`, `update`); it needs no view, and the
-  editor's view attaches to it when it mounts (`attachView`). The test hook's `state` has `tabs` and `activeTab` beside
-  the signals of the state modules.
+  editor's view attaches to it when it mounts (`attachView`). The test hook's `state` has `tabs`, `activeTab` and the
+  controllers' writable signals beside the signals of the state modules.
 - **`ABOUT`** (`web/src/app/env.ts`) is compiled in: `dofile` (the version), `engine_commit` and `stata_version`. It is there
   from the first paint, with or without an engine; there is no `about` signal. `web/test/engine.test.ts` compares it with what
   `boot` answers.
@@ -1071,7 +1074,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     (a second press does nothing): `open()` (the page load; main.tsx calls it once), `ask()` (only in `none` and `declined`),
     `decline` (only in `asking`, and in `downloading`, where it also aborts the download), `start` (also "Try again"; only in
     `none`, `asking`, `declined`, `failed`), `stopDownload`, `takeOver` (only in `other-tab-idle`; a second press while the
-    take-over is in progress does nothing), `lost` (the tab lock was taken), `breakRun`, `keepWaiting`, `reset` (only in
+    take-over is in progress does nothing), `lost` (the engine lock was taken), `breakRun`, `keepWaiting`, `reset` (only in
     `ready`, `running`, `breaking`, `waiting`). `run(code, head)` is run.ts's way in: it answers true (the engine was
     ready and the run began) or false (any other state: nothing runs, then or later, and no prompt opens); `ask()` is
     "Start engine" (`app/controllers/start.ts` `startEngine`, which also calls `start` after a failed start): the download prompt in
@@ -1083,13 +1086,13 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     next run after the step, for example when the run's promise has resolved. `call(op, args)` is the page's one provider of
     read ops (`ViewOp`: `describe`, `describe_file`, `matrix`, `macros`, `browse`, `memory`); views use `matrix` and
     `describe_file`. It raises no event, and rejects with kind `no-engine` with no worker and `reset` when a reset cut it.
-    `drops()` lists the last 200 events that changed nothing (`{type, n?, row, why}`, `why` "stale" or "not-valid"). A second
+    `drops()` lists the last 200 events that changed nothing (`{type, ticket?, row, why}`, `why` "stale" or "not-valid"). A second
     `connectEngine` replaces the wiring (one record: what it was given, the performer and the performer's handles: the Break
     timer, the download and the graphics subscription): the old handles are released (the timer cleared, the download
     aborted, the subscription ended), the machine, the queue and the drop record are cleared, and nothing of the earlier
     wiring can act again. `FAILED[reason]` and `FAILED_TWICE` are the visitor's messages of a failed start
     (`UPDATED` is reason "updated"'s); `stageNow` (the live region) and `stageStatus` (the status bar) are the words of each
-    `Stage`, which the worker sends as typed ids; `stagesOf(snapshot)` is the stages in order.
+    `Stage`, which the worker sends as typed ids; `stagesOf(snapshotStart)` is the stages in order.
   - `run.ts` is the one writer of `log`, `lastRun`, `results`, `macros`, `data`, `rows`, `memory`, `graphs` and
     `history`; it also shows the newest graph (`selectGraph(null)`; views pick a graph with `selectGraph(n)`). It reads no engine state: the engine controller tells it, through the
     handlers it gives to `connectRun` (a run began, a chunk of its log, its end, an engine is ready, the engine is gone).
@@ -1109,7 +1112,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     is unchanged and the text stays in the field. `done` is the run's result once it has run (after the after-run reads),
     or null at once when it did not start. Nothing is held for later: no run waits for the engine.
   - `files.ts` owns `files`, `fresh`, `persisted`, the download-failed banner (below) and the storage banner (S 19: once per visit, when `persisted` is false
-    and the files change, by the page or a run). It also performs two effects of the machine: `own()` when the tab lock is
+    and the files change, by the page or a run). It also performs two effects of the machine: `own()` when the engine lock is
     this tab's (unblocks the store, asks the browser to keep the files, lists the store) and `block()` when another tab took
     it. Actions: `refresh` (a blocked tab does not list), `keep`, `afterRun`, `downloadAll` (resolves true
     once the zip is handed to the browser; false when the store cannot make it: then it adds the banner
@@ -1120,7 +1123,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     count) `downloadAll` makes no zip, shows and says nothing and resolves false; the ⋯ menu's item is disabled then
     (`hasFiles`).
   - The page's one store: `web/src/app/controllers/store.ts`; views change files through it. It starts `blocked` and is unblocked
-    once the tab lock is this tab's (`files.ts` `own()`).
+    once the engine lock is this tab's (`files.ts` `own()`).
   - Helpers in `state/notices.ts`: `say`, `showToast`, `holdToast`, `addBanner`, `dismiss`; `saved` is in `state/saved.ts`
     (localStorage); computed `isPhone` (the layout is the phone's: read it, never pass a `phone` prop) and `hasFiles`
     (the store has a file; folders do not count).
@@ -1341,7 +1344,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     rows · read only"; the live region's "More rows shown" (Show 50 more) and "Copied" (Copy image in the full-size
     view).
   - **4d** `views/dialogs/DownloadDialog.tsx` (the prompt and "dofile is open in another tab", built as far as the start and the
-    tab lock need: 4d adds S 2's stage times and S 3; "Close editor" goes to `LANDING_URL`, the landing page since step 5),
+    engine lock need: 4d adds S 2's stage times and S 3; "Close editor" goes to `LANDING_URL`, the landing page since step 5),
     `controllers/reset.ts` (`askReset`, which the ⋯ menu calls), `views/dialogs/ResetDialog.tsx`, `views/banners/EngineBanners.tsx` (the engine-state
     banners above the editor and the log, and the reset and storage banners (the unused memory banner view was removed in the post-merge review); `DownloadFailedBanner` was built in
     step 3, "Try again" (`downloadAll`), "Dismiss", an error banner with no role, since the live region says it; 4d
@@ -1475,7 +1478,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   cause (it may name `npm run snapshot`, a file, bytes) is `detail`, logged to the console by the effect `warn` and not shown
   by default. No message names `?snapshot=0`, and there is no automatic fallback to the normal boot. The failed states'
   banners are 4d's (`views/banners/EngineBanners.tsx`).
-  - **Tickets and the drop record.** Each request (the tab lock, the cache check, the download, the list fetch, each worker,
+  - **Tickets and the drop record.** Each request (the engine lock, the cache check, the download, the list fetch, each worker,
     each take-over) has a ticket, a number the machine issues. An answer presents the ticket of the request it answers, and the
     machine drops an answer whose ticket is not the state's current one: a reset during a start, a lock lost during a
     download, a second take-over. A dropped event, and an event that is not valid in the state it finds, changes nothing and
@@ -1493,7 +1496,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     run was wanted (`asking` has no fields, the prompt one title), so when the engine is ready nothing runs by itself.
     (Until 2026-11-12 the machine held the run and sent it when the engine had started, and dropped it when the start
     did not happen; the maintainer removed that, and then the prompt that a run opened: `docs/phase2-history.md`, "Post-merge review".)
-  - **The tab lock.** Losing it ends the worker, blocks the store, shows the take-over dialog, tells run.ts the engine is gone
+  - **The engine lock.** Losing it ends the worker, blocks the store, shows the take-over dialog, tells run.ts the engine is gone
     (it clears what the engine left) and cuts a run in progress with rc 9998, kind `stopped`. A lock answer that arrives after
     the lock was lost, or after a take-over was cancelled, is stale and dropped; there is no counter for it.
   - **A step.** The `engine` signal is written before the step's effects are performed, and the effects are performed also when
@@ -1661,9 +1664,9 @@ questions" (`docs/phase2-history.md`); the first real deploy's checks are below,
      and each server links to the other at the page's own host name on the other's port.
   What does not follow the editor to a new origin, because the browser keeps it per origin: the visitors' files (IndexedDB
   `dofile`; they must "Download all (.zip)" on the old address and upload them on the new), the downloaded engine (the Cache
-  `dofile-snapshot-<built>`: a first visit's download again), the tab lock (`dofile-engine`, per origin), the sample's mark
+  `dofile-snapshot-<built>`: a first visit's download again), the engine lock (`dofile-engine`, per origin), the sample's mark
   (everyone gets the sample again) and the theme choice (`dofile.theme`: the landing page and the editor no longer share it).
-  Moving the path on one origin keeps the files, the tab lock and the theme (all per origin), but the Cache's entries are keyed
+  Moving the path on one origin keeps the files, the engine lock and the theme (all per origin), but the Cache's entries are keyed
   by their full URL, so a visitor whose engine was cached at `/snapshot/…` downloads it once more at the new path; that download
   removes the old copy (`download()` drops every entry of the Cache it fills that the build's list does not name, when no
   worker is live; the list's own files stay, so a resumed download keeps them).
@@ -1678,7 +1681,7 @@ questions" (`docs/phase2-history.md`); the first real deploy's checks are below,
 - **Files.** `web/landing.html`, `web/commands.html`; `web/src/site/` (`site.css`, the one stylesheet of these two pages, which
   the editor does not load; `site.ts`, the theme button and the Copy buttons, shared; `theme.ts`, the theme button's words,
   the editor's (a test compares them); `landing.ts`; `commands.ts` and `filter.ts`, the filter). These import nothing but
-  `src/site/` and the stylesheets (CSS `@import`s too), and nothing imports them, the editor's `index.html` and CSS included (`biome.json` for the imports; `test/imports.test.ts` for the HTML and CSS): no signals, no store, no tab lock, so
+  `src/site/` and the stylesheets (CSS `@import`s too), and nothing imports them, the editor's `index.html` and CSS included (`biome.json` for the imports; `test/imports.test.ts` for the HTML and CSS): no signals, no store, no engine lock, so
   reading the landing page never touches the editor's files. `web/scripts/site-pages.ts` fills the pages at build time (a
   plugin in `vite.config.ts`): `{{version}}` (the package's version, `0.1.0.dev1`, OQ-20), `{{engine-mb}}` (`Math.round` of
   the download size in MB, the editor prompt's number: in dev from `public/`, in a build from the editor's
@@ -1705,7 +1708,7 @@ questions" (`docs/phase2-history.md`); the first real deploy's checks are below,
   header, so every run makes the same bytes; `--check` says whether the committed file is what the script makes, and
   `tests/test_sample_data.py` checks it in CI. The draws repeat while numpy is the version `uv.lock` pins). `npm run sample` runs the script and `scripts/make-sample.ts`, which writes the generated
   module `src/app/controllers/sample-files.ts` (text as strings, the .dta as base64) so the sample is in the page's own bundle and needs no
-  request. `src/app/controllers/sample.ts`: `seedSample()` is called by `files.ts own()` once the tab lock is this tab's; it writes the three
+  request. `src/app/controllers/sample.ts`: `seedSample()` is called by `files.ts own()` once the engine lock is this tab's; it writes the three
   files and opens `analysis.do` when the store has no entry at all and the localStorage mark `dofile.sample` is not set, and sets
   the mark once the three files are written (a seed that fails sets none and never rejects). A store with a file of the
   visitor's is never written (the mark is set so it never will be); a visitor who deleted everything is not given it again.

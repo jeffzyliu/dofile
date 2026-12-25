@@ -21,7 +21,7 @@ import {
   toastOf,
   toolbarOf,
 } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
-import type { Banner, EngineSeed, PhoneTab } from "./seed.ts";
+import type { Banner, EngineSeed, PhoneView } from "./seed.ts";
 import {
   addBanner,
   clearToast,
@@ -29,7 +29,7 @@ import {
   dismissBanner,
   seedLog,
   showEngine,
-  showPhoneTab,
+  showPhoneView,
   showTabs,
 } from "./seed.ts";
 
@@ -115,7 +115,7 @@ test("a second tab: Start engine goes into the take-over dialog, never straight 
   page,
   context,
 }) => {
-  // `page` holds the tab lock (the real machine, in `none`). A second tab of the same browser does not get it.
+  // `page` holds the engine lock (the real machine, in `none`). A second tab of the same browser does not get it.
   const second = await context.newPage();
   retryFirstGoto(second);
   await second.goto("?test=manual");
@@ -153,7 +153,7 @@ test("where nothing can start the engine from the page (a failed start that need
     { t: "head" },
     {
       t: "text",
-      run: 1,
+      runId: 1,
       text: '. summarize sex\nsex not found\n  → "sex" is not a variable.\n    Learn more: help summarize\nr(111);\n',
       end: { kind: "command", fresh_locals: false, rc: 111, line: null, seconds: 0.1 },
     },
@@ -268,7 +268,7 @@ test("a failed start: the words and the first action follow the reason", async (
 test("Download all in the failure banner is off while the store has no file, and on once it has one", async ({
   page,
 }) => {
-  // the store answers once the tab lock has (own-files lists it); a new context's store is empty
+  // the store answers once the engine lock has (own-files lists it); a new context's store is empty
   await page.waitForFunction(() => window.__dofile.store.blocked === false);
   expect(await page.evaluate(() => window.__dofile.state.files.value.length)).toBe(0);
   await showEngine(page, { s: "failed", reason: "download", detail: "", message: "x" });
@@ -294,7 +294,7 @@ test("a banner that goes with the focus in it hands the focus on: the editor, or
 }) => {
   const ph = isPhone(page);
   // on a phone the log is its own view, so the editor is hidden there: More actions takes the focus
-  if (ph) await showPhoneTab(page, "log");
+  if (ph) await showPhoneView(page, "log");
   const more = page.getByRole("button", { name: "More actions" });
   const handedOn = async () => {
     if (ph) await expect(more).toBeFocused();
@@ -322,7 +322,7 @@ test("the editor's and the Files pane's banners hand the focus on too: save-fail
   const ph = isPhone(page);
   const more = page.getByRole("button", { name: "More actions" });
   // run-changed with no such file open or stored: "Reload from the run" reads nothing and only dismisses it
-  const cases: { banner: Banner; words: string; button?: string; view?: PhoneTab }[] = [
+  const cases: { banner: Banner; words: string; button?: string; view?: PhoneView }[] = [
     { banner: { b: "save-failed", path: "a.do", message: "the disk is full" }, words: "a.do couldn't be saved" },
     { banner: { b: "run-changed", path: "t.csv" }, words: "The run changed t.csv." },
     { banner: { b: "run-changed", path: "t.csv" }, words: "The run changed t.csv.", button: "Reload from the run" },
@@ -334,7 +334,7 @@ test("the editor's and the Files pane's banners hand the focus on too: save-fail
     { banner: { b: "not-text", path: "s.xlsx" }, words: "s.xlsx can't be opened in the editor.", view: "files" },
   ];
   for (const { banner, words, button = "Dismiss", view = "editor" } of cases) {
-    if (ph) await showPhoneTab(page, view);
+    if (ph) await showPhoneView(page, view);
     await addBanner(page, banner);
     const press = bannerOf(page, words).getByRole("button", { name: button });
     await press.focus(); // the keyboard's way: a click does not focus a button in Safari
@@ -367,14 +367,14 @@ test("the storage, store-failed and download-failed banners hand the focus on to
 }) => {
   const ph = isPhone(page);
   const more = page.getByRole("button", { name: "More actions" });
-  const cases: { banner: Banner; words: string; view: PhoneTab }[] = [
+  const cases: { banner: Banner; words: string; view: PhoneView }[] = [
     { banner: { b: "store-failed", cause: "open" }, words: "Your files couldn't be opened:", view: "log" },
     { banner: { b: "storage" }, words: "This browser may clear your files", view: "editor" },
     { banner: { b: "download-failed" }, words: "Your files couldn't be downloaded.", view: "log" },
   ];
   for (const { banner, words, view } of cases) {
     // on a phone the log is its own view, so the editor is hidden there: More actions takes the focus
-    if (ph) await showPhoneTab(page, view);
+    if (ph) await showPhoneView(page, view);
     await addBanner(page, banner);
     // on a phone every view draws these banners; the hidden views' copies are display: none
     const dismiss = page.locator(".banner:visible", { hasText: words }).getByRole("button", { name: "Dismiss" });
@@ -390,7 +390,7 @@ test("a dialog whose opener has left the page gives the focus to the editor, or 
   page,
 }) => {
   const ph = isPhone(page);
-  if (ph) await showPhoneTab(page, "log");
+  if (ph) await showPhoneView(page, "log");
   const run = { kind: "command", fresh_locals: false };
   await showEngine(page, { s: "breaking", run, t0: Date.now() - 9000, resetAt: Date.now() + 3000 });
   await expect(page.getByRole("button", { name: "Don't reset: wait for it" })).toBeFocused();
@@ -436,7 +436,7 @@ test("with a .dta tab active, a banner that goes with the focus hands it to that
 test("from the stopping banner to the waiting banner the focus goes straight across, never through the editor", async ({
   page,
 }) => {
-  if (isPhone(page)) await showPhoneTab(page, "log");
+  if (isPhone(page)) await showPhoneView(page, "log");
   const run = { kind: "command", fresh_locals: false };
   await showEngine(page, { s: "breaking", run, t0: Date.now() - 9000, resetAt: Date.now() + 3000 });
   await expect(page.getByRole("button", { name: "Don't reset: wait for it" })).toBeFocused();
@@ -466,7 +466,7 @@ test("from the stopping banner to the waiting banner the focus goes straight acr
 test("the banners above the log: running, stopping (focus on Don't reset), waiting (takes the focus)", async ({
   page,
 }) => {
-  if (isPhone(page)) await showPhoneTab(page, "log");
+  if (isPhone(page)) await showPhoneView(page, "log");
   const run = { kind: "selection", lines: [14, 15], fresh_locals: false };
   await showEngine(page, { s: "running", run, t0: Date.now() - 3400 });
   const running = bannerOf(page, "Running lines 14–15");
@@ -502,7 +502,7 @@ test("one clock: the Break pill, the status bar and the banners agree, and Stopp
   await page.clock.install({ time: T });
   await page.clock.pauseAt(T + 60_000);
   const at = T + 60_000;
-  if (isPhone(page)) await showPhoneTab(page, "log");
+  if (isPhone(page)) await showPhoneView(page, "log");
   const run = { kind: "selection", lines: [14, 15], fresh_locals: false };
   const pill = page.locator(".btn.stop.pill .label:not([aria-hidden]) .pill-time");
   const status = statusBar(page).locator('[data-state="running"]');
@@ -576,7 +576,7 @@ test("the storage, store-failed, reset and download-failed banners", async ({ pa
   await storage.getByRole("button", { name: "Dismiss" }).click();
   await expect(storage).toHaveCount(0);
 
-  if (isPhone(page)) await showPhoneTab(page, "log");
+  if (isPhone(page)) await showPhoneView(page, "log");
   await addBanner(page, {
     b: "reset",
     reason: "the code did not stop at Break",
@@ -626,7 +626,7 @@ test("Reset asks once anything has run on the engine (data, a global, a scalar);
   await more();
   await dlg.getByRole("button", { name: "Reset" }).click();
   await expect(dlg).toHaveCount(0);
-  if (isPhone(page)) await showPhoneTab(page, "log");
+  if (isPhone(page)) await showPhoneView(page, "log");
   const banner = bannerOf(page, "You reset the engine.");
   await expect(banner).toBeVisible();
   await expect.poll(() => engineState(page), { timeout: 300_000 }).toBe("ready");
@@ -685,7 +685,7 @@ test("Reset asks once anything has run on the engine (data, a global, a scalar);
     cause: null,
     run: { kind: "file", path: "again.do", fresh_locals: true },
   });
-  if (isPhone(page)) await showPhoneTab(page, "log");
+  if (isPhone(page)) await showPhoneView(page, "log");
   const asked = bannerOf(page, "You reset the engine.");
   await expect(asked).toBeVisible();
   await expect(asked.getByRole("button", { name: "Run the file again" })).toHaveCount(0);
@@ -728,7 +728,7 @@ test("a hint's help link pressed while a run is on or a start is on its way says
     { t: "head" },
     {
       t: "text",
-      run: 1,
+      runId: 1,
       text: '. summarize sex\nsex not found\n  → "sex" is not a variable.\n    Learn more: help summarize\nr(111);\n',
       end: { kind: "command", fresh_locals: false, rc: 111, line: null, seconds: 0.1 },
     },

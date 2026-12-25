@@ -8,7 +8,7 @@ import type { ReadonlySignal, Signal } from "@preact/signals-core";
 import { batch, computed, effect, signal, untracked } from "@preact/signals-core";
 import { minimalSetup } from "codemirror";
 
-import type { OpenTab, RunHead } from "#app/types.ts";
+import type { EditorTab, RunHead } from "#app/types.ts";
 
 import {
   languageOf,
@@ -48,34 +48,11 @@ interface Doc {
   path: Signal<string>; // a rename changes it
   content: Signal<TextPart | DtaPart>; // a retype, a reload or a run's text shown swaps in a new part: compare by identity
   scroll: StateEffect<unknown> | null; // where its text was when it was last hidden (EditorSurface.scrollSnapshot); null: the top
-}
-
-/** What Editor.tsx hands attachView() when it mounts. */
-export interface EditorSurface {
-  /** What needs the view (the key bindings, the listener that calls edited()); every document gets them. */
-  extensions: Extension;
-  /** Show `state` (null: the empty view) at `scroll`, a scrollSnapshot() of its text (null: the top). The state the
-   *  view shows already keeps its place. */
-  show(state: EditorState | null, scroll: StateEffect<unknown> | null): void;
-  /** Change the shown state; the view's listener then calls edited(). */
-  dispatch(spec: TransactionSpec): void;
-  /** Where the shown text is scrolled to, for show() (null: the top); while the editor's pane is hidden, where it was
-   *  last seen. */
-  scrollSnapshot(): StateEffect<unknown> | null;
+  marked: RunHead | null; // the selection run whose lines its text marks
 }
 
 const records = signal<Doc[]>([]); // in the tabs' order
 const active = signal<Doc | null>(null);
-
-/** The open tabs, in order, each with its unsaved dot. Changes when a dot flips, not at each keystroke. */
-export const tabs: ReadonlySignal<OpenTab[]> = computed(() =>
-  records.value.map((d) => {
-    const c = d.content.value;
-    return { path: d.path.value, kind: c.kind, dirty: c.kind === "text" && c.dirty.value };
-  }),
-);
-/** The active tab's path, or null with no tab open. */
-export const activeTab: ReadonlySignal<string | null> = computed(() => active.value?.path.value ?? null);
 
 // the active record when it is a text tab: the one the view shows
 const shownDoc = computed(() => {
@@ -83,17 +60,17 @@ const shownDoc = computed(() => {
   return d && d.content.value.kind === "text" ? d : null;
 });
 
-let lastLines: [number, number] | null = null;
-/** The selected lines of the shown text, 1-based and whole, or null with no selection. Run selection is enabled only
- *  with one. */
-export const selection: ReadonlySignal<[number, number] | null> = computed(() => {
-  const part = shownDoc.value?.content.value as TextPart | undefined;
-  const lines = part ? wholeLines(part.state.value) : null;
-  // the same lines keep the same array, so a keystroke that moves no line boundary changes nothing downstream
-  if (lines && lastLines && lines[0] === lastLines[0] && lines[1] === lastLines[1]) return lastLines;
-  lastLines = lines;
-  return lines;
-});
+/** The whole lines selected in the shown text. The same lines keep the same array, so a keystroke that moves no line
+ *  boundary changes nothing downstream. */
+function linesOfShown() {
+  let last: [number, number] | null = null;
+  return computed(() => {
+    const part = shownDoc.value?.content.value as TextPart | undefined;
+    const lines = part ? wholeLines(part.state.value) : null;
+    if (!(lines && last && lines[0] === last[0] && lines[1] === last[1])) last = lines;
+    return last;
+  });
+}
 
 // ---- the state of a text document ----
 
@@ -106,13 +83,15 @@ const named = (path: string): Extension => [
   EditorView.contentAttributes.of({ "data-editor": "", "aria-label": `Editor: ${baseName(path)}` }),
 ];
 
-let surface: EditorSurface | null = null;
+/** The view, and what it shows now. */
+type Attached = { surface: EditorSurface; part: TextPart | null; doc: Doc | null };
+let attached: Attached | null = null; // null until attachView, and once it is detached
 
 function stateFor(path: string, text: string) {
   return EditorState.create({
     doc: text,
     extensions: [
-      viewing.of(surface?.extensions ?? []), // first: its keys (Ctrl/Cmd+Enter) go before minimalSetup's
+      viewing.of(attached?.surface.extensions ?? []), // first: its keys (Ctrl/Cmd+Enter) go before minimalSetup's
       minimalSetup,
       lineNumbers(),
       highlightActiveLineGutter(),
@@ -152,14 +131,85 @@ const textOfDoc = (d: Doc | undefined) => {
 };
 const isOpen = (d: Doc) => records.peek().includes(d);
 
-let onView: TextPart | null = null; // the part whose state the view shows now
-let viewDoc: Doc | null = null; // its record
-
 /** Change `part`'s state by `spec`: through the view while it shows it, else in place. */
 function updatePart(part: TextPart, spec: TransactionSpec) {
-  if (surface && onView === part) surface.dispatch(spec);
+  if (attached?.part === part) attached.surface.dispatch(spec);
   else part.state.value = part.state.peek().update(spec).state;
 }
+
+// ---- the run's marks, the wrap setting ----
+
+// The run's marks: a selection run's lines while it runs, and the file's error line (error-mark.ts has the rule). Each
+// effect depends on its one signal (`engine`, `lastRun`) and on nothing it reads while it marks, the shown tab above
+// all: a tab switch would place the error again at the run's line number, not where its text has moved since.
+function clearRunLines(but: RunHead | null) {
+  for (const d of records.peek()) {
+    if (!d.marked || d.marked === but) continue;
+    d.marked = null;
+    const part = textOfDoc(d);
+    if (part) updatePart(part, { effects: setRunLines.of(null) });
+  }
+}
+function followRuns() {
+  const st = engine.value;
+  untracked(() => {
+    const run = runOn(st) ? st.run : null;
+    clearRunLines(run);
+    if (!run || records.peek().some((d) => d.marked)) return;
+    markErrors(onRunStart(run));
+    const d = run.kind === "selection" && run.path && run.lines ? find(run.path) : undefined;
+    const part = textOfDoc(d);
+    if (d && part && run.lines) {
+      d.marked = run;
+      updatePart(part, { effects: setRunLines.of(run.lines) });
+    }
+  });
+}
+function followErrors() {
+  const r = lastRun.value;
+  untracked(() => markErrors(onLastRun(r)));
+}
+function markErrors({ clear, set }: MarkChange) {
+  for (const d of records.peek()) {
+    const part = textOfDoc(d);
+    if (part && (clear === "all" || clear === d.path.peek())) updatePart(part, { effects: setErrorLine.of(null) });
+  }
+  const part = set ? textOfDoc(find(set.path)) : undefined;
+  if (set && part && set.line <= part.state.peek().doc.lines) updatePart(part, { effects: setErrorLine.of(set.line) });
+}
+/** The "Wrap lines" preference, for hidden tabs' states too. */
+function followWrap() {
+  const ext = wrapExt();
+  untracked(() => {
+    for (const d of records.peek()) {
+      const part = textOfDoc(d);
+      if (part) updatePart(part, { effects: wrapping.reconfigure(ext) });
+    }
+  });
+}
+
+/** Keep the documents' marks and wrapping in step with the runs and the preference. Returns the stop. */
+export function startDocuments(): () => void {
+  const stops = [effect(followRuns), effect(followErrors), effect(followWrap)];
+  return () => {
+    for (const stop of stops) stop();
+  };
+}
+
+// ---- what the page reads ----
+
+/** The open tabs, in order, each with its unsaved dot. Changes when a dot flips, not at each keystroke. */
+export const tabs: ReadonlySignal<EditorTab[]> = computed(() =>
+  records.value.map((d) => {
+    const c = d.content.value;
+    return { path: d.path.value, kind: c.kind, dirty: c.kind === "text" && c.dirty.value };
+  }),
+);
+/** The active tab's path, or null with no tab open. */
+export const activeTab: ReadonlySignal<string | null> = computed(() => active.value?.path.value ?? null);
+/** The selected lines of the shown text, 1-based and whole, or null with no selection. Run selection is enabled only
+ *  with one. */
+export const selection: ReadonlySignal<[number, number] | null> = linesOfShown();
 
 // ---- what the file code calls ----
 
@@ -167,7 +217,10 @@ function updatePart(part: TextPart, spec: TransactionSpec) {
  *  not make it active (activate). Nothing when `path` is open already. */
 export function addText(path: string, file: string): void {
   if (find(path)) return;
-  records.value = [...records.peek(), { path: signal(path), content: signal(textPart(path, file)), scroll: null }];
+  records.value = [
+    ...records.peek(),
+    { path: signal(path), content: signal(textPart(path, file)), scroll: null, marked: null },
+  ];
 }
 
 /** Open a .dta tab of `path`, at the end. Nothing when `path` is open already. */
@@ -175,7 +228,7 @@ export function addDta(path: string): void {
   if (find(path)) return;
   records.value = [
     ...records.peek(),
-    { path: signal(path), content: signal<TextPart | DtaPart>({ kind: "dta" }), scroll: null },
+    { path: signal(path), content: signal<TextPart | DtaPart>({ kind: "dta" }), scroll: null, marked: null },
   ];
 }
 
@@ -198,7 +251,8 @@ export function setAside(paths: string[]): { close(): void; putBack(): void } {
   const before = records.peek();
   const docs = before.filter((d) => paths.includes(d.path.peek()));
   const activeBefore = active.peek();
-  if (surface && viewDoc && docs.includes(viewDoc)) viewDoc.scroll = surface.scrollSnapshot(); // for putBack
+  const shown = attached?.doc;
+  if (attached && shown && docs.includes(shown)) shown.scroll = attached.surface.scrollSnapshot(); // for putBack
   batch(() => {
     for (const d of docs) {
       const list = records.peek();
@@ -215,7 +269,6 @@ export function setAside(paths: string[]): { close(): void; putBack(): void } {
         const path = d.path.peek();
         for (const b of banners.peek())
           if ((b.b === "run-changed" || b.b === "save-failed") && b.path === path) dismiss(b);
-        if (marked?.doc === d) marked = null;
       }
     },
     putBack() {
@@ -227,6 +280,8 @@ export function setAside(paths: string[]): { close(): void; putBack(): void } {
         ];
         if (active.peek() === standIn) active.value = activeBefore;
       });
+      const st = engine.peek();
+      clearRunLines(runOn(st) ? st.run : null); // its run may have ended meanwhile
     },
   };
 }
@@ -279,7 +334,7 @@ export function moved(from: string, to: string): string[] {
 export function retype(path: string, file?: string): void {
   const d = find(path);
   if (!d) return;
-  if (marked?.doc === d) marked = null;
+  d.marked = null;
   d.scroll = null;
   d.content.value = file === undefined ? { kind: "dta" } : textPart(path, file);
 }
@@ -379,7 +434,8 @@ export function update(path: string, spec: TransactionSpec): void {
 
 /** The view's state changed (its listener calls this): the shown document has it. */
 export function edited(state: EditorState): void {
-  if (onView && onView.state.peek() !== state) onView.state.value = state;
+  const part = attached?.part;
+  if (part && part.state.peek() !== state) part.state.value = state;
 }
 
 // ---- Save ----
@@ -421,63 +477,27 @@ export async function save(path: string | undefined = activeTab.peek() ?? undefi
   return true;
 }
 
-// ---- the run's marks, the wrap setting ----
-
-// The run's marks: a selection run's lines while it runs, and the file's error line (error-mark.ts has the rule). Each
-// effect depends on its one signal (`engine`, `lastRun`) and on nothing it reads while it marks, the shown tab above
-// all: a tab switch would place the error again at the run's line number, not where its text has moved since.
-let marked: { head: RunHead; doc: Doc } | null = null;
-function followRuns() {
-  const st = engine.value;
-  untracked(() => {
-    const run = runOn(st) ? st.run : null;
-    if (run && marked?.head === run) return;
-    const was = marked && isOpen(marked.doc) ? textOfDoc(marked.doc) : undefined;
-    if (was) updatePart(was, { effects: setRunLines.of(null) });
-    marked = null;
-    if (!run) return;
-    markErrors(onRunStart(run));
-    const d = run.kind === "selection" && run.path && run.lines ? find(run.path) : undefined;
-    const part = textOfDoc(d);
-    if (d && part && run.lines) {
-      marked = { head: run, doc: d };
-      updatePart(part, { effects: setRunLines.of(run.lines) });
-    }
-  });
-}
-function followErrors() {
-  const r = lastRun.value;
-  untracked(() => markErrors(onLastRun(r)));
-}
-function markErrors({ clear, set }: MarkChange) {
-  for (const d of records.peek()) {
-    const part = textOfDoc(d);
-    if (part && (clear === "all" || clear === d.path.peek())) updatePart(part, { effects: setErrorLine.of(null) });
-  }
-  const part = set ? textOfDoc(find(set.path)) : undefined;
-  if (set && part && set.line <= part.state.peek().doc.lines) updatePart(part, { effects: setErrorLine.of(set.line) });
-}
-effect(followRuns);
-effect(followErrors);
-effect(() => {
-  // the "Wrap lines" preference, for hidden tabs' states too
-  const ext = wrapExt();
-  untracked(() => {
-    for (const d of records.peek()) {
-      const part = textOfDoc(d);
-      if (part) updatePart(part, { effects: wrapping.reconfigure(ext) });
-    }
-  });
-});
-
 // ---- the view ----
+
+/** What Editor.tsx hands attachView() when it mounts. */
+export interface EditorSurface {
+  /** What needs the view (the key bindings, the listener that calls edited()); every document gets them. */
+  extensions: Extension;
+  /** Show `state` (null: the empty view) at `scroll`, a scrollSnapshot() of its text (null: the top). The state the
+   *  view shows already keeps its place. */
+  show(state: EditorState | null, scroll: StateEffect<unknown> | null): void;
+  /** Change the shown state; the view's listener then calls edited(). */
+  dispatch(spec: TransactionSpec): void;
+  /** Where the shown text is scrolled to, for show() (null: the top); while the editor's pane is hidden, where it was
+   *  last seen. */
+  scrollSnapshot(): StateEffect<unknown> | null;
+}
 
 /** The Editor mounted: every document, open now or later, gets the view's extensions, and the view shows the active
  *  text tab from now on. Returns the detach, for the Editor's unmount. */
 export function attachView(view: EditorSurface): () => void {
-  surface = view;
-  onView = null;
-  viewDoc = null;
+  const mine: Attached = { surface: view, part: null, doc: null };
+  attached = mine;
   for (const d of records.peek()) {
     const part = textOfDoc(d);
     if (part) part.state.value = part.state.peek().update({ effects: viewing.reconfigure(view.extensions) }).state;
@@ -486,22 +506,20 @@ export function attachView(view: EditorSurface): () => void {
     const d = shownDoc.value;
     const part = d ? (d.content.value as TextPart) : null;
     untracked(() => {
-      if (part === onView) return;
+      if (part === mine.part) return;
       // the place in the text the view leaves, when its tab is open and still text: a tab hidden keeps it, and a part
       // swapped in the shown tab (a reload, a run's text) takes it
-      const left = viewDoc && isOpen(viewDoc) && textOfDoc(viewDoc) ? viewDoc : null;
+      const left = mine.doc && isOpen(mine.doc) && textOfDoc(mine.doc) ? mine.doc : null;
       const place = left ? view.scrollSnapshot() : null;
       if (left && left !== d) left.scroll = place;
       const scroll = d && d === left ? place : (d?.scroll ?? null);
-      onView = part;
-      viewDoc = d;
+      mine.part = part;
+      mine.doc = d;
       view.show(part?.state.peek() ?? null, scroll);
     });
   });
   return () => {
     stop();
-    if (surface === view) surface = null;
-    onView = null;
-    viewDoc = null;
+    if (attached === mine) attached = null;
   };
 }

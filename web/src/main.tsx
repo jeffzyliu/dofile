@@ -1,4 +1,4 @@
-// The editor page: builds the transport, the tab lock and the controllers, and renders the layout. It is the only
+// The editor page: builds the transport, the engine lock and the controllers, and renders the layout. It is the only
 // module that constructs or connects anything (test/imports.test.ts checks it).
 import "./styles/ui.css";
 import "./styles/app.css";
@@ -6,10 +6,11 @@ import "./styles/app.css";
 import { effect } from "@preact/signals";
 import { render } from "preact";
 
+import { startClock } from "#app/state/clock.ts";
 import * as Layout from "#app/state/layout.ts";
-import { applyTheme } from "#app/state/theme.ts";
+import { startTheme } from "#app/state/theme.ts";
 
-import { tabs } from "#app/controllers/documents.ts";
+import { startDocuments, tabs } from "#app/controllers/documents.ts";
 import { connectEngine, connectRun, lost, open } from "#app/controllers/engine.ts";
 import { connectFiles } from "#app/controllers/files.ts";
 import { handlers } from "#app/controllers/run.ts";
@@ -17,8 +18,8 @@ import { store } from "#app/controllers/store.ts";
 import { watchViewport } from "#app/controllers/viewport.ts";
 import { watchWakeLock } from "#app/controllers/wakelock.ts";
 import { EngineClient } from "#engine/client.ts";
+import { engineLock } from "#engine/lock.ts";
 import { capLine } from "#engine/memcap.ts";
-import { tabLock } from "#engine/tab.ts";
 
 import { App } from "#app/views/App.tsx";
 
@@ -36,13 +37,15 @@ const client = new EngineClient({
   store,
   startFiles: here("start-files.json"),
   // no fallback when the snapshot is missing or stale: the engine is `failed`, with the cause
-  snapshot: snapshotStart ? here("snapshot/") : undefined,
+  snapshotURL: snapshotStart ? here("snapshot/") : undefined,
   brotli,
   memcap: memcap.mb,
 });
 console.info(capLine(memcap));
 
-applyTheme();
+startTheme();
+startClock();
+startDocuments();
 const narrow = matchMedia("(max-width: 699.98px)");
 const fit = () => {
   Layout.setLayout(narrow.matches ? "phone" : "desktop");
@@ -65,7 +68,12 @@ addEventListener("beforeunload", (e) => {
 
 connectFiles(store);
 connectRun(handlers);
-connectEngine({ client, lock: tabLock({ onLost: lost }), snapshot: snapshotStart, manual: testMode === "manual" });
+connectEngine({
+  client,
+  lock: engineLock({ onLost: lost }),
+  snapshotStart,
+  manual: testMode === "manual",
+});
 
 // The test hook and what only it needs (the tab seeds, <html data-engine>): a module loaded only with ?test in the URL.
 // With ?test=manual the page starts no engine until the test calls start().

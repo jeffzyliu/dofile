@@ -1,6 +1,6 @@
 // What an e2e test sets up in the tabs (e2e/seed.ts calls these through the test hook), made with the documents' own
 // functions: a tab always has a document, and an unsaved one has an edit.
-import type { OpenTab } from "#app/types.ts";
+import type { EditorTab } from "#app/types.ts";
 
 import { activate, activeTab, addDta, addText, close, stateOf, tabs, update } from "#app/controllers/documents.ts";
 
@@ -12,7 +12,7 @@ function markDirty(path: string): void {
 
 /** Close every tab, then open `list` (a text tab with `lines` empty lines, and an edit when it is `dirty`) and make
  *  `active` the active one. */
-function showTabs(list: OpenTab[], active: string | null, lines = 1): void {
+function showTabs(list: EditorTab[], active: string | null, lines = 1): void {
   for (const t of tabs.peek()) close(t.path);
   for (const t of list) {
     if (t.kind === "dta") addDta(t.path);

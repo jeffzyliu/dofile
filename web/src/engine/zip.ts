@@ -5,12 +5,6 @@ const TABLE = new Uint32Array(256).map((_, n) => {
   return n >>> 0;
 });
 
-export function crc32(bytes: Uint8Array): number {
-  let c = 0xffffffff;
-  for (let i = 0; i < bytes.length; i++) c = TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
-
 // MS-DOS time and date, local time (the format has no time zone); nothing before 1980
 function dosTime(ms: number): [number, number] {
   const d = new Date(ms);
@@ -19,6 +13,12 @@ function dosTime(ms: number): [number, number] {
     (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1),
     ((year - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(),
   ];
+}
+
+export function crc32(bytes: Uint8Array): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
 }
 
 /**
