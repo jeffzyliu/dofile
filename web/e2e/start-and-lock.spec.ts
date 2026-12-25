@@ -1,4 +1,4 @@
-// What Node cannot check (docs/design/SPEC.md, section 7, tests 9 and 10): the tab lock between two pages; the counted
+// What Node cannot check (docs/design/SPEC.md, section 7, tests 9 and 10): the engine lock between two pages; the counted
 // download into the Cache, and a start that then uses those bytes; no request to another origin; the store's zip. The
 // tests reach the client, the store and the state through the page's test hook (app/dev/test-hook.ts; with ?test=manual the page
 // starts no engine until start() is called), and click the shell's own dialogs (the download prompt, the take-over).
@@ -19,7 +19,7 @@ import {
   test,
   toolbarOf,
 } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
-import { activateTab, markDirty, showPhoneTab } from "./seed.ts";
+import { activateTab, markDirty, showPhoneView } from "./seed.ts";
 
 type StartFiles = {
   built: number;
@@ -196,7 +196,7 @@ test("download: the counts reach the total, abort keeps the finished files, and 
   const urls = requests(context);
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
   await page.goto("?test=manual");
-  await page.waitForFunction(() => window.__dofile && !window.__dofile.store.blocked); // the tab lock answered
+  await page.waitForFunction(() => window.__dofile && !window.__dofile.store.blocked); // the engine lock answered
 
   // files work with no engine at all, and are in the folder the engine later runs in
   await page.evaluate(() =>
@@ -299,7 +299,7 @@ test("a damaged file in the cache fails the start once and is fetched again by t
   const heap = list.files.find((f) => f.path.startsWith("snapshot/heap"))!.path;
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
   await page.goto("?test=manual");
-  await page.waitForFunction(() => window.__dofile && !window.__dofile.store.blocked); // the tab lock answered
+  await page.waitForFunction(() => window.__dofile && !window.__dofile.store.blocked); // the engine lock answered
   const cached = () =>
     page.evaluate(
       async ([path, built]) =>
@@ -391,7 +391,7 @@ test("a worker that crashes twice while it starts: out of memory is named and ke
 test("a restart whose files are no longer in the Cache works and writes nothing to it", async ({ page }) => {
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
   await page.goto("?test=manual");
-  await page.waitForFunction(() => window.__dofile && !window.__dofile.store.blocked); // the tab lock answered
+  await page.waitForFunction(() => window.__dofile && !window.__dofile.store.blocked); // the engine lock answered
   await page.evaluate(() => {
     window.__dofile.start();
   });
@@ -412,7 +412,7 @@ test("a restart whose files are no longer in the Cache works and writes nothing 
   expect(await page.evaluate(() => window.__dofile.drops())).toEqual([]);
 });
 
-test("tab lock: a second tab gets no engine and writes nothing; taking over ends the first tab's engine", async ({
+test("engine lock: a second tab gets no engine and writes nothing; taking over ends the first tab's engine", async ({
   page,
   context,
 }) => {
@@ -481,14 +481,14 @@ test("tab lock: a second tab gets no engine and writes nothing; taking over ends
   await expect(page.getByRole("heading", { level: 2, name: "Browsers that work" })).toBeVisible();
 });
 
-test("tab lock: after a take-over an open tab shows what the other tab saved; one with unsaved edits keeps them, with a banner, and saves nothing by itself", async ({
+test("engine lock: after a take-over an open tab shows what the other tab saved; one with unsaved edits keeps them, with a banner, and saves nothing by itself", async ({
   page,
   context,
 }) => {
   await page.goto("?test=manual");
   await putFiles(page, { "clean.do": "display 1\n", "edited.do": "display 2\n" });
   for (const name of ["clean.do", "edited.do"]) {
-    if (isPhone(page)) await showPhoneTab(page, "files");
+    if (isPhone(page)) await showPhoneView(page, "files");
     await page.getByRole("tree", { name: "Files" }).getByRole("treeitem", { name }).click();
     await expect(page.locator(".cm-content")).toHaveAttribute("aria-label", `Editor: ${name}`);
   }

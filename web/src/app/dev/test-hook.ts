@@ -17,7 +17,7 @@ import { hookState } from "./hook-state.ts";
 import { documentSeeds } from "./seeds.ts";
 
 /** Set `window.__dofile` and keep `<html data-engine>` at the engine's state name (no CSS reads it). With ?test=manual the
- *  page starts no engine until the test calls start(). The store is blocked until the tab lock answers: wait for
+ *  page starts no engine until the test calls start(). The store is blocked until the engine lock answers: wait for
  *  `!store.blocked` before writing. */
 export function installTestHook(client: EngineClient) {
   const hook = {

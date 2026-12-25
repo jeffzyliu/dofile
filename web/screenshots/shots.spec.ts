@@ -12,7 +12,7 @@ import type { Locator, Page } from "@playwright/test";
 import { FAILED, FAILED_TWICE } from "#app/lib/engine/status-words.ts";
 
 import { expect, isPhone, ready, settle, startEngine, test, unblocked } from "../e2e/fixtures.ts";
-import type { PhoneTab } from "../e2e/seed.ts";
+import type { PhoneView } from "../e2e/seed.ts";
 import {
   addBanner,
   openDialog,
@@ -21,7 +21,7 @@ import {
   seedStatusBar,
   showEngine,
   showGraphFull,
-  showPhoneTab,
+  showPhoneView,
   showTabs,
 } from "../e2e/seed.ts";
 
@@ -67,7 +67,7 @@ async function open(page: Page, url = "?test=manual&sample") {
 }
 
 /** A phone shows one view at a time; on a desktop every pane is in sight and this does nothing. */
-const view = (page: Page, tab: PhoneTab) => (isPhone(page) ? showPhoneTab(page, tab) : Promise.resolve());
+const view = (page: Page, tab: PhoneView) => (isPhone(page) ? showPhoneView(page, tab) : Promise.resolve());
 
 /** The pixels a state may differ by, for a state that cannot be made to hold still (a state that will not hold still
  *  is dropped, not loosened: an entry here needs its measured maximum over 10 or more compares, plus a stated margin, and
@@ -131,11 +131,11 @@ test("ready with the sample, then a run: the engine walk (log, results table, gr
   await view(page, "log");
   await pinned(page, "log-after-run", ran);
 
-  if (isPhone(page)) await showPhoneTab(page, "results");
+  if (isPhone(page)) await showPhoneView(page, "results");
   else await page.getByRole("tab", { name: "Results", exact: true }).click();
   await pinned(page, "results-table", ran);
 
-  if (isPhone(page)) await showPhoneTab(page, "data");
+  if (isPhone(page)) await showPhoneView(page, "data");
   else await page.getByRole("tab", { name: "Data", exact: true }).click();
   await expect(page.getByRole("table").first()).toBeVisible();
   await pinned(page, "data-tab", ran);
@@ -229,7 +229,7 @@ test("dialog-progress: the download with its bar", async ({ page }) => {
   await shot(page, "dialog-progress", [dlg.locator(".when")]);
 });
 
-const MENUS: [string, PhoneTab, (page: Page) => Locator][] = [
+const MENUS: [string, PhoneView, (page: Page) => Locator][] = [
   ["menu-more", "editor", (p) => toolbar(p).getByRole("button", { name: "More actions" })],
   ["menu-file-actions", "files", (p) => p.getByRole("button", { name: "File actions" })],
   ["menu-log-actions", "log", (p) => p.getByRole("button", { name: "Log actions" })],
@@ -286,7 +286,7 @@ test("a log with an error", async ({ page }) => {
     { t: "runhead", run: { kind: "file", path: "analysis.do", fresh_locals: true }, first: true },
     {
       t: "text",
-      run: 1,
+      runId: 1,
       text: ". use data/wages, clear\n. summarize wage age educ\n\n    Variable |        Obs        Mean    Std. dev.       Min        Max\n-------------+---------------------------------------------------------\n        wage |        160    22.41      8.32       7.5       61.2\n. regress wage agee educ female\nvariable agee not found\nr(111);\n",
       end,
     },
@@ -342,6 +342,6 @@ for (const tab of ["files", "editor", "log"] as const)
   test(`phone view: ${tab}`, async ({ page }) => {
     test.skip(!isPhone(page), "the phone's views");
     await open(page);
-    await showPhoneTab(page, tab);
+    await showPhoneView(page, tab);
     await shot(page, `phone-view-${tab}`);
   });

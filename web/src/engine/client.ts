@@ -1,6 +1,6 @@
 // The transport: the page's side of the engine worker (worker.ts), and the build's start files before a worker exists.
 // It decides nothing: the controller (app/controllers/engine.ts) calls it when the state machine says. One worker is live at a
-// time; `n` is that worker's ticket, which the transport only compares.
+// time; `ticket` is that worker's, which the transport only compares.
 
 import type {
   About,
@@ -68,7 +68,7 @@ type Facts = { about: About; startup: Startup; storeError: Startup["storeError"]
 /** The live worker's record: its number, its calls, its interrupt buffer, its start's facts. `ended`: what end()
  *  rejected its calls with. */
 type Live = {
-  n: number;
+  ticket: number;
   worker: Worker;
   pending: Map<number, Pending>;
   interrupt: Int32Array<SharedArrayBuffer> | null;
@@ -113,10 +113,10 @@ export interface Reader {
 }
 /** What changes the engine. Only the effect performer holds this. */
 export interface Lifecycle {
-  start(n: number, build: Build | null, reply: Reply<"start-worker">): void;
-  end(n: number, ending: Ending): void;
-  run(n: number, args: Ops["run"]["args"], onLog: (text: string) => void): Promise<RunResult>;
-  interrupt(n: number): void;
+  start(ticket: number, build: Build | null, reply: Reply<"start-worker">): void;
+  end(ticket: number, ending: Ending): void;
+  run(ticket: number, args: Ops["run"]["args"], onLog: (text: string) => void): Promise<RunResult>;
+  interrupt(ticket: number): void;
 }
 /** The build's files, before a worker exists. */
 export interface Builds {
@@ -133,7 +133,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   declare extraWheels: Wheel[];
   declare buildId: string | undefined;
   declare indexURL: string | undefined;
-  declare snapshot: string | undefined;
+  declare snapshotURL: string | undefined;
   declare brotli: string | undefined;
   declare memcap: number | undefined;
   declare store: Pick<FileStore, "attach"> | null;
@@ -148,7 +148,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   #graphicsListeners = new Set<(p: GraphicsProgress) => void>();
 
   /**
-   * @param snapshot - the URL (ending in "/") of a snapshot from scripts/make-snapshot.ts; a snapshot start needs
+   * @param snapshotURL - the URL (ending in "/") of a snapshot from scripts/make-snapshot.ts; a snapshot start needs
    * startFiles.
    * @param brotli - "wasm" forces brotli-wasm over the browser's own decoder.
    * @param memcap - the cap on the engine's WebAssembly heap, in MiB (memcap.ts); none: no cap.
@@ -164,7 +164,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     extraWheels = [],
     buildId,
     indexURL,
-    snapshot,
+    snapshotURL,
     brotli,
     memcap,
     store = null,
@@ -178,7 +178,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     extraWheels?: Wheel[];
     buildId?: string;
     indexURL?: string;
-    snapshot?: string;
+    snapshotURL?: string;
     brotli?: string;
     memcap?: number;
     store?: Pick<FileStore, "attach"> | null;
@@ -193,7 +193,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       extraWheels,
       buildId,
       indexURL,
-      snapshot,
+      snapshotURL,
       brotli,
       memcap,
       store,
@@ -267,7 +267,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
    *  again: the Cache may have been evicted since the first start, and the worker would then fetch whatever build the
    *  site has now. */
   async build(): Promise<Build | null> {
-    if (!this.snapshot) return null;
+    if (!this.snapshotURL) return null;
     return this.#buildOf(await this.startList());
   }
 
@@ -275,7 +275,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
    *  cannot tell (no snapshot start, no Cache API, the list does not arrive, offline). Never rejects or writes. */
   async cached(): Promise<boolean> {
     try {
-      if (!this.snapshot || !this.caches) return false;
+      if (!this.snapshotURL || !this.caches) return false;
       const list = await this.startList();
       const name = `dofile-snapshot-${list.built}`;
       if (!list.built || !(await this.caches.has(name))) return false; // has() first: open() would make an empty one
@@ -316,7 +316,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     onProgress?: (progress: Progress) => void;
     signal?: AbortSignal;
   } = {}): Promise<Downloaded> {
-    if (!this.snapshot) return { cached: false, why: "the normal start loads from the CDN", build: null };
+    if (!this.snapshotURL) return { cached: false, why: "the normal start loads from the CDN", build: null };
     if (signal?.aborted) throw aborted(signal);
     const list = await this.startList(signal);
     const build = this.#buildOf(list);
@@ -423,9 +423,9 @@ export class EngineClient implements Reader, Lifecycle, Builds {
 
   #graphicsOf(build: Build | null): GraphicsPart | null {
     const file = build?.files.graphics;
-    if (!build || !file || !this.snapshot) return null;
+    if (!build || !file || !this.snapshotURL) return null;
     if (this.#graphics?.built !== build.built) {
-      const at = (name: string) => new URL(`${this.snapshot}${name}`, globalThis.location?.href).href;
+      const at = (name: string) => new URL(`${this.snapshotURL}${name}`, globalThis.location?.href).href;
       const sab = typeof SharedArrayBuffer === "undefined" ? null : new SharedArrayBuffer(PART_HEADER + file.size);
       this.#graphics = {
         built: build.built,
@@ -573,15 +573,15 @@ export class EngineClient implements Reader, Lifecycle, Builds {
 
   // ---- Lifecycle: only the effect performer calls these ----
 
-  /** Make worker `n` and start the engine in it: mount, boot, startup. The worker exists when start() returns, so calls
+  /** Make the worker of `ticket` and start the engine in it: mount, boot, startup. The worker exists when start() returns, so calls
    *  made right after it queue behind mount. A worker that failed is not ended here: the machine ends it. Throws while
    *  another worker is live.
    *  @param build - what `mount` needs (null: the normal start); nothing is fetched first.
    *  @param reply - says `stage` as each begins, then `started`; `start-failed` with no WebAssembly, no worker, or a
    *  step that failed in the worker; `crashed` when the worker errors or the browser closes the file storage, at any
    *  time while it is live. */
-  start(n: number, build: Build | null, reply: Reply<"start-worker">): void {
-    if (this.#live) throw new Error(`start(${n}): worker ${this.#live.n} is still live`);
+  start(ticket: number, build: Build | null, reply: Reply<"start-worker">): void {
+    if (this.#live) throw new Error(`start(${ticket}): worker ${this.#live.ticket} is still live`);
     if (!this.wasm) {
       reply({ type: "start-failed", reason: "no-wasm", detail: "this browser has no WebAssembly support" });
       return;
@@ -594,7 +594,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       return;
     }
     const live: Live = {
-      n,
+      ticket,
       worker,
       pending: new Map(),
       facts: null,
@@ -651,12 +651,12 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       reply({ type: "crashed", cause: "storage", reason: "unknown", detail: "the browser closed the file storage" });
     this.store?.attach(sync, { onClosed });
     const mount: MountArgs =
-      build && this.snapshot
+      build && this.snapshotURL
         ? {
             indexURL: this.indexURL,
             brotli: this.brotli,
             memcap: this.memcap,
-            snapshot: this.snapshot,
+            snapshot: this.snapshotURL,
             built: build.built,
             files: build.files,
           }
@@ -697,13 +697,13 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     );
   }
 
-  /** Terminate worker `n`, detach the store, and reject its pending calls with a ClientError of the ending's kind (the
+  /** Terminate the worker of `ticket`, detach the store, and reject its pending calls with a ClientError of the ending's kind (the
    *  ending's `reason` is the message). With no live worker it does nothing (a start that failed before a worker
    *  existed); with another worker live it throws. */
-  end(n: number, ending: Ending): void {
+  end(ticket: number, ending: Ending): void {
     const live = this.#live;
     if (!live) return;
-    if (live.n !== n) throw new Error(`end(${n}): the live worker is ${live.n}`);
+    if (live.ticket !== ticket) throw new Error(`end(${ticket}): the live worker is ${live.ticket}`);
     this.#live = null;
     live.worker.terminate();
     this.store?.attach(null);
@@ -716,9 +716,9 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   /** Rejects with kind "op" when the worker answered with an error (the worker stays), or the ending's kind when it was
    *  ended meanwhile.
    *  @param onLog - gets each chunk of the log as the run prints: a preview, which the result's `log` replaces. */
-  async run(n: number, args: Ops["run"]["args"], onLog: (text: string) => void): Promise<RunResult> {
+  async run(ticket: number, args: Ops["run"]["args"], onLog: (text: string) => void): Promise<RunResult> {
     const live = this.#live;
-    if (live?.n !== n) return Promise.reject(fail("the engine is not running", "no-engine"));
+    if (live?.ticket !== ticket) return Promise.reject(fail("the engine is not running", "no-engine"));
     // a Break from before this run was the run before's; one from now on is this run's, however long it waits in the
     // worker's queue (the worker lets Python read the buffer only during a run)
     if (live.interrupt) Atomics.store(live.interrupt, 0, 0);
@@ -734,9 +734,9 @@ export class EngineClient implements Reader, Lifecycle, Builds {
 
   /** Break: SIGINT in the shared buffer stops the run sent last at its next safe point (`run()` clears it).
    *  Without a SharedArrayBuffer it does nothing: the machine resets instead. */
-  interrupt(n: number): void {
+  interrupt(ticket: number): void {
     const live = this.#live;
-    if (live?.n !== n || !live.interrupt) return;
+    if (live?.ticket !== ticket || !live.interrupt) return;
     const buffer = live.interrupt;
     const run = live.run;
     Atomics.store(buffer, 0, 2); // SIGINT

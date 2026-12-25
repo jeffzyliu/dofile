@@ -129,13 +129,13 @@ These test the Stata-language engine itself. Grouping is by file name.
 Node runs the `.ts` files as they are (`npm test`); there is no Vitest or Jest. Several files make their tests in a
 loop, so a file has more tests than `test(` lines; `npm run test-counts` counts what the runner reports.
 
-- `wiring.ts`: not a test file: the stand-in transport, store and tab lock, the wiring of the controllers, and
+- `wiring.ts`: not a test file: the stand-in transport, store and engine lock, the wiring of the controllers, and
   `resetState()`, which every `app-*.test.ts` runs before each test (through `useWiring()`): every writable signal of
   the state modules (`state-all.ts` joins them as `S`) back to its value at load (found by shape, so a new signal is reset too), the controllers' own state, a new
   wiring, and the drop record checked at the end of each test. It makes the localStorage stand-in before it imports the
   controllers.
 - `app-engine.test.ts`: the engine controller (`app/controllers/engine.ts`).
-  - Start, Break, reset, crash; the download dialog; the cross-tab lock; stale replies; the race scenarios; a second
+  - Start, Break, reset, crash; the download dialog; the cross-engine lock; stale replies; the race scenarios; a second
     `connectEngine` releases the earlier wiring's handles (download, graphics subscription).
   - No engine: a run or command is refused.
 - `app-run.test.ts`: the run controller (`app/controllers/run.ts`): the kept files of a failed run, log, history, graphs, rows, toasts, banners; the shown graph (`graphIndex`, a computed of the picked graph's number: `selectGraph` keeps it when the oldest drop off, a number no longer kept falls back to the last, a cleared log's restarted numbers meet no old pick, `selectGraphAt` stops at both ends) and `showFullSize`/`closeFullSize`; `openDialog`/`closeDialog` (closes any, or only its own kind or object: a dialog that another replaced stays) and `showPhone`.
@@ -277,7 +277,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   not damage, in a graph, an idle step or the browser decoder's own task: nothing is posted, the graph's reason promises
   no fetch, no error escapes, and that copy is drawn or written later; finding 15: a warm step's throw is a warning that
   stops the warm-up (no `damaged`, no further step), and a graph draws.
-- `store.test.ts`: IndexedDB file store: journalling, transactions and recovery, zip, `persist()`, tab lock; `write`'s
+- `store.test.ts`: IndexedDB file store: journalling, transactions and recovery, zip, `persist()`, engine lock; `write`'s
   expectation (`StoreConflict`), `info`, two writes in one millisecond.
 - `snapshot-native.test.ts`: native library calls from an engine restored from the memory snapshot (skipped, as one test,
   without a current snapshot).
@@ -387,7 +387,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
 - `dispatch.types.ts` (not run: `npm run check` compiles it): the worker's dispatch table has an entry for every op and
   no other, each handler with its op's arguments and result (a missing op, a wrong result, wrong arguments and an extra
   op each fail to compile).
-- `snapshot.test.ts`: snapshot inflate and unpack; which site-packages files the bundle leaves out;
+- `snapshot.test.ts`: unpacking the snapshot; which site-packages files the bundle leaves out;
   the two heap scrub steps (`zeroLibraryCopies`, `zeroFreeMemory`) on a stand-in module.
 - `linalgshim.test.ts`: the linalg shim in the Pyodide engine.
 - `build-id.test.ts`: build id and the staleness check, including the snapshot settings (compared only when the caller asks: `SNAPSHOT_QUALITY` and the others set); `writeStartFiles` leaves neither `manifest.json` nor `stage.json` in the built folder.
@@ -475,7 +475,7 @@ Specs:
   - The sample runs in the real engine at the editor's base to a table and a graph.
   - Where the browser keeps no storage, the sample's write brings no banner and the visitor's own change does.
 - `start-and-lock.spec.ts`: download counts, damaged cache, a worker that crashes twice while it starts (out of memory
-  is named and keeps the start files, another error drops them), restart without cache, tab lock take-over (and what it does to
+  is named and keeps the start files, another error drops them), restart without cache, engine lock take-over (and what it does to
   open tabs), no test hook, seeds, `data-engine` or test module without the URL flag.
 - `hook.ts` and `seed.ts` (no tests): the hook's type (`DofileHook`, from `src/app/dev/test-hook.ts`) and the named helpers that
   put the page's state in a shape (an engine state, a banner, log items, ...); the tabs' helpers (`markDirty`, `showTabs`,

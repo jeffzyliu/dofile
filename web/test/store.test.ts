@@ -1,5 +1,5 @@
 // The file store (src/engine/store.ts) by itself, with no engine and no worker: its API, the pending journal, the zip,
-// a failing transaction; and the tab lock and storage.persist() (src/engine/tab.ts).
+// a failing transaction; and the engine lock and storage.persist() (src/engine/lock.ts).
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -10,9 +10,9 @@ import { loadPyodide } from "pyodide";
 
 import type { PendingRow } from "#engine/types.ts";
 
+import { engineLock, keepFiles } from "#engine/lock.ts";
 import type { FileStore, RunChange } from "#engine/store.ts";
 import { CONFLICT, isConflict, openStore } from "#engine/store.ts";
-import { keepFiles, tabLock } from "#engine/tab.ts";
 import { crc32 } from "#engine/zip.ts";
 
 import { abortWrites, bytes, pendingRows, refuseWrites, text } from "./harness.ts";
@@ -595,7 +595,7 @@ test("a browser that asks the user before it answers persist(): the page has the
   assert.deepEqual(heard, [false, true]);
 });
 
-test("the tab lock: one holder; a second tab is told no; a take-over tells the first it lost", {
+test("the engine lock: one holder; a second tab is told no; a take-over tells the first it lost", {
   skip: !globalThis.navigator?.locks && "this Node has no Web Locks",
 }, async () => {
   const name = `dofile-test-${process.pid}-${Date.now()}`;
@@ -604,14 +604,14 @@ test("the tab lock: one holder; a second tab is told no; a take-over tells the f
   const told = new Promise<void>((ok) => {
     firstLost = ok;
   });
-  const first = tabLock({
+  const first = engineLock({
     name,
     onLost: (e) => {
       lost.push(["first", (e as Error).name]);
       firstLost();
     },
   });
-  const second = tabLock({ name, onLost: (e) => lost.push(["second", (e as Error).name]) });
+  const second = engineLock({ name, onLost: (e) => lost.push(["second", (e as Error).name]) });
   assert.equal(await first.take(), true);
   assert.equal(await second.take(), false);
   assert.deepEqual(lost, []);
@@ -621,8 +621,8 @@ test("the tab lock: one holder; a second tab is told no; a take-over tells the f
   assert.equal(await first.take(), false, "the first tab cannot simply take it back");
 });
 
-test("the tab lock: with no Web Locks, or when the browser refuses the request, every tab owns the engine", async () => {
-  assert.equal(await tabLock({ locks: null }).take(), true);
+test("the engine lock: with no Web Locks, or when the browser refuses the request, every tab owns the engine", async () => {
+  assert.equal(await engineLock({ locks: null }).take(), true);
   const warn = console.warn;
   console.warn = () => {};
   try {
@@ -631,14 +631,14 @@ test("the tab lock: with no Web Locks, or when the browser refuses the request, 
         throw new DOMException("not allowed here", "SecurityError");
       },
     };
-    assert.equal(await tabLock({ locks: rejecting }).take(), true, "a request that rejects before its callback");
-    assert.equal(await tabLock({ locks: rejecting }).take({ steal: true }), true);
+    assert.equal(await engineLock({ locks: rejecting }).take(), true, "a request that rejects before its callback");
+    assert.equal(await engineLock({ locks: rejecting }).take({ steal: true }), true);
     const throwing = {
       request() {
         throw new DOMException("not supported", "NotSupportedError");
       },
     };
-    assert.equal(await tabLock({ locks: throwing }).take(), true);
+    assert.equal(await engineLock({ locks: throwing }).take(), true);
   } finally {
     console.warn = warn;
   }

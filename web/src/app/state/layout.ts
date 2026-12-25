@@ -3,19 +3,19 @@
 import type { ReadonlySignal } from "@preact/signals-core";
 import { computed, signal } from "@preact/signals-core";
 
-import type { Layout, OutputTab, PhoneTab } from "#app/types.ts";
+import type { Layout, OutputTab, PhoneView } from "#app/types.ts";
 
 import { saved } from "./saved.ts";
 
-const shownPhoneTab = signal<PhoneTab>("editor");
+const shownPhoneView = signal<PhoneView>("editor");
 const shownLayout = signal<Layout>("desktop");
 
 export const split = signal(saved.get("dofile.split") !== "0"); // kept in localStorage
 export const outputTab = signal<OutputTab>(split.value ? "graph" : "log"); // "log" only unsplit
-export const phoneTab: ReadonlySignal<PhoneTab> = shownPhoneTab; // through showPhone()
+export const phoneView: ReadonlySignal<PhoneView> = shownPhoneView; // through showPhone()
 /** Show the phone's `tab` view. */
-export function showPhone(tab: PhoneTab) {
-  shownPhoneTab.value = tab;
+export function showPhone(view: PhoneView) {
+  shownPhoneView.value = view;
 }
 export const layout: ReadonlySignal<Layout> = shownLayout; // from the width: phone under 700 px (SPEC section 2), through setLayout()
 /** Set the layout the width asks for. */

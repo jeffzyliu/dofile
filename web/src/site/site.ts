@@ -1,6 +1,6 @@
 // What the landing and commands pages share (docs/design/SPEC.md, section 3.12): the theme button and the Copy buttons.
 // The pages are static HTML that shows at once; this only adds behavior. It imports nothing from src/app/ (no state, no
-// store, no tab lock: a visitor reading the landing page must not touch the editor's files or its lock).
+// store, no engine lock: a visitor reading the landing page must not touch the editor's files or its lock).
 import "../styles/ui.css";
 import "./site.css";
 import type { Theme } from "./theme.ts";

@@ -16,7 +16,7 @@ export type Dialog = NonNullable<State["dialog"]["value"]>;
 export type LogItems = State["runWriter"]["log"]["value"];
 export type Graphs = State["runWriter"]["graphs"]["value"];
 export type LastRun = State["runWriter"]["lastRun"]["value"];
-export type PhoneTab = State["phoneTab"]["value"];
+export type PhoneView = State["phoneView"]["value"];
 export type Tabs = State["tabs"]["value"];
 export type Selection = DofileHook["selection"]["value"];
 
@@ -31,7 +31,7 @@ export const showEngine = (page: Page, engine: EngineSeed, dialog?: Dialog) =>
   );
 
 /** Show a view of the phone's bottom bar, and in the same step a toast and/or an engine state. */
-export const showPhoneTab = (page: Page, tab: PhoneTab, also: { toast?: string; engine?: EngineSeed } = {}) =>
+export const showPhoneView = (page: Page, tab: PhoneView, also: { toast?: string; engine?: EngineSeed } = {}) =>
   page.evaluate(
     (v) => {
       const S = window.__dofile.state;
@@ -127,15 +127,15 @@ export const markDirty = (page: Page, path: string) =>
 export const activateTab = (page: Page, path: string) =>
   page.evaluate((p) => window.__dofile.documents.activate(p), path);
 
-/** These tabs open, `active` the one shown (and `phoneTab` the phone's view, when given). A text tab is opened with an
+/** These tabs open, `active` the one shown (and `phoneView` the phone's view, when given). A text tab is opened with an
  *  empty document, and an edit when it is `dirty`. */
-export const showTabs = (page: Page, tabs: Tabs, active: string | null, phoneTab?: PhoneTab) =>
+export const showTabs = (page: Page, tabs: Tabs, active: string | null, phoneView?: PhoneView) =>
   page.evaluate(
     (v) => {
       window.__dofile.documents.showTabs(v.tabs, v.active);
-      if (v.phoneTab) window.__dofile.state.showPhone(v.phoneTab);
+      if (v.phoneView) window.__dofile.state.showPhone(v.phoneView);
     },
-    { tabs, active, phoneTab },
+    { tabs, active, phoneView },
   );
 
 /** The editor with these tabs open (`active` shown), no dialog, `engine` shown and `selection` made. A text tab has as

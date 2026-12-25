@@ -59,13 +59,17 @@ export type RanOver =
 /** `doc`: the editor's text; `saved`: the saved text in the editor's form (null when the store's version is not text);
  *  `text`: the run's version as the store has it, or null when it is not text. */
 export function followRun(doc: string, saved: string | null, text: string | null): RanOver {
-  const run = text === null ? null : editorText(text);
-  if (run !== null && run === saved) return { t: "same" };
-  if (run === null || doc !== saved) return { t: "kept", dirty: run === null || doc !== run };
+  const runText = text === null ? null : editorText(text);
+  if (runText !== null && runText === saved) return { t: "same" };
+  if (runText === null || doc !== saved) return { t: "kept", dirty: runText === null || doc !== runText };
   let from = 0;
-  while (from < doc.length && from < run.length && doc[from] === run[from]) from++;
+  while (from < doc.length && from < runText.length && doc[from] === runText[from]) from++;
   let end = 0;
-  while (end < doc.length - from && end < run.length - from && doc[doc.length - 1 - end] === run[run.length - 1 - end])
+  while (
+    end < doc.length - from &&
+    end < runText.length - from &&
+    doc[doc.length - 1 - end] === runText[runText.length - 1 - end]
+  )
     end++;
-  return { t: "shown", from, to: doc.length - end, insert: run.slice(from, run.length - end) };
+  return { t: "shown", from, to: doc.length - end, insert: runText.slice(from, runText.length - end) };
 }

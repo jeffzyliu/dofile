@@ -76,7 +76,7 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   `test/machine.test.ts` then say what else must follow. After a change to a cell, run
   `PRINT_SPEC_MATRIX=1 node --test test/machine.test.ts` and paste the tables into SPEC section 5 (a test compares them).
 - **Who constructs, who connects, who decides.** Only `src/main.tsx` makes the transport (`EngineClient`,
-  `src/engine/client.ts`) and the tab lock and calls `connectFiles`, `connectRun`, `connectEngine` and `open()`. The
+  `src/engine/client.ts`) and the engine lock and calls `connectFiles`, `connectRun`, `connectEngine` and `open()`. The
   transport decides nothing. The controller `src/app/controllers/engine.ts` feeds events in, performs effects, and writes the
   `engine` signal from the machine's state. A new failure path that needs a decision becomes an event, not a flag.
 - **Tickets.** Each asynchronous request gets a `Ticket` from the machine, and the machine drops an answer whose ticket
@@ -119,7 +119,7 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   in-memory copy, no IDBFS. **The journal is the only way a page change reaches `/work`** (a `pending` row, then the op
   `sync`). Never write a file through the worker alone. A run's changes are found by **modification time and size**; do
   not drop either (`test/files.test.ts`, "a run that empties a file"). Contract: SPEC section 7.
-- **One tab owns the files and the engine**: the Web Lock `dofile-engine` (`src/engine/tab.ts`). A tab without it starts
+- **One tab owns the files and the engine**: the Web Lock `dofile-engine` (`src/engine/lock.ts`). A tab without it starts
   no worker and writes nothing (`store.blocked`).
 - **Errors from `client.ts` carry a `kind`** (`ClientError` in `src/engine/types.ts` lists them); the worker answers
   `{id, error, name, type?, saved?}` (`type`: the Python exception class of a `PythonError`; `saved`: a failed run's files). Keep these on a new failure path: the page decides from them, never from the text.

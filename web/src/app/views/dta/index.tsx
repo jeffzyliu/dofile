@@ -43,9 +43,9 @@ export function DtaView({ path }: { path: string }) {
   const made = fileCommand("use", path);
   const name = baseName(path);
   const load = async (command: string) => {
-    const run = runCommand(command);
-    if (run.how !== "started") return; // it did not run: refused
-    const r = await run.done;
+    const requested = runCommand(command);
+    if (requested.how !== "started") return; // it did not run: refused
+    const r = await requested.done;
     showToast(r.rc === 0 ? `Loaded ${name}` : `Couldn't load ${name}: r(${r.rc})`, r.rc === 0 ? undefined : "error");
   };
   return (

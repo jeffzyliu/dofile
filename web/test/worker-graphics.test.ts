@@ -96,7 +96,7 @@ function part({
     },
     runPython() {},
   };
-  const engine = {
+  const browser = {
     lazy_graphics(f: typeof waitGraphics) {
       waitGraphics = f;
     },
@@ -109,7 +109,7 @@ function part({
   };
   const g = graphicsWorker({
     py: () => py as never,
-    browser: () => engine as never,
+    browser: () => browser as never,
     interrupt: () => interrupt,
     errorOf: (e) => ({ message: e instanceof Error ? e.message : String(e) }),
     post(m) {
@@ -118,7 +118,7 @@ function part({
     },
   });
   g.mounted({ snapshotURL: "", built: 0, brotliWasm: wasm, brotliMode: brotli });
-  g.bootHooks().lazyGraphics(engine as never, { file: { name: "graphics.bin", raw: RAW, size: SIZE } } as never, sab);
+  g.bootHooks().lazyGraphics(browser as never, { file: { name: "graphics.bin", raw: RAW, size: SIZE } } as never, sab);
   return {
     g,
     region,

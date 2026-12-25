@@ -28,7 +28,7 @@ function compressedSize(bytes: Uint8Array): number {
 // public/snapshot/manifest.json, not deployed (the build removes it from dist/); null: no snapshot. Returns the
 // build's StartFiles (types.ts). `download` marks the files that download() fetches into the Cache before the engine
 // starts; the rest came with the page. The manifest is read at build time only: the start never fetches it.
-type List = Omit<StartFiles, "built" | "buildId" | "snapshot"> & {
+type PartialStartFiles = Omit<StartFiles, "built" | "buildId" | "snapshot"> & {
   built: number | null;
   buildId: string | null;
   snapshot: StartFiles["snapshot"] | null;
@@ -36,15 +36,15 @@ type List = Omit<StartFiles, "built" | "buildId" | "snapshot"> & {
 export function listStartFiles(
   dir: string,
   { stamp = undefined, manifest = readManifest() }: { stamp?: string; manifest?: SnapshotManifest | null } = {},
-): List {
-  const files: List["files"] = [];
+): PartialStartFiles {
+  const files: PartialStartFiles["files"] = [];
   const add = (path: string, download: boolean) => {
     const bytes = readFileSync(`${dir}/${path}`);
     files.push({ path, size: bytes.length, compressed: compressedSize(bytes), download });
   };
   let built: number | null = null;
   let id: string | null = null;
-  let snapshot: List["snapshot"] = null;
+  let snapshot: PartialStartFiles["snapshot"] = null;
   if (manifest) {
     built = manifest.built ?? null;
     id = stamp ? buildId(stamp, manifest) : null;
@@ -91,7 +91,7 @@ export function writeStartFiles(
     inputs,
     manifest = readManifest(),
   }: { stamp: string; inputs: BuildInputs; manifest?: SnapshotManifest | null },
-): List {
+): PartialStartFiles {
   const stale = manifest && staleness(manifest, inputs);
   if (stale) throw new Error(`start-files: ${stale}`);
   const list = listStartFiles(dir, { stamp, manifest });
@@ -116,7 +116,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   console.log("on disk  sent (MB)  fetched by download()");
   for (const f of list.files)
     console.log(`${mb(f.size)}  ${mb(f.compressed)}   ${f.download ? "yes" : "no "}  ${f.path}`);
-  const part = (label: string, keep: (f: List["files"][number]) => boolean) => {
+  const part = (label: string, keep: (f: PartialStartFiles["files"][number]) => boolean) => {
     const some = list.files.filter(keep);
     console.log(
       `${mb(some.reduce((n, f) => n + f.size, 0))}  ${mb(some.reduce((n, f) => n + f.compressed, 0))}        ${label}`,

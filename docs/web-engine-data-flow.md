@@ -51,7 +51,7 @@ flowchart TD
   MCH["State machine, pure<br/>engine/machine.ts"]
   FIL["File service<br/>app/controllers/files.ts"]
   CL["Transport<br/>engine/client.ts"]
-  TAB["Tab lock<br/>engine/tab.ts"]
+  TAB["Engine lock<br/>engine/lock.ts"]
   WK["Worker<br/>engine/worker.ts"]
   PY["Python entry point<br/>src/dofile/browser.py"]
   EN["Interpreter<br/>src/dofile/engine.py + OpenDTA"]
@@ -116,11 +116,11 @@ What each file owns and talks to: section 2.2.
 
 | Layer | File | Owns | Talks to |
 |---|---|---|---|
-| Wiring | `main.tsx` | nothing durable; builds the one transport and tab lock, connects the controllers (`connectFiles`, `connectRun`, `connectEngine`), starts the page's effects (`startTheme()`, `startClock()`, `startDocuments()`) and calls `open()`. Nothing else constructs or connects | everything, once, at load |
+| Wiring | `main.tsx` | nothing durable; builds the one transport and engine lock, connects the controllers (`connectFiles`, `connectRun`, `connectEngine`), starts the page's effects (`startTheme()`, `startClock()`, `startDocuments()`) and calls `open()`. Nothing else constructs or connects | everything, once, at load |
 | Views | `app/**/*.tsx` | nothing durable | controllers, `state/`, `store` |
 | State | `app/state/` | all signals | nobody |
 | Run controller | `app/controllers/run.ts`: runs code, stores what a run leaves; reads no engine state | `log`, `lastRun`, `results`, `macros`, `data`, `rows`, `memory`, `graphs`, `history` | engine controller (`run`, `call`), `files.ts` |
-| Engine controller | `app/controllers/engine.ts`: the machine's one caller; feeds events in, performs the effects, writes `engine` from the machine's state | `engine`, the reset banner, the Break timer and the download's abort handle | machine, transport, tab lock, `files.ts`, `run.ts` (through its handlers) |
+| Engine controller | `app/controllers/engine.ts`: the machine's one caller; feeds events in, performs the effects, writes `engine` from the machine's state | `engine`, the reset banner, the Break timer and the download's abort handle | machine, transport, engine lock, `files.ts`, `run.ts` (through its handlers) |
 | Machine | `engine/machine.ts` | the state, the tickets, the crash count | nobody: it is a function |
 | File service | `app/controllers/files.ts`: keeps the file list fresh, "Download all", the effects own and block the files | `files`, `fresh`, `persisted`, two banners | store |
 | Transport | `engine/client.ts`: numbered messages, the interrupt buffer, the cache (`cached`, `download`, `build`, `forgetDownload`); decides nothing | the `Worker`, its pending calls, the interrupt buffer | worker (messages), store (`attach`), Cache |
@@ -131,7 +131,7 @@ What each file owns and talks to: section 2.2.
 | `/work` mirror | `engine/work-mirror.ts`: copies the store into `/work` at `mount`, takes the journal on `sync`, writes a run's changes back; given Pyodide's file system by the worker | `/work`, `unsaved` | store (its own connection) |
 | Python | `src/dofile/browser.py`: the functions the worker calls; each returns JSON text | one `Engine` | `engine.py`, OpenDTA |
 | Store | `engine/store.ts` | IndexedDB database `dofile`: `info`, `data`, `pending` | used by page and worker |
-| Tab lock | `engine/tab.ts`: the one-tab lock and the "keep my files" request | the Web Lock | engine controller |
+| Engine lock | `engine/lock.ts`: the one-engine lock and the "keep my files" request | the Web Lock | engine controller |
 | Snapshot | `engine/snapshot.ts`: snapshot restore and download cache helpers | nothing durable | Cache |
 | Types | `engine/types.ts`: shared types, among them the worker protocol's op map | nothing | nobody |
 
@@ -406,9 +406,9 @@ error ended Python, the worker throws it again right after the op's answer, so t
 `breaking` or `waiting` it is a reset of kind `crash`. During a start the first crash is a reset too (no banner, since the
 engine had not been ready); a second before any start has finished is `failed-twice`, so a phone does not loop through
 gigabyte allocations. The crash count is part of the machine; it survives a failed start and "Try again", and goes back to
-0 when a start finishes, on `failed-twice` and when the tab lock is lost.
+0 when a start finishes, on `failed-twice` and when the engine lock is lost.
 
-**Tab lock.** `tab.ts` requests the Web Lock `dofile-engine` and never releases it. Another tab can take it with `steal`,
+**Engine lock.** `lock.ts` requests the Web Lock `dofile-engine` and never releases it. Another tab can take it with `steal`,
 which rejects the holder's request; that calls `lost()`, and the machine ends the worker (no new one), blocks the store,
 cuts a run in progress (rc 9998, kind `stopped`) and shows the take-over dialog. Without Web Locks (plain HTTP on a LAN)
 every tab owns the engine.
@@ -416,7 +416,7 @@ every tab owns the engine.
 ## 2.8 How stale answers are discarded
 
 Several asynchronous things can overlap (a start, a reset during the start, a lost lock, an aborted download). One rule
-handles them: **a ticket.** The machine issues a number for each request (the tab lock, the cache check, the download, the
+handles them: **a ticket.** The machine issues a number for each request (the engine lock, the cache check, the download, the
 list fetch and each worker, each take-over); a state holds at most one; every answer carries the ticket of the effect it
 answers, and `transition()` first drops an answer whose ticket is not the state's. A dropped answer, and an event not valid
 in its state, change nothing and are recorded (`drops()`, the last 200).

@@ -4,7 +4,7 @@ import { takesReset } from "#app/lib/engine/predicates.ts";
 
 import { engine } from "#app/state/engine.ts";
 import { hasFiles } from "#app/state/files.ts";
-import { isPhone, phoneTab, toggleWrap, wrap } from "#app/state/layout.ts";
+import { isPhone, phoneView, toggleWrap, wrap } from "#app/state/layout.ts";
 import { cycleTheme, THEME_ARIA, THEME_LABEL, theme } from "#app/state/theme.ts";
 
 import { downloadAll } from "#app/controllers/files.ts";
@@ -86,7 +86,7 @@ const VIEW_TITLE = { files: "Files", log: "Log", data: "Data", results: "Results
 
 const PhoneBar = () => (
   <header class="toolbar topbar">
-    <h1 class="title">{phoneTab.value === "editor" ? <FileSwitcher /> : VIEW_TITLE[phoneTab.value]}</h1>
+    <h1 class="title">{phoneView.value === "editor" ? <FileSwitcher /> : VIEW_TITLE[phoneView.value]}</h1>
     <MoreActions items={phoneMoreItems} />
     <PhoneRun />
   </header>

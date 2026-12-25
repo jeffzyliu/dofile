@@ -10,7 +10,7 @@ import { baseName } from "#app/lib/files/tree.ts";
 import { persisted, filesWriter as W } from "#app/state/files.ts";
 import * as Notices from "#app/state/notices.ts";
 
-import { keepFiles } from "#engine/tab.ts";
+import { keepFiles } from "#engine/lock.ts";
 
 import { seenText, tabs } from "./documents.ts";
 import type { Writer } from "./file-follow.ts";
@@ -77,7 +77,7 @@ export function connectFiles(
   };
 }
 
-/** The tab lock is this tab's: unblock the store, ask the browser to keep the files, list the store. After a take-over
+/** The engine lock is this tab's: unblock the store, ask the browser to keep the files, list the store. After a take-over
  *  the open text tabs follow what the other tab saved. Nothing waits for the list or the tabs. */
 export function own() {
   const mine = connection;
@@ -95,7 +95,7 @@ export function own() {
   });
 }
 
-/** Another tab took the tab lock: this tab writes nothing from now on. */
+/** Another tab took the engine lock: this tab writes nothing from now on. */
 export function block() {
   if (connection) connection.store.blocked = true;
 }

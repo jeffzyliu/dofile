@@ -138,7 +138,7 @@ export class FileStore {
     this.factory = factory;
     this.opened = undefined; // the open database, once asked for
     this.sync = null; // tells the live worker to take the journal; null while there is none
-    this.blocked = false; // true in a tab that does not own the files (the tab lock): it writes nothing
+    this.blocked = false; // true in a tab that does not own the files (the engine lock): it writes nothing
     this.onChange = () => {}; // called after every change this page made, with its journal row (what it changed)
     this.onClosed = null; // the engine client's: called when the browser closed the database under us
   }

@@ -253,7 +253,7 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       );
       await d.closed("Log");
       await d.tap(".phone-strip .jump");
-      await d.until("the Editor view", () => window.__dofile.state.phoneTab.value === "editor");
+      await d.until("the Editor view", () => window.__dofile.state.phoneView.value === "editor");
       await d.until("the caret in the editor", () => Boolean(document.activeElement?.matches(".cm-content")));
       same("the file shown", await d.ask(() => window.__dofile.state.activeTab.value), "renamed.do");
       const caret = () =>

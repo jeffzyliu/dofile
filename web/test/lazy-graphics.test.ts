@@ -126,7 +126,7 @@ function client(
     extraWheels,
     buildId: buildId(STAMP, current),
     startFiles: startFiles!,
-    snapshot,
+    snapshotURL: snapshot,
     ...(fetch && { fetch }),
     ...(brotli && { brotli }),
   });

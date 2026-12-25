@@ -684,7 +684,7 @@ test("the log's formatting: echoes bold, output normal, errors red and bold, hin
     { t: "head" },
     {
       t: "text",
-      run: 1,
+      runId: 1,
       text: '. summarize x if sex == 1\nnumber of obs 3\n(path C:\\a\\b.dta is b.dta in the working folder)\nsex not found\n  → "sex" is not a variable.\n    How to fix: write "sex" with the quotes.\n    Learn more: help summarize\nr(111);\n',
       end: { kind: "file", path: "a.do", fresh_locals: true, rc: 111, line: 17, seconds: 0.38 },
     },
@@ -722,7 +722,7 @@ test("the log's formatting: echoes bold, output normal, errors red and bold, hin
   await seedLog(page, [
     { t: "head" },
     { t: "runhead", run: { kind: "file", path: "a.do", fresh_locals: true }, first: true },
-    { t: "text", run: 1, text: ". display 1\n1\n" },
+    { t: "text", runId: 1, text: ". display 1\n1\n" },
     { t: "note", text: "a note of the page" },
   ]);
   await expect(log.locator(".runhead")).toHaveText("Run: a.do, whole file · starts with no locals");
@@ -745,7 +745,7 @@ test("Find in the log: every match counted and numbered in the log's order, Ente
   await seedLog(page, [
     { t: "head" }, // "Try: help regress": 1
     { t: "runhead", run: { kind: "file", path: "regress.do", fresh_locals: true }, first: false }, // 1
-    { t: "text", run: 1, text: ". regress y x\nREGRESS output\n" }, // 2
+    { t: "text", runId: 1, text: ". regress y x\nREGRESS output\n" }, // 2
     { t: "note", text: "a regress note" }, // 1
   ]);
   const phone = isPhone(page);
@@ -808,8 +808,8 @@ test("a chunk of a long run draws its own lines alone: the lines before it and a
   await page.waitForFunction(() => "__dofile" in window);
   if (isPhone(page)) await view(page, "Log");
   const lines = (count: number) => Array.from({ length: count }, (_, i) => `line ${i + 1}`).join("\n");
-  const finished = { t: "text" as const, run: 1, text: `${lines(3000)}\n` };
-  const streaming = (text: string) => [finished, { t: "text" as const, run: 2, text, streaming: true }];
+  const finished = { t: "text" as const, runId: 1, text: `${lines(3000)}\n` };
+  const streaming = (text: string) => [finished, { t: "text" as const, runId: 2, text, streaming: true }];
   await seedLog(page, streaming(lines(3000)));
   const opener = page.getByRole("button", { name: isPhone(page) ? "Log actions" : "Find", exact: true });
   await opener.click();
@@ -885,7 +885,7 @@ test("Clear log asks first: Cancel and Esc keep the log and the graphs, Clear lo
     log: [
       { t: "head" },
       { t: "runhead", run: { kind: "file", path: "a.do", fresh_locals: true }, first: true },
-      { t: "text", run: 1, text: ". display 1\n1\n" },
+      { t: "text", runId: 1, text: ". display 1\n1\n" },
       { t: "note", text: "a note of the page" },
     ],
     graphs: [
@@ -1138,11 +1138,11 @@ test("the notes at a run's end wrap in the Log pane, so Go to line stays in view
     { t: "runhead", run: { kind: "file", path: "a.do", fresh_locals: true }, first: false },
     {
       t: "text",
-      run: 1,
+      runId: 1,
       text: ". forvalues i = 1/100000 {\n  2.   sleep 10\n  3. }\n--Break--\nr(1);\n",
       end: { kind: "file", path: "a.do", fresh_locals: true, rc: 1, line: 17, seconds: 2 },
     },
-    { t: "text", run: 2, text: ". display 1\n1\n" },
+    { t: "text", runId: 2, text: ". display 1\n1\n" },
   ]);
   const widths = isPhone(page) ? [page.viewportSize()!.width] : [1440, 1200, 900, 700];
   for (const width of widths) {
@@ -1183,14 +1183,14 @@ test("the log: a command stopped by Break names no line; a phone's inline graph 
   const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
   await seedRunOutput(page, {
     graphs: [
-      { n: 1, png: PNG, theme: "dark", from: "run", run: 1, command: "scatter y x", line: 1 },
-      { n: 2, png: PNG, theme: "light", from: "run", run: 1, command: "scatter x y", line: 2 },
+      { n: 1, png: PNG, theme: "dark", from: "run", runId: 1, command: "scatter y x", line: 1 },
+      { n: 2, png: PNG, theme: "light", from: "run", runId: 1, command: "scatter x y", line: 2 },
     ],
     log: [
-      { t: "text", run: 1, text: ". scatter y x\n\n. scatter x y\n\n" },
+      { t: "text", runId: 1, text: ". scatter y x\n\n. scatter x y\n\n" },
       {
         t: "text",
-        run: 2,
+        runId: 2,
         text: ". sleep 5000\n--Break--\nr(1);\n",
         end: { kind: "command", fresh_locals: false, rc: 1, line: 1, seconds: 2 },
       },
@@ -1224,29 +1224,29 @@ test("the log: under an error, the OQ-10 note where the engine's own words do no
   // the engine's own text for these three errors (src/dofile/browser.py, as a run prints it)
   const end = (rc: number) => ({ kind: "command" as const, fresh_locals: false, rc, line: 1, seconds: 0.1 });
   await seedLog(page, [
-    { t: "text", run: 1, text: ". restore\nnothing to restore\nr(622);\n", end: end(622) },
+    { t: "text", runId: 1, text: ". restore\nnothing to restore\nr(622);\n", end: end(622) },
     {
       t: "text",
-      run: 2,
+      runId: 2,
       text: '. reghdfe y x\ncommand reghdfe is unrecognized\n  → "reghdfe" is not a command known to OpenDTA.\n    Learn more: help opendta\nr(199);\n',
       end: end(199),
     },
     {
       t: "text",
-      run: 3,
+      runId: 3,
       text: '. use "$T"\nfile /tmp/opendta-1/S__000000.dta not found\nr(601);\n(a tempfile lasts one run: save it under a name to use it in a later run)\n',
       end: end(601),
     },
     // the note is the error's the run ended with, not one capture noisily caught before it (the engine's own log)
     {
       t: "text",
-      run: 4,
+      runId: 4,
       text: '. capture noisily {\n. reghdfe y x\ncommand reghdfe is unrecognized\n  → "reghdfe" is not a command known to OpenDTA.\n    Learn more: help opendta\nr(199);\n. }\n\n. regresss y x\ncommand regresss is unrecognized\n  → "regresss" is not a command known to OpenDTA.\n    Learn more: help opendta\nr(199);\n',
       end: end(199),
     },
     {
       t: "text",
-      run: 5,
+      runId: 5,
       text: '. capture noisily {\n. regresss y x\ncommand regresss is unrecognized\n  → "regresss" is not a command known to OpenDTA.\n    Learn more: help opendta\nr(199);\n. }\n\n. ftools\ncommand ftools is unrecognized\n  → "ftools" is not a command known to OpenDTA.\n    Learn more: help opendta\nr(199);\n',
       end: end(199),
     },
@@ -1617,7 +1617,7 @@ test("Ctrl/Cmd+Enter: a checkbox, a button or a contenteditable=false area does 
       '<div contenteditable="true"><span id="p-off-inside" contenteditable="false" tabindex="0">x</span></div>';
     document.body.append(host);
   });
-  for (const [id, runs] of [
+  for (const [id, willRun] of [
     ["p-check", true],
     ["p-radio", true],
     ["p-edit-off", true],
@@ -1629,7 +1629,7 @@ test("Ctrl/Cmd+Enter: a checkbox, a button or a contenteditable=false area does 
     await forget();
     await page.locator(`#${id}`).focus();
     await page.keyboard.press("ControlOrMeta+Enter");
-    if (runs) {
+    if (willRun) {
       await expect.poll(lastKind, { message: id }).toBe("file");
       await ready(page);
     } else {
@@ -1844,9 +1844,9 @@ test("the command line: Enter runs and clears, ↑ recalls; a paste of lines run
   await expect(field).toHaveValue("");
   // with no line break the browser pastes as usual; so too with line breaks only at the end (one copied line): nothing runs
   expect(await paste("display 5")).toBe(false);
-  const runs = await page.evaluate(() => window.__dofile.state.history.value.length);
+  const runCount = await page.evaluate(() => window.__dofile.state.history.value.length);
   expect(await paste("display 6\n")).toBe(false);
-  expect(await page.evaluate(() => window.__dofile.state.history.value.length)).toBe(runs);
+  expect(await page.evaluate(() => window.__dofile.state.history.value.length)).toBe(runCount);
 });
 
 test("the phone's command line: the Run button runs the text as Enter does, an empty field runs nothing, and the field keeps the focus either way", async ({
@@ -2201,7 +2201,7 @@ test("with no engine Import and the log's help links are off: aria-disabled and 
     { t: "head" },
     {
       t: "text",
-      run: 1,
+      runId: 1,
       text: '. summarize sex\nsex not found\n  → "sex" is not a variable.\n    Learn more: help summarize\nr(111);\n',
       end: { kind: "command", fresh_locals: false, rc: 111, line: null, seconds: 0.1 },
     },
@@ -2510,7 +2510,7 @@ test("Ctrl/Cmd+Enter that the engine does not take says why in a toast and start
   await open(page, "a.do");
   const content = page.locator(".cm-content");
   const toast = toastOf(page);
-  const runs = () => page.evaluate(() => window.__dofile.state.log.value.filter((i: any) => i.t === "text").length);
+  const runCount = () => page.evaluate(() => window.__dofile.state.log.value.filter((i: any) => i.t === "text").length);
   const toEditor = async () => {
     if (isPhone(page)) await view(page, "Editor"); // a run shows the phone's Log view
     await content.click();
@@ -2520,7 +2520,7 @@ test("Ctrl/Cmd+Enter that the engine does not take says why in a toast and start
   await page.keyboard.press("ControlOrMeta+Enter");
   await ready(page);
   await expect.poll(() => page.evaluate(() => window.__dofile.state.lastRun.value?.kind)).toBe("file");
-  expect(await runs()).toBe(1);
+  expect(await runCount()).toBe(1);
   await expect(toast).toHaveCount(0);
   // a held key: its repeats run nothing more and say nothing
   await toEditor();
@@ -2538,7 +2538,7 @@ test("Ctrl/Cmd+Enter that the engine does not take says why in a toast and start
       );
   });
   await page.waitForTimeout(200);
-  expect(await runs()).toBe(1);
+  expect(await runCount()).toBe(1);
   await expect(toast).toHaveCount(0);
   // during a run (a loop with no end, through the hook): refused, with the toast, and no run started. The run's promise
   // is kept and awaited after Break (as engine.spec.ts does), so it settles before the test ends
@@ -2547,7 +2547,7 @@ test("Ctrl/Cmd+Enter that the engine does not take says why in a toast and start
   await toEditor();
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(toast).toHaveText("Run is not available until the current run ends");
-  expect(await runs()).toBe(2);
+  expect(await runCount()).toBe(2);
   expect(await page.evaluate(() => document.documentElement.dataset.engine)).toBe("running");
   await page.evaluate(() => window.__dofile.breakRun());
   // Break stops it (rc 1), or resets the engine when the loop has not stopped within the grace (rc 9998: seen once in 20
