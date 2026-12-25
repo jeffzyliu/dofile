@@ -29,6 +29,28 @@ before writing or reviewing code in `web/`. A rule that a check enforces names t
   (`handle: async (args) => ...`), unless it needs the enclosing `this`. No rule checks it; convert an older file's
   arrow properties when you change the file.
 
+## UI helpers (`app/ui/`)
+
+The shared pieces (components, hooks) are a small library: a consumer learns one contract.
+
+- **A component that draws its own element owns it.** It takes no ref and no element (`Dialog`, `Tablist`,
+  `DismissibleBanner`). One that exposes its root takes the standard `ref` prop (`MenuButton`, `Banner`).
+- **A hook that acts on an element takes it as `get`**, an optional field of its options object:
+  `(own) => HTMLElement | null` (`Get<T>`, `ui/element.ts`), where `own` is the hook's own element, null before mount. It is
+  read where the element is used (a layout effect, an event handler), never while rendering. Without `get` the hook acts
+  on its own element. A hook never takes a ref or an element.
+- **A hook returns the ref to attach.** The consumer writes `const ref = useX<HTMLButtonElement>()` and `ref={ref}`, and
+  imports `useRef` only for a ref it uses itself. When a second helper needs the same element it gets
+  `get: () => ref.current`. Attach the returned ref whenever `get` reads `own` (it is the hook's own element); ignore it only when `get` ignores `own`.
+- **A function called at event time with the element in hand takes the element** (`openMenu({ anchor })`): `get` is for
+  what must be found later.
+- **Options are one object after what is acted on** (`useFocusTarget(name, { get, key, focus })`, `register(name, { get,
+  key, focus })`, `closeMenu({ restoreFocus })`), never a list of positional flags or a boolean positional parameter.
+- **Imports:** a consumer reaches the focus hooks through `ui/focus-hooks.ts` and the plain focus functions
+  (`focusStable`, `ask`, `focusNow`) through `ui/focus-targets.ts`. `ui/` imports nothing from `states/` or `files/`
+  (`test/imports.test.ts`). A file that a Node test imports (`focus-targets.ts`) holds no hook.
+- Focus rules: `docs/web-page-flows.md`, section 1, and `docs/design/focus-targets.md`.
+
 ## Naming
 
 - **A name states nothing false.** Text is not a path, `next` is not the last, `At` is a time or a position, `MB`
@@ -57,6 +79,8 @@ discriminant tags `s`, `d`, `b`, `t`, `do` (SPEC, tests, the e2e hook); wire nam
 Before a rename, grep `biome/architecture.grit` and `test/imports.test.ts`: they match identifiers by name.
 Renames happen inside the restructure that owns the file, and never in the same commit as a spacing change.
 
+Imports: a type import is its own `import type` line, apart from the value import of the same module (Biome `useImportType`, `separatedType`). Imports sort general to specific in blank-line groups (`biome.json`, `assist`): `node:`/`bun:`, packages, then the app's own: types, pure helpers (`paths`, `stata/`, `machine`), `state/`, controllers (`engine/`, `engine.ts`, `run.ts`, `store.ts`, `files.ts`, `start.ts`), `ui/`, feature folders, other siblings; a bare `import "x.css"` stays where it is.
+
 ### Glossary
 
 One word per concept. Wire names (the worker protocol, `start-files.json`, the test hook, state tags, SPEC) keep their
@@ -76,7 +100,7 @@ spelling; code translates them once. `URL` is spelt in capitals inside a name (`
   the test hook; `editorTab` anywhere else. Not `OpenTab`, bare `tab` outside those.
 - **A tab of the Output pane:** `outputTab`.
 - **The phone's bottom bar:** `phoneView` (SPEC's "Views tablist"). Not `phoneTab`.
-- **A browser tab:** `browserTab`; `otherTab`, `OTHER_TAB` and `other-tab-*` mean another browser tab (wire names,
+- **A browser tab:** `browserTab`; `otherTab` and `other-tab-*` mean another browser tab (wire names,
   kept). The words the visitor reads stay "another tab", "this tab". Not `page`, bare `tab`.
 - **The Web Lock `dofile-engine`:** `engineLock` (`engine/lock.ts`). Not `tabLock`, `engine/tab.ts`.
 - **A run:** `run` is the record (type `RunHead`); `runId` its number; `runHandlers` the controller's handlers; a count

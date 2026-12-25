@@ -77,7 +77,7 @@ a restore is byte-identical to one from a normal boot (the same seeded program).
 | File | Role |
 |---|---|
 | `web/scripts/make-snapshot.ts` | `npm run snapshot` builds `web/public/snapshot/` (gitignored; about 3 minutes at brotli 11, seconds with `SNAPSHOT_QUALITY=5`; needs the network once for openpyxl) |
-| `web/src/engine/snapshot.ts` | the loader patch, the library log, the restore options, and brotli decoding: `inflate`/`unpack` (brotli-wasm) and `hasNativeBrotli`/`inflateNative`/`unpackAsync` (the browser's decoder, brotli-wasm as the fallback); used by the script and the worker |
+| `web/src/engine/snapshot.ts` | the loader patch, the library log, the restore options, and brotli decoding: `inflate`/`unpack` (brotli-wasm) and `hasNativeBrotli`/`unpackNative`/`unpackAsync` (the browser's decoder, brotli-wasm as the fallback); used by the script and the worker |
 | `web/src/engine/worker-boot.ts` (called by `worker.ts`) | `mount` loads from the snapshot when the page gives a URL (download or cache, unpack, restore); `boot` then skips the install; the `startup` op returns where the start's time went. It reads everything through one Cache: "The start since prototype 1" below |
 | `web/src/engine/client.ts`, `main.tsx` | pass the URL, the wheel's hash and `?brotli=`; the snapshot is on unless `?snapshot=0`. Where the start's time went: the client's `startup` and the worker's console line `[dofile] snapshot start: …` |
 | `web/spike/snapshot.mjs` | the standalone spike with its own timing comparison (removed; in git history at commit `10e0f1c`) |
@@ -119,7 +119,7 @@ a restore is byte-identical to one from a normal boot (the same seeded program).
 How the page starts from the snapshot now (`web/src/engine/worker-boot.ts`, `client.ts`; the contract is in
 `docs/design/SPEC.md`, sections 6 and 7). The sections below describe the earlier start where they differ.
 
-- **The runtime comes from the page's own origin.** `vite.config.ts` copies `pyodide.asm.wasm`, `python_stdlib.zip` and
+- **The runtime comes from the page's own origin.** `scripts/stage.ts` (`npm run stage`) copies `pyodide.asm.wasm`, `python_stdlib.zip` and
   `pyodide-lock.json` from the `pyodide` npm package into `web/public/pyodide/`. The snapshot start makes no request to
   another origin (a browser test checks it). `?snapshot=0` keeps the CDN.
 - **The page can download first, counting bytes.** `client.download()` fetches every start file into the Cache
@@ -137,8 +137,8 @@ How the page starts from the snapshot now (`web/src/engine/worker-boot.ts`, `cli
 - **A lazy snapshot's graphics part is the one other entry the page writes.** The page's `#graphics` in `client.ts`
   fetches it at the end of `download()` (after the start files on a first visit, from the Cache while the worker starts on
   a return visit) and writes it only when the heap is there; the worker never does, and `download()`'s clean-up keeps it.
-  Without a SharedArrayBuffer the worker fetches the part itself and the page does not (nor writes it to the Cache); the
-  worker's messages (`fetching`, `progress`, `landed`, `failed`) are how the page shows the download.
+  Without a SharedArrayBuffer the part is a start file: `download()` fetches, counts and caches it with the others, and the
+  worker writes it at boot.
 - **The patched loader is imported from a `blob:` URL** made from the cached bytes, so it is not fetched twice; if a
   browser refuses, the worker imports the loader's own URL. Checked in Chromium, Firefox and WebKit.
 - **A cached file that `unpack` refuses is deleted**, so the next start fetches it again. A `RangeError` (the browser
@@ -233,7 +233,7 @@ is in `web/src/engine/snapshot.ts`, `web/scripts/make-snapshot.ts` and `web/src/
 | Zero the copies of native libraries in the heap | **Done, the default** | heap 26.5 → 22.2; total 46.5 → 42.3 | Emscripten keeps each `.so`'s bytes after `dlopen`, and the bundle has them too: 135 of 136 buffers (30.5 MB raw) were identical to their files. `zeroLibraryCopies` |
 | Strip docstrings and asserts (`PYTHONOPTIMIZE=2`) | **Done, the default** (since 2026-11-07) | heap 22.2 → 19.8; total 42.3 → 39.9 | `SNAPSHOT_STRIP_DOCS=0` builds without it; the manifest records `optimize: 2`. It removes every library's `assert`s, so it rests on the checks below (identical results to the unstripped build), not on a proof |
 | Files named `.bin`, kept compressed in the browser | **Done** | the Cache API holds 40 MB, not 229 | a `.br` name makes hosts send `Content-Encoding: br`, and the browser decodes before the cache sees it |
-| Leave matplotlib out of the snapshot and fetch it after "ready" | **Done, the default** (`SNAPSHOT_NO_MPL=0` builds the single snapshot) | brotli 11, 2026-11-15 build: heap 15.11 MB, bundle 12.22 MB, a third file `graphics.brotli.bin` 7.69 MB (32.9 MB raw, 1,822 files); before "ready" the start files are 33.87 MB, with the part 41.57 MB (`start-files.json`'s `download`, which the page shows) | the page fetches the part after the start files and hands it to the worker in a SharedArrayBuffer; only a graph waits for it (Break while waiting is rc 1); a return visit reads it from the Cache and imports matplotlib in the background. Design, numbers and limits: [lazy-matplotlib.md](lazy-matplotlib.md) |
+| Leave matplotlib out of the snapshot and fetch it after "ready" | **Done, the default** (`SNAPSHOT_NO_MPL=0` builds the single snapshot) | brotli 11, 2026-11-15 build: heap 15.11 MB, bundle 12.22 MB, a third file `graphics.brotli.bin` 7.69 MB (32.9 MB raw, 1,822 files); before "ready" the start files are 33.87 MB, with the part 41.57 MB (`start-files.json`'s `download`, which the page shows) | the page fetches the part after the start files and hands it to the worker in a SharedArrayBuffer; only a graph, or a change to a workbook with pictures, waits for it (Break while waiting is rc 1); a return visit reads it from the Cache and imports matplotlib in the background. Design, numbers and limits: [lazy-matplotlib.md](lazy-matplotlib.md) |
 | Ship `.pyc` files for the lazily loaded part | **Done** (part of the row above) | 5.2 MB raw of `.pyc` in the part | the modules the four graph kinds and the export import, compiled at build time; the build raises if the part lacks them |
 | Leave out the bundle's tests (6.6 MB raw) and type stubs (1.5 MB raw) | **Done, the default** | bundle 20.74 → 18.50 (−2.24 MB, 10.8%); raw 99.5 → 91.4 MB; heap unchanged (21.1, build to build it varies by about 0.1) | `isDeadWeight` in `snapshot.ts`: every file under a folder named `tests` or `test`, and `*.pyi` and `py.typed`. It was 294 test files (almost all scipy data) and 275 stubs; no `.so` and no `testing` folder matched, and `check-snapshot` passes. An experiment first measured it as −2.10 MB for tests and −0.14 MB for stubs |
 | Zero the second copy of `libopenblas.so` (under a dlopen handle the library log does not hold) | **Done, the default** | heap 21.12 → 19.79 (−1.33 MB, brotli 11); `zeroLibraryCopies` now walks every handle: 138 copies, 37.5 MB raw, none left | `scipy.libs/libopenblas.so` is first loaded as a dependency of a scipy extension, then dlopened by Pyodide's package loader, which makes a second handle with its own 6.5 MB copy |
@@ -241,7 +241,7 @@ is in `web/src/engine/snapshot.ts`, `web/scripts/make-snapshot.ts` and `web/src/
 | Leave out unused scipy subpackages (`io`, `signal`, `cluster`, `odr`: 4.1 of 40.8 MB raw) | **Not done** | little to gain | the corpus programs import 493 scipy modules |
 | zstd or gzip instead of brotli | **Tried, rejected** | zstd 22 decoded the heap wrongly without any error; gzip is half as good | the build compares the decoded files with the originals |
 | Explain the 12 MB the heap gains from installing the packages, before any import | **Explained** (E6) | at brotli 5, of the 12.8 MB: 5.9 for the 137 library file copies, 1.6 for the openblas copy, 3.8 for free memory with old data, 1.3 for the libraries' data and bss; the first three are now zeroed | what remains is the libraries' data and bss and Python's own objects (0.2 MB over bare Pyodide). Not loading the 36 libraries nothing imports would save at most 0.21 MB: not done |
-| A smaller Pyodide runtime, or self-hosting it | **Self-hosted** (2026-11-10), not smaller | the snapshot start asks nothing of another origin | `vite.config.ts` copies `pyodide.asm.wasm`, `python_stdlib.zip` and `pyodide-lock.json` from the npm package into `public/pyodide/` (5.75 MB as a host sends them, 12.3 MB on disk); `?snapshot=0` still loads the runtime and the packages from jsDelivr |
+| A smaller Pyodide runtime, or self-hosting it | **Self-hosted** (2026-11-10), not smaller | the snapshot start asks nothing of another origin | `scripts/stage.ts` copies `pyodide.asm.wasm`, `python_stdlib.zip` and `pyodide-lock.json` from the npm package into `public/pyodide/` (5.75 MB as a host sends them, 12.3 MB on disk); `?snapshot=0` still loads the runtime and the packages from jsDelivr |
 
 **Start time and memory**
 
@@ -394,7 +394,7 @@ desktop. What was found:
   `public/snapshot/` has not been built. Every worker it starts is ended in an `after` hook, so a failing assertion does
   not leave `npm test` hanging.
 - `web/test/snapshot.test.ts`: `inflate` and `unpack` (a round trip in steps of any size, a file a host already
-  decoded, and truncated, damaged, wrongly sized and mismatched-manifest files refused), and `inflateNative`/`unpackAsync`
+  decoded, and truncated, damaged, wrongly sized and mismatched-manifest files refused), and `unpackNative`/`unpackAsync`
   (the same bytes as brotli-wasm; a truncated file falls back and gives the wasm error; skipped without native brotli).
 - e2e: the snapshot is the default start (`npm run e2e` builds it; a missing one fails the tests). The cached start, a
   reload that reads from the cache, and **everything in the browser's caches between 10 and 80 MB** (about 40 MB; the

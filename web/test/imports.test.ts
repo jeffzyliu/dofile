@@ -131,6 +131,7 @@ const LAYER = {
   entry: "src/main.tsx",
   machine: "src/engine/machine.ts", // the one pure file
   runController: "src/app/run.ts", // decides nothing about the engine's state
+  engineState: "src/app/state/engine.ts",
 };
 
 const SRC = files("src");
@@ -167,7 +168,7 @@ test("the import graph: no view reaches the transport or the worker through valu
     [...reached].some((f) => f.startsWith("src/app/") && f.endsWith(".ts")),
     "views reach the controllers",
   );
-  assert.ok(reached.has("src/app/state.ts"), "views reach the state");
+  assert.ok(reached.has("src/app/state/notices.ts"), "views reach the state");
   assert.ok(
     [...reach(LAYER.entry)].some((f) => LAYER.transport.test(f)),
     "main.tsx is where the transport comes in",
@@ -247,11 +248,13 @@ test("the transport knows no state name, and run.ts does not read the engine's s
   assert.ok(client.length > 0, "the walk found the transport");
   const names = /"(ready|running|breaking|waiting|starting-list|starting-worker|asking|declined|downloading)"/;
   for (const f of client) assert.equal(count(source(f), names), 0, `${f} names a state`);
-  assert.equal(
-    count(source(LAYER.runController, true), /S\.engine\b|\.subscribe\(/),
-    0,
-    "run.ts subscribes to nothing",
+  assert.ok(SRC.includes(LAYER.engineState), "the walk found the engine's state module");
+  assert.deepEqual(
+    importsOf(LAYER.runController).filter((i) => i.file === LAYER.engineState && !i.typeOnly),
+    [],
+    "run.ts imports no value of the engine's state",
   );
+  assert.equal(count(source(LAYER.runController, true), /\.subscribe\(/), 0, "run.ts subscribes to nothing");
 });
 
 test("no CSS reads data-engine, and no view spells a set of engine state names", () => {
@@ -297,4 +300,27 @@ test("one door: in src/app/ the store keeps its name (no renamed or namespace im
   const copied = /\{[^{}]*\}\s*=\s*store\b|(?<![=!<>])=\s*store\s*!?\s*[;,)\]]/;
   assert.deepEqual(having(app, renamed, false), {}, "renamed");
   assert.deepEqual(having(app, copied), {}, "copied or destructured");
+});
+
+test("ui/ imports nothing from states/ or files/ (types included): the shared pieces sit below the features", () => {
+  const ui = files("src/app/ui");
+  assert.ok(ui.length >= 8, "the scan found the shared pieces");
+  const up = ui.flatMap((f) =>
+    importsOf(f)
+      .filter((i) => i.file !== null && /^src\/app\/(states|files)\//.test(i.file))
+      .map((i) => `${f} imports ${i.from}`),
+  );
+  assert.deepEqual(up, []);
+});
+
+test("a state module imports values only from the signals package, app/paths.ts and other state modules", () => {
+  const stateFiles = files("src/app/state");
+  assert.ok(stateFiles.length >= 6, "the scan found the state modules");
+  const stray = stateFiles.flatMap((f) =>
+    importsOf(f)
+      .filter((i) => !i.typeOnly && i.from !== "@preact/signals-core")
+      .filter((i) => !(i.file !== null && /^src\/app\/(state\/[^/]+|paths)\.ts$/.test(i.file)))
+      .map((i) => `${f} imports ${i.from}`),
+  );
+  assert.deepEqual(stray, []);
 });

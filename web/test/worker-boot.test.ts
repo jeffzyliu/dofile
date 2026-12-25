@@ -8,9 +8,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, test } from "node:test";
 import { pathToFileURL } from "node:url";
+
+import type { BrotliWasmType } from "brotli-wasm";
+
+import type { MountArgs, Stage, Startup } from "../src/engine/types.ts";
+
 import type { SnapshotPy } from "../src/engine/snapshot.ts";
 import { isStorageRefusal } from "../src/engine/snapshot.ts";
-import type { MountArgs, Stage, Startup } from "../src/engine/types.ts";
 import { ROOT } from "../src/engine/work-mirror.ts";
 import type { Browser } from "../src/engine/worker-boot.ts";
 import { fetchBytes, snapshotCache, startEngine, startPython, watchFetch } from "../src/engine/worker-boot.ts";
@@ -250,7 +254,8 @@ test("startEngine: the normal boot installs the wheels, then starts the engine i
   const stages: Stage[] = [];
   const startup: Partial<Startup> = {};
   const buffer = new Int32Array(new SharedArrayBuffer(4));
-  const part = { file: { name: "graphics.tar.br", raw: 1, size: 1 }, sab: null };
+  const part = { file: { name: "graphics.tar.br", raw: 1, size: 1 }, sab: new SharedArrayBuffer(16) };
+  const source = { snapshotURL: "", built: 0, brotliWasm: null, brotliMode: undefined };
   const lazy: unknown[] = [];
   const out = await startEngine(
     py,
@@ -264,6 +269,8 @@ test("startEngine: the normal boot installs the wheels, then starts the engine i
       fromSnapshot: false,
       stage: (s) => stages.push(s),
       startup,
+      part: source,
+      partWritten: () => assert.fail("a shared buffer: the part is lazy"),
       lazyGraphics: (b, g) => {
         calls.push("lazyGraphics");
         lazy.push(b, g);
@@ -297,10 +304,55 @@ test("startEngine: the normal boot installs the wheels, then starts the engine i
       fromSnapshot: true,
       stage: (s) => snapStages.push(s),
       startup: snapStartup,
+      part: source,
+      partWritten: () => assert.fail("no part"),
       lazyGraphics: () => assert.fail("no part"),
     },
   );
   assert.deepEqual(snapStages, ["engine"]);
   assert.deepEqual(snap.calls, ["import dofile.browser", `start ${ROOT}`]); // no buffer: no keep_breaks
   assert.deepEqual(Object.keys(snapStartup), ["engineS"]);
+});
+
+test("startEngine without a shared buffer: a graphics part that will not unpack is deleted from the Cache; a RangeError (the browser refused the memory) keeps it", async () => {
+  const url = `${SNAP}graphics.bin`;
+  stubFetch(() => assert.fail("the part is in the Cache"));
+
+  for (const [error, deleted] of [
+    [new RangeError("Array buffer allocation failed"), []],
+    [new Error("brotli: corrupt input"), [url]],
+  ] as const) {
+    const asked: string[] = [];
+    const cache = Object.assign(cacheOf({ [url]: "12345" }), {
+      delete: async (request: string) => {
+        asked.push(request);
+        return true;
+      },
+    });
+    setCaches({ keys: async () => [], open: async () => cache });
+    const brotliWasm = {
+      DecompressStream: class {
+        constructor() {
+          throw error;
+        }
+      },
+    } as unknown as BrotliWasmType;
+
+    await assert.rejects(
+      startEngine(
+        fakePy().py,
+        { wheel: "", graphics: { file: { name: "graphics.bin", raw: 10, size: 5 }, sab: null } },
+        {
+          fromSnapshot: true,
+          stage: () => {},
+          startup: {},
+          part: { snapshotURL: SNAP, built: 7, brotliWasm, brotliMode: "wasm" },
+          partWritten: () => assert.fail("nothing was written"),
+          lazyGraphics: () => assert.fail("no shared buffer"),
+        },
+      ),
+      (e) => e === error,
+    );
+    assert.deepEqual(asked, deleted, error.name);
+  }
 });
