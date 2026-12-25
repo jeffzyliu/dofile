@@ -55,7 +55,7 @@ function Tab<T extends string>({
   );
 }
 
-export interface TabSpec<T extends string> {
+interface TabSpec<T extends string> {
   id: T;
   label: string;
   marker?: ComponentChildren;

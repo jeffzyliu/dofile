@@ -210,7 +210,7 @@ function WaitingBanner() {
 // ---- what the banner slots take ----
 
 /** Where "Browsers that work" (S 6) goes: the landing page's section of that name (`/#browsers`). */
-export const BROWSERS_URL = `${LANDING_URL}#browsers`;
+const BROWSERS_URL = `${LANDING_URL}#browsers`;
 
 export function EditorStateBanners() {
   const st = engine.value;

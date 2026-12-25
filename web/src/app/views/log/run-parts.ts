@@ -80,10 +80,10 @@ function unsavedRun(command: string | null, unsaved: readonly string[]): string 
 
 const keyOf = (p: RunPart) => (p.t === "space" ? "" : p.key);
 
-export type TextItem = Extract<LogItem, { t: "text" }>;
-
 /** A phone's hint block is one span: its lines' pieces, each after a space or a line break. */
-export type ExplainPiece = { before: "" | "space" | "br"; text: string };
+type ExplainPiece = { before: "" | "space" | "br"; text: string };
+
+export type TextItem = Extract<LogItem, { t: "text" }>;
 
 /** `key` identifies a part within its run's parts. */
 export type RunPart =

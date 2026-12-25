@@ -14,7 +14,7 @@ const heldEnter = (e: KeyboardEvent) => {
 
 /** Props of `Dialog`. Mark the safe button `data-autofocus` (Cancel for Delete and Reset); without one, the first
  *  button has the focus. A destructive button is `.btn.stop.live` and never the default. */
-export interface DialogProps {
+interface DialogProps {
   title: ComponentChildren;
   children?: ComponentChildren;
   actions?: ComponentChildren; // the buttons, in the drawn order: the primary one last (right; first on a phone)

@@ -31,7 +31,7 @@ function wrapTab(e: KeyboardEvent, root: HTMLElement) {
 }
 
 /** What the caller decides; the rest is the trap's. */
-export interface ModalTrap {
+interface ModalTrap {
   /** The element that takes the focus on open: the root itself, or one inside it. */
   first: (root: HTMLElement) => HTMLElement | null;
   /** Esc, for a root that is not a native <dialog> (a native one gets the browser's cancel event). */

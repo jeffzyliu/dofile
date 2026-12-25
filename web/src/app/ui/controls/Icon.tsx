@@ -1,7 +1,7 @@
 // Small shared pieces: the SVG icons of ui.css (.ico), the key chips, and the step placeholders.
 import type { ComponentChildren } from "preact";
 
-export type IconName =
+type IconName =
   | "play"
   | "stop"
   | "down"

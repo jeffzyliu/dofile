@@ -10,7 +10,7 @@ type Variable = Pick<
   "name" | "label" | "type" | "format"
 >;
 
-export type Picking = {
+type Picking = {
   picked: string | null;
   /** The one name button in the tab order. */
   tabbable: string | undefined;

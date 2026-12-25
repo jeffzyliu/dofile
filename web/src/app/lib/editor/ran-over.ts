@@ -5,11 +5,19 @@
 
 const BOM = "\uFEFF";
 
+type LineBreak = "\r\n" | "\n";
+
+/** What the tab does with a run's version:
+ *  - same: the run wrote the saved text again; nothing changes;
+ *  - shown: no unsaved edits; the document changes from `from` to `to` into `insert` (one change where the two differ,
+ *    so the caret, the selection and the undo history are kept), and the tab stays clean;
+ *  - kept: unsaved edits, or a version that is not text; the editor keeps its text and takes the run's version as the
+ *    saved one; `dirty`: whether the two differ (not when the run wrote the editor's own text). */
+type RanOver = { t: "same" } | { t: "shown"; from: number; to: number; insert: string } | { t: "kept"; dirty: boolean };
+
 /** `text` as the editor holds it: line breaks "\n" ("\r\n" and "\r" as "\n"), and no leading BOM, which neither Run nor
  *  the comparisons then see. */
 export const editorText = (text: string) => (text.startsWith(BOM) ? text.slice(1) : text).replace(/\r\n?/g, "\n");
-
-export type LineBreak = "\r\n" | "\n";
 
 /** The line break a file's text uses: "\r\n" when it has more "\r\n" than lone "\n", else "\n" (a tie, an empty file, a
  *  file with no line break). A lone "\r" (old Mac) is not counted, so a file of those is "\n". */
@@ -44,17 +52,6 @@ export function fileText(doc: string, form: FileForm, path: string) {
   const f = savedForm(form, path);
   return (f.bom ? BOM : "") + (f.br === "\n" ? doc : doc.replace(/\n/g, "\r\n"));
 }
-
-/** What the tab does with a run's version:
- *  - same: the run wrote the saved text again; nothing changes;
- *  - shown: no unsaved edits; the document changes from `from` to `to` into `insert` (one change where the two differ,
- *    so the caret, the selection and the undo history are kept), and the tab stays clean;
- *  - kept: unsaved edits, or a version that is not text; the editor keeps its text and takes the run's version as the
- *    saved one; `dirty`: whether the two differ (not when the run wrote the editor's own text). */
-export type RanOver =
-  | { t: "same" }
-  | { t: "shown"; from: number; to: number; insert: string }
-  | { t: "kept"; dirty: boolean };
 
 /** `doc`: the editor's text; `saved`: the saved text in the editor's form (null when the store's version is not text);
  *  `text`: the run's version as the store has it, or null when it is not text. */

@@ -50,7 +50,8 @@ async function whenEnds(before: unknown, done: Promise<RunResult>): Promise<numb
  *               Nothing is pasted, the field stays as it was, and `words` is the toast. Running the first line would
  *               have it refused and put back, with the other lines and the text after the cursor lost;
  *   "run"       `lines` run in turn (runInTurn): the engine is `ready`. */
-export type Paste = { do: "ordinary" } | { do: "refused"; words: string } | { do: "run"; lines: string[] };
+type Paste = { do: "ordinary" } | { do: "refused"; words: string } | { do: "run"; lines: string[] };
+
 export function pastePlan(before: string, pasted: string, after: string): Paste {
   if (noEngine()) return { do: "ordinary" };
   const lines = pastedLines(before, pasted, after);

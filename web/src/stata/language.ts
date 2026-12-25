@@ -57,7 +57,7 @@ function macro(stream: StringStream): void {
   }
 }
 
-export function isCommand(word: string): boolean {
+function isCommand(word: string): boolean {
   if (word in COMMANDS) return true;
   // an abbreviation: some command starts with it and allows this short a form
   let lo = 0;
