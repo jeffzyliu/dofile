@@ -78,6 +78,7 @@ The shared pieces (components, hooks) are a small library: a consumer learns one
   negated, never a bare noun or verb.
 - **Functions:** an action is a verb; a pure derivation may be a noun; a notification is past tense (`ended`); a
   predicate is `is`, `has` or `can`. A participle never names something that returns a non-boolean or has effects.
+- **A promise executor's callbacks** are `resolve` and `reject` (`_` for an unused first one).
 - **Two index spaces get two names.** `at` is only ever an index.
 - **A field and the local that feeds it share a name.** A wire name from Python stays and is translated once.
 - **Short names are a closed list:** `e`, `el`, `io`, `rc`, `py`, `st`, `m`, `vv`, and the tags `s`,
