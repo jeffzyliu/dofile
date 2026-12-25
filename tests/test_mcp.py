@@ -127,6 +127,10 @@ def test_http_mode_needs_tokens_and_isolates_sessions():
             "N"
         ] == 7
 
+        # the client may be on another machine: it is not told this one's login or host name
+        names = await tool(c, "run_do", code='display c(username) " " c(hostname)', session=a)
+        assert "\ndofile localhost\n" in names.structured_content["log"]
+
         await tool(c, "reset", session=a)
         assert (await tool(c, "run_do", code="count", session=a)).is_error  # token no longer valid
 

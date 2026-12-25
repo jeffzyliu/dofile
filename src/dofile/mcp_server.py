@@ -284,7 +284,9 @@ class Sessions:
         self.timeout = timeout
         kw = {"read_dirs": read_dirs, "sandbox": sandbox, "timeout": timeout}
         self.single = None if http else Worker(workdir, **kw)
-        self.pool = WorkerPool(max_workers=max_sessions, idle_seconds=idle_seconds, **kw) if http else None
+        self.pool = (
+            WorkerPool(max_workers=max_sessions, idle_seconds=idle_seconds, hide_host=True, **kw) if http else None
+        )
         self._queues: weakref.WeakKeyDictionary[Worker, anyio.Lock] = weakref.WeakKeyDictionary()
 
     def queue(self, w: Worker) -> anyio.Lock:

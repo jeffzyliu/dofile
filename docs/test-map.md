@@ -60,7 +60,7 @@ tests (the "deselected" part is the slow Stata comparison; `-o addopts=` counts 
   `opendta` command in PATH is not vendored.
 - `c()` works with the sandbox on (on macOS it reads one system file).
 - The audit hook blocks network access and subprocesses.
-- Unsafe mode over HTTP is allowed only on loopback.
+- Unsafe mode over HTTP is allowed only on loopback. A session over HTTP is not told the machine's login or host name.
 - Each case runs in a subprocess, because audit hooks cannot be removed.
 
 **6. Workers and pool** (`test_worker.py`)

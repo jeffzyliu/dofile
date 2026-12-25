@@ -98,13 +98,15 @@ def _watch(wake: _Wake, guard, busy: Callable[[], bool]) -> None:
                     _thread.interrupt_main(signal.SIGINT)
 
 
-def _serve(conn, workdir: str, read_dirs: tuple[str, ...], sandboxed: bool, wake: _Wake | None = None) -> None:
+def _serve(
+    conn, workdir: str, read_dirs: tuple[str, ...], sandboxed: bool, wake: _Wake | None = None, hide_host: bool = False
+) -> None:
     """Child process: optionally confine itself, then answer requests until the pipe closes. `wake`: how the parent
     interrupts it where it cannot send SIGINT (Windows)."""
     if sandboxed:
         from . import sandbox
 
-        sandbox.install(workdir, read_dirs)
+        sandbox.install(workdir, read_dirs, hide_host=hide_host)
     from .engine import Engine
 
     eng = Engine(workdir, log_keep=LOG_KEEP, hints=False)  # bounded log; no console hints for agents
@@ -148,12 +150,14 @@ class Worker:
         sandbox: bool = True,
         timeout: float = 60.0,
         owns_workdir: bool = False,
+        hide_host: bool = False,
     ):
         self.workdir = str(workdir)
         self.read_dirs = tuple(read_dirs)
         self.sandbox = sandbox
         self.timeout = timeout
         self.owns_workdir = owns_workdir  # delete the workdir on close (per-session temp dirs)
+        self.hide_host = hide_host  # clients on other machines (HTTP): sandbox.install
         self.last_used = time.monotonic()
         self._proc = None
         self._conn = None
@@ -165,7 +169,7 @@ class Worker:
     def _start(self) -> None:
         wake = _Wake(_ctx) if _BY_FLAG else None
         parent, child = _ctx.Pipe()
-        args = (child, self.workdir, self.read_dirs, self.sandbox, wake)
+        args = (child, self.workdir, self.read_dirs, self.sandbox, wake, self.hide_host)
         proc = _ctx.Process(target=_serve, args=args, daemon=True)
         try:
             proc.start()

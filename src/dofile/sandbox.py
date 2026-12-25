@@ -17,8 +17,10 @@ from __future__ import annotations
 
 import dataclasses
 import errno
+import getpass
 import os
 import site
+import socket
 import sys
 import tempfile
 from collections import deque
@@ -105,8 +107,9 @@ def _inside(path: str, roots: tuple[str, ...]) -> bool:
     return any(path == r or path.startswith(r + os.sep) for r in roots)
 
 
-def install(workdir: str | os.PathLike, read_dirs: tuple[str, ...] = ()) -> None:
-    """Confine this process. Call once, before running untrusted code."""
+def install(workdir: str | os.PathLike, read_dirs: tuple[str, ...] = (), *, hide_host: bool = False) -> None:
+    """Confine this process. Call once, before running untrusted code. `hide_host`: the client is on another machine, so
+    c(username) and c(hostname) don't tell this one's."""
     work = os.path.realpath(workdir)
     # temp files and matplotlib's cache go to a hidden folder inside the workdir, out of the user's files
     scratch = os.path.join(work, ".dofile")
@@ -117,6 +120,9 @@ def install(workdir: str | os.PathLike, read_dirs: tuple[str, ...] = ()) -> None
     sys.dont_write_bytecode = True
     os.chdir(work)
     deny_commands()
+    if hide_host:
+        getpass.getuser = lambda: "dofile"
+        socket.gethostname = lambda: "localhost"
     import mimetypes
 
     mimetypes.init()  # reads system files like /etc/mime.types once; openpyxl (putexcel, export excel) needs it
