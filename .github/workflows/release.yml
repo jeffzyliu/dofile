@@ -18,7 +18,7 @@ env:
   UV_PYTHON: "3.14"
 
 jobs:
-  # The tests on the platforms ci.yml covers on main, before anything is built.
+  # The tests on every platform the package supports, before anything is built: ci.yml covers Ubuntu only.
   test:
     strategy:
       fail-fast: false
