@@ -250,7 +250,9 @@ self.onmessage = ({ data }: MessageEvent<ToWorker>) => dispatch(data);
 // An error thrown outside any op. Only here is the thrown value known: the page's ErrorEvent has `error` null.
 self.onerror = (_message, _source, _line, _column, thrown) => {
   if (thrown == null) return false; // nothing more to say: the page's onerror hears of it
+  // logged here because `true` keeps the browser from it, and before the post: the page ends this worker on that message,
+  // and WebKit with an inspector open (Playwright's too) crashes the page when a worker ends inside a console call
+  console.error("[dofile] uncaught in the worker", thrown);
   self.postMessage({ uncaught: errorForPage(thrown) });
-  console.error("[dofile] uncaught in the worker", thrown); // true keeps the browser from logging it
   return true; // handled: the page's onerror does not fire as well
 };
