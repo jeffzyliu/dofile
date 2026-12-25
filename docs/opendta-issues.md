@@ -53,6 +53,7 @@ in `tests/conformance/data/`; the Card data is Wooldridge's public `card.dta` (C
 | ODT-36 | `normalden(x, s)` reads `s` as the mean, not the standard deviation | `tests/test_engine.py::test_odt36_*` | patched |
 | ODT-37 | `margins` ignores the weights of a weighted estimation: the unweighted average | `tests/test_engine.py::test_odt37_*` | patched |
 | ODT-38 | `ustrregexm()`, `ustrregexs()`, `ustrregexrf()` and `ustrregexra()` are unknown functions (rc 133) | issue #169; `tests/test_engine.py::test_odt38_*` | patched |
+| ODT-39 | a string with a `'` inside an inline `` `=exp' `` (a compound quote's end, an apostrophe) gives rc 198 "unmatched quote" | issue #169; `tests/test_engine.py::test_odt39_*` | patched |
 | GAP-1 | community commands `reghdfe`, `esttab`, `outreg2` don't exist (not bugs) | corpus `hdfe_b_x1`, probes `p06_esttab.do`, `p07_outreg2.do` (xfail) | known |
 | GAP-2 | `estat firststage` after `ivregress` is not implemented (rc 321) | found 2026-11-04 (Card 1995 replication), no test | known |
 | GAP-3 | `estat endogenous` and `estat overid` after `ivregress` are not implemented (rc 321), like GAP-2's `estat firststage` | found 2026-11-05, no test | known |
@@ -600,6 +601,18 @@ but `help foreach` stops with rc 111 `help for foreach not found`, as do `if`, `
   row's match**, without a message. An invalid pattern in `regexm()` is rc 9999.
 - OpenDTA 10632aa adds the four functions, but with `regexs()`'s fault, rc 9999 for an invalid pattern and a literal `$1` in the
   replacement: a re-vendor must keep this patch and drop upstream's versions.
+
+### ODT-39: strings inside `` `=exp' ``
+`local v "19920"`, then ``display `=(`"`v'"' == "19920")'`` ([issue #169](https://github.com/jeffzyliu/dofile/issues/169)).
+- dofile: `unmatched quote`, rc 198. The scan took the first free `'` as the end of `` `=exp' ``, here the one of `"'`.
+- Expected in Stata: 1. [U] 18.3.8 has `` `=exp' `` take any expression, and [U] 18.3.5 makes compound quotes the way to write a string
+  that may hold quotes.
+- Patched (`opendta-odt39-inline-exp-strings.patch`, `lang/macros.py`): a `'` that would leave the expression inside a
+  `"..."` or `` `"..."' `` string is part of the string. Only text that stopped with this error before is read differently;
+  a string that never closes still gives it.
+- VERIFY: an apostrophe in plain quotes, `` `=strlen("it's")' ``: 4 here; Stata may end the macro at the apostrophe.
+- Not covered: `` `:function' `` has the same scan: `` `: word 2 of `"a b"' c' `` gives ` c'`, without a message.
+- OpenDTA 10632aa still has the fault; the patch applies there unchanged.
 
 ### GAP-1: community commands
 `reghdfe`, `esttab` and `outreg2` are SSC packages, not part of Stata, and OpenDTA doesn't implement them. Not

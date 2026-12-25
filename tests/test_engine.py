@@ -1018,3 +1018,33 @@ def test_odt38_ustrregex_in_mata(eng):
     assert r.rc == 0, r.log
     out = [ln.strip() for ln in r.log.splitlines()]
     assert "1 |  1   0  |" in out and "b" in out and "xx" in out and "xa" in out, r.log
+
+
+def test_odt39_quotes_inside_an_inline_expression(eng):
+    """ODT-39: the ' of a compound quote's end, or of an apostrophe in a string, ended `=exp'."""
+    eng.run('local v "19920"\nlocal q `"say "hi""\'\nlocal n 2\nlocal w2 "it\'s"\nlocal i n')
+    for code, want in {
+        '`=(`"`v\'"\' == "19920")\'': "1",
+        "`=strlen(`\"`q'\"')'": "8",
+        '`=`"a"\' + `"b"\'\'': "ab",
+        '`=`"x `"y"\' z"\'\'': 'x `"y"\' z',
+        "`=strlen(`\"it's\"')'": "4",
+        "`=strlen(\"it's\")'": "4",
+        "`=strlen(\"`w`n''\")'": "4",
+        "`=`\"`=`\"`v'\"' + \"'\"'\"''": "19920'",
+        "`=`=`\"1\"''+1'": "2",
+        "[`=1+1'] [`=``i''*3'] `=\"`v'\"' it's": "[2] [6] 19920 it's",
+        '`="a"\' `="b"\'': "a b",
+        "it's `=\"a\"'": "it's a",
+    }.items():
+        r = eng.run(f'local out `"{code}"\'\ndisplay `"<`out\'>"\'')
+        assert r.rc == 0 and f"<{want}>" in r.log, (code, r.log)
+    r = eng.run('display `=(`"`v\'"\' == "19920")\'\nif `=`"`v\'"\' == "19920"\' display "yes"')
+    assert r.rc == 0 and "\n1\n" in r.log and "\nyes\n" in r.log, r.log
+
+
+def test_odt39_an_unclosed_string_in_an_inline_expression_is_an_error(eng):
+    assert "<`x>" in eng.run('display "<`=substr("it\'s", 9, 1)\'`x>"').log
+    for code in ("`=strlen(\"abc)'", "`=strlen(`\"abc)'", "`=\"a'  `=1'", "`=\"a' `=strlen(\"it's\")'"):
+        r = eng.run(f"local t = 1\nlocal t {code}")
+        assert (r.rc, r.error) == (198, "unmatched quote"), r.log
