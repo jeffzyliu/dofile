@@ -12,7 +12,7 @@ import { engine } from "#app/state/engine.ts";
 import { closeDialog, openDialog } from "#app/state/notices.ts";
 import { engineRuns } from "#app/state/run.ts";
 
-import * as eng from "#app/engine.ts";
+import * as eng from "#app/controllers/engine.ts";
 
 import { Dialog } from "#app/ui/Dialog.tsx";
 

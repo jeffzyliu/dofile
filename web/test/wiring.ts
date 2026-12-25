@@ -1,4 +1,4 @@
-// The stand-in transport, store and tab lock, and the wiring of the controllers (src/app/engine.ts, run.ts, files.ts)
+// The stand-in transport, store and tab lock, and the wiring of the controllers (src/app/controllers/engine.ts, run.ts, files.ts)
 // that the app-*.test.ts files share.
 //
 // Every wiring ends with the drop record as the test expects it: empty, unless the test provokes a race and names the
@@ -64,16 +64,18 @@ Object.defineProperty(globalThis, "localStorage", {
 
 export const { S } = await import("./state-all.ts");
 /** The open tabs and their documents. */
-export const D = await import("#app/editor/documents.ts");
-export const engine = await import("#app/engine.ts");
-export const { runCode, runCommand, clearLog, canClearLog, moreRows, handlers } = await import("#app/run.ts");
-export const { addFileGraph, MAX_GRAPHS } = await import("#app/graphs.ts");
-export const { keep, connectFiles, afterRun, downloadAll } = await import("#app/files.ts");
-export const { startEngine } = await import("#app/start.ts");
+export const D = await import("#app/controllers/documents.ts");
+export const engine = await import("#app/controllers/engine.ts");
+export const { runCode, runCommand, clearLog, canClearLog, moreRows, handlers } = await import(
+  "#app/controllers/run.ts"
+);
+export const { addFileGraph, MAX_GRAPHS } = await import("#app/controllers/graphs.ts");
+export const { keep, connectFiles, afterRun, downloadAll } = await import("#app/controllers/files.ts");
+export const { startEngine } = await import("#app/controllers/start.ts");
 export const { cycleTheme, applyTheme } = await import("#app/state/theme.ts");
 export const { setSplit, toggleWrap } = await import("#app/state/layout.ts");
-export const { decodeText } = await import("#app/files/open.ts");
-export const { watchViewport, KEYBOARD, SETTLE } = await import("#app/viewport.ts");
+export const { decodeText } = await import("#app/controllers/file-open.ts");
+export const { watchViewport, KEYBOARD, SETTLE } = await import("#app/controllers/viewport.ts");
 
 /** The engine's state, which must be `name`: that member of EngineState, with its own fields. */
 export function state<N extends EngineStateName>(name: N): Extract<EngineState, { s: N }> {
@@ -272,7 +274,7 @@ export type Wiring = {
   transport?: Reader & Lifecycle & Builds;
 };
 export let client: FakeTransport, store: ReturnType<typeof fakeStore>, lock: ReturnType<typeof fakeLock>;
-/** A new wiring: a transport (the stand-in, unless the test gives one), a store (blocked, as app/store.ts opens it) and
+/** A new wiring: a transport (the stand-in, unless the test gives one), a store (blocked, as app/controllers/store.ts opens it) and
  *  a tab lock. open() then starts the machine. */
 export function wire({
   free = true,
@@ -309,7 +311,7 @@ const writables = Object.entries(S).filter(([, v]) => {
 }) as [string, Signal<unknown>][];
 for (const [name, signal] of writables) initial.set(name, structuredClone(signal.peek()));
 
-/** Every writable signal of `S` (src/app/hook-state.ts says what it leaves out) back to its value at load, the controllers' own state, the stand-ins and the drop
+/** Every writable signal of `S` (src/app/dev/hook-state.ts says what it leaves out) back to its value at load, the controllers' own state, the stand-ins and the drop
  *  record: a new wiring that nothing of an earlier test can reach. A signal added to one of them is reset too. */
 export function resetState() {
   stored.clear();

@@ -11,11 +11,10 @@ import * as Notices from "#app/state/notices.ts";
 
 import { keepFiles } from "#engine/tab.ts";
 
-import { ranOver, tabs } from "#app/editor/documents.ts";
-import { decodeText } from "#app/files/open.ts";
-import { fileTurn, turnsOn } from "#app/files/turns.ts";
-import { reloadTab } from "#app/files/upload.ts";
-
+import { ranOver, tabs } from "./documents.ts";
+import { decodeText } from "./file-open.ts";
+import { fileTurn, turnsOn } from "./file-turns.ts";
+import { reloadTab } from "./file-upload.ts";
 import { SAMPLE_PATHS, seedSample } from "./sample.ts";
 
 type Store = {

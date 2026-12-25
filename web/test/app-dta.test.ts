@@ -1,11 +1,11 @@
-// readDta (src/app/output/dta.ts): one describe_file per file and version, however often the .dta tab is mounted.
+// readDta (src/app/controllers/dta.ts): one describe_file per file and version, however often the .dta tab is mounted.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { dtaInfo } from "#app/state/output.ts";
 
-import { readDta } from "#app/output/dta.ts";
+import { readDta } from "#app/controllers/dta.ts";
 
 import { client, readyEngine, tick, useWiring } from "./wiring.ts";
 

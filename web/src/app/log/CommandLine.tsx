@@ -11,8 +11,8 @@ import { isPhone } from "#app/state/layout.ts";
 import { showToast } from "#app/state/notices.ts";
 import { history } from "#app/state/run.ts";
 
-import { runCommand } from "#app/run.ts";
-import { startEngine, startHint, startOffer } from "#app/start.ts";
+import { runCommand } from "#app/controllers/run.ts";
+import { startEngine, startHint, startOffer } from "#app/controllers/start.ts";
 
 import { Icon } from "#app/ui/Icon.tsx";
 import { ignoreHeldEnter } from "#app/ui/keys.ts";
@@ -139,7 +139,7 @@ export function CommandLine() {
   };
 
   // On a phone a tap on the unfocused field focuses it here, with preventScroll: the browser's own focus scrolls the
-  // page up to the field, which iOS does before the page can stop it (app/viewport.ts). The caret goes to the end.
+  // page up to the field, which iOS does before the page can stop it (app/controllers/viewport.ts). The caret goes to the end.
   const onTouchEnd = (e: TouchEvent) => {
     const el = input.current;
     if (!el || document.activeElement === el) return;

@@ -1,5 +1,5 @@
 // The editor's tabs (docs/design/SPEC.md, section 3.2) in the Editor pane's head, and the phone's file switcher
-// (FileSwitcher). Ctrl/Cmd+W is the browser's: not bound. The tabs are editor/documents.ts's.
+// (FileSwitcher). Ctrl/Cmd+W is the browser's: not bound. The tabs are controllers/documents.ts's.
 import { signal } from "@preact/signals";
 import { useRef } from "preact/hooks";
 
@@ -10,13 +10,13 @@ import { baseName, tabLabels } from "#app/lib/files/tree.ts";
 import { fromNothing } from "#app/state/focus-targets.ts";
 import { showPhone } from "#app/state/layout.ts";
 
+import { activate, activeTab, askClose, save, tabs } from "#app/controllers/documents.ts";
+
 import { useFocusRequest, useFocusTarget } from "#app/ui/focus-hooks.ts";
 import { Icon } from "#app/ui/Icon.tsx";
 import { roveKey } from "#app/ui/keys.ts";
 import type { MenuItem } from "#app/ui/Menu.tsx";
 import { closeMenu, openMenu, openMenuState } from "#app/ui/Menu.tsx";
-
-import { activate, activeTab, askClose, save, tabs } from "#app/editor/documents.ts";
 
 import { focusAfterClose } from "./close-focus.ts";
 

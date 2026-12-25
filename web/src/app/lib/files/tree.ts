@@ -1,5 +1,5 @@
 // The file tree's plain logic (docs/design/SPEC.md, section 3.1), with no DOM and no store, so the Node tests run it:
-// the rows of the tree, sizes, names and paths. TreeRow.tsx draws the rows; ops.ts and upload.ts change files.
+// the rows of the tree, sizes, names and paths. TreeRow.tsx draws the rows; file-ops.ts and file-upload.ts change files.
 
 import type { FileInfo } from "#app/types.ts";
 

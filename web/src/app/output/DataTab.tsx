@@ -13,7 +13,7 @@ import { banners, say } from "#app/state/notices.ts";
 import { filterText, focusVar, loadingRows, openCells, pickedVar, pickVar } from "#app/state/output.ts";
 import { data, memory, rows } from "#app/state/run.ts";
 
-import { moreRows } from "#app/run.ts";
+import { moreRows } from "#app/controllers/run.ts";
 
 import { VarTable } from "./VarTable.tsx";
 

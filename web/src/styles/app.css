@@ -18,7 +18,7 @@
 /* The page itself never scrolls or bounces; only panes scroll. .app is fixed to the window, so the document has no
    height of its own to scroll, whatever made an iPhone scroll the page a few px before (likely the 100dvh grid in the
    flow against Safari's toolbars and the tab bar's safe-area padding; an emulated iPhone does not show it). While a
-   phone's keyboard is open (app/viewport.ts sets data-keyboard and --vv-height) .app fills only the area above the
+   phone's keyboard is open (app/controllers/viewport.ts sets data-keyboard and --vv-height) .app fills only the area above the
    keyboard, from the top (viewport.ts scrolls the browser's pan back), and the tab bar is hidden, so the command line
    sits right on the keyboard. */
 html,
@@ -600,7 +600,7 @@ input.filter::placeholder {
   border-radius: var(--radius-sm);
   padding: 1px 4px;
   margin: -2px 0;
-  scroll-margin-bottom: 2.5em; /* the reason line under it shows too (app/viewport.ts reveals the field) */
+  scroll-margin-bottom: 2.5em; /* the reason line under it shows too (app/controllers/viewport.ts reveals the field) */
 }
 .rename-field:focus-visible {
   outline: 2px solid transparent;

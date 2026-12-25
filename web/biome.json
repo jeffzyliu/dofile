@@ -12,7 +12,7 @@
       "!.phone",
       "!playwright-report",
       "!src/stata/commands.json",
-      "!src/app/sample-files.ts",
+      "!src/app/controllers/sample-files.ts",
       "!src/styles/fonts"
     ]
   },
@@ -60,7 +60,7 @@
               ":BLANK_LINE:",
               ["#app/state/**"],
               ":BLANK_LINE:",
-              ["#engine/**", "**/engine.ts", "**/run.ts", "**/store.ts", "**/files.ts", "**/start.ts"],
+              ["#engine/**", "#app/controllers/**"],
               ":BLANK_LINE:",
               ["#app/ui/**"],
               ":BLANK_LINE:",
@@ -154,8 +154,8 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["**/*.tsx", "#site/**", "#app/states/**", "#app/files/**"],
-                    "message": "ui/ imports nothing from states/ or files/: they import ui/. A .ts file never imports a .tsx; the editor imports nothing of src/site/"
+                    "group": ["**/*.tsx", "#site/**", "#app/states/**", "#app/files/**", "#app/controllers/file-*"],
+                    "message": "ui/ imports nothing from states/, files/ or the file controllers: they import ui/. A .ts file never imports a .tsx; the editor imports nothing of src/site/"
                   }
                 ]
               }
@@ -182,9 +182,10 @@
                       "**/main.tsx",
                       "#site/**",
                       "#app/states/**",
-                      "#app/files/**"
+                      "#app/files/**",
+                      "#app/controllers/file-*"
                     ],
-                    "message": "ui/ imports nothing from states/ or files/: they import ui/. A view never reaches the transport, the machine or main.tsx, nor src/site/"
+                    "message": "ui/ imports nothing from states/, files/ or the file controllers: they import ui/. A view never reaches the transport, the machine or main.tsx, nor src/site/"
                   }
                 ]
               }

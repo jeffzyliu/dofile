@@ -18,7 +18,7 @@
 // - Always `yield*`, never `yield`: `yield* io.read(p)` has the type of the answer. A bare `yield` of anything
 //   else (a promise, another turn) is a type error, and the runner rejects the turn if one gets through.
 // - A helper that makes store calls is a generator too, called with `yield*` (renameNow's readText in
-//   files/ops.ts); a helper that makes none is a plain function.
+//   controllers/file-ops.ts); a helper that makes none is a plain function.
 // - What must wait for something outside the store goes after the turn, in the caller. Save is the case: its turn
 //   issues the write without waiting for it (`io.issue`) and returns it wrapped; the caller awaits the answer and
 //   applies it after the turn, so a slow write holds no rename.
@@ -33,8 +33,9 @@ import type { FileInfo } from "#app/types.ts";
 
 import { SequentialPromiseQueue } from "#app/lib/async/promise-queue.ts";
 
-import { store } from "#app/store.ts";
 import type { Expect, FileStore } from "#engine/store.ts";
+
+import { store } from "./store.ts";
 
 declare const opBrand: unique symbol;
 /** A store operation a body asks for; only `Io` makes one. */
@@ -77,7 +78,7 @@ function* op<T>(name: string, run: () => Promise<T>): Turn<T> {
 type Target = Pick<FileStore, "list" | "info" | "read" | "write" | "mkdir" | "rename" | "remove">;
 let target: Target = store;
 
-/** The store the turns call: the page's (app/store.ts) until files.ts is connected to one (connectFiles: main.tsx
+/** The store the turns call: the page's (app/controllers/store.ts) until files.ts is connected to one (connectFiles: main.tsx
  *  gives it the page's, a controller test its stand-in). */
 export function turnsOn(s: Target): void {
   target = s;

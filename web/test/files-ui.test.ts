@@ -1,22 +1,22 @@
-// The plain logic of src/app/files/*.ts on the real store module over fake-indexeddb, no DOM: tree rows and names
-// (tree.ts), opening a file (open.ts), rename, new and delete (ops.ts), and upload (upload.ts). The tabs and their
-// documents are the real editor/documents.ts, with no view.
+// The plain logic of src/app/files/ and src/app/controllers/file-*.ts on the real store module over fake-indexeddb, no DOM: tree rows and names
+// (tree.ts), opening a file (file-open.ts), rename, new and delete (file-ops.ts), and upload (file-upload.ts). The tabs and their
+// documents are the real controllers/documents.ts, with no view.
 
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "fake-indexeddb/auto";
 import { effect } from "@preact/signals-core";
 
-import type { ClashAnswer, ClashFacts, Incoming } from "#app/files/upload.ts";
+import type { ClashAnswer, ClashFacts, Incoming } from "#app/controllers/file-upload.ts";
 
 const { S } = await import("./state-all.ts");
-const { store } = await import("#app/store.ts");
-const { connectFiles, refresh } = await import("#app/files.ts");
-const D = await import("#app/editor/documents.ts");
-const { openFile, toBase64 } = await import("#app/files/open.ts");
-const Ops = await import("#app/files/ops.ts");
-const Up = await import("#app/files/upload.ts");
-const { fileTurn } = await import("#app/files/turns.ts");
+const { store } = await import("#app/controllers/store.ts");
+const { connectFiles, refresh } = await import("#app/controllers/files.ts");
+const D = await import("#app/controllers/documents.ts");
+const { openFile, toBase64 } = await import("#app/controllers/file-open.ts");
+const Ops = await import("#app/controllers/file-ops.ts");
+const Up = await import("#app/controllers/file-upload.ts");
+const { fileTurn } = await import("#app/controllers/file-turns.ts");
 const T = await import("#app/lib/files/tree.ts");
 const P = await import("#app/lib/files/paths.ts");
 const { formatSize } = await import("#app/lib/files/bytes.ts");
@@ -148,7 +148,7 @@ test("names and paths: sizes, a free name, what is wrong with a new name (a cont
   assert.equal(T.extOf(".hidden"), "");
 });
 
-// ---- open.ts ----
+// ---- file-open.ts ----
 
 test("openFile: a text file gets a tab with its document, made active; opened again it is only made active", async () => {
   await reset({ "a.do": "display 1\n", "b.do": "display 2\n" });
@@ -242,7 +242,7 @@ test("closing a tab: one with no edits closes (the next tab becomes active; its 
   assert.equal(D.stateOf("a.do"), undefined);
 });
 
-// ---- ops.ts: rename, new, delete ----
+// ---- file-ops.ts: rename, new, delete ----
 
 test("rename: an open file, and a folder with open files under it: the tabs follow, each with its document", async () => {
   await reset({ "a.do": "1", "data/x.do": "2", "data/raw/y.csv": "3", "database.do": "4" });
@@ -376,7 +376,7 @@ test("a folder's Download (.zip): every file and folder under it, named under th
   assert.ok(all.includes("data/raw/a.csv") && all.includes("data/w.dta") && !all.includes("other.do"));
 });
 
-// ---- upload.ts: upload and its clashes ----
+// ---- file-upload.ts: upload and its clashes ----
 
 /** Answer each clash dialog as it opens, in order; records what each showed. */
 function answering(answers: ClashAnswer[]) {
@@ -649,7 +649,7 @@ test("uploads apply in the order of the calls, a read that ends later included (
   assert.equal(await textOf("b.do"), "b");
 });
 
-// ---- upload.ts: the clash flow with other dialogs and other uploads ----
+// ---- file-upload.ts: the clash flow with other dialogs and other uploads ----
 
 const until = async (ok: () => boolean, what: string) => {
   for (let i = 0; i < 200 && !ok(); i++) await sleep(5);
@@ -786,7 +786,7 @@ test("upload: a name with a control character is refused and counted", async () 
   );
 });
 
-// ---- upload.ts: an upload against the other file changes (each of its writes takes a turn) ----
+// ---- file-upload.ts: an upload against the other file changes (each of its writes takes a turn) ----
 
 test("a new file and an upload of the same name: the new file's turn comes first and the upload asks, so neither replaces the other unasked", async () => {
   const { list, write } = store;
@@ -1032,7 +1032,7 @@ test("a clash waits again for a dialog opened while its file was read: it never 
   assert.deepEqual(await done, []);
 });
 
-// ---- ops.ts: a rename that changes how the file opens ----
+// ---- file-ops.ts: a rename that changes how the file opens ----
 
 test("rename: a .dta tab renamed to .csv opens again as text in its place; an unsaved text tab renamed to .dta stays text", async () => {
   await reset({ "a.do": "1", "w.dta": "a,b\n1,2\n", "c.do": "3" });

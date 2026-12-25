@@ -9,16 +9,16 @@ import { parentOf } from "#app/lib/files/tree.ts";
 import { fresh } from "#app/state/files.ts";
 import { openDialog } from "#app/state/notices.ts";
 
+import { activeTab, tabs } from "#app/controllers/documents.ts";
+import { openFile } from "#app/controllers/file-open.ts";
+import { downloadEntry } from "#app/controllers/file-ops.ts";
+
 import { useFocusOnMount, useFocusTarget } from "#app/ui/focus-hooks.ts";
 import { Icon } from "#app/ui/Icon.tsx";
 import { roveKey } from "#app/ui/keys.ts";
 import type { MenuItem } from "#app/ui/Menu.tsx";
 import { closeMenu, openMenu, openMenuState } from "#app/ui/Menu.tsx";
 
-import { activeTab, tabs } from "#app/editor/documents.ts";
-
-import { openFile } from "./open.ts";
-import { downloadEntry } from "./ops.ts";
 import type { Renaming } from "./rename.ts";
 import { clearProblem, endRename, leaveField, renaming, startDraft, startRename } from "./rename.ts";
 import { currentDir, focusRow, rove, toggle } from "./tree-state.ts";

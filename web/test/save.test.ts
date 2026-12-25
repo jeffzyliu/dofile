@@ -1,4 +1,4 @@
-// Save (src/app/editor/documents.ts save) on the real store module over fake-indexeddb, no view: its turn against a
+// Save (src/app/controllers/documents.ts save) on the real store module over fake-indexeddb, no view: its turn against a
 // rename and a delete, and the Save rule (docs/design/workspace.md, section 3): a reload, "Reload from the run", an
 // upload's Replace or a run's text shown in the tab cancels a pending Save of that tab.
 
@@ -7,16 +7,16 @@ import { beforeEach, test } from "node:test";
 import "fake-indexeddb/auto";
 import { effect } from "@preact/signals-core";
 
-import type { ClashAnswer } from "#app/files/upload.ts";
+import type { ClashAnswer } from "#app/controllers/file-upload.ts";
 
 const { S } = await import("./state-all.ts");
-const { store } = await import("#app/store.ts");
-const { connectFiles, refresh, afterRun, reloadFromStore } = await import("#app/files.ts");
-const D = await import("#app/editor/documents.ts");
-const { openFile } = await import("#app/files/open.ts");
-const Ops = await import("#app/files/ops.ts");
-const Up = await import("#app/files/upload.ts");
-const { fileTurn } = await import("#app/files/turns.ts");
+const { store } = await import("#app/controllers/store.ts");
+const { connectFiles, refresh, afterRun, reloadFromStore } = await import("#app/controllers/files.ts");
+const D = await import("#app/controllers/documents.ts");
+const { openFile } = await import("#app/controllers/file-open.ts");
+const Ops = await import("#app/controllers/file-ops.ts");
+const Up = await import("#app/controllers/file-upload.ts");
+const { fileTurn } = await import("#app/controllers/file-turns.ts");
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const dec = (b: Uint8Array) => new TextDecoder().decode(b);

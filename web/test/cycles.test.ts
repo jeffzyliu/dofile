@@ -81,10 +81,10 @@ test("the cycle finder finds a cycle and leaves a chain alone", () => {
 
 test("src has no import cycle, type-only imports included", () => {
   const files = sources(src);
-  assert.ok(files.length > 50 && statSync(join(src, "app/engine.ts")).isFile(), "the walk found src");
+  assert.ok(files.length > 50 && statSync(join(src, "app/controllers/engine.ts")).isFile(), "the walk found src");
   const g = graph(files);
   assert.ok(
-    g.get(join(src, "main.tsx"))!.includes(join(src, "app/engine.ts")),
+    g.get(join(src, "main.tsx"))!.includes(join(src, "app/controllers/engine.ts")),
     "the graph follows an import through a named root",
   );
   assert.deepEqual(cycles(g), []);

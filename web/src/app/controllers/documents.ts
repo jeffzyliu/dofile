@@ -32,7 +32,7 @@ import { wrap } from "#app/state/layout.ts";
 import { addBanner, banners, dismiss, openDialog, say, showToast } from "#app/state/notices.ts";
 import { lastRun } from "#app/state/run.ts";
 
-import { fileTurn } from "#app/files/turns.ts";
+import { fileTurn } from "./file-turns.ts";
 
 interface TextPart {
   kind: "text";
@@ -334,7 +334,7 @@ export function edited(state: EditorState): void {
 
 // ---- Save ----
 
-/** Save `path` (default: the active tab): its text as it is now, written in its turn (files/turns.ts) under the tab's
+/** Save `path` (default: the active tab): its text as it is now, written in its turn (controllers/file-turns.ts) under the tab's
  *  path then, so a rename or delete pressed before it is honoured. The later action wins (the Save rule, SPEC section
  *  4): a tab closed, retyped, reloaded or showing a run's text by then is not written. A save that answers after a rename leaves its outcome on the tab under the new name;
  *  the store has the bytes there too, as its rename is called after the write is issued. Resolves true once written,

@@ -1,4 +1,4 @@
-// watchViewport (src/app/viewport.ts) on a stand-in page.
+// watchViewport (src/app/controllers/viewport.ts) on a stand-in page.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";

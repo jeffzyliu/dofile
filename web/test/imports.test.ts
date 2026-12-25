@@ -125,7 +125,7 @@ const LAYER = {
   pageTransport: /^src\/engine\/client/, // the page's side of it
   entry: "src/main.tsx",
   machine: "src/engine/machine.ts", // the one pure file
-  runController: "src/app/run.ts", // decides nothing about the engine's state
+  runController: "src/app/controllers/run.ts", // decides nothing about the engine's state
   engineState: "src/app/state/engine.ts",
 };
 
@@ -316,19 +316,19 @@ test("every :hover rule is inside (hover: hover)", () => {
 });
 
 test("one door: in src/app/ the store keeps its name (no renamed or namespace import, no copy, no destructuring), so the Biome rule on its writes sees each one", () => {
-  const app = SRC.filter((f) => f.startsWith("src/app/") && f !== "src/app/files/turns.ts");
+  const app = SRC.filter((f) => f.startsWith("src/app/") && f !== "src/app/controllers/file-turns.ts");
   const renamed = /\bstore\s+as\s+[A-Za-z_$]|\*\s*as\s+[A-Za-z_$][\w$]*\s+from\s*["'][^"']*\/store\.ts["']/;
   const copied = /\{[^{}]*\}\s*=\s*store\b|(?<![=!<>])=\s*store\s*!?\s*[;,)\]]/;
   assert.deepEqual(having(app, renamed, false), {}, "renamed");
   assert.deepEqual(having(app, copied), {}, "copied or destructured");
 });
 
-test("ui/ imports nothing from states/ or files/ (types included): the shared pieces sit below the features", () => {
+test("ui/ imports nothing from states/, files/ or the file controllers (types included): the shared pieces sit below the features", () => {
   const ui = files("src/app/ui");
   assert.ok(ui.length >= 8, "the scan found the shared pieces");
   const up = ui.flatMap((f) =>
     importsOf(f)
-      .filter((i) => i.file !== null && /^src\/app\/(states|files)\//.test(i.file))
+      .filter((i) => i.file !== null && /^src\/app\/(states\/|files\/|controllers\/file-)/.test(i.file))
       .map((i) => `${f} imports ${i.from}`),
   );
   assert.deepEqual(up, []);

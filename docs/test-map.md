@@ -134,28 +134,28 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   the state modules (`state-all.ts` joins them as `S`) back to its value at load (found by shape, so a new signal is reset too), the controllers' own state, a new
   wiring, and the drop record checked at the end of each test. It makes the localStorage stand-in before it imports the
   controllers.
-- `app-engine.test.ts`: the engine controller (`app/engine.ts`).
+- `app-engine.test.ts`: the engine controller (`app/controllers/engine.ts`).
   - Start, Break, reset, crash; the download dialog; the cross-tab lock; stale replies; the race scenarios; a second
     `connectEngine` releases the earlier wiring's handles (download, graphics subscription).
   - No engine: a run or command is refused.
-- `app-run.test.ts`: the run controller (`app/run.ts`): the kept files of a failed run, log, history, graphs, rows, toasts, banners; the shown graph (`graphIndex`, a computed of the picked graph's number: `selectGraph` keeps it when the oldest drop off, a number no longer kept falls back to the last, a cleared log's restarted numbers meet no old pick, `selectGraphAt` stops at both ends) and `showFullSize`/`closeFullSize`; `openDialog`/`closeDialog` (closes any, or only its own kind or object: a dialog that another replaced stays) and `showPhone`.
+- `app-run.test.ts`: the run controller (`app/controllers/run.ts`): the kept files of a failed run, log, history, graphs, rows, toasts, banners; the shown graph (`graphIndex`, a computed of the picked graph's number: `selectGraph` keeps it when the oldest drop off, a number no longer kept falls back to the last, a cleared log's restarted numbers meet no old pick, `selectGraphAt` stops at both ends) and `showFullSize`/`closeFullSize`; `openDialog`/`closeDialog` (closes any, or only its own kind or object: a dialog that another replaced stays) and `showPhone`.
   - "Clear log" and `canClearLog`; no engine: a command is refused and stays out of `history`; a run's promise settles when
     the after-run work throws.
-- `app-files.test.ts`: the files controller (`app/files.ts`): the storage banner, a run that rewrites an open file
+- `app-files.test.ts`: the files controller (`app/controllers/files.ts`): the storage banner, a run that rewrites an open file
   (`ranOver`, the run-changed banner), a take-over's reread of the open tabs, Download all, `persisted`.
 - `app-theme-tabs.test.ts`: the theme button and `applyTheme`; strict UTF-8 (`decodeText`).
-- `app-dta.test.ts`: `readDta` (`app/output/dta.ts`): one describe_file per .dta file and version, even when its tab is mounted again
-- `command-bar.test.ts`: `barButton` (`app/start.ts`), the off and disabled rule of the Import and Load buttons.
+- `app-dta.test.ts`: `readDta` (`app/controllers/dta.ts`): one describe_file per .dta file and version, even when its tab is mounted again
+- `command-bar.test.ts`: `barButton` (`app/controllers/start.ts`), the off and disabled rule of the Import and Load buttons.
   while the first is pending; a failed call is asked again.
 - `app-matrix.test.ts`: the Results tab's matrix protocol (`app/output/matrix.ts`): a read's loading entry and answer, an error,
   the answer dropped when the results were replaced, the matrix hidden or read again meanwhile; the request names the
   results' run, and a refused answer (or results replaced before it) opens and copies nothing and says so; Copy of an
   open and a closed matrix; the copied check's timer.
-- `app-viewport.test.ts`: the phone keyboard (`app/viewport.ts`): Safari's pan, the caret revealed, the drag guard.
-- `app-start.test.ts`: "Start engine" (`app/start.ts`): `startOffer` in each of the sixteen states, `startEngine` on the
+- `app-viewport.test.ts`: the phone keyboard (`app/controllers/viewport.ts`): Safari's pan, the caret revealed, the drag guard.
+- `app-start.test.ts`: "Start engine" (`app/controllers/start.ts`): `startOffer` in each of the sixteen states, `startEngine` on the
   real controllers; pasted lines (`log/pasterun.ts`): `pastePlan`, `putBack`, `startFirst`'s toasts, another tab taking the
   engine.
-- `wakelock.test.ts`: the screen wake lock (`app/wakelock.ts`) with fakes: the policy per state, taken for a run,
+- `wakelock.test.ts`: the screen wake lock (`app/controllers/wakelock.ts`) with fakes: the policy per state, taken for a run,
   refused, late and pending requests, no API.
 - `files.test.ts`: store and engine worker together: the journal, what a run changed, a worker that cannot open its
   store (the error's name kept; a newer database is reason `updated`), a `/work` that cannot take the page's version
@@ -191,8 +191,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - Start engine's event `ask` in each state.
   - `accepts()` and each group of states (`GROUPS`) matching what the transition table does; SPEC section 5's states x groups
     table matching `GROUPS`.
-- `files-ui.test.ts`: the file panel's and tabs' logic (step 4a, `src/app/files/*.ts`) over fake-indexeddb, with the real
-  open documents (`editor/documents.ts`, no view).
+- `files-ui.test.ts`: the file panel's and tabs' logic (step 4a, `src/app/files/` and `src/app/controllers/file-*.ts`) over fake-indexeddb, with the real
+  open documents (`controllers/documents.ts`, no view).
   - The tree and the current folder; opening each kind of file (SPEC 3.11), closing, renaming, deleting with open tabs.
   - A folder's .zip; upload and its name clashes; `newPathProblem`; paths in `use` and `import delimited`.
   - An upload against the other file changes (each write a turn): a new file of the same name, a clash whose file
@@ -206,16 +206,16 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
     rename), another field started meanwhile.
   - A draft: Esc, Enter with a typed name, an empty one, a path, one in use; leaving it (writes the typed name or the free
     default with a toast; opens nothing); a failed write; another field started meanwhile.
-- `documents.test.ts`: the open tabs and their documents (`app/editor/documents.ts`), no view or a stand-in one: open,
+- `documents.test.ts`: the open tabs and their documents (`app/controllers/documents.ts`), no view or a stand-in one: open,
   activate, close and ask, close under a folder, a move, a retype, a reload, a run over a tab, the dot and `selection`
   derived, a view attached after a file opened.
-- `save.test.ts`: Save (`app/editor/documents.ts` `save`) over fake-indexeddb with the real file actions: its form and
+- `save.test.ts`: Save (`app/controllers/documents.ts` `save`) over fake-indexeddb with the real file actions: its form and
   the keystroke typed while it waits, a refusal's banner, a rename or a delete before it, a rename while it writes, a
   rename that retypes its tab, and the Save rule (an upload's Replace, "Reload from the run", a run's text shown cancel a
   pending Save; a run that keeps the edits does not), a Save pressed while a reload's or a run's read waits (cancelled: the
   read's turn comes first, 03-F5) or before it (it writes, and the read takes its text), and an upload's Replace answered
   while a Save waits (the Save writes first; the upload asks again, and Replace leaves the upload, clean).
-- `turns.test.ts`: the order of the page's file changes (`app/files/turns.ts`) over fake-indexeddb: a turn body's store
+- `turns.test.ts`: the order of the page's file changes (`app/controllers/file-turns.ts`) over fake-indexeddb: a turn body's store
   calls and errors (one thrown at once too), a yield that is not a store operation and a turn started inside a body refused, the time limit
   (`TurnTimeout`; the late write still applied, before the next turn's calls), the store's own order (02-F10), Delete
   all's list taken in its turn.
@@ -309,7 +309,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   is drawn and only when no handler used the key.
 - `focus-targets.test.ts`: the focus registry (`state/focus-targets.ts`, stand-in elements): `focusNow` for a target that is there, absent, gone, hidden, shown but not taking the focus or one of several, `focusStable`'s order (editor, else More actions, else nothing), an entry's own focus function and key (a request with no key reaches only the entries with none, so the tree's tab-order row is found among keyed rows); the one waiting request (`ask`, `takeRequest`, `cancel`: waits for a later registration, ends taken or not, is replaced, obeys `from`); and a source scan that every target name is registered by a component and no component registers another.
 - `tree-focus.test.ts`: the requests of the file tree, Find and the close of a tab (`files/tree-state.ts`, `files/close-focus.ts`, `log/find.ts`, stand-in elements): `focusRow` and `focusTree` and the values the test hook reads (`focusWanted`), the tab-order row taking a keyless request among keyed rows, a tree request's `from` (nothing or the tree, or anywhere), `rove` ending the other requests, `treeShown` for a row and for File actions alone, `openFind` asking the field once, and `focusAfterClose` choosing the selected tab, the tree or the editor (not a tab on a phone).
-- `run-gate.test.ts`: the Run gate (`src/app/editor/runnable.ts`): `runRefusal` per path kind, `activeRunRefusal` following the active tab, `canRunFile` combining the engine's `takesRun`.
+- `run-gate.test.ts`: the Run gate (`src/app/controllers/runnable.ts`): `runRefusal` per path kind, `activeRunRefusal` following the active tab, `canRunFile` combining the engine's `takesRun`.
 - `editor.test.ts`: the editor's and the log's logic (step 4b, `src/app/log/*.ts`, `src/app/editor/*.ts`); the page's key rules in `src/app/ui/keys.ts` (held Enter, `roveKey`: the axis and wrap rows, Alt, Ctrl or Cmd, keys not its own, no places; which row each component passes is pinned by e2e, not here).
   - The .log tokenizer, Download log's text, Find's matches, `runError`, a .csv's columns, the run-head words.
   - Where each code line is echoed (blank lines, comments, loops, `///`, nested do-files, `quietly` and `capture`
@@ -348,7 +348,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - The filter; the theme button equals the editor's.
   - The clean-room greps: trademark line kept, no "CDN", no Stata example dataset, manual, `.sthlp`, `.ado` or
     stata.com.
-- `sample.test.ts`: the sample project's page logic (`src/app/sample.ts`) on the real store module.
+- `sample.test.ts`: the sample project's page logic (`src/app/controllers/sample.ts`) on the real store module.
   - The generated `sample-files.ts` is current.
   - A first visit writes the sample and opens `analysis.do`, once; never over a visitor's files; not after a delete-all.
   - Restore: writes what is missing, says "already here", asks in the clash dialog about a changed file.
@@ -369,8 +369,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   the failure); a cycle finder on a small graph.
 - `resolve-import.ts` (a helper): the file an import leads to, by relative path or named root; `imports`, `cycles` and
   `snapshot-inputs.test.ts` read the import graph through it.
-- `test-hook.test.ts`: only `main.tsx`'s flagged dynamic import reaches `app/test-hook.ts` (the seeds and `hook-state.ts` are imported by it alone), and nothing else writes `data-engine` or `window.__dofile`. The built page is checked in `start-and-lock.spec.ts`.
-- `hook-state.test.ts`: `hookState()` (`src/app/hook-state.ts`, which `app/test-hook.ts` gives the e2e hook and `state-all.ts` gives the tests as `S`) has every name the specs read as `state.<name>`.
+- `test-hook.test.ts`: only `main.tsx`'s flagged dynamic import reaches `app/dev/test-hook.ts` (the seeds and `hook-state.ts` are imported by it alone), and nothing else writes `data-engine` or `window.__dofile`. The built page is checked in `start-and-lock.spec.ts`.
+- `hook-state.test.ts`: `hookState()` (`src/app/dev/hook-state.ts`, which `app/dev/test-hook.ts` gives the e2e hook and `state-all.ts` gives the tests as `S`) has every name the specs read as `state.<name>`.
 - `signals.types.ts` (not run: `npm run check` compiles it): the writable signals the state modules export are the views' own (not yet in the join: `clock.ts`, `focus-targets.ts`, and `output.ts` but for `pickedVar`).
 - `seqlock.types.ts` (not run: `npm run check` compiles it): `writeSeq` refuses an asynchronous write and one that
   returns a value; `readSeq` refuses an asynchronous or thenable result; `failPart` refuses a plain string as its
@@ -402,7 +402,7 @@ Specs:
   - Panes never remounted; banners; the phone toast 8 px above the command line or tab bar, or the keyboard, in four cases (Log and Editor views, keyboard closed and open; iPhone project); no key names on a phone.
   - The status bar's "Not affiliated with StataCorp" (at 1440 px, not at 1199 px, not on the iPhone).
   - A stale snapshot, and a file store of a newer version, fail with reason `updated` (a real start).
-- `keyboard.spec.ts`: the phone's on-screen keyboard (`app/viewport.ts`) and the `?kblog` overlay, at 390 by 844 px:
+- `keyboard.spec.ts`: the phone's on-screen keyboard (`app/controllers/viewport.ts`) and the `?kblog` overlay, at 390 by 844 px:
   layout while it is open and after, a tap on the command line (touch profiles only), a new file's name field, the
   drag guard.
 - `files.spec.ts`: files, tabs and the file panel.
@@ -468,9 +468,9 @@ Specs:
 - `start-and-lock.spec.ts`: download counts, damaged cache, a worker that crashes twice while it starts (out of memory
   is named and keeps the start files, another error drops them), restart without cache, tab lock take-over (and what it does to
   open tabs), no test hook, seeds, `data-engine` or test module without the URL flag.
-- `hook.ts` and `seed.ts` (no tests): the hook's type (`DofileHook`, from `src/app/test-hook.ts`) and the named helpers that
+- `hook.ts` and `seed.ts` (no tests): the hook's type (`DofileHook`, from `src/app/dev/test-hook.ts`) and the named helpers that
   put the page's state in a shape (an engine state, a banner, log items, ...); the tabs' helpers (`markDirty`, `showTabs`,
-  `seedEditorBox`) call the page's `src/app/editor/seeds.ts` through the hook's `documents`, so a seeded tab has a document; `fixtures.ts` holds the helpers shared by
+  `seedEditorBox`) call the page's `src/app/dev/seeds.ts` through the hook's `documents`, so a seeded tab has a document; `fixtures.ts` holds the helpers shared by
   several specs (`isPhone`, `ready`, `settled`, `settle`, `putFiles`, `storedText`, `SAMPLE`, and the locators `toastOf`, `bannerOf`, `statusBar`, `toolbarOf`).
   `settle(page)` replaces a fixed sleep that asserts "nothing moved after this" (a late focus, a late write, a key's late
   effect): three frames, each followed by a task, and with `{ store: true }` a read of the store between them. Use it after

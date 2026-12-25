@@ -3,15 +3,15 @@ import { useEffect } from "preact/hooks";
 
 import { dialog } from "#app/state/notices.ts";
 
-import { store } from "#app/store.ts";
+import { fail } from "#app/controllers/file-ops.ts";
+import type { Incoming } from "#app/controllers/file-upload.ts";
+import { upload } from "#app/controllers/file-upload.ts";
+import { store } from "#app/controllers/store.ts";
 
 import type { Get } from "#app/ui/element.ts";
 import { useElement } from "#app/ui/element.ts";
 
 import { entriesOf, fromDrop } from "./intake.ts";
-import { fail } from "./ops.ts";
-import type { Incoming } from "./upload.ts";
-import { upload } from "./upload.ts";
 
 export function send(items: Promise<Incoming[]>) {
   upload(items).catch(fail("The upload", "The upload failed")); // in its place in the queue now, before its read ends

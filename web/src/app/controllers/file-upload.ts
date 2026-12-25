@@ -1,6 +1,6 @@
 // An upload into the store (docs/design/SPEC.md, sections 3.1 and 3.10) and its clash dialog: the clash being asked,
 // its words and its answer. "Restore the sample" is an upload (sample.ts). Plain TypeScript, so the Node tests run it.
-// Each write takes a turn (turns.ts); a replaced open file is reloaded in its tab (editor/documents.ts).
+// Each write takes a turn (file-turns.ts); a replaced open file is reloaded in its tab (controllers/documents.ts).
 import { effect } from "@preact/signals-core";
 
 import type { Dialog, FileInfo } from "#app/types.ts";
@@ -13,11 +13,10 @@ import { closeDialog, dialog, openDialog, showToast } from "#app/state/notices.t
 import type { Expect } from "#engine/store.ts";
 import { isConflict } from "#engine/store.ts";
 
-import { close, reload, tabs } from "#app/editor/documents.ts";
-
-import { decodeText } from "./open.ts";
-import type { Io, Turn } from "./turns.ts";
-import { fileTurn } from "./turns.ts";
+import { close, reload, tabs } from "./documents.ts";
+import { decodeText } from "./file-open.ts";
+import type { Io, Turn } from "./file-turns.ts";
+import { fileTurn } from "./file-turns.ts";
 
 export interface Incoming {
   path: string; // where it goes in the store: a folder upload keeps its folders
@@ -98,7 +97,7 @@ const uploadQueue = new SequentialPromiseQueue();
  *  dialog (Keep mine is the default). A clash whose stored bytes are the uploaded ones is neither asked nor written
  *  (it counts as uploaded), unless the file is open with unsaved edits. A clash over an open file with unsaved edits is
  *  asked even after "Do the same" with Replace. After Esc, or "Do the same" with Keep mine, the clashes left are kept
- *  with no question: keeping loses nothing. A clash waits while another dialog is open: it never replaces one. A Replace writes only over the file the dialog showed: one changed while it was open is asked again ("changed while you were deciding"), even after "Do the same" with Replace; one deleted meanwhile is written without asking. Each write takes a turn (files/turns.ts), with the list it was checked against.
+ *  with no question: keeping loses nothing. A clash waits while another dialog is open: it never replaces one. A Replace writes only over the file the dialog showed: one changed while it was open is asked again ("changed while you were deciding"), even after "Do the same" with Replace; one deleted meanwhile is written without asking. Each write takes a turn (controllers/file-turns.ts), with the list it was checked against.
  *  Replacing an open file reloads it in the editor; one that is no longer UTF-8 text closes its tab. Ends with the
  *  toast "3 files uploaded". A file the store refuses (a path where a folder is, the quota) or whose name holds a
  *  control character is counted, and its reason goes to the console. Uploads run one at a time, in the order of the

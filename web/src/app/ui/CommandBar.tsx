@@ -4,9 +4,8 @@ import type { fileCommand } from "#stata/quote.ts";
 import { engine } from "#app/state/engine.ts";
 import { showToast } from "#app/state/notices.ts";
 
-import { barOf, startFirst } from "#app/start.ts";
-
-import { copyText } from "#app/output/clip.ts";
+import { copyText } from "#app/controllers/clip.ts";
+import { barOf, startFirst } from "#app/controllers/start.ts";
 
 type Props = {
   made: ReturnType<typeof fileCommand>;

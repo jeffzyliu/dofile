@@ -12,9 +12,8 @@ import type { OpenMatrix } from "#app/state/output.ts";
 import { copiedRow, openMatrices } from "#app/state/output.ts";
 import { macros, results } from "#app/state/run.ts";
 
-import { call } from "#app/engine.ts";
-
-import { copyText } from "./clip.ts";
+import { copyText } from "#app/controllers/clip.ts";
+import { call } from "#app/controllers/engine.ts";
 
 export const NO_ENGINE = "the engine isn't running";
 export const COPIED_MS = 2000; // as the landing page's Copy (src/site/site.ts)

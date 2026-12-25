@@ -23,8 +23,8 @@ export const runWriter = {
   graphs: signal<Graph[]>([]), // a run's graphs, and a .png opened from the files; "Clear log" empties
 };
 /** A rename moved the file or folder `from` to `to`: the last run and the log's run heads and ends follow it, so
- *  "Go to line" opens the renamed file, not the old name (which a new file may take). Lives here, not in app/run.ts, which
- *  files/ops.ts cannot import (app/run.ts imports app/files.ts). */
+ *  "Go to line" opens the renamed file, not the old name (which a new file may take). Lives here, not in app/controllers/run.ts, which
+ *  controllers/file-ops.ts cannot import (app/controllers/run.ts imports app/controllers/files.ts). */
 export function runMoved(from: string, to: string) {
   const move = <T extends { path?: string }>(r: T): T =>
     r.path !== undefined && within(r.path, from) ? { ...r, path: movedPath(r.path, from, to) } : r;

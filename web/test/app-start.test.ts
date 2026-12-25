@@ -1,4 +1,4 @@
-// Pasting lines and the Start engine action (src/app/start.ts), in each engine state.
+// Pasting lines and the Start engine action (src/app/controllers/start.ts), in each engine state.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -120,7 +120,7 @@ test("a paste is decided before anything changes (pastePlan): with no engine an 
 });
 
 test("Start engine: what each engine state offers (start.ts startOffer), every state named; the words of the off controls and the hint", async () => {
-  const { startOffer, startFirst, startHint } = await import("#app/start.ts");
+  const { startOffer, startFirst, startHint } = await import("#app/controllers/start.ts");
   const run = { kind: "file", fresh_locals: true } as const;
   const stage = { stage: "download", t0: 0, done: {} } as const;
   const failed = (reason: "no-wasm" | "download" | "memory" | "updated" | "unknown") =>

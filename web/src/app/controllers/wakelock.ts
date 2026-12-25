@@ -4,7 +4,7 @@
 
 import type { ReadonlySignal } from "@preact/signals-core";
 
-import type { EngineState, EngineStateName } from "./types.ts";
+import type { EngineState, EngineStateName } from "#app/types.ts";
 
 import { engine as engineState } from "#app/state/engine.ts";
 

@@ -1,6 +1,6 @@
 // What Node cannot check (docs/design/SPEC.md, section 7, tests 9 and 10): the tab lock between two pages; the counted
 // download into the Cache, and a start that then uses those bytes; no request to another origin; the store's zip. The
-// tests reach the client, the store and the state through the page's test hook (app/test-hook.ts; with ?test=manual the page
+// tests reach the client, the store and the state through the page's test hook (app/dev/test-hook.ts; with ?test=manual the page
 // starts no engine until start() is called), and click the shell's own dialogs (the download prompt, the take-over).
 import type { BrowserContext, Page } from "@playwright/test";
 

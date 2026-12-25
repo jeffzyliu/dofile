@@ -479,7 +479,7 @@ test("the folded file list with no files: opened by keyboard, the focus goes to 
 // On a phone the page itself never scrolls: only panes do (an iPhone scrolled the page a few px). The emulated iPhone has
 // no real keyboard or toolbars, and Playwright cannot make a real touch scroll, so this guards the layout: the document is
 // no taller or wider than the window, and a scroll by script (and a wheel, where the browser takes one) leaves it at the
-// top. app/viewport.ts's keyboard handling is tested in test/app-viewport.test.ts.
+// top. app/controllers/viewport.ts's keyboard handling is tested in test/app-viewport.test.ts.
 test("phone: the page cannot scroll; only panes do", async ({ page, isMobile }) => {
   test.skip(!isMobile, "the iPhone profile");
   await page.goto("?test=manual");

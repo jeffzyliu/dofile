@@ -11,7 +11,7 @@ import * as Run from "#app/state/run.ts";
 import * as Saved from "#app/state/saved.ts";
 import { resolvedTheme, setTheme, theme } from "#app/state/theme.ts";
 
-import { activeTab, tabs } from "#app/editor/documents.ts";
+import { activeTab, tabs } from "#app/controllers/documents.ts";
 
 export const hookState = () => ({
   ...Engine,

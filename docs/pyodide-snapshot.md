@@ -132,7 +132,7 @@ How the page starts from the snapshot now (`web/src/engine/worker-boot.ts`, `cli
   miss goes to the network. The worker never writes the Cache: `download()` is its one writer, and keeps only a file with
   the byte count of the build's list (a host that answers a missing file with `index.html` and status 200 would
   otherwise poison it). The start works without `download()`, uncached; the page calls it before each start
-  (`src/app/engine.ts`). A cached `.wasm` is given the type `application/wasm`, since Pyodide compiles it with
+  (`src/app/controllers/engine.ts`). A cached `.wasm` is given the type `application/wasm`, since Pyodide compiles it with
   `instantiateStreaming` and has no fallback; a failed fetch ends the start with an error (Pyodide would wait for ever).
 - **A lazy snapshot's graphics part is the one other entry the page writes.** The page's `#graphics` in `client.ts`
   fetches it at the end of `download()` (after the start files on a first visit, from the Cache while the worker starts on
@@ -247,7 +247,7 @@ is in `web/src/engine/snapshot.ts`, `web/scripts/make-snapshot.ts` and `web/src/
 
 | Optimization | Status | Notes |
 |---|---|---|
-| The engine starts at page load, in the background | **Done** | `start()` in `src/app/engine.ts`, after the tab lock (a first visit asks first); only Run and Reset wait |
+| The engine starts at page load, in the background | **Done** | `start()` in `src/app/controllers/engine.ts`, after the tab lock (a first visit asks first); only Run and Reset wait |
 | Decompress in steps into one buffer per file | **Done** | the memory peak stays near the decompressed size; not a speed gain |
 | One snapshot that starts on iOS | **Done** | built without Pyodide's trampoline, [below](#the-trampoline) |
 | Starting from the snapshot at all | **Done, the default** (`?snapshot=0` = normal boot) | no fallback to the normal boot when the snapshot is missing, stale or fails: the page says why (a stale one: reload the page), so CI cannot pass by quietly booting the old way; it does not name `?snapshot=0`. An automatic fallback is a possible later step, not built. A crash on a low-memory phone (peak about 1.25 GB against 0.7 GB for the normal boot) is only checked on one iPhone 13 |

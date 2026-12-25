@@ -2,7 +2,7 @@
 // functions: a tab always has a document, and an unsaved one has an edit.
 import type { OpenTab } from "#app/types.ts";
 
-import { activate, activeTab, addDta, addText, close, stateOf, tabs, update } from "./documents.ts";
+import { activate, activeTab, addDta, addText, close, stateOf, tabs, update } from "#app/controllers/documents.ts";
 
 /** Give the open text tab `path` an edit (a space at the end), so it is unsaved. */
 function markDirty(path: string): void {

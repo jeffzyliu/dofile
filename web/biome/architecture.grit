@@ -66,8 +66,8 @@ or {
   // The store is opened once on each thread: in the page's store.ts and on the Worker's side (worker*.ts).
   `openStore($_)` as $m where {
     $filename <: r".*/src/.*",
-    $filename <: not r".*/src/(?:engine/worker[^/]*|app/store\.ts)$",
-    register_diagnostic(span=$m, message="openStore() is called only in src/app/store.ts (the page) and src/engine/worker*.ts (the Worker)")
+    $filename <: not r".*/src/(?:engine/worker[^/]*|app/controllers/store\.ts)$",
+    register_diagnostic(span=$m, message="openStore() is called only in src/app/controllers/store.ts (the page) and src/engine/worker*.ts (the Worker)")
   },
   // Events enter the machine in one place: the controller calls transition() and initial().
   or {
@@ -75,8 +75,8 @@ or {
     `initial($_)`
   } as $m where {
     $filename <: r".*/src/.*",
-    $filename <: not r".*/src/(?:app/engine\.ts|engine/machine\.ts)$",
-    register_diagnostic(span=$m, message="only the engine controller (src/app/engine.ts) calls transition() and initial()")
+    $filename <: not r".*/src/(?:app/controllers/engine\.ts|engine/machine\.ts)$",
+    register_diagnostic(span=$m, message="only the engine controller (src/app/controllers/engine.ts) calls transition() and initial()")
   },
   // Each signal has one writer: a writer object is named only by its state module and its owner.
   or {
@@ -84,23 +84,23 @@ or {
     `graphicsWriter`
   } as $m where {
     $filename <: r".*/src/.*",
-    $filename <: not r".*/src/app/(?:state/engine|engine)\.ts$",
-    register_diagnostic(span=$m, message="engineWriter and graphicsWriter are named only by state/engine.ts and app/engine.ts")
+    $filename <: not r".*/src/app/(?:state|controllers)/engine\.ts$",
+    register_diagnostic(span=$m, message="engineWriter and graphicsWriter are named only by state/engine.ts and controllers/engine.ts")
   },
   `runWriter` as $m where {
     $filename <: r".*/src/.*",
-    $filename <: not r".*/src/app/(?:state/run|run)\.ts$",
-    register_diagnostic(span=$m, message="runWriter is named only by state/run.ts and app/run.ts")
+    $filename <: not r".*/src/app/(?:state|controllers)/run\.ts$",
+    register_diagnostic(span=$m, message="runWriter is named only by state/run.ts and controllers/run.ts")
   },
   `filesWriter` as $m where {
     $filename <: r".*/src/.*",
-    $filename <: not r".*/src/app/(?:state/files|files)\.ts$",
-    register_diagnostic(span=$m, message="filesWriter is named only by state/files.ts and app/files.ts")
+    $filename <: not r".*/src/app/(?:state|controllers)/files\.ts$",
+    register_diagnostic(span=$m, message="filesWriter is named only by state/files.ts and controllers/files.ts")
   },
   // The controller's queue has one way in: enqueue(), called from dispatch() and reply() only; nothing else puts an
   // event into the queue or empties it, but connectEngine().
   `enqueue($_)` as $m where {
-    $filename <: r".*/src/app/engine\.ts$",
+    $filename <: r".*/src/app/controllers/engine\.ts$",
     $m <: not within JsFunctionDeclaration(id=`dispatch`),
     $m <: not within `const reply = $_`,
     register_diagnostic(span=$m, message="enqueue() is called only in dispatch() and reply()")
@@ -111,18 +111,18 @@ or {
     `queue.splice($_)`,
     `queue[$_] = $_`
   } as $m where {
-    $filename <: r".*/src/app/engine\.ts$",
+    $filename <: r".*/src/app/controllers/engine\.ts$",
     $m <: not within JsFunctionDeclaration(id=`enqueue`),
     register_diagnostic(span=$m, message="the queue is pushed to only in enqueue()")
   },
   // The controller's reply() answers with the ticket of its own effect, and the engine signal is written from view().
   `$_ as $t` as $m where {
-    $filename <: r".*/src/app/engine\.ts$",
+    $filename <: r".*/src/app/controllers/engine\.ts$",
     $m <: within `const reply = $_`,
     register_diagnostic(span=$m, message="reply() has no cast: it answers with a typed event")
   },
   `enqueue($e)` as $m where {
-    $filename <: r".*/src/app/engine\.ts$",
+    $filename <: r".*/src/app/controllers/engine\.ts$",
     $m <: within `const reply = $_`,
     $e <: not `{ ...said, n: effect.n }`,
     register_diagnostic(span=$m, message="reply() puts its own effect's ticket on the event: enqueue({ ...said, n: effect.n })")
@@ -132,7 +132,7 @@ or {
     register_diagnostic(span=$m, message="the engine signal is written with view(state), the machine's state")
   },
   `queue = $_` as $m where {
-    $filename <: r".*/src/app/engine\.ts$",
+    $filename <: r".*/src/app/controllers/engine\.ts$",
     $m <: not within JsFunctionDeclaration(id=`connectEngine`),
     register_diagnostic(span=$m, message="the queue is emptied only in connectEngine()")
   },
@@ -143,7 +143,7 @@ or {
     $m <: not within JsMethodClassMember(name=`#send`),
     register_diagnostic(span=$m, message="the page posts to the Worker only in #send")
   },
-  // One door for the page's file changes: in src/app/ the store is written only through a turn's Io (files/turns.ts), so
+  // One door for the page's file changes: in src/app/ the store is written only through a turn's Io (controllers/file-turns.ts), so
   // each write is ordered with the tabs that follow it.
   // test/imports.test.ts keeps the store under its own name in src/app/ (no renamed import, copy or destructuring).
   or {
@@ -155,7 +155,7 @@ or {
       r"store\s*!?\s*(?:\?\.)?\s*\[(?s).*"
     },
     $filename <: r".*/src/app/.*",
-    $filename <: not r".*/src/app/files/turns\.ts$",
+    $filename <: not r".*/src/app/controllers/file-turns\.ts$",
     or {
       $m <: contains or {
         `write`,
@@ -167,13 +167,13 @@ or {
       },
       $m <: r"store\W*\[.*"
     },
-    register_diagnostic(span=$m, message="the page writes the store only through a turn's Io (files/turns.ts fileTurn)")
+    register_diagnostic(span=$m, message="the page writes the store only through a turn's Io (controllers/file-turns.ts fileTurn)")
   },
   // The turns' store is set only where files.ts is connected (connectFiles).
   `turnsOn($_)` as $m where {
     $filename <: r".*/src/.*",
-    $filename <: not r".*/src/app/files\.ts$",
-    register_diagnostic(span=$m, message="only connectFiles (src/app/files.ts) sets the turns' store: turnsOn()")
+    $filename <: not r".*/src/app/controllers/files\.ts$",
+    register_diagnostic(span=$m, message="only connectFiles (src/app/controllers/files.ts) sets the turns' store: turnsOn()")
   },
   // A focus move or a store write is not made from a timer's callback: the e2e helper settle(page) waits for tasks,
   // microtasks, effects and frames, not for a timer of more than about 50 ms (a requestAnimationFrame is allowed).

@@ -1,4 +1,4 @@
-// The open tabs and their documents (src/app/editor/documents.ts) with no view, and with a stand-in view: one record
+// The open tabs and their documents (src/app/controllers/documents.ts) with no view, and with a stand-in view: one record
 // per tab, `tabs`, `activeTab`, `selection` and the dot derived from the records.
 
 import assert from "node:assert/strict";
@@ -9,7 +9,7 @@ import { EditorView } from "@codemirror/view";
 import { effect } from "@preact/signals-core";
 
 const { S } = await import("./state-all.ts");
-const D = await import("#app/editor/documents.ts");
+const D = await import("#app/controllers/documents.ts");
 
 const type = (path: string, at: number, insert: string) => D.update(path, { changes: { from: at, insert } });
 
