@@ -47,13 +47,18 @@ export async function renameEntry(from: string, to: string): Promise<void> {
 
 function* renameNow(io: Io, from: string, to: string): Turn<void> {
   if (from === to) return;
-  const listed = yield* io.list();
-  const there = listed.find((f) => f.path === to) ?? null;
-  // the store has nothing at `to`, so a tab there was left open by a run that deleted its file (files.ts afterRun): with
-  // unsaved edits the name is taken, as if the file were there; with none it gives its name to the renamed file
+  // a tab left open at the new name after a run deleted its file (files.ts afterRun): with unsaved edits the name is
+  // taken, as if the file were there; with none it gives its name to the renamed file
   const left = tabs.value.filter((t) => within(t.path, to) && !within(t.path, from));
-  if (there || left.some((t) => t.dirty)) throw new StoreConflict(`${to} already exists`, there);
-  const landing = new Set(listed.filter((f) => within(f.path, from)).map((f) => movedPath(f.path, from, to)));
+  const landing = new Set<string>(); // the paths the rename puts something at
+  if (left.length) {
+    const listed = yield* io.list();
+    const there = listed.find((f) => f.path === to);
+    if (there) throw new StoreConflict(`${to} already exists`, there); // its tabs are not left open: they stay
+    for (const f of listed) if (within(f.path, from)) landing.add(movedPath(f.path, from, to));
+  }
+  // after the listing: what was typed meanwhile counts
+  if (left.some((t) => openUnsaved(t.path))) throw new StoreConflict(`${to} already exists`, null);
   const aside = setAside(left.map((t) => t.path).filter((p) => landing.has(p)));
   let isRenamed = false;
   try {
