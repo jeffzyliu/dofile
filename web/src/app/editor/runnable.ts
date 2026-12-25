@@ -7,8 +7,8 @@ import { computed } from "@preact/signals-core";
 
 import type { EngineState } from "#app/types.ts";
 
-import { extOf } from "#app/files/tree.ts";
-import { takesRun } from "#app/states/predicates.ts";
+import { takesRun } from "#app/lib/engine/predicates.ts";
+import { extOf } from "#app/lib/files/tree.ts";
 
 import { activeTab } from "./documents.ts";
 

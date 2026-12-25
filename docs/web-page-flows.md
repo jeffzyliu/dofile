@@ -31,8 +31,8 @@ Written from the code. Paths are relative to `web/src/app/` unless they start wi
 
 1. **A hand-off moves only a focus left on nothing** (`document.activeElement` is `<body>` or null). The dialog's
    hand-back and `useFocusOnLeave` check this first, so whoever places the focus first wins and the focus moves once.
-2. **The fallback is `ui/focus-targets.ts` `focusStable()`:** first the registry's `editor` target (`focusNow`,
-   `ui/focus-targets.ts`), then, if that moved the focus nowhere, the first shown `more-actions` target (the "More actions"
+2. **The fallback is `state/focus-targets.ts` `focusStable()`:** first the registry's `editor` target (`focusNow`,
+   `state/focus-targets.ts`), then, if that moved the focus nowhere, the first shown `more-actions` target (the "More actions"
    button). It is never `<body>`.
 3. **The `editor` target** (`editor/Editor.tsx` `focusTarget`; `focusNow("editor")` focuses at once) focuses without
    changing the active tab or the phone's view:
@@ -198,7 +198,7 @@ sequenceDiagram
   participant E as engine.ts and the machine
   participant SB as stopping banner
   participant D as other-tab dialog
-  participant F as ui/focus-targets.ts
+  participant F as state/focus-targets.ts
   Note over SB: the focus is on Don't reset, taken in its layout effect
   O->>E: lock-lost
   E->>E: one step, engine = other-tab-idle, effects cancel-break-timer, end-worker, block-store, engine-gone, show-dialog, end-run
@@ -402,7 +402,7 @@ becomes ready.
   not with a dialog open, nor in another text field, which keeps it) ignores the key's repeats, and a dialog ignores a
   repeated Enter (`ui/Dialog.tsx`), so the repeats do not press the prompt's "Download", which has the focus.
 - **An off control that is pressed is not silent**, except Run while a run is on: Enter in the field with text, and a
-  press of the off "Run command" or the off Run, show the toast Ctrl/Cmd+Enter shows in that state (`editor/words.ts`
+  press of the off "Run command" or the off Run, show the toast Ctrl/Cmd+Enter shows in that state (`lib/run/words.ts`
   `refusedRunWords`); Enter in the off field and a press of the off "Start engine" show the field's hint. So a second
   click where "Start engine" was is answered: "The engine is starting. Try again when it is ready."
 - **The toolbar does not move**: "Start engine" is one of the labels in the Run button's one cell (`ui/Icon.tsx`
@@ -662,7 +662,7 @@ flowchart LR
   Doc -->|"as it is: runFile, or the selected lines"| Run
 ```
 
-- `editorText` (`editor/ranover.ts`) drops a leading BOM and turns `\r\n` and `\r` into `\n`.
+- `editorText` (`lib/editor/ran-over.ts`) drops a leading BOM and turns `\r\n` and `\r` into `\n`.
 - `formOf` notes `lineBreakOf` (`\r\n` when it outnumbers lone `\n`; else `\n`, also on a tie, for an empty file and
   for lone `\r`) and whether the text starts with a BOM.
 - `fileText` writes the editor's text with the noted break, and with the BOM unless `dropsBom(path)` (a `.do` or
@@ -674,7 +674,7 @@ flowchart LR
 | Event | Editor's text | Saved text | Noted form | Unsaved dot | Error mark | run-changed, save-failed | The store |
 |---|---|---|---|---|---|---|---|
 | **Open** (`openFile` → `addText`) | `editorText` of the file | the same | `formOf` the file | off (the tab is added clean) | none (the mark lives in the tab's state, which a close drops) | none (`openFile` dismisses any not-text banner) | read only |
-| **Edit** | changed | unchanged | unchanged | on when the text differs from the saved text (the document's computed `dirty`) | moves with the text; gone when its line is deleted (`cm.ts` `lineMarksField`, `errormark.ts` `lineDeleted`) | unchanged | unchanged |
+| **Edit** | changed | unchanged | unchanged | on when the text differs from the saved text (the document's computed `dirty`) | moves with the text; gone when its line is deleted (`codemirror.ts` `lineMarksField`, `error-mark.ts` `lineDeleted`) | unchanged | unchanged |
 | **Undo back to the saved text** | equals the saved text | unchanged | unchanged | off | mapped as any edit | unchanged | unchanged |
 | **Save succeeds** (`save`) | unchanged | the text Save wrote | `savedForm`: a `.do` or `.ado` loses its BOM, by the name it was written under | off, unless the text changed while it was written | unchanged | both dismissed for the tab's path; toast "Saved name". A tab renamed while it was written gets all of this under its new path. | `fileText` bytes |
 | **Save cancelled** (a reload, "Reload from the run" or a run's text shown before its turn; its tab closed or retyped) | as the later action left it | as the later action left it | as the later action left it | as the later action left it | unchanged | unchanged; no toast | not written (also when pressed while "Reload from the run"'s or a run's store read waits: that read's turn comes first; an upload's Replace takes a turn too: one whose turn comes first cancels the Save, and one that comes after finds the file changed and asks again) |
@@ -702,7 +702,7 @@ What "the run changed" means: the worker compares `/work` before and after the r
 writes the changes in `store.applyRun` (`engine/store.ts`), leaving out any path the page changed during the run (the
 page's version wins). `RunResult.files` lists only what it wrote. `files.ts` `afterRun` calls `followOpen` for each
 listed path open in a text tab; `followOpen` reads it, decodes it strictly (BOM kept, null when not UTF-8), and calls
-`ranOver` (`editor/documents.ts`), which applies `ranover.ts` `followRun`.
+`ranOver` (`editor/documents.ts`), which applies `ran-over.ts` `followRun`.
 
 ### Rules a change must keep
 
@@ -721,8 +721,8 @@ listed path open in a text tab; `followOpen` reads it, decodes it strictly (BOM 
 
 ### Tests that hold this
 
-- `web/test/editor.test.ts`: "a run's version of an open file (editor/ranover.ts): …"; "a file's form
-  (editor/ranover.ts): …"; "the error mark's rule (editor/errormark.ts): …"
+- `web/test/editor.test.ts`: "a run's version of an open file (lib/editor/ran-over.ts): …"; "a file's form
+  (lib/editor/ran-over.ts): …"; "the error mark's rule (lib/editor/error-mark.ts): …"
 - `web/test/app-*.test.ts`: "a run that rewrites an open file: the editor follows it (ranOver); …"; "decodeText takes
   strict UTF-8 only"
 - `web/test/files-ui.test.ts`: "openFile: a text file gets a tab with its document, made active; …"; "closing
@@ -775,7 +775,7 @@ walks the log's echoes beside the code to find, for each code line, the index of
 
 ### The pieces
 
-- **Line kinds** (`log/classify.ts` `classify`). The walk uses:
+- **Line kinds** (`lib/log/classify.ts` `classify`). The walk uses:
   - `echo`: `. cmd`; a loop's or program's body line `  2. cmd` and a continued `> ` line, but only right after another
     echo;
   - the text `end of do-file`, which is classed `out`.

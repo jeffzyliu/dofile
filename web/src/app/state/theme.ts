@@ -3,9 +3,9 @@
 import type { ReadonlySignal } from "@preact/signals-core";
 import { computed, effect, signal } from "@preact/signals-core";
 
-import type { Theme } from "./types.ts";
+import type { Theme } from "#app/types.ts";
 
-import { saved } from "#app/state/saved.ts";
+import { saved } from "./saved.ts";
 
 const asTheme = (v: string | null): Theme => (v === "light" || v === "dark" ? v : "system");
 const chosen = signal<Theme>(asTheme(saved.get("dofile.theme"))); // kept in localStorage

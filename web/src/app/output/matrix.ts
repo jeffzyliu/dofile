@@ -1,19 +1,20 @@
 // The Results tab's matrices (ResultsTab.tsx draws them): the read protocol (a request, its answer, the answer that is
 // stale, the error) and the copy check's timer. An open matrix and the copied check belong to the `results` they were
-// read for (view.ts, openMatrices and copiedRow): after another run they are gone.
+// read for (state/output.ts, openMatrices and copiedRow): after another run they are gone.
 
 import type { Results } from "#app/types.ts";
 
+import type { ResultRow } from "#app/lib/output/format.ts";
+import { copiedNote, full, hasValues, matrixTsv } from "#app/lib/output/format.ts";
+
 import { showToast } from "#app/state/notices.ts";
+import type { OpenMatrix } from "#app/state/output.ts";
+import { copiedRow, openMatrices } from "#app/state/output.ts";
 import { macros, results } from "#app/state/run.ts";
 
 import { call } from "#app/engine.ts";
 
 import { copyText } from "./clip.ts";
-import type { ResultRow } from "./format.ts";
-import { copiedNote, full, hasValues, matrixTsv } from "./format.ts";
-import type { OpenMatrix } from "./view.ts";
-import { copiedRow, openMatrices } from "./view.ts";
 
 export const NO_ENGINE = "the engine isn't running";
 export const COPIED_MS = 2000; // as the landing page's Copy (src/site/site.ts)

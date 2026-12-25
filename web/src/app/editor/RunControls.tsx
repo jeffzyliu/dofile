@@ -8,6 +8,10 @@
 // turns it off ("Start engine" pressed by keyboard after a failed start becomes "Starting…"). A press then says why in
 // a toast, except while a run is on, where a second Enter must stay silent.
 
+import { engineStarting, otherTab, runOn, takesRun } from "#app/lib/engine/predicates.ts";
+import { PILL_WIDEST, pillTime, refusedRunWords } from "#app/lib/run/words.ts";
+
+import { since } from "#app/state/clock.ts";
 import { engine, isolated } from "#app/state/engine.ts";
 import { showPhone } from "#app/state/layout.ts";
 import { showToast } from "#app/state/notices.ts";
@@ -18,13 +22,9 @@ import { startEngine, startOffer } from "#app/start.ts";
 import { Icon, Key, Labels, modShortcut } from "#app/ui/Icon.tsx";
 import { ignoreHeldEnter } from "#app/ui/keys.ts";
 
-import { engineStarting, otherTab, runOn, takesRun } from "#app/states/predicates.ts";
-
-import { since } from "./clock.ts";
 import { editorCommands } from "./commands.ts";
 import { activeTab, save, selection, tabs } from "./documents.ts";
 import { activeRunRefusal } from "./runnable.ts";
-import { PILL_WIDEST, pillTime, refusedRunWords } from "./words.ts";
 
 /** The run controls' class: in the other-tab states they keep their place and are unseen (app.css). */
 const ctl = () => (otherTab(engine.value) ? "run-ctl unseen" : "run-ctl");

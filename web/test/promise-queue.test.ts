@@ -1,9 +1,9 @@
-// SequentialPromiseQueue (src/app/files/sequential-promise-queue.ts): order, one at a time, failures.
+// SequentialPromiseQueue (src/app/lib/async/promise-queue.ts): order, one at a time, failures.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { SequentialPromiseQueue } from "#app/files/sequential-promise-queue.ts";
+import { SequentialPromiseQueue } from "#app/lib/async/promise-queue.ts";
 
 test("tasks run one at a time in the order enqueued; each call resolves with its task's value", async () => {
   const queue = new SequentialPromiseQueue();

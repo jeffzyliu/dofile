@@ -1,7 +1,7 @@
 // Where the focus goes after a tab closed from the keyboard or the close-tab dialog. Plain TypeScript (no JSX), so the Node
-// tests run it; the tabs, the tree's rows and the editor take the request from their render (ui/focus-targets.ts).
+// tests run it; the tabs, the tree's rows and the editor take the request from their render (state/focus-targets.ts).
 
-import { ask, fromAnywhere, fromNothing, shownElement } from "#app/ui/focus-targets.ts";
+import { ask, fromAnywhere, fromNothing, shownElement } from "#app/state/focus-targets.ts";
 
 import { activeTab } from "#app/editor/documents.ts";
 

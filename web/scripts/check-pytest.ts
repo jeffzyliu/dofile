@@ -14,12 +14,11 @@ import { fileURLToPath } from "node:url";
 
 import { loadPyodide } from "pyodide";
 
-import { repo } from "./lib/paths.ts";
-
 import type { SnapshotPy } from "#engine/snapshot.ts";
 
 import { installEngine } from "./install-engine.ts";
 import { arg, hasFlag } from "./lib/args.ts";
+import { repo } from "./lib/paths.ts";
 import { runChild, runShards } from "./lib/shards.ts";
 
 const out = resolve(arg("--out", `${repo}/.dofile/pytest-wasm`));

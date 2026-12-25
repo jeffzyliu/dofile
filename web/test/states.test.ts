@@ -1,11 +1,10 @@
-// The plain logic of src/app/states/words.ts: when Reset asks, which file the reset banner runs again, the reset and
+// The plain logic of src/app/lib/engine/status-words.ts: when Reset asks, which file the reset banner runs again, the reset and
 // running banner words, the stopping countdown, the action each failed reason gets, the times, and the drafted notes.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { EngineState, FailReason, RunHead } from "#app/types.ts";
 
-import { noteFor } from "#app/log/notes.ts";
 import {
   breakAsked,
   engineLoading,
@@ -16,7 +15,7 @@ import {
   takesReset,
   takesRun,
   workerReachable,
-} from "#app/states/predicates.ts";
+} from "#app/lib/engine/predicates.ts";
 import {
   failedActions,
   ofTotal,
@@ -27,7 +26,9 @@ import {
   runningWhat,
   secs,
   twiceWords,
-} from "#app/states/words.ts";
+} from "#app/lib/engine/status-words.ts";
+
+import { noteFor } from "#app/log/notes.ts";
 
 test("Reset resets at once only when the engine is ready and nothing has run on it; anything else asks", () => {
   assert.equal(resetAsks("ready", 0), false, "a new engine, or one just reset");

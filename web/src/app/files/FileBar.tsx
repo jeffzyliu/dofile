@@ -2,6 +2,7 @@
 // files (a .dta tab's bars are output/DtaView.tsx's).
 import { useEffect, useState } from "preact/hooks";
 
+import { baseName, extOf, rowCount } from "#app/lib/files/tree.ts";
 import { fileCommand } from "#stata/quote.ts";
 
 import { files, fresh } from "#app/state/files.ts";
@@ -16,7 +17,6 @@ import { activeTab, tabs } from "#app/editor/documents.ts";
 
 import { decodeText } from "./open.ts";
 import { downloadEntry } from "./ops.ts";
-import { baseName, extOf, rowCount } from "./tree.ts";
 
 const TABLE = new Set([".csv", ".tsv"]);
 

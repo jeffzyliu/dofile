@@ -5,16 +5,17 @@
 
 import { useId } from "preact/hooks";
 
+import type { ResultGroup, ResultRow, ResultSection } from "#app/lib/output/format.ts";
+import { full, sections, shown, sizeLabel } from "#app/lib/output/format.ts";
+
+import type { OpenMatrix } from "#app/state/output.ts";
+import { copiedRow, folds } from "#app/state/output.ts";
 import { macros, results } from "#app/state/run.ts";
 
 import { Icon } from "#app/ui/Icon.tsx";
 
 import { copyText } from "./clip.ts";
-import type { ResultGroup, ResultRow, ResultSection } from "./format.ts";
-import { full, sections, shown, sizeLabel } from "./format.ts";
 import { closeMatrix, copyRow, matrixFor, readMatrix } from "./matrix.ts";
-import type { OpenMatrix } from "./view.ts";
-import { copiedRow, folds } from "./view.ts";
 
 const EMPTY = "e() and r() appear after an estimation or a command such as ";
 const EMPTY_2 = ", with the locals and globals your runs set.";

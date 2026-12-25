@@ -17,9 +17,9 @@ const { openFile, toBase64 } = await import("#app/files/open.ts");
 const Ops = await import("#app/files/ops.ts");
 const Up = await import("#app/files/upload.ts");
 const { fileTurn } = await import("#app/files/turns.ts");
-const T = await import("#app/files/tree.ts");
-const P = await import("#app/paths.ts");
-const { formatSize } = await import("#app/bytes.ts");
+const T = await import("#app/lib/files/tree.ts");
+const P = await import("#app/lib/files/paths.ts");
+const { formatSize } = await import("#app/lib/files/bytes.ts");
 const { fileCommand } = await import("#stata/quote.ts");
 
 const enc = (s: string) => new TextEncoder().encode(s);

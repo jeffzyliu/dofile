@@ -4,6 +4,8 @@
 
 import type { FileChange, FileInfo, PendingRow } from "#engine/types.ts";
 
+import { saveAs } from "#app/lib/files/save-as.ts";
+
 import { persisted, filesWriter as W } from "#app/state/files.ts";
 import * as Notices from "#app/state/notices.ts";
 
@@ -11,7 +13,6 @@ import { keepFiles } from "#engine/tab.ts";
 
 import { ranOver, tabs } from "#app/editor/documents.ts";
 import { decodeText } from "#app/files/open.ts";
-import { saveAs } from "#app/files/save.ts";
 import { fileTurn, turnsOn } from "#app/files/turns.ts";
 import { reloadTab } from "#app/files/upload.ts";
 

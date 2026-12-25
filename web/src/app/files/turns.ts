@@ -31,10 +31,10 @@
 
 import type { FileInfo } from "#app/types.ts";
 
+import { SequentialPromiseQueue } from "#app/lib/async/promise-queue.ts";
+
 import { store } from "#app/store.ts";
 import type { Expect, FileStore } from "#engine/store.ts";
-
-import { SequentialPromiseQueue } from "./sequential-promise-queue.ts";
 
 declare const opBrand: unique symbol;
 /** A store operation a body asks for; only `Io` makes one. */

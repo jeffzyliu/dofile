@@ -4,14 +4,14 @@
 
 import type { BannerOf } from "#app/types.ts";
 
+import { saveAs } from "#app/lib/files/save-as.ts";
+import { baseName } from "#app/lib/files/tree.ts";
+
 import { dismiss } from "#app/state/notices.ts";
 
 import { reloadFromStore } from "#app/files.ts";
 
 import { DismissibleBanner } from "#app/ui/DismissibleBanner.tsx";
-
-import { saveAs } from "#app/files/save.ts";
-import { baseName } from "#app/files/tree.ts";
 
 import { savedIsText, textOf } from "./documents.ts";
 

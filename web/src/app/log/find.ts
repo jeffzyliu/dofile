@@ -4,9 +4,8 @@
 // layout changes.
 import { signal } from "@preact/signals-core";
 
+import { ask, fromAnywhere } from "#app/state/focus-targets.ts";
 import { isPhone, outputTab, split } from "#app/state/layout.ts";
-
-import { ask, fromAnywhere } from "#app/ui/focus-targets.ts";
 
 export const findOpen = signal(false);
 export const findText = signal("");

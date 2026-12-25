@@ -1,4 +1,4 @@
-// The Output tabs' logic (src/app/output/format.ts): how a number is shown, a matrix as text, the Results tab's
+// The Output tabs' logic (src/app/lib/output/format.ts): how a number is shown, a matrix as text, the Results tab's
 // sections and groups, a long Browse cell cut short, a graph's label and alt text, sizes.
 
 import assert from "node:assert/strict";
@@ -7,6 +7,7 @@ import { test } from "node:test";
 import type { Graph } from "#app/types.ts";
 import type { Macros, Results } from "#engine/types.ts";
 
+import { binarySize as bytes } from "#app/lib/files/bytes.ts";
 import {
   CELL_MAX,
   copiedNote,
@@ -20,9 +21,7 @@ import {
   sections,
   shown,
   sizeLabel,
-} from "#app/output/format.ts";
-
-import { binarySize as bytes } from "#app/bytes.ts";
+} from "#app/lib/output/format.ts";
 
 test("a value shows 8 significant digits, with no trailing zeros and no leading zero", () => {
   assert.equal(shown(500), "500");

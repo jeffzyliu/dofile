@@ -5,16 +5,16 @@
 
 import type { EngineState } from "./types.ts";
 
+import { takesRun } from "#app/lib/engine/predicates.ts";
+import { failedActions } from "#app/lib/engine/status-words.ts";
+
 import { engine as engineState } from "#app/state/engine.ts";
 
 import * as engine from "./engine.ts";
 
-import { takesRun } from "#app/states/predicates.ts";
-import { failedActions } from "#app/states/words.ts";
-
 /** What "Start engine" does in a state with no engine:
  *   "prompt"     the download prompt opens (`none`, `declined`; `asking`: it is open already, and is shown again);
- *   "retry"      the start is tried again, as the failed banner's "Try again" does (states/words.ts failedActions);
+ *   "retry"      the start is tried again, as the failed banner's "Try again" does (lib/engine/status-words.ts failedActions);
  *   "take-over"  the take-over dialog opens, where the visitor chooses (`other-tab-idle`): never straight to a start;
  *   "off"        nothing can start the engine from here: a failed start whose banner says to reload or to use another
  *                browser, `failed-twice`, and `other-tab-taking`. */

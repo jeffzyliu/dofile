@@ -5,6 +5,7 @@ import { effect } from "@preact/signals-core";
 
 import type { Dialog, FileInfo } from "#app/types.ts";
 
+import { SequentialPromiseQueue } from "#app/lib/async/promise-queue.ts";
 import { CONTROL } from "#stata/quote.ts";
 
 import { closeDialog, dialog, openDialog, showToast } from "#app/state/notices.ts";
@@ -15,7 +16,6 @@ import { isConflict } from "#engine/store.ts";
 import { close, reload, tabs } from "#app/editor/documents.ts";
 
 import { decodeText } from "./open.ts";
-import { SequentialPromiseQueue } from "./sequential-promise-queue.ts";
 import type { Io, Turn } from "./turns.ts";
 import { fileTurn } from "./turns.ts";
 

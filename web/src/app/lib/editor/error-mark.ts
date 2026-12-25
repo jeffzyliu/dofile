@@ -4,7 +4,7 @@
 //  - cleared when a new run of that same file starts, when the engine is reset or restarted (`lastRun` becomes null,
 //    which clears every mark; a run the reset cut is `lastRun` again in the same step, rc 9998 with no line, so no mark
 //    comes back), and when the marked line is deleted;
-//  - it moves with edits (cm.ts maps it through the changes);
+//  - it moves with edits (codemirror.ts maps it through the changes);
 //  - it lives in the tab's editor state: it goes when the tab closes, stays through a rename, and a reload (a new
 //    state) clears it;
 //  - a command-line command and a run of another file leave it alone.

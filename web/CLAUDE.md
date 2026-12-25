@@ -47,11 +47,11 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
 - **Code style: `web/STYLE.md`** (comments, functions, the contract of the shared UI helpers in `src/app/ui/`). Read it before
   writing or reviewing code here.
 - **State.** One module of signals per owner, in `src/app/state/` (`engine.ts`, `files.ts`, `run.ts`, `layout.ts`,
-  `notices.ts`, `saved.ts`; `theme` is in `theme.ts`, the Data tab's `pickedVar` in `output/view.ts`), except the open tabs:
+  `notices.ts`, `saved.ts`, `theme.ts`, `clock.ts`; `output.ts`: the Output tabs; `focus-targets.ts`: who takes the focus), except the open tabs:
   `src/app/editor/documents.ts` keeps one record per tab, its `tabs`, `activeTab` and `selection` are computeds over them,
   and a tab changes only through its functions (it needs no view; the editor attaches its view on mount). A state module
-  imports only types, `app/paths.ts` (pure path helpers), the signals package and other state modules. The tests read
-  the modules joined as `S` (`test/state-all.ts`); the test hook's `state` is the same join. A signal with one owner is exported `ReadonlySignal`, so a view
+  imports only types, `src/app/lib/` (code with no state, in groups by what it is about), `engine/types.ts`, the signals package and other state modules. The tests read
+  the modules joined as `S` (`test/state-all.ts`) (not yet in the join: `clock.ts`, `focus-targets.ts`, and `output.ts` but for `pickedVar`); the test hook's `state` is the same join. A signal with one owner is exported `ReadonlySignal`, so a view
   that assigns it fails `npm run check`. The controllers (`src/app/engine.ts`, `run.ts`, `files.ts`, `start.ts`) are `.ts`
   files that import no `.tsx`, tested in Node (`test/app-*.test.ts`, on `test/wiring.ts`; each file starts from
   `resetState()`). Views read signals and call the controllers' actions; they never call the transport or the machine.
@@ -62,7 +62,7 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   imports only, no clock, timer, console or top-level `let`/`var`; the time comes in the event) and returns the next state
   and the effects. Its state names are the `engine` signal's, `<html data-engine>`'s and SPEC section 5's. **Nothing
   outside it decides a state**: no counter, flag or comparison of state names in the transport or the controllers, and
-  a view asks `src/app/states/predicates.ts` (`engineUp`, `runOn`, `takesRun`, ...) rather than spell or compare names.
+  a view asks `src/app/lib/engine/predicates.ts` (`engineUp`, `runOn`, `takesRun`, ...) rather than spell or compare names.
   The groups are written once, in `machine.ts`'s `GROUPS`; `predicates.ts` and `app/engine.ts` are the only files in `src/app/` that
   import machine values. A control that exists to send an event asks `accepts(state, type)` (`takesRun`). To add a
   state, event or effect, change its tables (and place the state in SPEC section 5's states x groups table); the compiler and
@@ -102,7 +102,7 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   or `--ip 0.0.0.0`; give any new one the same.
 - **The snapshot is the page's only start; there is no fallback.** `?snapshot=0` is the normal boot, a developer's
   diagnostic, and nothing the page shows names it. A missing or stale snapshot makes the engine `failed` (stale: reason
-  "updated"), with a plain `message` for the visitor (`FAILED` in `app/states/words.ts`) and the cause in `detail` (console).
+  "updated"), with a plain `message` for the visitor (`FAILED` in `app/lib/engine/status-words.ts`) and the cause in `detail` (console).
   Rebuild it (`npm run snapshot`) after a change to the dofile code, a wheel or the Pyodide version: `vite build` fails on
   a stale one. Its loader is a patched copy of Pyodide's that throws if Pyodide's text changes, so a Pyodide upgrade needs
   the patch updated (`docs/pyodide-snapshot.md`). Only the page writes the start

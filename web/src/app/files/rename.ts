@@ -2,20 +2,27 @@
 // field). Plain TypeScript (no JSX), so the Node tests run it; TreeRow.tsx's RenameField draws the field.
 import { signal } from "@preact/signals-core";
 
-import { movedPath } from "#app/paths.ts";
+import { movedPath } from "#app/lib/files/paths.ts";
+import {
+  baseName,
+  freeName,
+  joinPath,
+  NAME_NOT_ALLOWED,
+  nameProblem,
+  newPathProblem,
+  parentOf,
+} from "#app/lib/files/tree.ts";
 
 import { files } from "#app/state/files.ts";
+import { cancel } from "#app/state/focus-targets.ts";
 import { say, showToast } from "#app/state/notices.ts";
 
 import { refresh } from "#app/files.ts";
 import { store } from "#app/store.ts";
 import { isConflict } from "#engine/store.ts";
 
-import { cancel } from "#app/ui/focus-targets.ts";
-
 import { openFile } from "./open.ts";
 import { createEntry, fail, NEW_NAMES, renameEntry } from "./ops.ts";
-import { baseName, freeName, joinPath, NAME_NOT_ALLOWED, nameProblem, newPathProblem, parentOf } from "./tree.ts";
 import { currentDir, focusRow, focusTree, rovingPath, unfold } from "./tree-state.ts";
 
 export interface Renaming {

@@ -2,6 +2,10 @@
 // docs/web-page-flows.md; the rename and the draft rows end in rename.ts.
 import { useLayoutEffect } from "preact/hooks";
 
+import { formatSize } from "#app/lib/files/bytes.ts";
+import type { Row } from "#app/lib/files/tree.ts";
+import { parentOf } from "#app/lib/files/tree.ts";
+
 import { fresh } from "#app/state/files.ts";
 import { openDialog } from "#app/state/notices.ts";
 
@@ -13,14 +17,10 @@ import { closeMenu, openMenu, openMenuState } from "#app/ui/Menu.tsx";
 
 import { activeTab, tabs } from "#app/editor/documents.ts";
 
-import { formatSize } from "#app/bytes.ts";
-
 import { openFile } from "./open.ts";
 import { downloadEntry } from "./ops.ts";
 import type { Renaming } from "./rename.ts";
 import { clearProblem, endRename, leaveField, renaming, startDraft, startRename } from "./rename.ts";
-import type { Row } from "./tree.ts";
-import { parentOf } from "./tree.ts";
 import { currentDir, focusRow, rove, toggle } from "./tree-state.ts";
 
 const askDelete = (path: string) => {

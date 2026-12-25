@@ -3,11 +3,11 @@
 
 import type { Graph, LogItem, RunHead } from "#app/types.ts";
 
-import { jumpLine } from "#app/editor/words.ts";
+import type { GrowingText, LineKind } from "#app/lib/log/classify.ts";
+import { growText, noText, runError } from "#app/lib/log/classify.ts";
+import { jumpLine } from "#app/lib/run/words.ts";
 
 import { commandEnd, echoed, echoLines, nestedTarget, unsavedTarget } from "./align.ts";
-import type { GrowingText, LineKind } from "./classify.ts";
-import { growText, noText, runError } from "./classify.ts";
 import { noteFor } from "./notes.ts";
 
 export type TextItem = Extract<LogItem, { t: "text" }>;

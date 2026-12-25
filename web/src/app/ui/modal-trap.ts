@@ -2,9 +2,10 @@
 // docs/design/focus-targets.md, section 5; the rules it keeps are docs/web-page-flows.md, section 1.
 import { useLayoutEffect, useRef } from "preact/hooks";
 
+import { focusStable } from "#app/state/focus-targets.ts";
+
 import type { Get } from "./element.ts";
 import { useElement } from "./element.ts";
-import { focusStable } from "./focus-targets.ts";
 
 /** What the caller decides; the rest is the trap's. */
 export interface ModalTrap {

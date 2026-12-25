@@ -9,14 +9,13 @@ import type { DecorationSet, ViewUpdate } from "@codemirror/view";
 import { Decoration, EditorView, GutterMarker, gutterLineClass, ViewPlugin } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 
+import { extOf } from "#app/lib/files/tree.ts";
+import { classify } from "#app/lib/log/classify.ts";
 import { stata } from "#stata/language.ts";
 import { isTypedInput, straighten } from "#stata/straighten.ts";
 
-import { extOf } from "#app/files/tree.ts";
-import { classify } from "#app/log/classify.ts";
-
 import { CSV_COLORS, csvFields } from "./csv.ts";
-import { lineDeleted } from "./errormark.ts";
+import { lineDeleted } from "./error-mark.ts";
 
 // ---- highlighting ----
 
@@ -76,7 +75,7 @@ const csvColumns = (sep: "," | "\t") =>
     }
   });
 
-/** The line kinds of a .log (log/classify.ts), over the whole text: a message is known by the line under it. */
+/** The line kinds of a .log (lib/log/classify.ts), over the whole text: a message is known by the line under it. */
 const LOG_LINE = {
   echo: Decoration.line({ class: "lg-echo" }),
   err: Decoration.line({ class: "lg-err" }),

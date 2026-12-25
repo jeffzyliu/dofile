@@ -1011,7 +1011,7 @@ test("the error line keeps to its text when the tab is left and shown again", as
   await open(page, "a.do");
   await expect(err).toHaveText("line 3");
 
-  // the mark is the file's last run's (editor/errormark.ts): a command and a run of another file leave it
+  // the mark is the file's last run's (lib/editor/error-mark.ts): a command and a run of another file leave it
   const lastRun = (v: LastRun) => seedLastRun(page, v);
   await lastRun({ kind: "command", fresh_locals: false, rc: 111, line: 1, seconds: 0.1 });
   await lastRun({ kind: "file", path: "b.do", fresh_locals: true, rc: 0, line: null, seconds: 0.1 });

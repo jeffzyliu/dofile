@@ -2,13 +2,13 @@
 // say() in state/notices.ts announces changes. "Not affiliated with StataCorp" shows from 1200 px only (app.css): under it the
 // bar has no room for it beside the longest last run. Screen readers get the full sentence (AFFILIATION).
 
+import { resetsIn, since } from "#app/state/clock.ts";
 import { engine, graphicsPart } from "#app/state/engine.ts";
 import { persisted } from "#app/state/files.ts";
 import { lastRun, memory } from "#app/state/run.ts";
 
 import { snapshotStart } from "#app/env.ts";
 
-import { resetsIn, since } from "./clock.ts";
 import type { StatusForm, StatusPart } from "./status.ts";
 import { statusParts } from "./status.ts";
 

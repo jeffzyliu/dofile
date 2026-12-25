@@ -3,10 +3,10 @@
 
 import type { Graph } from "#app/types.ts";
 
+import { saveAs } from "#app/lib/files/save-as.ts";
+
 import { isPhone } from "#app/state/layout.ts";
 import { showToast } from "#app/state/notices.ts";
-
-import { saveAs } from "#app/files/save.ts";
 
 /** Copy `text`. The clipboard API where the page may use it, else the old way through a hidden field. A toast says
  *  "Copied", or that the browser refused. Resolves whether it was copied. */

@@ -7,6 +7,7 @@ import { effect } from "@preact/signals";
 import { render } from "preact";
 
 import * as Layout from "#app/state/layout.ts";
+import { applyTheme } from "#app/state/theme.ts";
 
 import { connectEngine, connectRun, lost, open } from "#app/engine.ts";
 import { connectFiles } from "#app/files.ts";
@@ -20,7 +21,6 @@ import { tabs } from "#app/editor/documents.ts";
 
 import { App } from "#app/App.tsx";
 import { brotli, kbLog, memcap, snapshotStart, testMode } from "#app/env.ts";
-import { applyTheme } from "#app/theme.ts";
 import { watchViewport } from "#app/viewport.ts";
 import { watchWakeLock } from "#app/wakelock.ts";
 

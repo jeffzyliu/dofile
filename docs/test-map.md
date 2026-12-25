@@ -207,7 +207,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   calls and errors (one thrown at once too), a yield that is not a store operation and a turn started inside a body refused, the time limit
   (`TurnTimeout`; the late write still applied, before the next turn's calls), the store's own order (02-F10), Delete
   all's list taken in its turn.
-- `sequential-promise-queue.test.ts`: the queue behind turns and uploads (`app/files/sequential-promise-queue.ts`): one
+- `promise-queue.test.ts`: the queue behind turns and uploads (`app/lib/async/promise-queue.ts`): one
   task at a time in order, each call's value, a failed task rejects its call and the queue goes on, two queues
   independent.
 - `client.test.ts`: engine client and worker transport: downloading start files into the Cache (size checks, abort,
@@ -295,7 +295,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
 - `fold.test.ts`: the folded file list's moves (`files/fold.ts`, a stand-in registered as the `files-toggle` target; the list's focus move is read from
   `focusWanted`): opening focuses the list from anywhere, folding focuses the button, Esc folds only an open list whose button
   is drawn and only when no handler used the key.
-- `focus-targets.test.ts`: the focus registry (`ui/focus-targets.ts`, stand-in elements): `focusNow` for a target that is there, absent, gone, hidden, shown but not taking the focus or one of several, `focusStable`'s order (editor, else More actions, else nothing), an entry's own focus function and key (a request with no key reaches only the entries with none, so the tree's tab-order row is found among keyed rows); the one waiting request (`ask`, `takeRequest`, `cancel`: waits for a later registration, ends taken or not, is replaced, obeys `from`); and a source scan that every target name is registered by a component and no component registers another.
+- `focus-targets.test.ts`: the focus registry (`state/focus-targets.ts`, stand-in elements): `focusNow` for a target that is there, absent, gone, hidden, shown but not taking the focus or one of several, `focusStable`'s order (editor, else More actions, else nothing), an entry's own focus function and key (a request with no key reaches only the entries with none, so the tree's tab-order row is found among keyed rows); the one waiting request (`ask`, `takeRequest`, `cancel`: waits for a later registration, ends taken or not, is replaced, obeys `from`); and a source scan that every target name is registered by a component and no component registers another.
 - `tree-focus.test.ts`: the requests of the file tree, Find and the close of a tab (`files/tree-state.ts`, `files/close-focus.ts`, `log/find.ts`, stand-in elements): `focusRow` and `focusTree` and the values the test hook reads (`focusWanted`), the tab-order row taking a keyless request among keyed rows, a tree request's `from` (nothing or the tree, or anywhere), `rove` ending the other requests, `treeShown` for a row and for File actions alone, `openFind` asking the field once, and `focusAfterClose` choosing the selected tab, the tree or the editor (not a tab on a phone).
 - `run-gate.test.ts`: the Run gate (`src/app/editor/runnable.ts`): `runRefusal` per path kind, `activeRunRefusal` following the active tab, `canRunFile` combining the engine's `takesRun`.
 - `editor.test.ts`: the editor's and the log's logic (step 4b, `src/app/log/*.ts`, `src/app/editor/*.ts`); the page's key rules in `src/app/ui/keys.ts` (held Enter, `roveKey`: the axis and wrap rows, Alt, Ctrl or Cmd, keys not its own, no places; which row each component passes is pinned by e2e, not here).
@@ -307,10 +307,10 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - A file's form that Save keeps (`formOf`, `lineBreakOf`, `dropsBom`, `savedForm`); a run's version of an open file.
 - `straighten.test.ts`: straight quotes for typed text (`src/stata/straighten.ts`): which `inputType`s count, the caret
   kept.
-- `output.test.ts`: the Output tabs' logic (`app/output/format.ts`, and sizes: `app/bytes.ts`): number formats, missing values, a matrix as text,
+- `output.test.ts`: the Output tabs' logic (`app/lib/output/format.ts`, and sizes: `app/lib/files/bytes.ts`): number formats, missing values, a matrix as text,
   the
   Results sections, the copy toast, a long Browse cell cut short, a graph's label and alt text.
-- `states.test.ts`: step 4d's plain logic (`app/states/words.ts`, and `predicates.ts` over all sixteen states): `resetAsks`, `rerunPath`, the stopping countdown, the
+- `states.test.ts`: step 4d's plain logic (`app/lib/engine/status-words.ts`, and `predicates.ts` over all sixteen states): `resetAsks`, `rerunPath`, the stopping countdown, the
   banners' words, the action for each failed reason, the two drafted log notes (OQ-10; none for a tempfile).
 - `status.test.ts`: what the status bar and the phone's strip say (`editor/status.ts`, no DOM): each engine state's words in the
   bar's full form and the strip's short form (the run's timer only in the bar; Break's timer beside the words in the bar,
@@ -348,7 +348,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - No view reaches the transport through value imports (transitive).
   - Another folder's code is imported by its named root (`#app/`, `#engine/`, ...), in the whole of `web/`.
   - `ui/` imports nothing from `states/` or `files/` (types included).
-  - A state module (`src/app/state/`) imports values only from the signals package, `app/paths.ts` and other state modules.
+  - A state module (`src/app/state/`) imports values only from the signals package, `lib/`, `engine/types.ts` and other state modules.
   - `machine.ts`: two casts, no top-level `let` or `var`; the cast to `Ticket` occurs once in `web/`.
   - The transport names no state; `run.ts` imports no value of `state/engine.ts` and subscribes to nothing.
   - The pages' HTML and CSS: `src/site/` apart from the editor's.
@@ -359,7 +359,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   `snapshot-inputs.test.ts` read the import graph through it.
 - `test-hook.test.ts`: only `main.tsx`'s flagged dynamic import reaches `app/test-hook.ts` (the seeds and `hook-state.ts` are imported by it alone), and nothing else writes `data-engine` or `window.__dofile`. The built page is checked in `start-and-lock.spec.ts`.
 - `hook-state.test.ts`: `hookState()` (`src/app/hook-state.ts`, which `app/test-hook.ts` gives the e2e hook and `state-all.ts` gives the tests as `S`) has every name the specs read as `state.<name>`.
-- `signals.types.ts` (not run: `npm run check` compiles it): the writable signals the state modules export (`state/*.ts`, `theme.ts`, `pickedVar` in `output/view.ts`) are the views' own.
+- `signals.types.ts` (not run: `npm run check` compiles it): the writable signals the state modules export are the views' own (not yet in the join: `clock.ts`, `focus-targets.ts`, and `output.ts` but for `pickedVar`).
 - `seqlock.types.ts` (not run: `npm run check` compiles it): `writeSeq` refuses an asynchronous write and one that
   returns a value; `readSeq` refuses an asynchronous or thenable result; `failPart` refuses a plain string as its
   `PartReason`.

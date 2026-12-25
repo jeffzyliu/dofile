@@ -5,6 +5,10 @@ import { Fragment } from "preact";
 
 import type { Graph } from "#app/types.ts";
 
+import { hintParts } from "#app/lib/log/classify.ts";
+import { graphOpenName } from "#app/lib/output/format.ts";
+import { refusedRunWords } from "#app/lib/run/words.ts";
+
 import { engine } from "#app/state/engine.ts";
 import { isPhone, outputTab } from "#app/state/layout.ts";
 import { showToast } from "#app/state/notices.ts";
@@ -17,11 +21,8 @@ import { Icon } from "#app/ui/Icon.tsx";
 import { ignoreHeldEnter } from "#app/ui/keys.ts";
 
 import { editorCommands } from "#app/editor/commands.ts";
-import { refusedRunWords } from "#app/editor/words.ts";
-import { graphOpenName } from "#app/output/format.ts";
 import { cardTheme } from "#app/output/GraphTab.tsx";
 
-import { hintParts } from "./classify.ts";
 import { matches } from "./find.ts";
 import type { RunPart } from "./run-parts.ts";
 

@@ -2,14 +2,12 @@
 // take (docs/web-page-flows.md, section 1). Plain TypeScript (no JSX), so the Node tests run it.
 import { computed, signal } from "@preact/signals-core";
 
-import { within } from "#app/paths.ts";
+import { within } from "#app/lib/files/paths.ts";
+import { folderOrAbove, parentOf } from "#app/lib/files/tree.ts";
 
 import { files } from "#app/state/files.ts";
-
-import type { From } from "#app/ui/focus-targets.ts";
-import { ask, cancel, focusRequest, fromAnywhere, fromNothing, shownElement } from "#app/ui/focus-targets.ts";
-
-import { folderOrAbove, parentOf } from "./tree.ts";
+import type { From } from "#app/state/focus-targets.ts";
+import { ask, cancel, focusRequest, fromAnywhere, fromNothing, shownElement } from "#app/state/focus-targets.ts";
 
 export const folded = signal<ReadonlySet<string>>(new Set());
 export const rovingPath = signal<string | null>(null); // the row in the tab order, once one was focused

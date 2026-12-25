@@ -7,6 +7,10 @@
 
 import type { DialogOf, Stage } from "#app/types.ts";
 
+import { engineLoading, engineStarting } from "#app/lib/engine/predicates.ts";
+import { ofTotal, secs, stageNow, stagesOf } from "#app/lib/engine/status-words.ts";
+import { megabytes } from "#app/lib/files/bytes.ts";
+
 import { engine, engineBytes, graphicsPart } from "#app/state/engine.ts";
 import { closeDialog } from "#app/state/notices.ts";
 
@@ -14,12 +18,9 @@ import * as eng from "#app/engine.ts";
 
 import { Dialog } from "#app/ui/Dialog.tsx";
 
-import { megabytes } from "#app/bytes.ts";
 import { LANDING_URL, snapshotStart } from "#app/env.ts";
 
 import { useNow } from "./clock.ts";
-import { engineLoading, engineStarting } from "./predicates.ts";
-import { ofTotal, secs, stageNow, stagesOf } from "./words.ts";
 
 /** "48 MB": the download size from the build (start-files.json's compressed total, in the page's meta tag). */
 const size = engineBytes ? `${megabytes(engineBytes, 0)} MB` : null;

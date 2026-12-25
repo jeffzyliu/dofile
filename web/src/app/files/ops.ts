@@ -3,7 +3,9 @@
 // (turns.ts), which lists itself again (files.ts); the tabs follow (editor/documents.ts).
 import { batch } from "@preact/signals-core";
 
-import { movedPath, within } from "#app/paths.ts";
+import { movedPath, within } from "#app/lib/files/paths.ts";
+import { saveAs } from "#app/lib/files/save-as.ts";
+import { baseName, extOf, freeName, joinPath, parentOf } from "#app/lib/files/tree.ts";
 
 import { files } from "#app/state/files.ts";
 import { addBanner, banners, say } from "#app/state/notices.ts";
@@ -16,8 +18,6 @@ import { zipParts } from "#engine/zip.ts";
 import { close, closeUnder, moved, retype, tabs } from "#app/editor/documents.ts";
 
 import { decodeText, noteNotText } from "./open.ts";
-import { saveAs } from "./save.ts";
-import { baseName, extOf, freeName, joinPath, parentOf } from "./tree.ts";
 import type { Io, Turn } from "./turns.ts";
 import { fileTurn } from "./turns.ts";
 

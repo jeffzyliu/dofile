@@ -2,6 +2,8 @@
 import { signal } from "@preact/signals-core";
 import { useRef } from "preact/hooks";
 
+import { takesRun } from "#app/lib/engine/predicates.ts";
+import { refusedRunWords } from "#app/lib/run/words.ts";
 import { isTypedInput, straightenInserted } from "#stata/straighten.ts";
 
 import { engine } from "#app/state/engine.ts";
@@ -14,9 +16,6 @@ import { startEngine, startHint, startOffer } from "#app/start.ts";
 
 import { Icon } from "#app/ui/Icon.tsx";
 import { ignoreHeldEnter } from "#app/ui/keys.ts";
-
-import { refusedRunWords } from "#app/editor/words.ts";
-import { takesRun } from "#app/states/predicates.ts";
 
 import { inTurnWords, runInTurn } from "./paste.ts";
 import { pastePlan, putBack, runOne } from "./pasterun.ts";

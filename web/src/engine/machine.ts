@@ -60,7 +60,7 @@ export type StateOf<R extends RowName> = Extract<State, { s: R }>;
 
 // checks each name against RowName, and keeps the literals (so `Grouped` knows which states a group has)
 const groups = <const G extends Record<string, readonly RowName[]>>(table: G): G => table;
-/** Each group is written here once. The views ask by the same names (app/states/predicates.ts); test/machine.test.ts
+/** Each group is written here once. The views ask by the same names (app/lib/engine/predicates.ts); test/machine.test.ts
  *  ties each group to what the table does. */
 export const GROUPS = groups({
   /** An engine exists: it takes a run, or has one on. The graphics part is fetched for it. */

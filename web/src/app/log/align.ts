@@ -16,7 +16,7 @@
 //  - lines never echoed are passed over: blank lines, the inside of a `/* */` comment (echoed only as a `> ` line when
 //    the comment began in a command), and the body of a `quietly { }` or `capture { }` block outside a loop or program.
 // The code is indexed by text, so the walk is linear in the log.
-import type { LogLine } from "./classify.ts";
+import type { LogLine } from "#app/lib/log/classify.ts";
 
 const BODY = /^\s+\d+\. ?/;
 // capture, quietly and noisily, as a prefix (abbreviated: cap, qui, n; with or without a colon)
