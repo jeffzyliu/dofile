@@ -153,7 +153,7 @@ const watchEngine = () => {
       window.__engineAt = { s, at: performance.now() };
   }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-engine"] }); // <html> may not exist yet
 };
-const readyIn = async (page: Page) => {
+const secondsToReady = async (page: Page) => {
   await page.waitForFunction(() => window.__engineAt, null, { timeout: 300_000 });
   const { s, at } = (await page.evaluate(() => window.__engineAt))!;
   if (s !== "ready") {
@@ -318,14 +318,14 @@ async function visit(
   const url = `${base}/?test${mode === "snapshot" ? "" : "&snapshot=0"}`; // the snapshot is the page's default; ?test: its state, for a failure's message
   served.bytes = 0;
   await page.goto(url);
-  const cold = await readyIn(page);
+  const cold = await secondsToReady(page);
   const coldBytes = served.bytes; // at ready: a lazy build's part may not be in yet
   if (during) {
     if (!lazy) throw new Error("--during-import needs a lazy build (a graphics part in start-files.json)");
     await partLine("landed");
     const coldParts = partNotes.length;
     await page.reload();
-    const warm = await readyIn(page);
+    const warm = await secondsToReady(page);
     const t = Date.now();
     await partLine("written", coldParts); // the import's idle steps follow
     const writtenAtMs = Date.now() - t;
@@ -356,7 +356,7 @@ async function visit(
     const coldParts = partNotes.length;
     // the return visit: the init script submits the same run again
     await page.reload();
-    const warm = await readyIn(page);
+    const warm = await secondsToReady(page);
     await page.waitForFunction(() => window.__firstRun, null, { timeout: 300_000 });
     const w = (await page.evaluate(() => window.__firstRun))!;
     if (lazy) await partLine("warmed", coldParts); // only for its notes: the run above did not wait for it
@@ -382,7 +382,7 @@ async function visit(
   if (lazy) await partLine("landed");
   const coldParts = partNotes.length;
   await page.reload(); // the same context: its HTTP cache and Cache API are kept
-  const warm = await readyIn(page);
+  const warm = await secondsToReady(page);
   // the return visit's first graph: after the part is written and imported (lazy), or at ready
   if (lazy) await partLine("warmed", coldParts);
   const g = await page.evaluate((code) => window.__runAndTime(code), GRAPH);

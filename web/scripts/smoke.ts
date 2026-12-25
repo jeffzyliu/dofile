@@ -40,11 +40,11 @@ export async function problems(site: string, editor: string, get: typeof fetch =
 if (import.meta.main) {
   const args = process.argv.slice(2);
   const at = args.indexOf("--wait");
-  const wait = at < 0 ? 60 : Number(args.splice(at, 2)[1]);
+  const waitS = at < 0 ? 60 : Number(args.splice(at, 2)[1]);
   const [site = PRODUCTION_SITE_URL, editor = PRODUCTION_EDITOR_URL] = args;
-  if (args.length % 2 || !(wait >= 0))
+  if (args.length % 2 || !(waitS >= 0))
     throw new Error("usage: node scripts/smoke.ts [<site URL> <editor URL>] [--wait <s>]");
-  const until = Date.now() + wait * 1000;
+  const until = Date.now() + waitS * 1000;
   for (;;) {
     const found = await problems(site, editor);
     if (!found.length) {

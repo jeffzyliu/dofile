@@ -199,9 +199,9 @@ const passArgs = [
 const t0 = performance.now();
 
 // Runs one child; stdout lines are echoed, the RESULT line is parsed. A child over `limitS` seconds is killed.
-type ChildExit = { code: number | null; result: { failed?: number } | null; timedOut: boolean };
-const runChild = async (childArgs: string[], limitS: number): Promise<ChildExit> => {
-  let result: ChildExit["result"] = null;
+type ChildOutcome = { code: number | null; result: { failed?: number } | null; timedOut: boolean };
+const runChild = async (childArgs: string[], limitS: number): Promise<ChildOutcome> => {
+  let result: ChildOutcome["result"] = null;
   const { code, timedOut } = await runScript(fileURLToPath(import.meta.url), ["--child", ...childArgs, ...passArgs], {
     limitS: limitS || undefined, // 0: no limit, as before
     onLine: (line) => {
