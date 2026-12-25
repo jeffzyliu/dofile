@@ -367,13 +367,12 @@ export class FileStore {
       const deep: string[] = [];
       const made: string[] = [];
       const gone: string[] = []; // what the page renamed (the old name) or removed
-      const put: string[] = []; // what it wrote, or renamed something to
+      const put: string[] = []; // what it wrote, made or renamed something to
       for (const r of rows) {
         if (r.op === "mkdir") made.push(r.path);
         else deep.push(r.path, ...(r.to ? [r.to] : []));
         if (r.op === "rename" || r.op === "remove") gone.push(r.path);
-        if (r.op === "write") put.push(r.path);
-        else if (r.to) put.push(r.to);
+        if (r.op !== "remove") put.push(r.to ?? r.path);
       }
       const pageHas = (p: string) => deep.some((h) => within(p, h));
       const above = (p: string) => made.includes(p) || [...deep, ...made].some((h) => h.startsWith(`${p}/`));
@@ -417,7 +416,7 @@ export class FileStore {
         resync.infos.push(...infos);
         resync.data.push(...files);
       }
-      // a write or rename makes the folders above it, and they stay when what it made has gone since
+      // each makes the folders above it, and they stay when it has gone since
       const kept = put.flatMap(parents).filter((p) => !resync.infos.some((i) => within(i.path, p)));
       for (const p of new Set([...made, ...kept])) if ((await req(info.get(p)))?.dir) resync.dirs.push(p);
       return { files: written, skipped, resync };
