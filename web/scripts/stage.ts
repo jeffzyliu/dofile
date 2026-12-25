@@ -3,7 +3,7 @@
 // snapshot start takes them from the page's own origin; ?snapshot=0, the normal boot, keeps the CDN, which also has the
 // packages). `npm run stage` builds the wheel first. This is the only writer of these files: vite.config.ts only reads
 // them (stageStaleness(), build-id.ts), and the snapshot is public/snapshot/, which make-snapshot.ts owns and this never touches.
-// `node scripts/stage.ts` alone stages the wheel already in .wheel/. A .ts file because test/stage.test.ts imports it.
+// `node scripts/stage.ts` alone stages the wheel already in .wheel/.
 import { copyFileSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 
 import type { BuildInputs, StageRecord } from "./build-id.ts";

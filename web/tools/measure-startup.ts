@@ -84,7 +84,7 @@ const TYPES: Record<string, string> = {
   ".css": "text/css",
 };
 const COMPRESS = new Set([".html", ".js", ".mjs", ".json", ".wasm", ".svg", ".css"]); // a host does not recompress .bin or .whl
-const memo = new Map<string, { raw: Buffer; br: Buffer | null }>(); // path -> { raw, br }
+const memo = new Map<string, { raw: Buffer; br: Buffer | null }>();
 const body = (path: string) => {
   if (!memo.has(path)) {
     const raw = readFileSync(path);
@@ -211,7 +211,7 @@ const runAtReady = ({ code, delayMs }: { code: string; delayMs: number }) => {
         window.__firstRun = r;
       });
     if (delayMs) setTimeout(submit, delayMs);
-    else submit(); // in the observer itself, as before --first-run-delay-ms
+    else submit(); // in the observer itself: no timer in between
   }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-engine"] });
 };
 const sec = (ms: number) => Number((ms / 1000).toFixed(2));

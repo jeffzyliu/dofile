@@ -1,4 +1,4 @@
-// The screenshot run's two commands (docs/web-audit-plan.md, N7; kept out of `npm run e2e` and of CI):
+// The screenshot run's two commands (kept out of `npm run e2e` and of CI):
 //   npm run shots:baseline -- <commit> [--dir <folder>] [playwright args]   build the commit, take its screenshots
 //   npm run shots [-- --dir <folder>] [--app <web folder>] [playwright args]  build this tree, compare with the baseline
 // The baseline builds the commit in a worktree of its own for this E2E_PORT (<this checkout>/.claude/worktrees/

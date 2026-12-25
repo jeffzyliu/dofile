@@ -1,7 +1,6 @@
-// The list of every file the snapshot start loads, with its size on disk and its compressed size. vite.config.ts writes
-// it as dist/start-files.json after a build (and serves it in dev); the page's download prompt and progress bar read
-// it. `node scripts/start-files.ts [dir]` prints it for a built editor (default dist/app/), with no build id.
-// A .ts file because test/build-id.test.ts imports it.
+// The list of every file the snapshot start loads, with its size on disk and compressed: the page's download prompt and
+// progress bar read it as start-files.json (scripts/vite/editor-plugins.ts).
+// `node scripts/start-files.ts [dir]` prints it for a built editor (default dist/app/), with no build id.
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";

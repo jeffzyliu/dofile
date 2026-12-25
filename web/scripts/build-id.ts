@@ -1,11 +1,8 @@
-// The build's identity. buildId() makes the id on both sides: the page (vite.config.ts compiles in the id of the files
-// it is built from) and the list (start-files.json carries the id of what the snapshot was built from). The client
-// compares them (checkBuild). One stamp per `vite build` is given to both.
-// stageStaleness() is the same for the files scripts/stage.ts copies into public/ (stage.json). Both records are compared with
-// inputs(), and each message names its fix.
-// `node scripts/build-id.ts [--warn]` exits 0 when public/snapshot/ is of this checkout's wheels and Pyodide, else 1
-// with the reason (SNAPSHOT_QUALITY and the other SNAPSHOT_ settings, when set, must be what the snapshot was built with;
-// `--warn` prefixes "warning: ", for `npm run dev`, which starts anyway). Imported by the tests, so .ts.
+// The build's identity (compiled into the page, written into start-files.json), and whether the snapshot and the staged
+// files are of the current inputs.
+// `node scripts/build-id.ts [--warn]` exits 0 when public/snapshot/ is of this checkout's wheels and Pyodide, else 1 with
+// the reason (SNAPSHOT_QUALITY and the other SNAPSHOT_ settings, when set, must be what the snapshot was built with;
+// `--warn` prefixes "warning: ", for `npm run dev`, which starts anyway).
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -87,7 +84,7 @@ export function about(
 }
 
 /** SHA-256 over the stamp, the dofile wheel's hash, the extra wheels' hashes (by file name) and the Pyodide version. A record
- *  with no `extraWheels` (a snapshot from before they were recorded) hashes them as null, so its id is never a page's. */
+ *  with no `extraWheels` hashes them as null, so its id is never a page's. */
 export function buildId(
   stamp: string,
   {

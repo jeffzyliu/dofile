@@ -1,5 +1,5 @@
 // What the build puts into the landing and commands pages (web/landing.html, web/commands.html), as plain functions so a
-// test can run them (test/site.test.ts). vite.config.ts calls them from a plugin.
+// test can run them (test/site.test.ts). The plugins in scripts/vite/ call them.
 /** src/stata/commands.json (`npm run commands`): the registry's commands with their shortest forms, its prefixes, and the
  *  commands src/dofile/browser.py turns off in the page (its DENIED tuple). */
 export type CommandData = { commands: Record<string, number>; prefixes: string[]; denied: string[] };

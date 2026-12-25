@@ -1,6 +1,5 @@
-/* The editor page's layout (docs/design/SPEC.md, section 2; app/views/App.tsx). Components are in ui.css; this file only
-   places them. Widths: desktop B from 1200 px; 700 to 1199 px the same with the file list folded away; the phone under
-   700 px. */
+/* The editor page's layout: places the components ui.css draws (docs/design/SPEC.md, section 2). Widths: desktop B from
+   1200 px; 700 to 1199 px the same with the file list folded away; the phone under 700 px. */
 
 :root {
   color-scheme: light dark;
@@ -15,12 +14,11 @@
   display: none !important;
 } /* over the components' own display */
 
-/* The page itself never scrolls or bounces; only panes scroll. .app is fixed to the window, so the document has no
-   height of its own to scroll, whatever made an iPhone scroll the page a few px before (likely the 100dvh grid in the
-   flow against Safari's toolbars and the tab bar's safe-area padding; an emulated iPhone does not show it). While a
-   phone's keyboard is open (app/controllers/viewport.ts sets data-keyboard and --vv-height) .app fills only the area above the
-   keyboard, from the top (viewport.ts scrolls the browser's pan back), and the tab bar is hidden, so the command line
-   sits right on the keyboard. */
+/* The page itself never scrolls or bounces; only panes scroll. .app is fixed to the window: the document then has no
+   height of its own to scroll (an iPhone scrolled the page a few px, likely the 100dvh grid in the flow against Safari's
+   toolbars and the safe-area padding; an emulated iPhone does not show it). While a phone's keyboard is open
+   (app/controllers/viewport.ts sets data-keyboard and --vv-height), .app fills only the area above it, from the top
+   (viewport.ts scrolls the browser's pan back), and the tab bar is hidden: the command line sits on the keyboard. */
 html,
 body {
   overflow: hidden;
@@ -41,7 +39,7 @@ body {
   display: none;
 }
 /* a phone zooms in on a focused text field under 16 px (iOS Safari): every field the visitor types in is 16 px or more
-   there, 4b's command line and CodeMirror editor included (SPEC 8) */
+   there, the command line and CodeMirror included (SPEC 8) */
 @media (max-width: 699.98px) {
   :root
     :is(
@@ -54,9 +52,9 @@ body {
   }
 }
 
-/* The toolbar keeps one size: each button holds all its labels (RunControls.tsx), and in other-tab the run buttons keep
-   their place unseen (RunControls.tsx; SPEC 5: none). It is one row and never wider than the window: if it cannot fit (a
-   large default font) it scrolls sideways instead of widening the page. */
+/* The toolbar keeps one size: each button holds all its labels, and in other-tab the run buttons keep their place unseen
+   (RunControls.tsx). It is one row, never wider than the window: if it cannot fit (a large default font) it scrolls
+   sideways instead of widening the page. */
 .run-ctl.unseen {
   visibility: hidden;
 }
@@ -211,7 +209,7 @@ body {
   }
 }
 
-/* the phone: top bar, one view, the tab bar (PH, WP) */
+/* the phone: top bar, one view, the tab bar */
 .app[data-layout="phone"] {
   grid-template-rows: auto auto 1fr auto;
 }
@@ -261,10 +259,9 @@ body {
   transform: translate(-50%, -100%);
 }
 
-/* no key chips or key hints on a phone (the shortcuts still work with a keyboard): a chip (ui/controls/Icon.tsx Key) is
-   aria-hidden, its control's aria-keyshortcuts says the key; a menu's key hint (ui/controls/Menu.tsx key-hint: "Rename F2") is
-   only hidden from sight, so the item's name keeps it; a Results row's copy icon is always shown on touch
-   (ResultsTab.tsx). The desktop's sizes do not change: the phone shows neither the toolbar nor its chips. */
+/* no key chips or key hints on a phone (the shortcuts still work with a keyboard). A chip (ui/controls/Icon.tsx Key) is
+   aria-hidden: its control's aria-keyshortcuts says the key. A menu's key hint (Menu.tsx key-hint: "Rename F2") is only
+   hidden from sight, so the item's name keeps it. A Results row's copy icon is always shown on touch. */
 .app[data-layout="phone"] .key {
   display: none;
 }
@@ -280,11 +277,10 @@ body {
   border: 0;
 }
 
-/* Step 4c: graph, data, results (app/views/output/, full-size/, dta/). Used here and nowhere else: the Output tabs, the full-size graph view and
-   a .dta file's tab. The classes of ui.css (.graph-card, .thumb, .facts, .t, .grid, .rs, .empty ...) are used as drawn. */
+/* graph, data, results (app/views/output/, full-size/, dta/) */
 
-/* a plot drawn dark (plot_theme "dark") sits on a dark card: OQ-21, the card follows the plot's theme. The colour is
-   OpenDTA's dark scheme's background (graphics/scheme.py "opendta_dark"), so the card melts into the picture's edge. */
+/* a plot drawn dark (plot_theme "dark") sits on a dark card: the card follows the plot's theme. The colour is OpenDTA's
+   dark scheme's background (graphics/scheme.py "opendta_dark"), so the card melts into the picture's edge. */
 .graph-card[data-theme="dark"] {
   background: var(--graph-card-dark);
 }
@@ -457,7 +453,7 @@ input.filter::placeholder {
 .viewer .vfoot {
   display: none;
 }
-/* the phone's full-screen graph (WP 6): the strip under the picture, Previous and Next at the foot */
+/* the phone's full-screen graph: the strip under the picture, Previous and Next at the foot */
 @media (max-width: 699.98px) {
   .viewer .vbody {
     flex-direction: column;
@@ -488,7 +484,7 @@ input.filter::placeholder {
   } /* a phone has no Esc */
 }
 
-/* a .dta file's tab: two bars, then the variables (P/.dta) */
+/* a .dta file's tab: two bars, then the variables */
 .dta-view {
   flex: 1;
   min-height: 0;
@@ -561,9 +557,7 @@ input.filter::placeholder {
   }
 }
 
-/* Step 4a: files and tabs (app/views/files/, editor/EditorTabs.tsx). The tree, the dropzone and the tabs are ui.css's; this block adds the inline
-   rename (DS-7), the link buttons of the dropzone, the drop target (OQ-16), the bars over a .csv, .tsv or .log
-   (.filebar; 4c's .dta bars may share it) and the phone's file switcher. */
+/* files and tabs (app/views/files/, editor/EditorTabs.tsx) */
 .files-body {
   flex: 1;
   overflow: auto;
@@ -662,7 +656,7 @@ input.filter::placeholder {
 .file-tabs .tab {
   cursor: pointer;
 }
-/* the bars over a .csv, .tsv or .log (P/.csv, P/.log) */
+/* the bars over a .csv, .tsv or .log */
 .filebar {
   display: flex;
   align-items: center;
@@ -751,11 +745,9 @@ input.filter::placeholder {
   }
 }
 
-/* Step 4b: the editor, the log, the command line, the status bar and the phone's strip (app/views/editor/, log/, status-bar/, phone-strip/). The log's
-   line kinds (.echo, .err, .hint, .note, .runhead, .head, .glink, .jump) and the editor's tokens (.k .s .c .m .num) are
-   ui.css's; this block styles CodeMirror on the tokens, the editor's line marks (ui.css draws them on .code .ln; here
-   on CodeMirror's lines), a .csv's columns and a .log's lines in the editor, the log's buttons, Find, the banner art,
-   the phone's strip, inline graphs and hint block, and the command line's height on a phone, which places the toast. */
+/* the editor, the log, the command line, the status bar and the phone's strip (app/views/editor/, log/, status-bar/,
+   phone-strip/). ui.css draws the log's line kinds, the editor's tokens and the line marks on .code .ln; here the marks are
+   on CodeMirror's lines. */
 .editor-cm {
   flex: 1;
   min-height: 0;
@@ -837,7 +829,7 @@ input.filter::placeholder {
   background: var(--error-soft);
   box-shadow: inset var(--bar) 0 0 var(--error);
 }
-/* a .csv's columns (P/.csv) and a .log's lines (P/.log), in the editor */
+/* a .csv's columns and a .log's lines, in the editor */
 .csv-c0 {
   color: var(--ink);
 }
@@ -949,7 +941,7 @@ input.filter::placeholder {
   font-variant-numeric: tabular-nums;
   min-width: 6ch;
 }
-/* the banner B2 (book+drop+skew): each line slanted, moved right by its height above the last, so the strokes join */
+/* the banner art: each line slanted, moved right by its height above the last, so the strokes join */
 .log .head .art {
   line-height: 1.1;
 }
@@ -965,7 +957,7 @@ input.filter::placeholder {
   text-shadow: 1px 1px 0 var(--border-strong);
 }
 
-/* the phone's Break pill: its time after a rule (PH?r) */
+/* the phone's Break pill: its time after a rule */
 .pill-time {
   margin-left: var(--s2);
   padding-left: var(--s2);
@@ -974,7 +966,7 @@ input.filter::placeholder {
   font-variant-numeric: tabular-nums;
 }
 
-/* the command line: the typed text in the ink color (ui.css draws the mockup's empty field muted) */
+/* the command line: the typed text in the ink color (ui.css draws an empty field muted) */
 .cmdline .field {
   color: var(--ink);
   min-width: 0;
@@ -1199,7 +1191,7 @@ input.filter::placeholder {
 .log .lines {
   display: block;
 }
-/* the notes at a run's end (Break's with its Go to line, OQ-10's, the files not kept): they wrap in the pane */
+/* the notes at a run's end (Break's with its Go to line, the files not kept): they wrap in the pane */
 .log .endnote {
   display: block;
   white-space: pre-wrap;
@@ -1260,8 +1252,7 @@ input.filter::placeholder {
   }
 }
 
-/* Step 4d: dialogs and states (app/views/dialogs/, banners/). The dialog, banner, progress and stage list are ui.css's; this block adds the
-   progress dialog's header row (the take-over button's disabled look is ui.css's `.btn.off`). */
+/* dialogs and states (app/views/dialogs/, banners/): the progress dialog's header row; the rest is ui.css's */
 .dialog .row {
   display: flex;
   align-items: baseline;

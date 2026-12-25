@@ -56,7 +56,7 @@ if (hasFlag("--child")) {
   const kind = arg("--child", "");
   const mine = arg("--case", "").split(",").filter(Boolean);
   const { py, manifest } = await boot();
-  // --no-shim: the old baseline without numpy.linalg raising LinAlgError
+  // --no-shim: without numpy.linalg raising LinAlgError
   if (!hasFlag("--no-shim")) py.runPython("from dofile import linalgshim; linalgshim.install()");
   const say = (...a: unknown[]) => console.log(`[${kind === "compat" ? mine.join(",") : kind}]`, ...a);
   say(`restored (optimize=${py.runPython("import sys; sys.flags.optimize")}, snapshot built for ${manifest.wheel})`);
@@ -203,7 +203,7 @@ type ChildOutcome = { code: number | null; result: { failed?: number } | null; t
 const runChild = async (childArgs: string[], limitS: number): Promise<ChildOutcome> => {
   let result: ChildOutcome["result"] = null;
   const { code, timedOut } = await runScript(fileURLToPath(import.meta.url), ["--child", ...childArgs, ...passArgs], {
-    limitS: limitS || undefined, // 0: no limit, as before
+    limitS: limitS || undefined, // 0: no limit
     onLine: (line) => {
       if (line.startsWith("RESULT ")) result = JSON.parse(line.slice(7));
       else console.log(line);

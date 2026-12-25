@@ -44,7 +44,7 @@ function themeButton() {
   apply();
 }
 
-/** Copy buttons: `data-copy` is the text; the button shows "Copied" for 2 s and the live region says it once. */
+/** Copy buttons: `data-copy` is the text; the button shows "Copied" for a moment and the live region says it once. */
 async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text);
