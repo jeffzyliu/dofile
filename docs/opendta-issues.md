@@ -591,7 +591,7 @@ but `help foreach` stops with rc 111 `help for foreach not found`, as do `if`, `
   apart from `regexm()`'s, one per observation: `lang/vexpr.py` evaluates a command column by column, and
   `gen t = ustrregexs(1) if ustrregexm(s, "...")` must read the match of its own row. A new command reads the last row's.
 - Stata uses ICU's regular expressions, the patch Python's `re`. **Refused with rc 198 and a message**, although valid in ICU:
-  `\p{L}`, `\P`, `\X`, `\R`, `\h`, `\H`, `\v`, `\V`, `\N`, `\Q...\E`, `\G`, `\x{...}` and other escapes `re` lacks; a set inside
+  `\p{L}`, `\P`, `\X`, `\R`, `\h`, `\H`, `\v`, `\V`, `\N`, `\Q...\E`, `\G`, `\cX`, `\x{...}` and other escapes `re` lacks; a set inside
   a set (`[[:alpha:]]`), `&&` and `--` in a set; `(?i)` after the start; a look-behind of variable width.
   **Read differently, without a message**: `.` and `$` know only `\n` as a line end (ICU also `\r`, U+0085, U+2028, ...); `\w` and `\b`
   leave out combining marks; ignoring case does not equate `ß` with `ss`; Python's own `(?P<x>...)` and `(?(1)...)` are accepted.

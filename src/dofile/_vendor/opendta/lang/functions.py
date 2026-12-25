@@ -422,9 +422,9 @@ register("regexs", 1)(lambda n: _group(_single_match("regexs"), n))
 
 # dofile patch (ODT-38): the Unicode regular expressions. Stata's are ICU's; Python's re reads the common syntax alike.
 # ICU syntax that re would misread or refuse is rc 198, so that a pattern valid in Stata never gives a wrong answer.
-_ICU_TOKEN = re.compile(r"\\k<|\\.|\(\?<(?![=!])|&&|--|\{\d+(?:,\d*)?\}|.", re.S)
+_ICU_TOKEN = re.compile(r"\\k<|\\[xuU]\{|\\.|\(\?<(?![=!])|&&|--|\{\d+(?:,\d*)?\}|.", re.S)
 _ICU_SAME = {"\\k<": "(?P=", "(?<": "(?P<", "\\z": "\\Z", "\\Z": r"(?=\n?\Z)"}
-_ICU_ONLY = {"\\" + c for c in "pPXRhHvVNQEG"}
+_ICU_ONLY = {"\\" + c for c in [*"pPXRhHvVNQEGc", "x{", "u{", "U{"]}
 
 
 def _icu_unsupported(what: str) -> StataError:

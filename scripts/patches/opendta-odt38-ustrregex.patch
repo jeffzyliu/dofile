@@ -21,7 +21,7 @@ index 612e2e4..9cd24eb 100644
  
  
 diff --git a/src/dofile/_vendor/opendta/lang/functions.py b/src/dofile/_vendor/opendta/lang/functions.py
-index f883d3f..145a042 100644
+index f883d3f..54877b5 100644
 --- a/src/dofile/_vendor/opendta/lang/functions.py
 +++ b/src/dofile/_vendor/opendta/lang/functions.py
 @@ -14,6 +14,7 @@ import datetime as _dt
@@ -38,9 +38,9 @@ index f883d3f..145a042 100644
  
 +# dofile patch (ODT-38): the Unicode regular expressions. Stata's are ICU's; Python's re reads the common syntax alike.
 +# ICU syntax that re would misread or refuse is rc 198, so that a pattern valid in Stata never gives a wrong answer.
-+_ICU_TOKEN = re.compile(r"\\k<|\\.|\(\?<(?![=!])|&&|--|\{\d+(?:,\d*)?\}|.", re.S)
++_ICU_TOKEN = re.compile(r"\\k<|\\[xuU]\{|\\.|\(\?<(?![=!])|&&|--|\{\d+(?:,\d*)?\}|.", re.S)
 +_ICU_SAME = {"\\k<": "(?P=", "(?<": "(?P<", "\\z": "\\Z", "\\Z": r"(?=\n?\Z)"}
-+_ICU_ONLY = {"\\" + c for c in "pPXRhHvVNQEG"}
++_ICU_ONLY = {"\\" + c for c in [*"pPXRhHvVNQEGc", "x{", "u{", "U{"]}
 +
 +
 +def _icu_unsupported(what: str) -> StataError:

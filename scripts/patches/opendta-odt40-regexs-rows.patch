@@ -115,7 +115,7 @@ index d945ae0..49298b0 100644
      if o.get("cutpoints"):
          cv = s.data.get(s.expand_varlist(str(o["cutpoints"]))[0]).data
 diff --git a/src/dofile/_vendor/opendta/lang/functions.py b/src/dofile/_vendor/opendta/lang/functions.py
-index 145a042..989c232 100644
+index 54877b5..7c7787d 100644
 --- a/src/dofile/_vendor/opendta/lang/functions.py
 +++ b/src/dofile/_vendor/opendta/lang/functions.py
 @@ -345,34 +345,81 @@ def _abbrev(s: Value, n: Value) -> str:
@@ -209,7 +209,7 @@ index 145a042..989c232 100644
 +
  # dofile patch (ODT-38): the Unicode regular expressions. Stata's are ICU's; Python's re reads the common syntax alike.
  # ICU syntax that re would misread or refuse is rc 198, so that a pattern valid in Stata never gives a wrong answer.
- _ICU_TOKEN = re.compile(r"\\k<|\\.|\(\?<(?![=!])|&&|--|\{\d+(?:,\d*)?\}|.", re.S)
+ _ICU_TOKEN = re.compile(r"\\k<|\\[xuU]\{|\\.|\(\?<(?![=!])|&&|--|\{\d+(?:,\d*)?\}|.", re.S)
 @@ -440,34 +487,21 @@ def _icu_expand(m: re.Match[str], repl: str) -> str:
      return "".join(out)
  

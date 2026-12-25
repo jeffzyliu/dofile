@@ -1194,3 +1194,30 @@ def test_odt38_braces_that_are_no_interval_are_invalid(eng):
         assert _shown(eng, f'ustrregexm("ab{{x}}", "{p}")', f'ustrregexra("a", "{p}", "b")') == ["-1", ""], p
     ok = ["a{2}", "a{1,}", "a{1,2}?", "[{,}]a", "\\{a\\}|aa"]
     assert _shown(eng, *(f'ustrregexm("{{aa", "{p}")' for p in ok)) == ["1"] * 5
+
+
+@pytest.mark.parametrize("letter", ["x", "u", "U", "N", "p", "P", "X", "c"])
+@pytest.mark.parametrize("rest", ["{e9}", "{00E9}", "{61}", "{Lu}", "{", "{e9 "])
+def test_odt38_an_escape_with_a_brace_is_refused_not_invalid(eng, letter, rest):
+    """The { of a hexadecimal escape such as {e9} was read as a stray brace: ustrregexm() was -1, true in an if, and
+    ustrregexra() emptied the text."""
+    esc = "\\" + letter + rest
+    for p in (esc, "a" + esc + "b", "[" + esc + "]", "[^a" + esc):
+        for call in (
+            f'ustrregexm("café", "{p}")',
+            f'ustrregexra("café", "{p}", "e")',
+            f'ustrregexrf("café", "{p}", "e", 1)',
+        ):
+            r = eng.run(f"display {call}")
+            assert r.rc == 198 and "ICU" in r.error, (call, r.log)
+    r = eng.run(f'clear\nset obs 2\ngen s = "café"\ngen f = 1 if ustrregexm(s, "{esc}")')
+    assert r.rc == 198 and r.nvars == 1, r.log
+
+
+def test_odt38_escapes_that_only_look_like_a_refused_one(eng):
+    b = "\\"
+    # an escaped backslash, then a stray brace (invalid) or escaped ones; the forms that re and ICU share
+    assert _shown(eng, f'ustrregexm("a", "{b}{b}x{{e9}}")') == ["-1"]
+    assert _shown(eng, f'ustrregexm("{b}x{{e9}}", "{b}{b}x{b}{{e9{b}}}")') == ["1"]
+    for p in (b + "xe9", b + "u" + "00e9", b + "U" + "000000E9", "[" + b + "xe9]{1}$"):
+        assert _shown(eng, f'ustrregexm("café", "{p}")') == ["1"], p
