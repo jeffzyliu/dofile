@@ -794,6 +794,91 @@ test("a new file where a tab is still open though its file is gone: the free nam
   assert.equal(D.textOf("clean.do"), "old");
 });
 
+test("rename onto the name of a tab whose file is gone: nothing can be typed there while the rename is written, and one tab has the name; a rename the store refuses puts the tab back as it was", async () => {
+  await reset({ "a.do": "a", "left.do": "old", "b.do": "b" });
+  for (const p of ["a.do", "left.do", "b.do"]) await openFile(p);
+  await store.remove("left.do"); // as a run's erase does: the tab stays
+  D.activate("left.do");
+  D.update("left.do", { changes: { from: 0, insert: "x" } });
+  undo({ state: D.stateOf("left.do")!, dispatch: (tr) => D.update("left.do", tr) }); // no edits, but a history
+  const state = D.stateOf("left.do");
+  const { rename } = store;
+  const type = () => {
+    edit("left.do");
+    assert.equal(D.activeTab.value, "b.do", "its neighbour is shown meanwhile");
+  };
+  try {
+    store.rename = async () => {
+      type();
+      throw new Error("the disk is full");
+    };
+    await assert.rejects(Ops.renameEntry("a.do", "left.do"), /disk is full/);
+    assert.deepEqual(
+      D.tabs.value.map((t) => [t.path, D.textOf(t.path), t.dirty]),
+      [
+        ["a.do", "a", false],
+        ["left.do", "old", false],
+        ["b.do", "b", false],
+      ],
+    );
+    assert.equal(D.stateOf("left.do"), state, "with its undo history");
+    assert.equal(D.activeTab.value, "left.do");
+    store.rename = async (from, to) => {
+      type();
+      await rename.call(store, from, to);
+    };
+    await Ops.renameEntry("a.do", "left.do");
+  } finally {
+    store.rename = rename;
+  }
+  assert.deepEqual(
+    D.tabs.value.map((t) => [t.path, D.textOf(t.path), t.dirty]),
+    [
+      ["left.do", "a", false],
+      ["b.do", "b", false],
+    ],
+  );
+  assert.equal(await textOf("left.do"), "a");
+});
+
+test("rename onto a tab whose file is gone, when the store does not answer in time: the tab is put back", async (t) => {
+  await reset({ "a.do": "a", "left.do": "old" });
+  for (const p of ["a.do", "left.do"]) await openFile(p);
+  await store.remove("left.do");
+  const { rename } = store;
+  store.rename = () => new Promise(() => {});
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const refused = assert.rejects(Ops.renameEntry("a.do", "left.do"), { name: "TurnTimeout" });
+    refused.catch(() => {}); // awaited below
+    for (let i = 0; i < 50 && D.tabs.value.length > 1; i++) await new Promise((r) => setImmediate(r));
+    assert.equal(D.tabs.value.length, 1, "set aside while the rename is written");
+    t.mock.timers.tick(10 * 60_000);
+    await refused;
+  } finally {
+    t.mock.timers.reset();
+    store.rename = rename;
+  }
+  assert.deepEqual(
+    D.tabs.value.map((t) => t.path),
+    ["a.do", "left.do"],
+  );
+});
+
+test("a folder renamed onto the name of a folder that is gone: of the tabs left open there, one whose name the rename takes closes, and one it puts no file at stays", async () => {
+  await reset({ "new/x.do": "new x", "old/x.do": "old x", "old/y.do": "old y" });
+  for (const p of ["new/x.do", "old/x.do", "old/y.do"]) await openFile(p);
+  await store.remove("old");
+  await Ops.renameEntry("new", "old");
+  assert.deepEqual(
+    D.tabs.value.map((t) => [t.path, D.textOf(t.path)]),
+    [
+      ["old/x.do", "new x"],
+      ["old/y.do", "old y"],
+    ],
+  );
+});
+
 test("a banner's Reload that the store does not answer in time says so, and the tab keeps its text", async (t) => {
   await reset({ "a.do": "theirs" });
   await openFile("a.do");

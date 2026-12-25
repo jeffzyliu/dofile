@@ -189,17 +189,46 @@ export function activate(path: string): void {
 /** Close the tab of `path` with no question: the tab to its right becomes active (else the one to its left). Its
  *  run-changed and save-failed banners go, and a Save waiting for its turn writes nothing. */
 export function close(path: string): void {
-  const list = records.peek();
-  const i = list.findIndex((d) => d.path.peek() === path);
-  if (i < 0) return;
-  const d = list[i];
-  const rest = list.filter((x) => x !== d);
+  setAside([path]).close();
+}
+
+/** Take the tabs `paths` out of the open tabs, so that nothing can be typed in them while a store call decides whether
+ *  they close: then `close` them (as close() does), or `putBack` where they were, with their text, undo and, unless the
+ *  visitor chose another tab meanwhile, the active one active again. */
+export function setAside(paths: string[]): { close(): void; putBack(): void } {
+  const before = records.peek();
+  const docs = before.filter((d) => paths.includes(d.path.peek()));
+  const wasActive = active.peek();
   batch(() => {
-    records.value = rest;
-    if (active.peek() === d) active.value = rest[i] ?? rest[i - 1] ?? null;
+    for (const d of docs) {
+      const list = records.peek();
+      const i = list.indexOf(d);
+      const rest = list.filter((x) => x !== d);
+      records.value = rest;
+      if (active.peek() === d) active.value = rest[i] ?? rest[i - 1] ?? null;
+    }
   });
-  for (const b of banners.peek()) if ((b.b === "run-changed" || b.b === "save-failed") && b.path === path) dismiss(b);
-  if (marked?.doc === d) marked = null;
+  const stoodIn = active.peek();
+  return {
+    close() {
+      for (const d of docs) {
+        const path = d.path.peek();
+        for (const b of banners.peek())
+          if ((b.b === "run-changed" || b.b === "save-failed") && b.path === path) dismiss(b);
+        if (marked?.doc === d) marked = null;
+      }
+    },
+    putBack() {
+      const now = records.peek();
+      batch(() => {
+        records.value = [
+          ...before.filter((d) => docs.includes(d) || now.includes(d)),
+          ...now.filter((d) => !before.includes(d)),
+        ];
+        if (active.peek() === stoodIn) active.value = wasActive;
+      });
+    },
+  };
 }
 
 /** The ×, Delete on a tab, the phone's "Close": a tab with unsaved edits asks first (dialog close-tab); another closes.
