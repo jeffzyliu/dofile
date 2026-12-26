@@ -239,8 +239,8 @@ estimated splits) are the study's, not checked again here.
 
 ## Web audit: the redesigns (added 2026-11-16)
 
-- **R4, CSS by component,** waits for the later UI work. Its items, and why R2, R6 and a DOM library for tests are not
-  recommended: `docs/web-audit-redesigns.md`. 2026-12-26.
+- **R2, R6 and a DOM library for tests** are not recommended, and R4 (the CSS) is under way: `docs/web-audit-redesigns.md`.
+  2026-12-26.
 
 ## Web audit phase 1: left by the bug fixes (added 2026-11-17)
 

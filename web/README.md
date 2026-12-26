@@ -81,9 +81,9 @@ page gives the cause (it does not name `?snapshot=0`). How it works and what it 
 | `check-pytest`  | OpenDTA's unit tests and dofile's `tests/test_engine.py` and `tests/test_engine_web.py` inside Pyodide, one process per file. `-- --ios` uses an iPhone user agent. Compare with CPython: `tools/compare-pytest.ts`. | ~2 min |
 | `check-numeric` | `e()` and `r()` of all the Stata 14 programs at full precision inside Pyodide. The CPython side and the diff (`scripts/compare_numeric.py`): that file's header.                                                     | ~4 min |
 
-Design checks over the pages in `../docs/design/` (see `../docs/design/system/README.md`): `axe` (accessibility),
-`tabwalk` (visible keyboard focus), `contrast` (every token pair the components use), `fonts` (every face loads; no text
-in a weight we don't ship). `tools/measure-startup.ts` times the page's start (normal boot against snapshot, by
+Design checks (see `../docs/design/system/README.md`): `contrast` (every token pair the components use) reads the live
+page's tokens; `axe` (accessibility), `tabwalk` (visible keyboard focus) and `fonts` (every face loads; no text in a weight
+we don't ship) read the frozen pages in `../docs/design/`. `tools/measure-startup.ts` times the page's start (normal boot against snapshot, by
 network speed) in Chromium and writes `../docs/img/startup-times.json`.
 
 ## What is in each folder

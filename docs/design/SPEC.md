@@ -31,7 +31,7 @@ on Break in `E?r` is a placeholder: do not show or bind it); the Safari "7 days"
 **Standing rules**
 - **Framework:** Preact with signals on the project's own CSS; no component library. Native `<dialog>` and the popover API
   for dialogs and menus where they fit. The editor is CodeMirror 6.
-- **Styles:** `web/src/styles/tokens.css` and `web/src/styles/ui.css` are the one source for the page and the design pages.
+- **Styles:** `web/src/styles/tokens.css` and `web/src/styles/ui.css` are the one source for the live pages; the design pages load a frozen copy (`frozen/`).
   Tokens, not literals. Bold is `--w-bold-ui` or `--w-bold-mono`. No text opacity below 1, disabled controls excepted.
 - **Accessibility:** WCAG AA (text 4.5:1; edges, bars and the focus ring 3:1; the ring is 2 px on small controls and a 1 px inset ring on large areas: the editor, the log, the command line's field, the files pane). Everything works by keyboard and every focus
   stop is visible. The log is `role="log"`. The status bar is not a live region (its timer would be read every second): one

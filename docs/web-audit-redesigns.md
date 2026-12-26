@@ -4,32 +4,26 @@ What became of the redesigns the full-web-code audit left for later (R1 to R6 of
 `archive/web-audit-proposal.md`), and of its leftovers. Each open one was studied first; nothing here is built except where
 a pull request is named. The studies are `archive/web-audit-surveys/` 17 to 20, read at efb25ebd, 2026-12-26.
 
-The verdicts are recommendations until the maintainer agrees.
+The maintainer decided on 2026-12-26: R4 is done now and not with the later UI work, and the mockups stay working but no longer
+share styles with the live page. The other verdicts stay recommendations.
 
 | | Redesign | Recommendation | Why |
 |---|---|---|---|
 | R1 | The lazy graphics part | done in the audit | #147, #151 |
 | R2 | A ticket per run in the engine machine | drop | it fixes no case the engine still gets wrong |
 | R3 | A DOM library for testing views | no | it misses faults the browsers catch, and saves under a minute of CI |
-| R4 | CSS by component | with the later UI work, as sections by area | no fault to fix now; it would conflict with every UI branch |
+| R4 | CSS by component | now, as sections by area | no UI branch is open, so nothing conflicts |
 | R6 | The e2e hook as a small surface | drop | most uses need the hook, and the compiler already checks them |
 
-## Decisions for the maintainer
+## The order
 
-1. Agree to drop R2 and R6, and to add no DOM library.
-2. **Are the mockups in `docs/design/` still kept working?** They load `web/src/styles/ui.css`, and 38 of its rules (175
-   lines) serve only them. If they are frozen records, R4-3 deletes those rules. Recommended: freeze them; the PNGs beside
-   them keep the look.
-
-## If kept: the order
-
-| # | Item | Size | When |
+| # | Item | Size | Status |
 |---|---|---|---|
-| 1 | The pull requests below | done | when the maintainer merges them |
-| 2 | R4-1: the phone width stated once, through `data-layout` | S | first step of the later UI work |
-| 3 | R4-2: `app.css` sorted into one section per area, rules moved and not changed | M | right after R4-1, only if the UI work restyles broadly, and while no other branch touches the sheets |
-| 4 | R4-3: delete the rules only the mockups use | S | any time, if decision 2 is "frozen" |
-| 5 | R4-4: the 17 selectors that are in both sheets, each brought to one | S to M | after R4-2 and R4-3 |
+| 1 | The leftovers: #228, #229, #230 | S to M | merged |
+| 2 | R4-3: the 38 rules only the mockups use leave `ui.css`; the mockups and the component sheet load `docs/design/frozen/` | S | the pull request that adds this line |
+| 3 | R4-1: the phone width stated once, through `data-layout` | S | next |
+| 4 | R4-2: `app.css` sorted into one section per area, rules moved and not changed | M | next |
+| 5 | R4-4: the 17 selectors that are in both sheets, each brought to one | S to M | after R4-2 |
 | - | Optional: `e2e/faults.ts`, one helper for the store faults that specs plant by hand | S | when a spec next needs one |
 
 S is one small pull request; M is one with its own review.
@@ -71,7 +65,7 @@ If a faster loop is wanted later, bundle a small page with one view and run it u
 
 ## R4: CSS by component
 
-**With the later UI work, not before.** The sheets have no dead class. Prefer sections by area (shell, editor, files, log,
+**Before the later UI work,** while no other branch touches the sheets (the study said to wait for it). The sheets have no dead class. Prefer sections by area (shell, editor, files, log,
 output) in one import order over a sheet per component: with one per component, the cascade would follow the order of the
 module imports, and the shared rules would still need a sheet. About 310 lines move.
 

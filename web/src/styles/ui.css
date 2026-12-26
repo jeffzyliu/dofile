@@ -1,4 +1,4 @@
-/* Components, for the editor page and the design pages (docs/design/). */
+/* Components, for the editor page and the site pages. */
 @import url(./tokens.css);
 
 * {
@@ -190,18 +190,7 @@ button {
   opacity: var(--disabled-opacity);
   cursor: default;
 }
-/* :hover only with a real pointer: a tap on iOS leaves it on. .hover draws the state in the mockups. */
-.btn:where(:not([disabled], .off)).hover {
-  background: var(--surface-2);
-}
-.btn.primary:where(:not([disabled], .off)).hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
-}
-.btn.stop.live:where(:not([disabled], .off)).hover {
-  background: var(--error-hover);
-  border-color: var(--error-hover);
-}
+/* :hover only with a real pointer: a tap on iOS leaves it on. */
 @media (hover: hover) {
   .btn:where(:not([disabled], .off)):hover {
     background: var(--surface-2);
@@ -230,10 +219,6 @@ button {
   font-weight: 400;
   color: var(--muted);
 }
-.btn.quiet.hover {
-  border-color: var(--border-strong);
-  color: var(--ink);
-}
 @media (hover: hover) {
   .btn.quiet:hover {
     border-color: var(--border-strong);
@@ -261,9 +246,6 @@ button {
 .toolbar .btn.icon {
   width: var(--control);
   justify-content: center;
-}
-.focus {
-  box-shadow: var(--focus);
 }
 .spacer {
   flex: 1;
@@ -424,10 +406,6 @@ button {
   place-items: center;
   cursor: pointer;
 }
-.tab .x.hover {
-  background: var(--border);
-  color: var(--ink);
-}
 @media (hover: hover) {
   .tab .x:hover {
     background: var(--border);
@@ -561,9 +539,6 @@ button {
 .files li.open .row-more {
   opacity: 1;
 }
-.files li:not(.open, .current).hover {
-  background: var(--surface-2);
-}
 @media (hover: hover) {
   .files li:hover .row-more {
     opacity: 1;
@@ -644,47 +619,6 @@ button {
   color: var(--muted);
   user-select: none;
 }
-.code .ln.sel {
-  background: var(--accent-soft);
-}
-.code .ln.run {
-  box-shadow: inset var(--bar) 0 0 var(--accent);
-}
-.code .ln.run .n {
-  color: var(--accent);
-  font-weight: var(--w-bold-mono);
-}
-.code .ln.err {
-  box-shadow: inset var(--bar) 0 0 var(--error);
-  background: var(--error-soft);
-}
-.code .ln.err .n {
-  color: var(--error);
-  font-weight: var(--w-bold-mono);
-}
-.code .ln.warn .n {
-  color: var(--warn);
-  font-weight: var(--w-bold-mono);
-}
-.code .lint {
-  display: block;
-  margin: 2px var(--s3) 4px calc(4ch + 1.5ch + 10px + var(--s2));
-  padding: 5px 9px;
-  white-space: normal;
-  font: var(--text-sm) / 1.4 var(--font-ui);
-  color: var(--ink);
-  background: var(--warn-soft);
-  border-left: var(--bar) solid var(--warn);
-  border-radius: var(--radius);
-  max-width: 60ch;
-}
-.code .lint b {
-  font-weight: var(--w-bold-ui);
-}
-.code .caret {
-  border-left: 2px solid var(--ink);
-  margin-left: -1px;
-}
 .k {
   color: var(--tok-keyword);
   font-weight: var(--w-bold-mono);
@@ -700,10 +634,6 @@ button {
 }
 .num {
   color: var(--tok-number);
-}
-.warnword {
-  text-decoration: underline wavy var(--warn);
-  text-underline-offset: 3px;
 }
 
 .log {
@@ -761,25 +691,6 @@ button {
 }
 .log .warn {
   color: var(--warn);
-}
-.log .runwarn {
-  display: flex;
-  gap: 6px;
-  align-items: baseline;
-  margin-top: 3px;
-  color: var(--warn);
-  font-weight: var(--w-bold-ui);
-  white-space: normal;
-  max-width: 80ch;
-}
-.log .runwarn .ico {
-  flex: none;
-  vertical-align: -0.1em;
-}
-.log .runwarn code {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: var(--w-bold-mono);
 }
 
 .log .head {
@@ -1126,13 +1037,13 @@ button {
 .rs .val .full {
   display: none;
 }
-.rs :is(.row:has(:focus-visible), .focusrow) td {
+.rs .row:has(:focus-visible) td {
   background: var(--accent-soft);
 }
-.rs :is(.row:has(:focus-visible), .focusrow) .val .short {
+.rs .row:has(:focus-visible) .val .short {
   display: none;
 }
-.rs :is(.row:has(:focus-visible), .focusrow) .val .full {
+.rs .row:has(:focus-visible) .val .full {
   display: inline;
 }
 .rs .copy {
@@ -1150,7 +1061,7 @@ button {
   color: var(--ok);
   opacity: 1;
 }
-.rs :is(.row:has(:focus-visible), .focusrow) .copy {
+.rs .row:has(:focus-visible) .copy {
   opacity: 1;
 }
 @media (hover: hover) {
@@ -1187,57 +1098,6 @@ button {
 }
 .rs .mat td {
   padding: 2px var(--s3) var(--s2) calc(var(--s3) + 17px);
-}
-
-/* help: OpenDTA's help text as a page */
-.help {
-  padding: var(--s3) var(--s4);
-  font-size: var(--text-md);
-  max-width: 72ch;
-}
-.help h3 {
-  font: var(--w-bold-ui) var(--text-xs) / 1 var(--font-ui);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin: var(--s4) 0 var(--s2);
-}
-.help h2 {
-  font: var(--w-bold-ui) var(--text-lg) / 1.3 var(--font-ui);
-  margin: 0;
-}
-.help h2 code {
-  font-weight: var(--w-bold-mono);
-}
-.help p {
-  margin: 0 0 var(--s2);
-}
-.help pre {
-  font: var(--log) / 1.6 var(--font-mono);
-  margin: 0 0 var(--s2);
-  padding: var(--s2) var(--s3);
-  background: var(--surface-2);
-  border-radius: var(--radius);
-  white-space: pre;
-  overflow: hidden;
-}
-.help dl {
-  margin: 0;
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 4px var(--s3);
-}
-.help dt {
-  font: var(--w-bold-mono) var(--log) / 1.6 var(--font-mono);
-}
-.help dd {
-  margin: 0;
-}
-
-.scrim {
-  position: absolute;
-  inset: 0;
-  background: var(--scrim);
 }
 .dialog {
   background: var(--surface);
@@ -1281,28 +1141,6 @@ dialog.dialog::backdrop {
   background: var(--scrim);
 }
 /* on a phone: from the bottom edge, the primary button on top */
-.sheet,
-dialog.dialog.sheet {
-  margin: auto 0 0;
-  width: 100%;
-  max-width: none;
-  border-width: 1px 0 0;
-  border-radius: 14px 14px 0 0;
-  padding: var(--s4) var(--s4) calc(30px + env(safe-area-inset-bottom, 0px));
-  box-shadow: 0 -8px 24px rgb(0 0 0 / 0.14);
-}
-.sheet .actions {
-  flex-direction: column-reverse;
-  align-items: stretch;
-}
-.sheet .actions .btn {
-  justify-content: center;
-  font-size: 15px;
-  padding: 12px 16px;
-}
-.sheet .actions .spacer {
-  display: none;
-}
 @media (max-width: 699.98px) {
   dialog.dialog {
     margin: auto 0 0;
@@ -1332,16 +1170,13 @@ dialog.dialog.sheet {
   align-items: center;
   gap: var(--s2);
   font-size: var(--text-sm);
-  color: var(--muted);
+  color: var(--ink);
 }
 .check input {
   width: 14px;
   height: 14px;
   margin: 0;
   accent-color: var(--accent);
-}
-.check {
-  color: var(--ink);
 }
 
 .menu {
@@ -1360,9 +1195,6 @@ dialog.dialog.sheet {
   width: 100%;
   padding: 6px 10px;
   border-radius: var(--radius);
-}
-.menu [role^="menuitem"].hover {
-  background: var(--accent-soft);
 }
 @media (hover: hover) {
   .menu [role^="menuitem"]:hover {
@@ -1652,19 +1484,8 @@ dialog.dialog.sheet {
     outline-offset: -2px;
   }
   .files li.open,
-  .code .ln.run,
   .t tr.picked td:first-child {
     border-left: var(--bar) solid Highlight;
-  }
-  /* the whole line, so that it differs from the open file's bar */
-  .code .ln.err,
-  .code .ln.err :is(*, .n) {
-    forced-color-adjust: none;
-    background: Mark;
-    color: MarkText;
-  }
-  .focus {
-    outline: 2px solid Highlight;
   }
   .toast {
     border: 1px solid CanvasText;
@@ -1678,10 +1499,6 @@ dialog.dialog.sheet {
   }
   dialog.dialog {
     border: 1px solid CanvasText;
-  }
-  .menu [role^="menuitem"].hover {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
   }
   @media (hover: hover) {
     .menu [role^="menuitem"]:hover {
