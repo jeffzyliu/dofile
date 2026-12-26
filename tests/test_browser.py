@@ -221,6 +221,25 @@ print(r)
     assert r["rc"] == 1 and "--Break--" in r["log"]
 
 
+def test_a_break_flag_left_by_a_run_that_ended_first_changes_no_view_and_no_later_run(tmp_path):
+    _, (clean, broken, after) = browser(
+        tmp_path,
+        """
+from dofile.engine import request_break
+browser.run("clear\\nset obs 50\\ngen x = _n\\ngen y = 2*x + mod(_n,3)\\nregress y x\\nlocal a 1")
+views = [browser.describe, lambda: browser.matrix("e(b)"), browser.macros, browser.browse]
+clean = [str(view()) for view in views]
+broken = []
+for view in views:
+    request_break()
+    broken.append(str(view()))
+print(json.dumps([clean, broken, json.loads(browser.run("display 1"))["rc"]]))
+""",
+    )
+    assert broken == clean
+    assert after == 0
+
+
 def test_a_break_outside_a_run_is_put_back_and_stops_nothing_by_itself(tmp_path):
     _, put_back, ended, r = browser(
         tmp_path,

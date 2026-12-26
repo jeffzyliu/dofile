@@ -1289,7 +1289,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     other breaks, the field's text before and after the cursor joins the first and
     last lines, empty lines are left out, and the lines run one after the other, each once the one before has ended; they
     stop at the first that does not run (refused), that ends with any rc
-    but 0 (Break too), or whose run another tab cut by taking the engine (the rest never reach the engine this tab may
+    but 0 (Break too), during which Break was pressed even if it ended with rc 0, or whose run another tab cut by taking the engine (the rest never reach the engine this tab may
     get back; the wait for a line also ends when its run's promise settles), and before a line that cannot run alone (not sent: it runs from the editor): one that ends with
     `{`, holds `///`, opens a `/*` comment it does not close (a pasted `/*`, `drop _all`, `*/` runs nothing), or is
     `program define` or `mata` on its own (`mata: x = 1` runs); a

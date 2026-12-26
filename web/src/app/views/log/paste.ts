@@ -29,15 +29,17 @@ export function pastedLines(before: string, pasted: string, after: string): stri
   return `${before}${text}${after}`.split(/\r\n|\r|\n/).filter((l) => l.trim() !== "");
 }
 
-/** `done`: the rc, or "taken" when another tab took the engine. */
-export type RunOne = (line: string) => { how: "started"; done: Promise<number | "taken"> } | { how: "refused" };
+/** `done`: the rc, "taken" when another tab took the engine, or "break" when Break was pressed and the rc is still 0. */
+export type RunOne = (
+  line: string,
+) => { how: "started"; done: Promise<number | "taken" | "break"> } | { how: "refused" };
 
 /** `ran` counts a line that ended in an error. */
 export interface InTurn {
   total: number;
   ran: number;
   // `line` is 1-based
-  stop: null | { line: number; why: "refused" | "error" | "block" | "taken"; rc?: number };
+  stop: null | { line: number; why: "refused" | "error" | "block" | "taken" | "break"; rc?: number };
 }
 
 /** Such a line cannot run on its own, and a pasted comment around `drop _all` would run it. */
@@ -50,7 +52,7 @@ export async function runInTurn(lines: readonly string[], runOne: RunOne): Promi
     const one = runOne(lines[i]);
     if (one.how !== "started") return { total: lines.length, ran: i, stop: { line: i + 1, why: one.how } };
     const rc = await one.done;
-    if (rc === "taken") return { total: lines.length, ran: i + 1, stop: { line: i + 1, why: "taken" } };
+    if (typeof rc === "string") return { total: lines.length, ran: i + 1, stop: { line: i + 1, why: rc } };
     if (rc !== 0) return { total: lines.length, ran: i + 1, stop: { line: i + 1, why: "error", rc } };
   }
   return { total: lines.length, ran: lines.length, stop: null };
@@ -63,6 +65,7 @@ export function inTurnWords(r: InTurn): string | null {
   const lines = `${left} of ${r.total} pasted lines`;
   if (r.stop.why === "error") return `${lines} not run: line ${r.stop.line} ended with r(${r.stop.rc})`;
   if (r.stop.why === "refused") return `${lines} not run: the engine can't take a command now`;
+  if (r.stop.why === "break") return `${lines} not run: Break was pressed during line ${r.stop.line}`;
   if (r.stop.why === "taken") return `${lines} not run: another tab took over the engine during line ${r.stop.line}`;
 
   return `${lines} not run: line ${r.stop.line} can't be run from the command line; run it from the editor`;
