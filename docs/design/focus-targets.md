@@ -87,7 +87,7 @@ becomes `focusNow("editor") || focusNow("more-actions")`, and `editorAsked` keep
   target: it registers in a layout effect, and in a layout effect of the render that follows `ask` it takes a matching
   request on `useFocusRequest`'s terms: the request ends there, taken or not, and the focus moves only when `from`
   allows (rule 7, unchanged, with the same `from` per target). `useFocusRequest` stays as the half that takes, used by
-  `useFocusTarget`; its `get` is the optional getter of the shared contract (`web/CONVENTIONS.md`, "UI helpers"): it receives the hook's own
+  `useFocusTarget`; its `get` is the optional getter of the shared contract (`Get` in `web/src/app/ui/dom/element.ts`): it receives the hook's own
   element, and without it the hook acts on that element. Every one of these hooks returns the ref to attach, and
   `useFocusRequest`, `useFocusOnMount` and `useFocusOnLeave` take `{ get? }` the same way (`useFocusRequest` also
   `{ asked, end, from? }`). `useFocusOnLeave` is in `ui/focus/hooks.ts` and `focusStable` in `state/focus-targets.ts`, so

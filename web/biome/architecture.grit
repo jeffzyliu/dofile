@@ -237,5 +237,34 @@ or {
   } as $m where {
     $m <: not r"(?s)^(?:(?:static|public|private|protected|override)\s+)*async\b.*",
     register_diagnostic(span=$m, message="a function with a Promise<...> return type is async: add async. Where it must not be (it returns one cached promise each time, a promise-like object with more methods, or throws synchronously on purpose), put // biome-ignore lint/plugin: <reason> above it")
+  },
+  // The glossary's words (web/CLAUDE.md): a name that was replaced does not come back. Names in declarations only.
+  or {
+    JsIdentifierBinding(),
+    TsIdentifierBinding(),
+    JsLiteralMemberName()
+  } as $m where {
+    or {
+      and {
+        $m <: r"(?:OpenTab|openTab)",
+        register_diagnostic(span=$m, message="the glossary (web/CLAUDE.md) calls this EditorTab (an open file in the editor)")
+      },
+      and {
+        $m <: r"(?:phoneTab|PhoneTab)",
+        register_diagnostic(span=$m, message="the glossary (web/CLAUDE.md) calls this phoneView (the phone's bottom bar)")
+      },
+      and {
+        $m <: r"(?:tabLock|TabLock)",
+        register_diagnostic(span=$m, message="the glossary (web/CLAUDE.md) calls this engineLock (the Web Lock)")
+      },
+      and {
+        $m <: r"(?:snapshotBase)",
+        register_diagnostic(span=$m, message="the glossary (web/CLAUDE.md) calls this snapshotURL (the snapshot's folder)")
+      },
+      and {
+        $m <: r"(?:fromSnapshot)",
+        register_diagnostic(span=$m, message="the glossary (web/CLAUDE.md) calls this snapshotStart (whether this is a snapshot start)")
+      }
+    }
   }
 }
