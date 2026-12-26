@@ -360,7 +360,7 @@ phase but none and warmed naming the copy it came from: none, native(c), unpacki
 it with the copy of a read made in the same step, never with a copy remembered from an earlier read (a landing may have
 moved it on since); the copy a phase or a finding carries is the copy of the read that produced its bytes, never a later
 read (by then a fresh copy may have landed). The glossary's verb is unpack, so R1b renames today's `decode` and
-`decoded` to `unpacking` and `unpacked`, `decodeStep` and `DECODE_STEP` to `unpackStep` and `UNPACK_STEP`,
+`decoded` to `unpacking` and `unpacked`, `decodeStep` and `DECODE_STEP` to `unpackStep` and `UNPACK_STEP_BYTES`,
 `waitStep`'s "decode" and "decode-more" to "unpack" and "unpack-more", and the unpack's `how` ("wasm" or "native") to
 `decoder`, the glossary's word for which one. Today's `writePart` (`worker.ts`: the unpacked files into Pyodide's file
 system) becomes `writeUnpacked` (new), so that "part" in `readPart` and the page's `#writePart` means the region only.
