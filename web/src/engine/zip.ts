@@ -29,17 +29,21 @@ export function zipParts(
   entries: { name: string; data: Uint8Array<ArrayBuffer>; mtime?: number }[],
 ): (ArrayBuffer | Uint8Array<ArrayBuffer>)[] {
   if (entries.length > 0xffff) throw new Error("too many files for a .zip (65,535 at most)");
+
   const parts: (ArrayBuffer | Uint8Array<ArrayBuffer>)[] = [];
   const central: (ArrayBuffer | Uint8Array<ArrayBuffer>)[] = [];
   const encoder = new TextEncoder();
   let offset = 0;
+
   for (const { name, data, mtime } of entries) {
     const dir = name.endsWith("/");
     const bytes = dir ? new Uint8Array(0) : data;
     const nameBytes = encoder.encode(name);
     const [time, date] = dosTime(mtime ?? Date.now());
     const crc = crc32(bytes);
+
     if (bytes.length > 0xfffffffe || offset > 0xfffffffe) throw new Error("too big for a .zip (4 GB at most)");
+
     // what the local header and the central record share: version needed, flags (bit 11: UTF-8 names), method 0
     // (stored), time, date, CRC, both sizes, the name's length, no extra field
     const shared = new DataView(new ArrayBuffer(26));
@@ -56,9 +60,11 @@ export function zipParts(
     shared.setUint32(14, bytes.length, true);
     shared.setUint32(18, bytes.length, true);
     shared.setUint16(22, nameBytes.length, true);
+
     const local = new DataView(new ArrayBuffer(4));
     local.setUint32(0, 0x04034b50, true);
     parts.push(local.buffer, shared.buffer, nameBytes, bytes);
+
     // central record: signature, version made by, the shared part, then comment length, disk, internal attributes,
     // external attributes (0x10: a folder) and the local header's offset
     const head = new DataView(new ArrayBuffer(6));
@@ -70,8 +76,10 @@ export function zipParts(
     central.push(head.buffer, shared.buffer, tail.buffer, nameBytes);
     offset += 30 + nameBytes.length + bytes.length;
   }
+
   const centralSize = central.reduce((n, p) => n + p.byteLength, 0);
   if (offset + centralSize > 0xfffffffe) throw new Error("too big for a .zip (4 GB at most)");
+
   const end = new DataView(new ArrayBuffer(22));
   end.setUint32(0, 0x06054b50, true);
   end.setUint16(8, entries.length, true);

@@ -56,10 +56,13 @@ if (hasFlag("--child")) {
   const kind = arg("--child", "");
   const mine = arg("--case", "").split(",").filter(Boolean);
   const { py, manifest } = await boot();
+
   // --no-shim: without numpy.linalg raising LinAlgError
   if (!hasFlag("--no-shim")) py.runPython("from dofile import linalgshim; linalgshim.install()");
+
   const say = (...a: unknown[]) => console.log(`[${kind === "compat" ? mine.join(",") : kind}]`, ...a);
   say(`restored (optimize=${py.runPython("import sys; sys.flags.optimize")}, snapshot built for ${manifest.wheel})`);
+
   let result: Record<string, unknown>;
 
   if (kind === "conformance") {
@@ -68,6 +71,7 @@ if (hasFlag("--child")) {
     py.FS.mount(py.FS.filesystems.NODEFS, { root: `${repo}/tests/conformance` }, "/conf");
     for (const f of py.FS.readdir("/conf/data"))
       if (f !== "." && f !== "..") py.FS.writeFile(`/work/${f}`, py.FS.readFile(`/conf/data/${f}`));
+
     const found: { checks: number; probes: number; problems: string[] } = JSON.parse(
       py.runPython(`
 import json, re
@@ -96,7 +100,9 @@ r = Engine("/work").run('clear\\nset obs 50\\ngen x = _n\\ngen y = sqrt(x)\\nsca
 if r.rc or not Path("/work/s.png").exists() or Path("/work/s.png").stat().st_size < 1000: problems.append(f"graph export: rc {r.rc}")
 json.dumps({"checks": ok, "probes": probes, "problems": problems})`),
     );
+
     say(`${found.checks} corpus checks as expected, ${found.probes} probes, ${found.problems.length} problems`);
+
     for (const [label, expr, want] of NATIVE_CHECKS) {
       try {
         const got = py.runPython(expr);
@@ -112,6 +118,7 @@ json.dumps({"checks": ok, "probes": probes, "problems": problems})`),
         );
       }
     }
+
     say(
       `${NATIVE_CHECKS.length} native-library calls, ${found.problems.filter((p) => p.startsWith("native")).length} problems`,
     );
@@ -122,6 +129,7 @@ json.dumps({"checks": ok, "probes": probes, "problems": problems})`),
   } else {
     py.FS.mkdirTree("/od");
     py.FS.mount(py.FS.filesystems.NODEFS, { root: `${repo}/tests_opendta` }, "/od");
+
     py.runPython(`
 import importlib.util, sys, json, tempfile, difflib, time, traceback, shutil
 from pathlib import Path
@@ -148,6 +156,7 @@ def run_case(case):
     except BaseException as e:
         return json.dumps({"case": case, "ok": False, "s": round(time.perf_counter() - t0, 1), "why": "".join(traceback.format_exception_only(type(e), e))[-600:]})
 `);
+
     const results = [];
     for (const c of mine) {
       const r = JSON.parse(py.runPython(`run_case(${JSON.stringify(c)})`));
@@ -161,6 +170,7 @@ def run_case(case):
             .join("\n"),
         );
     }
+
     const failed = results.filter((r) => !r.ok).length;
     result = {
       cases: results.length,
@@ -169,6 +179,7 @@ def run_case(case):
     };
     say(`${results.length - failed} of ${results.length} cases match Stata 14`);
   }
+
   console.log(`RESULT ${JSON.stringify({ kind, ...result })}`);
   process.exit(0);
 }
@@ -185,6 +196,7 @@ if (!hasFlag("--normal")) {
     process.exit(2);
   }
 }
+
 const shards = Number(arg("--shards", 4));
 const timeoutS = Number(arg("--timeout", 300));
 const only = arg("--only", null);
@@ -217,6 +229,7 @@ const allCases = readdirSync(`${repo}/tests_opendta/compat/do`)
   .map((f) => f.slice(0, -3))
   .filter((c) => existsSync(`${repo}/tests_opendta/compat/expected/${c}.log`))
   .sort();
+
 for (const c of wanted ?? [])
   if (!allCases.includes(c)) {
     console.error(`unknown compat case: ${c}`);
@@ -237,6 +250,7 @@ const timeouts: string[] = [];
 const crashed: string[] = [];
 const passed: string[] = [];
 let ran = 0;
+
 const conformance =
   only === "conformance" || (!only && !wanted)
     ? runChild(["conformance"], 0).then((r) => {
@@ -244,6 +258,7 @@ const conformance =
         else if (r.result.failed) problems.push("conformance");
       })
     : Promise.resolve();
+
 const runCompat = async (c: string) => {
   const started = performance.now();
   const r = await runChild(["compat", "--case", c], timeoutS);
@@ -257,10 +272,15 @@ const runCompat = async (c: string) => {
   } else if (r.result.failed) problems.push(c);
   else passed.push(c);
 };
+
 await Promise.all([conformance, runShards(only === "conformance" ? [] : cases, shards, runCompat)]);
+
 const expectedDiffer = problems.filter((c) => EXPECTED_DIFFER.includes(c));
 problems.splice(0, problems.length, ...problems.filter((c) => !EXPECTED_DIFFER.includes(c)));
-const nowPass = passed.filter((c) => EXPECTED_DIFFER.includes(c)); // the package arrived: take it off the list
+
+// the package arrived: take it off the list
+const nowPass = passed.filter((c) => EXPECTED_DIFFER.includes(c));
+
 console.log(
   `\n${((performance.now() - t0) / 1000).toFixed(0)} s: ${ran} compat cases run (limit ${timeoutS} s each), ` +
     `${problems.length} differ, ${timeouts.length} timed out, ${crashed.length} crashed`,

@@ -14,6 +14,7 @@ if (finder && field && count && none && commands && prefixes) {
   finder.hidden = false;
   const lists = [commands, prefixes].map((ul) => ({ ul, items: [...ul.querySelectorAll<HTMLElement>("li")] }));
   const total = lists[0].items.length;
+
   const run = () => {
     const on = new Set(
       filterNames(
@@ -21,6 +22,7 @@ if (finder && field && count && none && commands && prefixes) {
         field.value,
       ),
     );
+
     const shown = lists.map(({ ul, items }) => {
       for (const li of items) li.hidden = !on.has(li.dataset.name ?? "");
       const n = items.filter((li) => !li.hidden).length;
@@ -28,8 +30,10 @@ if (finder && field && count && none && commands && prefixes) {
       if (section) section.hidden = n === 0;
       return n;
     });
+
     none.hidden = on.size > 0;
     count.textContent = countText(field.value, shown[0], total, shown[1]);
   };
+
   field.addEventListener("input", run);
 }

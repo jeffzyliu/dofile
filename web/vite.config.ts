@@ -45,7 +45,8 @@ const inputs = () => (read ??= readInputs());
 const stamp = randomUUID();
 
 const publicDir = fileURLToPath(new URL("./public", import.meta.url));
-const siteDir = fileURLToPath(new URL(`./${SITE_OUT}`, import.meta.url)); // the pages' root: what their Worker serves
+// the pages' root: what their Worker serves
+const siteDir = fileURLToPath(new URL(`./${SITE_OUT}`, import.meta.url));
 // the editor's build: EDITOR_OUT unless `vite build --outDir` says otherwise; the site's build reads the editor's
 // start-files.json from DOFILE_EDITOR_DIR, else from here
 const editorDefault = fileURLToPath(new URL(`./${EDITOR_OUT}`, import.meta.url));
@@ -91,6 +92,7 @@ const editor = (dev: boolean): UserConfig => {
   const now = inputs();
   const unstaged = stageStaleness(now);
   if (unstaged) throw new Error(unstaged);
+
   const extraWheels = Object.keys(now.extraWheels);
   return {
     // No fallback to the editor for a path that is not a file: a missing page is a 404
@@ -112,9 +114,11 @@ const editor = (dev: boolean): UserConfig => {
     define: {
       __WHEEL__: JSON.stringify(now.wheel),
       __EXTRA_WHEELS__: JSON.stringify(extraWheels),
-      __BUILD_ID__: JSON.stringify(buildId(stamp, now)), // start-files.json must carry the same (client.ts, checkBuild)
+      // start-files.json must carry the same (client.ts, checkBuild)
+      __BUILD_ID__: JSON.stringify(buildId(stamp, now)),
       __PYODIDE__: JSON.stringify(`https://cdn.jsdelivr.net/pyodide/v${now.pyodide}/full/`),
-      __ABOUT__: JSON.stringify(about(now)), // the version, the engine's commit, the Stata version: app/env.ts ABOUT
+      // the version, the engine's commit, the Stata version: app/env.ts ABOUT
+      __ABOUT__: JSON.stringify(about(now)),
       // the landing page, from the editor (app/env.ts LANDING_URL): the build's address; null in dev, where the page finds
       // the pages' dev server at its own host name on DEV_SITE_PORT
       __SITE_URL__: JSON.stringify(dev ? null : (SITE_URL ?? null)),
@@ -129,7 +133,8 @@ const editor = (dev: boolean): UserConfig => {
       startFilesDev(devList),
       startFiles(out.dir, stamp, now),
     ],
-    optimizeDeps: { exclude: ["pyodide", "brotli-wasm"] }, // both load a wasm file by URL, which pre-bundling breaks
+    // both load a wasm file by URL, which pre-bundling breaks
+    optimizeDeps: { exclude: ["pyodide", "brotli-wasm"] },
     // One file for the worker: no chunks. A chunk (brotli-wasm's, loaded only for a snapshot) imports the bundler's helpers
     // from the worker's entry file, and iOS Safari then runs the entry a second time as another module; the second copy
     // sets onmessage again, so every later message reaches a copy that never got "mount" ("undefined is not an object

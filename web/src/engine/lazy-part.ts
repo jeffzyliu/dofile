@@ -148,6 +148,7 @@ export type PartStep = { effect: "none" | "fetch" | "land" | "fail" | "retry" | 
 export function partStep(now: Pick<PartRead, "state" | "copy">, facts: PartFacts, event: PartEvent): PartStep {
   const none: PartStep = { effect: "none", facts };
   const fetchOf = (copy: number): PartFetch => ({ copy, downloading: false, received: 0 });
+
   switch (event.type) {
     case "want":
       if (now.state !== "pending" || facts.fetch) return none;
@@ -198,11 +199,13 @@ export function waitStep(
   if (w.interrupted) return "break";
   if (w.unpacked) return "write";
   if (w.unpacking) return "unpack-more";
+
   const now = read();
   if (!("value" in now)) return "wait";
   const part = now.value;
   const damaged = w.damage?.copy === part.copy;
   if (damaged && !w.damage?.said) return "say";
+
   if (part.state === "landed") return damaged ? "wait" : "unpack";
   if (part.state === "failed") {
     // once per run; the failure of the fetch it asked for is final
@@ -222,7 +225,8 @@ export type UnpackPhase = "none" | "native" | "unpacking" | "unpacked" | "writte
 export type PartWork = {
   started: boolean; // `startup` was answered
   phase: UnpackPhase;
-  nativeRunning: boolean; // the browser's decoder is unpacking a copy, which the unpack may have left since
+  // the browser's decoder is unpacking a copy, which the unpack may have left since
+  nativeRunning: boolean;
   damagedOn: number | null; // the copy damage was found on, said or not
   useNative: (copy: number) => boolean;
   file: { size: number; raw: number };
@@ -256,6 +260,7 @@ export function idleStep(
 ): IdleStep {
   if (w.runsInFlight > 0) return "run";
   if (w.idleFor < IDLE_MS) return "later";
+
   switch (w.phase) {
     case "unpacked":
       return "write";
@@ -268,6 +273,7 @@ export function idleStep(
     case "warmed":
       return "none";
   }
+
   const now = read();
   if (!("value" in now) || now.value.state !== "landed" || now.value.copy === w.damagedOn) return "none";
   return nativeFits(w, now) ? "native" : "unpack";

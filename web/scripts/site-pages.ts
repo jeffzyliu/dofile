@@ -44,7 +44,9 @@ export function headersFile(editorBase: string | null, noindex = false): string 
       "Cross-Origin-Embedder-Policy: require-corp",
     ]);
   if (noindex) rules.set("/*", [...(rules.get("/*") ?? []), "X-Robots-Tag: noindex"]);
+
   if (!rules.size) return "";
+
   const what = [
     editorBase === null ? "" : `the editor (${editorBase}) is cross-origin isolated`,
     noindex ? "a build that is not production's is not indexed" : "",
