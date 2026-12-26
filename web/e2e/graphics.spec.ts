@@ -27,6 +27,10 @@ const run = async (page: Page, code: string) => {
   return result;
 };
 
+/** Wait until a run says in the log that it waits for the part: the worker is in the wait then. */
+const waiting = (page: Page) =>
+  expect(page.locator(".log-body")).toContainText("(waiting for the graphics files to download)", { timeout: 30_000 });
+
 /** Hold the part's request until release(); count its requests. */
 async function holdPart(page: Page) {
   let release!: () => void;
@@ -88,7 +92,7 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
 
   const graph = run(page, "scatter x x");
   await expect.poll(() => page.evaluate(() => window.__dofile.state.engine.value.s)).toBe("running");
-  await page.waitForTimeout(1000); // inside the wait
+  await waiting(page); // inside the wait
   await page.evaluate(() => window.__dofile.breakRun());
   const broken = await graph;
   expect(broken.rc, broken.log).toBe(1);
@@ -223,7 +227,7 @@ test("a graph submitted while the part downloads waits for it and draws", async 
   await ready(page);
   const graph = run(page, "clear\nset obs 5\ngen x = _n\nscatter x x");
   await expect.poll(() => page.evaluate(() => window.__dofile.state.engine.value.s)).toBe("running");
-  await page.waitForTimeout(500);
+  await waiting(page);
   release(); // lands while the graph waits in Python: the worker unpacks it there
   const r = await graph;
   expect(r.rc, r.log).toBe(0);
@@ -271,7 +275,7 @@ test("a workbook's picture survives putexcel and export excel: the command waits
 
   const edit = run(page, "putexcel set a.xlsx, modify\nputexcel B2 = 5");
   await expect.poll(() => page.evaluate(() => window.__dofile.state.engine.value.s)).toBe("running");
-  await page.waitForTimeout(500);
+  await waiting(page);
   release();
   const put = await edit;
   expect(put.rc, put.log).toBe(0);

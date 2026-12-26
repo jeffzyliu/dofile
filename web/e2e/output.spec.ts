@@ -16,6 +16,7 @@ import {
   putFiles,
   ready,
   run,
+  settle,
   startEngine,
   test,
   toastOf,
@@ -131,7 +132,7 @@ test("the full-size view: its first focus is the view, not Close; Tab and Shift+
     await expect(viewer).toBeVisible();
   }
   await expect(viewer).toBeFocused();
-  await page.waitForTimeout(200); // a Close pressed by the opening Space would close the view about now
+  await settle(page); // a Close pressed by the opening Space would have closed the view by now
   await expect(viewer).toBeVisible();
   const all = await stops();
   expect(all.length).toBeGreaterThan(1);

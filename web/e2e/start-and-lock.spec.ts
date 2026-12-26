@@ -7,9 +7,11 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { LOCAL_SITE_URL } from "../scripts/urls.ts";
 import {
   bannerOf,
+  engineState,
   expect,
   isPhone,
   putFiles,
+  ready,
   retryFirstGoto,
   SAMPLE,
   settle,
@@ -18,8 +20,6 @@ import {
   storedText,
   test,
   toolbarOf,
-  engineState,
-  ready,
   unblocked,
 } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
 import { activateTab, markDirty, showPhoneView } from "./seed.ts";
