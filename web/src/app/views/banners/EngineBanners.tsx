@@ -22,6 +22,7 @@ import { engine, engineBytes, isolated } from "#app/state/engine.ts";
 import { hasFiles } from "#app/state/files.ts";
 import { focusStable } from "#app/state/focus-targets.ts";
 import { dismiss } from "#app/state/notices.ts";
+import { runningHead } from "#app/state/run.ts";
 
 import { tabs } from "#app/controllers/documents.ts";
 import { editorCommands } from "#app/controllers/editor-commands.ts";
@@ -213,7 +214,7 @@ export function EditorStateBanners() {
 
 export function LogStateBanners() {
   const st = engine.value;
-  if (st.s === "running") return <RunningBanner t0={st.t0} run={st.run} />;
+  if (st.s === "running") return <RunningBanner t0={st.t0} run={runningHead.value ?? st.run} />;
   if (st.s === "waiting") return <WaitingBanner />;
   if (st.s === "breaking") return <StoppingBanner st={st} />;
   return null;

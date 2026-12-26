@@ -7,7 +7,7 @@ import type { DecorationSet, ViewUpdate } from "@codemirror/view";
 import { Decoration, EditorView, GutterMarker, gutterLineClass, ViewPlugin } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 
-import { extOf } from "#app/lib/files/tree.ts";
+import { extOf, isDoFile } from "#app/lib/files/tree.ts";
 import { classify } from "#app/lib/log/classify.ts";
 import { stata } from "#stata/language.ts";
 import { isTypedInput, straighten } from "#stata/straighten.ts";
@@ -170,8 +170,9 @@ const SEL = Decoration.line({ class: "cm-sel-line" });
 // ---- what the editor takes ----
 
 export function languageOf(path: string): Extension {
+  if (isDoFile(path)) return [stata, syntaxHighlighting(stataStyle), straightTyping];
+
   const ext = extOf(path);
-  if (ext === ".do" || ext === ".ado") return [stata, syntaxHighlighting(stataStyle), straightTyping];
   if (ext === ".csv") return csvColumns(",");
   if (ext === ".tsv") return csvColumns("\t");
   if (ext === ".log") return logKinds;

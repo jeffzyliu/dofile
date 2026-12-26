@@ -1617,7 +1617,7 @@ test("Upload a folder keeps its folders (Chromium: Playwright gives a folder to 
 test("a drop anywhere on the page: the Files pane is marked while a drag is over the page, and the files are uploaded", async ({
   page,
 }) => {
-  test.setTimeout(30_000);
+  test.setTimeout(150_000);
   await setUp(page, {});
   const pane = page.locator(".files-pane");
 
@@ -1673,7 +1673,7 @@ test("a drop anywhere on the page: the Files pane is marked while a drag is over
 test("two quick drops of one path apply in drop order, whichever read ends first: the second is asked about, and Replace leaves its bytes", async ({
   page,
 }) => {
-  test.setTimeout(30_000);
+  test.setTimeout(150_000);
   await setUp(page, {});
 
   await page.evaluate(() => {
@@ -1712,7 +1712,7 @@ test("two quick drops of one path apply in drop order, whichever read ends first
 test("a drag that began in the page (a graph image, which Chromium and WebKit list as Files) uploads nothing; after its end a drop of files does", async ({
   page,
 }) => {
-  test.setTimeout(30_000);
+  test.setTimeout(150_000);
   await setUp(page, {});
   const pane = page.locator(".files-pane");
 

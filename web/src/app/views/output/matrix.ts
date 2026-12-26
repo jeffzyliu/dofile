@@ -1,4 +1,5 @@
 import type { Results } from "#app/types.ts";
+import type { ClientError } from "#engine/types.ts";
 
 import type { ResultRow } from "#app/lib/output/format.ts";
 import { copiedNote, full, hasValues, matrixTsv } from "#app/lib/output/format.ts";
@@ -28,8 +29,9 @@ async function fetchMatrix(name: string, rs: Results): Promise<OpenMatrix | type
     const m = await call("matrix", { name, runId: rs.runId });
     if ("changed" in m) return CHANGED;
     return hasValues(m) ? { for: rs, status: "ready", matrix: m } : { for: rs, status: "error", message: m.error };
-  } catch {
-    return { for: rs, status: "error", message: NO_ENGINE };
+  } catch (e) {
+    const message = (e as ClientError).kind === "op" ? "the engine couldn't read it" : NO_ENGINE;
+    return { for: rs, status: "error", message };
   }
 }
 

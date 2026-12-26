@@ -63,7 +63,7 @@ export async function withProfile(
 }
 
 // On Linux, WebKit now and then cancels a fresh page's first navigation (WebKit bug 325840), and goto waits out its
-// timeout at about:blank.
+// timeout at about:blank. A test's own timeout must leave room for that minute (navigationTimeout) and the retry.
 export function retryFirstGoto(page: Page) {
   const goto = page.goto.bind(page);
   page.goto = async (url, options) => {

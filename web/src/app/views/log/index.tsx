@@ -4,7 +4,7 @@ import type { OutputTab } from "#app/types.ts";
 
 import { OUTPUT_TABS } from "#app/lib/output/tabs.ts";
 
-import { isPhone, outputTab, setSplit, split } from "#app/state/layout.ts";
+import { isPhone, outputTab, setSplit, showOutputTab, split } from "#app/state/layout.ts";
 
 import { Icon } from "#app/ui/controls/Icon.tsx";
 import { Pane } from "#app/ui/controls/Pane.tsx";
@@ -28,15 +28,7 @@ export function LogPane({ actions, banners, output }: LogPaneProps) {
     <Pane view="log" class="log-pane" label={unsplit ? "Output" : "Log"}>
       <div class={unsplit ? "pane-head tabbed" : "pane-head"}>
         {unsplit ? (
-          <Tablist
-            label="Output"
-            idPrefix="out"
-            tabs={[...UNSPLIT_TABS]}
-            value={tab}
-            onChange={(t) => {
-              outputTab.value = t;
-            }}
-          />
+          <Tablist label="Output" idPrefix="out" tabs={[...UNSPLIT_TABS]} value={tab} onChange={showOutputTab} />
         ) : (
           <span class="pane-title">Log</span>
         )}

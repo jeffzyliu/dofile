@@ -15,7 +15,7 @@ test("Wrap lines flips the signal and keeps it in localStorage only while on", (
 
 test("Unsplit keeps the choice and shows the Log, whatever tab was shown", () => {
   assert.deepEqual([S.split.value, S.outputTab.value], [true, "graph"]);
-  S.outputTab.value = "data";
+  S.showOutputTab("data");
   setSplit(false);
   assert.deepEqual([S.split.value, S.outputTab.value, stored.get("dofile.split")], [false, "log", "0"]);
   setSplit(false);
@@ -30,8 +30,8 @@ test("Split forgets the choice, and replaces the Log tab, which the split Output
 
 test("Split leaves a Data or Results tab shown", () => {
   for (const outputTab of ["data", "results"] as const) {
-    S.split.value = false;
-    S.outputTab.value = outputTab;
+    setSplit(false);
+    S.showOutputTab(outputTab);
     setSplit(true);
     assert.deepEqual([S.split.value, S.outputTab.value], [true, outputTab]);
   }

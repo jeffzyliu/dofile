@@ -29,6 +29,7 @@ export const extOf = (path: string) => {
   const dot = name.lastIndexOf(".");
   return dot > 0 ? name.slice(dot).toLowerCase() : "";
 };
+export const isDoFile = (path: string) => [".do", ".ado"].includes(extOf(path));
 
 export function treeRows(files: FileInfo[], folded: ReadonlySet<string> = new Set()): Row[] {
   const infos = new Map<string, FileInfo>();

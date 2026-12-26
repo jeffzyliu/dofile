@@ -41,7 +41,7 @@ async function reset(files: Record<string, string | Uint8Array> = {}) {
 
   S.setLayout("desktop");
   S.showPhone("files");
-  S.outputTab.value = "data";
+  S.showOutputTab("data");
   S.closeFullSize();
   for (const b of S.banners.value) S.dismiss(b);
 }

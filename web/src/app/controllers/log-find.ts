@@ -1,7 +1,7 @@
 import { signal } from "@preact/signals-core";
 
 import { ask, fromAnywhere } from "#app/state/focus-targets.ts";
-import { isPhone, outputTab, split } from "#app/state/layout.ts";
+import { isPhone, outputTab, showOutputTab, split } from "#app/state/layout.ts";
 
 let returnTo: HTMLElement | null = null;
 
@@ -11,7 +11,7 @@ export const findAt = signal(0);
 export const findReturn = () => returnTo;
 export function openFind(from: HTMLElement | null) {
   returnTo = from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-  if (!isPhone.value && !split.value && outputTab.value !== "log") outputTab.value = "log";
+  if (!isPhone.value && !split.value && outputTab.value !== "log") showOutputTab("log");
   findOpen.value = true;
   ask("find-field", { from: fromAnywhere });
 }

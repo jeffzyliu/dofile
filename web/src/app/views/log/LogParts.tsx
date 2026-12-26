@@ -9,7 +9,7 @@ import { graphOpenName } from "#app/lib/output/format.ts";
 import { refusedRunWords } from "#app/lib/run/words.ts";
 
 import { engine } from "#app/state/engine.ts";
-import { isPhone, outputTab } from "#app/state/layout.ts";
+import { isPhone, showOutputTab } from "#app/state/layout.ts";
 import { showToast } from "#app/state/notices.ts";
 import { graphs, selectGraph, showFullSize } from "#app/state/run.ts";
 
@@ -229,7 +229,7 @@ export function GraphLink({ g }: { g: Graph }) {
       class="glink"
       onClick={() => {
         selectGraph(g.n);
-        outputTab.value = "graph";
+        showOutputTab("graph");
       }}
     >
       <Icon name="graph" />
