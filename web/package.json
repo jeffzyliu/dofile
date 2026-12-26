@@ -63,6 +63,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
     "@biomejs/biome": "2.6.6",
+    "@codemirror/commands": "^6.11.1",
     "@playwright/test": "^1.65.0",
     "@types/node": "^26.6.6",
     "fake-indexeddb": "^6.2.7",

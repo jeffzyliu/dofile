@@ -3,7 +3,7 @@
 // where the last tap landed, every toast, every wording of the strip, when the visible area last changed.
 // `agent` runs in the page: server.ts sends its source, so it may use nothing from outside itself.
 
-export interface Tap {
+interface Tap {
   /** The element under the finger, and the engine's state at that moment. */
   target: Element;
   engine: string | undefined;

@@ -475,7 +475,7 @@ async function call<K extends ViewOp>(op: K, args?: ReadOps[K]["args"]): Promise
  *  kind "run-failed", a run whose op failed in the worker (the worker stays). */
 const isMachineResult = (r: RunResult) => r.rc === RC_RESET && "kind" in r;
 
-export type { Drop, RunHandlers };
+export type { RunHandlers };
 export {
   ask,
   breakRun,

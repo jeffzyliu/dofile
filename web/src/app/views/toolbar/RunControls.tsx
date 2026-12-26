@@ -177,7 +177,7 @@ export function RunControls() {
         class={`btn ${ctl()}`}
         disabled={!isTextTab}
         aria-keyshortcuts={isTextTab ? modShortcut("S") : undefined}
-        onClick={() => save()}
+        onClick={() => void save()}
       >
         <Labels
           at={isTextTab && dirty ? 0 : 1}

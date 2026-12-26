@@ -126,11 +126,11 @@ export function newPathProblem(name: string, dir: string, files: readonly FileIn
 /** The label of each open file's tab: its name, and where two open files share a name, the folder too ("wages.dta ·
  *  data"; "wages.dta" alone for one at the top). */
 export function tabLabels(paths: string[]): string[] {
-  const count = new Map<string, number>();
-  for (const p of paths) count.set(baseName(p), (count.get(baseName(p)) ?? 0) + 1);
+  const uses = new Map<string, number>();
+  for (const p of paths) uses.set(baseName(p), (uses.get(baseName(p)) ?? 0) + 1);
   return paths.map((p) => {
     const name = baseName(p);
-    return (count.get(name) ?? 0) > 1 && parentOf(p) ? `${name} · ${parentOf(p)}` : name;
+    return (uses.get(name) ?? 0) > 1 && parentOf(p) ? `${name} · ${parentOf(p)}` : name;
   });
 }
 
