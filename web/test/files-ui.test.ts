@@ -1051,6 +1051,103 @@ test("a cut run may have stored its files: the open tabs are read again", async 
   assert.equal(D.textOf("t.csv"), "from the run");
 });
 
+test("a run ends and the store never answers the read of one open tab: the other tabs still follow", async (t) => {
+  await reset({ "slow.csv": "old", "t.csv": "old" });
+  await openFile("slow.csv");
+  await openFile("t.csv");
+  await store.write("t.csv", bytes("from the run"));
+  t.mock.method(console, "warn", () => {});
+  const { read } = store;
+  store.read = async (path) => (path === "slow.csv" ? new Promise<never>(() => {}) : read.call(store, path));
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+
+  try {
+    const done = afterRun([{ name: "t.csv", status: "modified", bytes: 12 }]);
+    for (let i = 0; i < 60; i++) await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(30_001);
+    await done;
+  } finally {
+    t.mock.timers.reset();
+    store.read = read;
+  }
+  assert.equal(D.textOf("t.csv"), "from the run");
+});
+
+test("a run ends while a rename past its time limit may still land under an open tab's name: a Save pressed before it lands does not write over the renamed file", async (t) => {
+  await reset({ "a.do": "renamed file", "b.do": "old" });
+  await openFile("b.do");
+  await store.remove("b.do");
+  await refresh();
+  t.mock.method(console, "warn", () => {});
+
+  // the store keeps the order of its calls: what is asked after the rename waits for it
+  const { rename, read, write } = store;
+  let land!: () => void;
+  const landing = new Promise<void>((resolve) => {
+    land = resolve;
+  });
+  let renamed: Promise<unknown> = Promise.resolve();
+  store.rename = (from, to) => {
+    const answer = landing.then(() => rename.call(store, from, to));
+    renamed = answer;
+    return answer;
+  };
+  store.read = async (path) => renamed.then(() => read.call(store, path));
+  store.write = async (...args) => renamed.then(() => write.apply(store, args));
+
+  try {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const late = Ops.renameEntry("a.do", "b.do").catch(() => {});
+    for (let i = 0; i < 60; i++) await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(30_001);
+    await late;
+    t.mock.timers.reset();
+
+    edit("b.do");
+    const followed = afterRun([{ name: "log.txt", status: "created", bytes: 1 }]);
+    const saved = D.save("b.do");
+    await sleep(5);
+    land();
+    assert.equal(await saved, false);
+    await followed;
+    await sleep(20);
+  } finally {
+    t.mock.timers.reset();
+    Object.assign(store, { rename, read, write });
+  }
+
+  assert.equal(text(await store.read("b.do")), "renamed file");
+  assert.equal(D.textOf("b.do"), "edited old");
+  assert.deepEqual(
+    S.banners.value.filter((b) => b.b === "run-changed"),
+    [{ b: "run-changed", path: "b.do", by: "rename" }],
+  );
+});
+
+test("a delete that fails, and one the store does not answer in time, say so", async (t) => {
+  await reset({ "x.do": "1" });
+  t.mock.method(console, "warn", () => {});
+  const { remove } = store;
+  store.remove = async () => {
+    throw new Error("the database failed");
+  };
+  await Ops.deleteEntries(["x.do"]).catch(Ops.deleteFailed("x.do"));
+  assert.equal(S.toast.value, "Couldn't delete x.do");
+
+  store.remove = () => new Promise(() => {});
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const done = Ops.deleteEntries(["x.do"]).catch(Ops.deleteFailed("x.do"));
+    for (let i = 0; i < 10; i++) await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(30_001);
+    await done;
+  } finally {
+    t.mock.timers.reset();
+    store.remove = remove;
+  }
+  assert.equal(S.toast.value, "Deleting x.do is taking too long. It may still happen.");
+});
+
 test("an upload whose files are slow to read says so", async (t) => {
   await reset({});
   t.mock.timers.enable({ apis: ["setTimeout"] });

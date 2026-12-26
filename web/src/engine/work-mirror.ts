@@ -295,7 +295,7 @@ export class WorkMirror {
   }
 
   /** Leaves the `kept` files and the folders above them. */
-  #removeTree(full: string, kept: ReadonlySet<string>): void {
+  #removeTree(full: string, kept: ReadonlySet<string> = new Set()): void {
     if (!this.#fs.isDir(this.#fs.stat(full).mode)) {
       if (!kept.has(full)) this.#fs.unlink(full);
       return;
@@ -320,8 +320,10 @@ export class WorkMirror {
     if (!this.#exists(full)) return false;
     const { mode, size } = this.#fs.stat(full);
     if (this.#fs.isDir(mode) || size !== bytes.length) return false;
+
     const here = this.#fs.readFile(full);
-    return bytes.every((b, i) => b === here[i]);
+    for (let i = 0; i < bytes.length; i++) if (bytes[i] !== here[i]) return false;
+    return true;
   }
 
   #putRecords({ infos, data }: Pick<StoreCopy, "infos" | "data">, kept: ReadonlySet<string> = new Set()): void {
@@ -343,8 +345,15 @@ export class WorkMirror {
     if (within(cwd, ROOT)) this.#fs.chdir(ROOT);
 
     let folder = cwd;
-    for (const { from, to } of resync.renames) {
-      const [fullFrom, fullTo] = [`${ROOT}/${from}`, `${ROOT}/${to}`];
+    for (const { from, to } of resync.moves) {
+      const fullFrom = `${ROOT}/${from}`;
+      if (to === null) {
+        // a later rename may take the name
+        if (this.#exists(fullFrom)) this.#removeTree(fullFrom);
+        continue;
+      }
+
+      const fullTo = `${ROOT}/${to}`;
       this.#renameInPlace(fullFrom, fullTo);
       if (within(folder, fullFrom)) folder = fullTo + folder.slice(fullFrom.length);
     }

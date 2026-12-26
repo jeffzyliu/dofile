@@ -33,7 +33,7 @@ export function fileText(doc: string, form: FileForm, path: string) {
 /** `saved` and `text`, the store's new version, are null when they are not text. */
 export function followVersion(doc: string, saved: string | null, text: string | null): RanOver {
   const newText = text === null ? null : editorText(text);
-  if (newText !== null && newText === saved) return { t: "same" };
+  if (newText === saved) return { t: "same" };
   if (newText === null || doc !== saved) return { t: "kept", dirty: newText === null || doc !== newText };
 
   let from = 0;

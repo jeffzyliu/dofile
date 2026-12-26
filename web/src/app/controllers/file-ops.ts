@@ -15,7 +15,7 @@ import { close, closeUnder, moved, retype, setAside, tabs } from "./documents.ts
 import { followEmptied, isOpenUnsaved } from "./file-follow.ts";
 import { decodeText, noteNotText } from "./file-open.ts";
 import type { Io, Turn } from "./file-turns.ts";
-import { fileTurn } from "./file-turns.ts";
+import { fileTurn, lateAnswer } from "./file-turns.ts";
 import { store } from "./store.ts";
 
 const kindOf = (path: string) => {
@@ -143,6 +143,11 @@ function* removeAll(io: Io, paths: string[]): Turn<void> {
 export const fail = (what: string, said: string) => (e: unknown) => {
   console.warn(`[dofile] ${what}: ${(e as Error)?.message ?? e}`);
   showToast(said, "error");
+};
+
+export const deleteFailed = (what: string) => (e: unknown) => {
+  const isLate = lateAnswer(e) !== null;
+  fail("delete", isLate ? `Deleting ${what} is taking too long. It may still happen.` : `Couldn't delete ${what}`)(e);
 };
 
 export async function renameEntry(from: string, to: string): Promise<void> {

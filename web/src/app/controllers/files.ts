@@ -9,7 +9,7 @@ import * as Notices from "#app/state/notices.ts";
 import { keepFiles } from "#engine/keep-files.ts";
 import { isNoSuchFile } from "#engine/store.ts";
 
-import { gotUnreadFile, mayGetFile, seenText, tabs } from "./documents.ts";
+import { gotUnreadFile, mayGetFile, seenText, tabs, textTabPaths } from "./documents.ts";
 import type { Writer } from "./file-follow.ts";
 import { followStored, replaceStored } from "./file-follow.ts";
 import { fileTurn, turnsOn } from "./file-turns.ts";
@@ -62,22 +62,35 @@ async function followOpen(path: string, by: Writer) {
   });
 }
 
-/** Every open text tab, by the name it has when the turn comes: a rename may have moved the run's file meanwhile. */
+/** Every open text tab, by the name it has when its turn comes: a rename may have moved the run's file meanwhile. */
 async function followRun() {
-  await fileTurn(function* (io) {
-    for (const path of tabs.value.filter((t) => t.kind === "text").map((t) => t.path)) {
-      let bytes: Uint8Array;
-      try {
-        bytes = yield* io.read(path);
-      } catch (e) {
-        if (!isNoSuchFile(e)) console.warn(`[dofile] follow ${path}: ${(e as Error)?.message ?? e}`);
-        continue;
+  const follow = (pathsNow: () => string[]) =>
+    fileTurn(function* (io) {
+      for (const path of pathsNow()) {
+        let bytes: Uint8Array;
+        try {
+          bytes = yield* io.read(path);
+        } catch (e) {
+          if (!isNoSuchFile(e)) console.warn(`[dofile] follow ${path}: ${(e as Error)?.message ?? e}`);
+          continue;
+        }
+        followStored(path, bytes, mayGetFile(path) ? "rename" : undefined);
       }
-      followStored(path, bytes, undefined);
-    }
-  }).catch((e) => {
-    console.warn(`[dofile] follow the run: ${(e as Error)?.message ?? e}`);
-  });
+    }).catch((e) => {
+      console.warn(`[dofile] follow the run: ${(e as Error)?.message ?? e}`);
+    });
+
+  // A turn for each tab, so that a read the store never answers holds up no other. All are asked for now, ahead of a
+  // Save pressed later.
+  const tabPaths = textTabPaths();
+  const pathsOf = (pathNow: () => string | null) => [pathNow()].filter((p) => p !== null);
+  const isFollowed = (path: string) => tabPaths.some((pathNow) => pathNow() === path);
+  // a rename in progress has set these tabs aside
+  const others = () =>
+    textTabPaths()
+      .flatMap(pathsOf)
+      .filter((p) => !isFollowed(p));
+  await Promise.all([...tabPaths.map((pathNow) => follow(() => pathsOf(pathNow))), follow(others)]);
 }
 
 /** Asks the store about every waiting tab, whatever was renamed: a folder's rename may have moved the tab meanwhile. */

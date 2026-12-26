@@ -115,9 +115,9 @@ export interface StoreCopy {
 export interface AppliedRun {
   files: FileChange[];
   skipped: string[];
-  /** `renames` in the order the page made them: `paths` holds both names of each. */
+  /** `moves` in the order the page made them, `to` null for a deletion. `paths` holds every name in them. */
   resync: {
-    renames: { from: string; to: string }[];
+    moves: { from: string; to: string | null }[];
     paths: string[];
     infos: FileInfo[];
     data: [string, ArrayBuffer][];
@@ -438,8 +438,10 @@ export class FileStore {
       pending.clear();
 
       const paths = [...new Set(replace)].filter((p, _, all) => !all.some((q) => q !== p && within(p, q)));
-      const renames = rows.flatMap((r) => (r.op === "rename" && r.to ? [{ from: r.path, to: r.to }] : []));
-      const resync: AppliedRun["resync"] = { renames, paths, infos: [], data: [], dirs: [] };
+      const moves = rows.flatMap((r) =>
+        r.op === "rename" || r.op === "remove" ? [{ from: r.path, to: r.to ?? null }] : [],
+      );
+      const resync: AppliedRun["resync"] = { moves, paths, infos: [], data: [], dirs: [] };
       for (const p of paths) {
         const [infos, files] = await tree(t, p);
         resync.infos.push(...infos);

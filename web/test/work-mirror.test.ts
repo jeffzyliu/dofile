@@ -82,7 +82,7 @@ function memfs() {
   return { fs, nodes };
 }
 
-const noResync = (): AppliedRun["resync"] => ({ renames: [], paths: [], infos: [], data: [], dirs: [] });
+const noResync = (): AppliedRun["resync"] => ({ moves: [], paths: [], infos: [], data: [], dirs: [] });
 const record = (path: string, body: string, mtime: number) => ({
   info: { path, dir: false, size: bytes(body).length, mtime },
   data: [path, bytes(body).buffer] as [string, ArrayBuffer],
@@ -178,7 +178,7 @@ test("sync puts the page's version of each path the journal named into /work: a 
 
   const moved = record("new.do", "old", 6);
   store.resync = {
-    renames: [],
+    moves: [],
     paths: ["a.do", "gone", "old.do", "new.do"],
     infos: [saved.info, moved.info],
     data: [saved.data, moved.data],
@@ -279,7 +279,7 @@ test("a write the store refused is tried again by the next run, until the page r
   store.refuse = null;
 
   const page = record("out.csv", "page's", 9);
-  store.resync = { renames: [], paths: ["out.csv"], infos: [page.info], data: [page.data], dirs: [] };
+  store.resync = { moves: [], paths: ["out.csv"], infos: [page.info], data: [page.data], dirs: [] };
 
   await mirror.sync();
 
@@ -488,7 +488,7 @@ test("files saved apart: one under a folder the page removed meanwhile is skippe
 
   const applyRun = store.applyRun;
   store.applyRun = async (changes) => {
-    if (store.applied.length === 1) store.resync = { renames: [], paths: ["out"], infos: [], data: [], dirs: [] };
+    if (store.applied.length === 1) store.resync = { moves: [], paths: ["out"], infos: [], data: [], dirs: [] };
     return applyRun(changes);
   };
 
@@ -506,7 +506,7 @@ test("the page renames, removes or replaces the folder a do-file has cd'd into",
   fs.chdir("/work/proj/code");
 
   const moved = record("new/code/a.do", "a", 5);
-  store.resync = { renames: [], paths: ["proj", "new"], infos: [moved.info], data: [moved.data], dirs: [] };
+  store.resync = { moves: [], paths: ["proj", "new"], infos: [moved.info], data: [moved.data], dirs: [] };
   await mirror.sync();
 
   assert.equal(file("proj"), undefined);
@@ -514,12 +514,12 @@ test("the page renames, removes or replaces the folder a do-file has cd'd into",
   assert.equal(fs.cwd(), "/work");
 
   fs.chdir("/work/new/code");
-  store.resync = { renames: [], paths: ["new/code"], infos: [], data: [], dirs: [] };
+  store.resync = { moves: [], paths: ["new/code"], infos: [], data: [], dirs: [] };
   await mirror.sync();
   assert.equal(fs.cwd(), "/work/new", "the nearest folder that is left");
 
   const back = record("new/b.do", "b", 6);
-  store.resync = { renames: [], paths: ["new"], infos: [back.info], data: [back.data], dirs: [] };
+  store.resync = { moves: [], paths: ["new"], infos: [back.info], data: [back.data], dirs: [] };
   await mirror.sync();
   assert.equal(fs.cwd(), "/work/new", "a folder that is there again is still the current one");
 });
@@ -529,6 +529,8 @@ test("a page rename moves the file itself, so that a log left open writes on; th
     const { mirror, store, fs, write, file } = await mirrorOf();
     fs.failRenames = failRenames;
     fs.mkdirTree("/work/out/deep");
+    fs.mkdirTree("/work/res");
+    write("res/a.log", "deleted by the page");
     write("out/a.log", "log");
     write("out/deep/b.do", "old");
     write("out/unsaved.csv", "1");
@@ -537,7 +539,8 @@ test("a page rename moves the file itself, so that a log left open writes on; th
 
     const [a, b] = [record("res/a.log", "log", 5), record("res/deep/b.do", "new", 6)];
     store.resync = {
-      renames: [
+      moves: [
+        { from: "res", to: null },
         { from: "out", to: "tmp" },
         { from: "tmp", to: "res" },
       ],
@@ -568,7 +571,7 @@ test("a /work that cannot take the page's version after a run keeps the run's re
   write("out.csv", "1");
 
   const page = record("p.do", "page's", 9);
-  store.resync = { renames: [], paths: ["p.do"], infos: [page.info], data: [page.data], dirs: [] };
+  store.resync = { moves: [], paths: ["p.do"], infos: [page.info], data: [page.data], dirs: [] };
   fs.failWrites = true;
 
   const result = await mirror.saveRun(before);

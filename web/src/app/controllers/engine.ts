@@ -362,7 +362,7 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: EngineLock, handl
           reason: effect.reason,
           kind: effect.kind,
           cause: effect.cause,
-          run: runningHead.value,
+          run: effect.run && runningHead.value,
         });
       case "add-store-banner":
         return Notices.addBanner({ b: "store-failed", cause: effect.cause });

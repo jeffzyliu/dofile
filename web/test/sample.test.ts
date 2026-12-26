@@ -76,11 +76,33 @@ test("a first visit with an empty store writes the sample and opens analysis.do"
 });
 
 test("a first visit cut short: the next one writes the files that are missing", async () => {
-  const [first] = sample.sampleFiles();
-  await store.write(first.path, first.bytes);
-  await store.mkdir("data");
+  const { write } = store;
+  const cutShort = async () => {
+    let count = 0;
+    store.write = async (...args) => {
+      if (count++) throw new Error("the page is closed");
+      return write.apply(store, args);
+    };
+    assert.equal(await sample.seedSample(), false);
+    store.write = write;
+  };
+
+  await cutShort();
+  assert.equal((await names()).length, 1);
   assert.equal(await sample.seedSample(), true);
   assert.deepEqual(await names(), ALL);
+
+  await empty();
+  await cutShort();
+  await store.write("data", bytes("a visitor's file with a sample folder's name"));
+  const before = await names();
+  assert.equal(await sample.seedSample(), false);
+  assert.deepEqual(await names(), before);
+
+  await empty();
+  await store.write("analysis.do", bytes("the visitor's own, with no mark kept"));
+  assert.equal(await sample.seedSample(), false);
+  assert.deepEqual(await names(), ["analysis.do"]);
 });
 
 test("never over a visitor's own files, and a visitor who deleted everything is not given it again", async () => {
@@ -188,7 +210,7 @@ test("a seed whose write fails sets no mark, never rejects, and is tried again o
     (store as { write: unknown }).write = write;
   }
   assert.deepEqual(await names(), []);
-  assert.equal(memory.get("dofile.sample"), undefined, "no mark: the sample is not there");
+  assert.equal(memory.get("dofile.sample"), "started", "not done: the sample is not there");
 
   assert.equal(await sample.seedSample(), true);
   assert.deepEqual(await names(), ALL);

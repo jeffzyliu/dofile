@@ -1,3 +1,5 @@
+import type { FileInfo } from "#app/types.ts";
+
 import { fromBase64 } from "#app/lib/files/bytes.ts";
 import { within } from "#app/lib/files/paths.ts";
 
@@ -11,13 +13,21 @@ import { SAMPLE } from "./sample-files.ts";
 import { store } from "./store.ts";
 
 const MARK = "dofile.sample";
+const STARTED = "started";
+const DONE = "1";
 
-/** False when the store holds anything but the sample's own files, which a seed cut short leaves. */
+const isOfSample = (f: FileInfo) =>
+  f.dir ? SAMPLE_PATHS.some((p) => p !== f.path && within(p, f.path)) : SAMPLE_PATHS.includes(f.path);
+
+/** False when the store holds anything but what a seed cut short left there. */
 async function put(): Promise<boolean> {
   return fileTurn(function* (io) {
-    const stored = (yield* io.list()).map((f) => f.path);
-    if (stored.some((path) => !SAMPLE_PATHS.some((p) => within(p, path)))) return false;
-    for (const f of sampleFiles()) if (!stored.includes(f.path)) yield* io.write(f.path, f.bytes, "absent");
+    const stored = yield* io.list();
+    if (stored.length && !(saved.get(MARK) === STARTED && stored.every(isOfSample))) return false;
+
+    saved.set(MARK, STARTED);
+    const paths = new Set(stored.map((f) => f.path));
+    for (const f of sampleFiles()) if (!paths.has(f.path)) yield* io.write(f.path, f.bytes, "absent");
     return true;
   });
 }
@@ -37,15 +47,15 @@ export async function seedSample(): Promise<boolean> {
     if (!globalThis.location) return false; // the Node tests
     const q = new URLSearchParams(globalThis.location.search);
     if (q.has("test") && !q.has("sample")) return false;
-    if (saved.get(MARK) || store.blocked) return false;
+    if (saved.get(MARK) === DONE || store.blocked) return false;
 
     if (!(await put())) {
-      saved.set(MARK, "1");
+      saved.set(MARK, DONE);
       return false;
     }
 
     // only now, so that a seed cut short is tried again
-    saved.set(MARK, "1");
+    saved.set(MARK, DONE);
     await openFile(SAMPLE_MAIN);
     return true;
   } catch (e) {
