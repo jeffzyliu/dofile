@@ -693,7 +693,6 @@ glossary moved to `web/CLAUDE.md`, and a Biome rule bans the names it replaced. 
 `.claude/rules/web/`, which Claude Code loads with the files they cover.
 
 Found while reading, and left:
-- `status-words.ts` and `run/words.ts` return "the bold word, then the rest" as a pair; an object would name the two.
 - `file-tree.ts` exports `focusWanted` only for the tests. `lock.ts`: `keepFiles` is not about the lock.
 - `editor.spec.ts`: a sleep that must match a limit in `RunControls.tsx`.
 

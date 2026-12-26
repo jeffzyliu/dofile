@@ -745,20 +745,20 @@ test("csvFields: commas (or tabs) outside quotes split the columns", () => {
 });
 
 test("the words: run-heads, lines, times, the last run, memory", () => {
-  assert.deepEqual(runheadWords({ kind: "file", path: "master.do", fresh_locals: true }, false, false), [
-    "Run",
-    ": master.do, whole file · starts with no locals",
-  ]);
+  assert.deepEqual(runheadWords({ kind: "file", path: "master.do", fresh_locals: true }, false, false), {
+    head: "Run",
+    rest: ": master.do, whole file · starts with no locals",
+  });
 
   const sel: RunHead = { kind: "selection", path: "analysis.do", lines: [14, 15], fresh_locals: false };
-  assert.deepEqual(runheadWords(sel, true, false), [
-    "Run selection",
-    ": lines 14–15 of analysis.do · keeps the locals of earlier runs (first run: none yet)",
-  ]);
-  assert.deepEqual(runheadWords(sel, false, true), [
-    "Run selection",
-    ": lines 14–15 · keeps the locals of earlier runs",
-  ]);
+  assert.deepEqual(runheadWords(sel, true, false), {
+    head: "Run selection",
+    rest: ": lines 14–15 of analysis.do · keeps the locals of earlier runs (first run: none yet)",
+  });
+  assert.deepEqual(runheadWords(sel, false, true), {
+    head: "Run selection",
+    rest: ": lines 14–15 · keeps the locals of earlier runs",
+  });
 
   assert.equal(linesWords([6, 6]), "line 6");
   assert.equal(seconds(0.38), "0.38 s");

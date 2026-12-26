@@ -22,16 +22,17 @@ export function pillTime(s: number): string {
 }
 export const PILL_WIDEST = "88 min";
 
-/** The bold word, then the rest. */
-export function runheadWords(head: RunHead, first: boolean, phone: boolean): [string, string] {
-  if (head.kind === "file") return ["Run", `: ${head.path ?? "the file"}, whole file · starts with no locals`];
+export function runheadWords(run: RunHead, first: boolean, phone: boolean): { head: string; rest: string } {
+  if (run.kind === "file") {
+    return { head: "Run", rest: `: ${run.path ?? "the file"}, whole file · starts with no locals` };
+  }
 
-  const where = head.lines ? linesWords(head.lines) : "the selection";
-  const of = phone || !head.path ? "" : ` of ${head.path}`;
-  return [
-    "Run selection",
-    `: ${where}${of} · keeps the locals of earlier runs${first ? " (first run: none yet)" : ""}`,
-  ];
+  const where = run.lines ? linesWords(run.lines) : "the selection";
+  const of = phone || !run.path ? "" : ` of ${run.path}`;
+  return {
+    head: "Run selection",
+    rest: `: ${where}${of} · keeps the locals of earlier runs${first ? " (first run: none yet)" : ""}`,
+  };
 }
 
 export function lastRunWords(r: LastRun): {
