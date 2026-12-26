@@ -693,8 +693,7 @@ glossary moved to `web/CLAUDE.md`, and a Biome rule bans the names it replaced. 
 `.claude/rules/web/`, which Claude Code loads with the files they cover.
 
 Found while reading, and left:
-- `work-mirror.ts`, `#saveApart`: about 80 lines in five phases, with `owed` for two different things. `store.ts`, `applyRun`: `deep`,
-  `made`, `gone`, `put`, `above` need a comment to be read.
+- `store.ts`, `applyRun`: `deep`, `made`, `gone`, `put`, `above` need a comment to be read.
 - `ran-over.ts`: `followRun` and `runText` also handle uploads and take-overs.
 - `status-words.ts` and `run/words.ts` return "the bold word, then the rest" as a pair; an object would name the two.
 - `ui/controls/Menu.tsx`: `on`, `at`, `nav`, `order`, `number` are vague. `RunControls.tsx`: so is `ctl()`.
