@@ -223,7 +223,7 @@ a `.sav`, and checks the `export sasxport` refusal. To add pandas later (D): loa
 
 ## File size: what is done and what is not
 
-The two files and their sizes: "What is in the demo". Sizes below are compressed MB, measured unless marked; the code
+The files and their sizes: "What is in the demo". Sizes below are compressed MB, measured unless marked; the code
 is in `web/src/engine/snapshot.ts`, `web/src/engine/snapshot-build.ts`, `web/scripts/make-snapshot.ts` and
 `web/src/engine/worker-boot.ts`.
 

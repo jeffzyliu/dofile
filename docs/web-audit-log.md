@@ -615,7 +615,7 @@ In the order they were merged. Each was reviewed in a fresh context before its m
 | #206 | 3.2 (W3, W4): the views, `ui/`, `lib/`'s editor, log, files and output groups, `src/stata/` | ed0d14e | accept (0 must-fix, 0 should-fix) |
 | #207 | 3.3 (W6, W7): the stylesheets, `scripts/`, `tools/`, the config, `src/site/`, the sample, the HTML pages | 38e2448 | accept after fixes (0 must-fix; should-fix: leftovers in `make-snapshot.ts` and `snapshot-node.ts`) |
 | #208 | 3.1 (W1, W2): `src/engine/`, the Python files the page runs, the controllers and the state modules | 5b727a4 | accept (0 must-fix, 0 should-fix) |
-| #209 | 3.4, first part: renames across two sweeps' regions, one set of test helpers, `noFloatingPromises` on | 596de57 | accept (0 must-fix; should-fix: a helper's old name in the test map) |
+| #209 | 3.4, first part: renames across two sweeps' regions, one set of test helpers, `noFloatingPromises` on | 596de57 | accept after fixes (0 must-fix; should-fix: a helper's old name in the test map) |
 | #210 | 3.4, second part (W5): `web/test/` | 7a5abaf | accept after fixes (0 must-fix; should-fix: a reuse test that did not reuse, two Save faults no test caught) |
 | #211 | 3.4, third part (W5): `web/e2e/`, `web/phone/`, `web/screenshots/` | 5f63773 | accept (0 must-fix; should-fix: the test map's list of sleeps) |
 
@@ -648,7 +648,7 @@ All fixed in #211.
 ### Found and left
 
 **What a visitor can see.** Most were found by reading and not reproduced; the two about layout were measured.
-- A graphics part of the wrong size is put in the browser's cache before its size is checked. Graphs then fail until the
+- A graphics part that arrives too short is put in the browser's cache before its size is checked. Graphs then fail until the
   site's data is cleared or a new build comes.
 - After a page reload, the first retry of a damaged start file can get the same bytes again.
 - Enter in a name field, or leaving it, does nothing while another rename is still being written.

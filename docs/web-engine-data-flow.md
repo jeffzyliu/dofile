@@ -95,7 +95,7 @@ What each file owns and talks to: section 2.2.
 - **TypeScript everywhere.** `engine/`, `app/`'s `.ts` files and the tests are files that Node runs by removing the types:
   imports spell the `.ts` extension and only erasable syntax is used (`npm run check` enforces it). `engine/` has no
   framework and no DOM, and never imports `app/`. The state modules and controllers import `@preact/signals-core`. Only
-  `views/` and `ui/` import Preact, and no `.ts` file imports a `.tsx`.
+  `views/`, `ui/`, the entry `main.tsx` and the test hook (`dev/test-hook.ts`) import Preact, and no `.ts` file imports a `.tsx`.
 - **One machine decides.** `engine/machine.ts` holds the sixteen states, the events, the effects and
   `transition(machine, event)`, one pure function with no clock, timer or signal that imports only types. No counter or flag
   outside it decides a state. SPEC section 5's transition matrix is generated from it, and a
