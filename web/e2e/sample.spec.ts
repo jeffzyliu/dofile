@@ -1,6 +1,6 @@
 // The sample project (web/sample/) in real browsers. A first visit to an empty store writes it and opens analysis.do; a
-// visitor's own files are never written over; "Restore the sample" is in the file menu and is an upload of the sample (a
-// file that differs is asked in the clash dialog). The first-visit load is off under `?test` unless the URL also has
+// visitor's own files are never written over; "Restore the sample" is in the file menu and is an upload of the sample
+// (a file that differs is asked in the clash dialog). The first-visit load is off under `?test` unless the URL also has
 // `?sample` (every other spec starts from an empty store). One test runs the sample in the real engine.
 import type { Page } from "@playwright/test";
 

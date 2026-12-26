@@ -1,10 +1,10 @@
-// The landing page and its links in real browsers. The landing page is static HTML at the root of the site's origin (SITE:
-// LOCAL_SITE_URL), the commands page at SITE/commands/, the editor a single-page app at the root of its own origin
-// (EDITOR: LOCAL_EDITOR_URL, Playwright's baseURL, so a relative URL is the editor's). The tests assert the landing
-// page's own content after each link, not only the URL: a host that answers a missing page with the editor would pass a
-// URL check. And they compare the whole address, origin included: "/" is a path of both origins. Also: the build's
-// numbers in the text, the theme button, the Copy buttons, and axe on the real page in both themes (`npm run axe` reads
-// the mockups from file: URLs; the built pages need a server).
+// The landing page and its links in real browsers. The landing page is static HTML at the root of the site's origin
+// (SITE: LOCAL_SITE_URL), the commands page at SITE/commands/, the editor a single-page app at the root of its own
+// origin (EDITOR: LOCAL_EDITOR_URL, Playwright's baseURL, so a relative URL is the editor's). The tests assert the
+// landing page's own content after each link, not only the URL: a host that answers a missing page with the editor
+// would pass a URL check. And they compare the whole address, origin included: "/" is a path of both origins. Also: the
+// build's numbers in the text, the theme button, the Copy buttons, and axe on the real page in both themes (`npm run
+// axe` reads the mockups from file: URLs; the built pages need a server).
 import { readFileSync } from "node:fs";
 
 import { AxeBuilder } from "@axe-core/playwright";
@@ -175,8 +175,9 @@ test("the theme button cycles System, Light, Dark; the choice is kept under the 
   expect(await theme()).toBe("dark");
   await expect(button).toBeHidden(); // with no script, no theme button
   await page.unroute("**/*.js");
-  // the key is the editor's button's (test/site.test.ts compares them), but the editor is another origin, and the browser keeps
-  // the choice per origin: the editor starts from the system's (SPEC section 8, "URLs": what does not follow the editor)
+  // the key is the editor's button's (test/site.test.ts compares them), but the editor is another origin, and the
+  // browser keeps the choice per origin: the editor starts from the system's (SPEC section 8,
+  // "URLs": what does not follow the editor)
   expect(await page.evaluate(() => localStorage.getItem("dofile.theme"))).toBe("dark");
   await page.goto("?test=manual");
   expect(await theme()).toBeNull();
@@ -323,7 +324,8 @@ test("welcome.do and the run's log scroll sideways where they are too wide, by k
 for (const scheme of ["light", "dark"] as const) {
   test(`axe finds nothing on the landing and commands pages, ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    // the project's own width, then 980 px, where welcome.do and the run's log scroll sideways (their regions checked too)
+    // the project's own width, then 980 px, where welcome.do and the run's log scroll
+    // sideways (their regions checked too)
     for (const url of [SITE, `${SITE}commands/`, `${SITE}#980`]) {
       if (url === `${SITE}#980`) await page.setViewportSize({ width: 980, height: 900 });
       await page.goto(url);
@@ -420,7 +422,8 @@ test("the landing and commands pages load none of the editor's files: only their
     const requested: string[] = [];
     page.on("request", (r) => {
       const u = new URL(r.url());
-      if (u.pathname !== "/favicon.ico") requested.push(u.origin + u.pathname); // a browser's own guess, not something the page asks for
+      // a browser's own guess, not something the page asks for
+      if (u.pathname !== "/favicon.ico") requested.push(u.origin + u.pathname);
     });
     await page.goto(url);
     await page.evaluate(() => document.fonts.ready);

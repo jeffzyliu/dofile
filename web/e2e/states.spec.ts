@@ -1,11 +1,12 @@
-// The dialogs and states in real browsers (docs/design/SPEC.md, sections 3.10 and 5; src/app/views/dialogs/, src/app/views/banners/). With
-// `?test=manual` the machine is in `none` and takes no step by itself, so a test sets the `engine` signal through the
-// hook to show a state that is hard to reach (a failed start of each reason, Break pending, ...); that is a view test, not
-// a machine test (test/machine.test.ts decides the states). The real machine is used where it is cheap: the prompt's
-// "Not now" and the declined banner's "Start engine" go through ask() and decline(). One test starts a real engine for
-// Reset: its dialog (asked once anything has run on the engine), Cancel, Reset, the reset banner. Where the focus goes
-// when a banner that holds it goes away is checked as `activeElement.closest("[data-editor]")`, so it holds for the
-// stand-in and for CodeMirror (whose focused `.cm-content` carries the attribute or sits inside it).
+// The dialogs and states in real browsers (docs/design/SPEC.md, sections 3.10 and 5; src/app/views/dialogs/,
+// src/app/views/banners/). With `?test=manual` the machine is in `none` and takes no step by itself, so a test sets the
+// `engine` signal through the hook to show a state that is hard to reach (a failed start of each reason, Break pending,
+// ...); that is a view test, not a machine test (test/machine.test.ts decides the states). The real machine is used
+// where it is cheap: the prompt's "Not now" and the declined banner's "Start engine" go through ask() and decline().
+// One test starts a real engine for Reset: its dialog (asked once anything has run on the engine), Cancel, Reset, the
+// reset banner. Where the focus goes when a banner that holds it goes away is checked as
+// `activeElement.closest("[data-editor]")`, so it holds for the stand-in and for CodeMirror (whose focused
+// `.cm-content` carries the attribute or sits inside it).
 import type { Locator, Page } from "@playwright/test";
 
 import {
@@ -23,7 +24,7 @@ import {
   toolbarOf,
   twoFrames,
   unblocked,
-} from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+} from "./fixtures.ts";
 import type { Banner, EngineSeed, PhoneView } from "./seed.ts";
 import {
   addBanner,
@@ -75,7 +76,8 @@ test("no engine: the banner brings the prompt back; Not now leads to the banner 
   await expect.poll(() => engineState(page)).toBe("declined");
   await expect(prompt).toHaveCount(0);
   await expect(bannerOf(page, "The engine isn't downloaded.")).toBeVisible();
-  // the banner's button was gone while the prompt was open: the prompt gives the focus back to the editor, not to <body>
+  // the banner's button was gone while the prompt was open: the prompt gives the
+  // focus back to the editor, not to <body>
   await expect.poll(() => inEditor(page)).toBe(true);
 });
 
@@ -268,7 +270,8 @@ test("a failed start: the words and the first action follow the reason", async (
   const twice = bannerOf(page, "The engine stopped after failing twice");
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(twice).toContainText("(out of memory)");
-  await expect(twice).toContainText("Your files are safe: you can still edit and download them."); // as the failed banner says
+  // as the failed banner says
+  await expect(twice).toContainText("Your files are safe: you can still edit and download them.");
   await expect(twice.getByRole("button", { name: "Reload the page" })).toBeVisible();
   await expect(twice.getByRole("button", { name: "Download all (.zip)" })).toBeVisible();
 });
@@ -595,7 +598,8 @@ test("the storage, store-failed, reset and download-failed banners", async ({ pa
   const reset = bannerOf(page, "The engine was reset:");
   await expect(reset).toContainText("The engine was reset: the code did not stop at Break.");
   await expect(reset).toContainText("The data in memory is lost; your files are kept.");
-  await expect(reset.getByRole("button", { name: "Run the file again" })).toHaveCount(0); // no run was cut: only Dismiss
+  // no run was cut: only Dismiss
+  await expect(reset.getByRole("button", { name: "Run the file again" })).toHaveCount(0);
   // a cut run of a file, with no engine to run it: the button is there and off
   await addBanner(page, {
     b: "reset",
@@ -651,7 +655,8 @@ test("Reset asks once anything has run on the engine (data, a global, a scalar);
   await expect.poll(() => engineState(page)).not.toBe("ready");
   await expect(bannerOf(page, "You reset the engine.")).toBeVisible();
 
-  // anything a run leaves counts, not only data and e() or r() results: a run that made only a global and a Stata scalar asks
+  // anything a run leaves counts, not only data and e() or r() results: a run that made
+  // only a global and a Stata scalar asks
   await ready(page);
   expect(await page.evaluate(() => window.__dofile.state.engineRuns.value)).toBe(0); // a new engine: nothing has run
   expect((await page.evaluate(() => window.__dofile.run("global g hello\nscalar k = 3")))?.rc).toBe(0);
@@ -673,8 +678,8 @@ test("Reset asks once anything has run on the engine (data, a global, a scalar);
   expect(await engineState(page)).toBe("ready");
   expect((await page.evaluate(() => window.__dofile.run('display "$g"')))?.rc).toBe(0); // Cancel kept the global
 
-  // "Run the file again" with 4b's editor: it runs the file whose run the reset cut, not the active tab; it is on with the
-  // engine ready and that file open as text, and it is not offered after a Reset the visitor asked for
+  // "Run the file again" with 4b's editor: it runs the file whose run the reset cut, not the active tab; it is on with
+  // the engine ready and that file open as text, and it is not offered after a Reset the visitor asked for
   await page.evaluate(() => window.__dofile.store.write("again.do", new TextEncoder().encode("display 40+2\n")));
   await page.evaluate(() => window.__dofile.store.write("other.do", new TextEncoder().encode("display 7\n")));
   for (const name of ["again.do", "other.do"]) {

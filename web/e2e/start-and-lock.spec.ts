@@ -1,7 +1,8 @@
-// What Node cannot check (docs/design/SPEC.md, section 7, tests 9 and 10): the engine lock between two pages; the counted
-// download into the Cache, and a start that then uses those bytes; no request to another origin; the store's zip. The
-// tests reach the client, the store and the state through the page's test hook (app/dev/test-hook.ts; with ?test=manual the page
-// starts no engine until start() is called), and click the shell's own dialogs (the download prompt, the take-over).
+// What Node cannot check (docs/design/SPEC.md, section 7, tests 9 and 10): the engine lock between two pages; the
+// counted download into the Cache, and a start that then uses those bytes; no request to another origin; the store's
+// zip. The tests reach the client, the store and the state through the page's test hook (app/dev/test-hook.ts; with
+// ?test=manual the page starts no engine until start() is called), and click the shell's own dialogs
+// (the download prompt, the take-over).
 import type { BrowserContext, Page } from "@playwright/test";
 
 import { LOCAL_SITE_URL } from "../scripts/urls.ts";
@@ -21,7 +22,7 @@ import {
   test,
   toolbarOf,
   unblocked,
-} from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+} from "./fixtures.ts";
 import { activateTab, markDirty, showPhoneView } from "./seed.ts";
 
 type StartFiles = {
@@ -53,7 +54,8 @@ function requests(context: BrowserContext) {
 }
 const elsewhere = (urls: string[], origin: string) =>
   urls.filter((u) => !u.startsWith(`${origin}/`) && !u.startsWith(`blob:${origin}/`) && !u.startsWith("data:"));
-const pathOf = (url: string) => new URL(url).pathname; // a start file by its path on the server: its URL can carry a ?v=
+// a start file by its path on the server: its URL can carry a ?v=
+const pathOf = (url: string) => new URL(url).pathname;
 
 // the sample through the page's run controller: a regression and a graph
 async function runSample(page: Page) {
@@ -156,7 +158,8 @@ test("without ?test the page has no hook, no tab seeds and no data-engine, and n
   await page.goto("./");
   const prompt = page.getByRole("dialog", { name: "Download the engine?" });
   await prompt.getByRole("button", { name: /^Download/ }).click();
-  // the engine starts without the hook: the prompt goes away, and the desktop's status bar says Ready (a phone has none)
+  // the engine starts without the hook: the prompt goes away, and the desktop's
+  // status bar says Ready (a phone has none)
   await expect(prompt).toHaveCount(0, { timeout: 300_000 });
   if (!isPhone(page)) await expect(statusBar(page)).toContainText("Ready", { timeout: 300_000 });
   expect(await page.evaluate(() => typeof window.__dofile)).toBe("undefined");
@@ -181,7 +184,8 @@ test("download: the counts reach the total, abort keeps the finished files, and 
 }) => {
   const origin = new URL(baseURL!).origin;
   const list: StartFiles = await (await request.get("start-files.json")).json();
-  const at = (path: string) => new URL(path, baseURL).pathname; // a path of the list, on the server (under the editor's base)
+  // a path of the list, on the server (under the editor's base)
+  const at = (path: string) => new URL(path, baseURL).pathname;
   const wanted = list.files.filter((f) => f.download).map((f) => at(f.path));
   expect(wanted.length).toBeGreaterThanOrEqual(8); // the snapshot's five, the runtime's three, the brotli decoder
   expect(
@@ -191,8 +195,8 @@ test("download: the counts reach the total, abort keeps the finished files, and 
   expect(list.snapshot.snapshot.name).toBe(
     list.files.find((f) => f.path.startsWith("snapshot/heap"))!.path.slice("snapshot/".length),
   );
-  // The start takes the build's time (`built`) and its two big files from the list: a request for the manifest would fail,
-  // and is looked for below.
+  // The start takes the build's time (`built`) and its two big files from the list: a request for the manifest would
+  // fail, and is looked for below.
   await context.route("**/snapshot/manifest.json", (route) => route.abort());
   const urls = requests(context);
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
@@ -255,7 +259,8 @@ test("download: the counts reach the total, abort keeps the finished files, and 
     build: { built: list.built, files: list.snapshot },
   });
   expect(second.last).toEqual({ received: list.download - part, total: list.download - part });
-  expect(second.first.received).toBe(0); // counts what the download has, from nothing: the page's own files are not in it
+  // counts what the download has, from nothing: the page's own files are not in it
+  expect(second.first.received).toBe(0);
   expect(second.rising).toBe(true);
   expect(second.steps).toBeGreaterThan(3); // WebKit hands a local file over in a few big pieces
   const again = urls.slice(asked).map(pathOf);
@@ -290,8 +295,8 @@ test("download: the counts reach the total, abort keeps the finished files, and 
   expect(await page.evaluate(async () => (await window.__dofile.run("do early.do"))?.log)).toContain("EARLY 42");
 });
 
-// A cached file that is not what the manifest says (damaged, or cut short) must not stay: the start says so and drops it,
-// the worker that could not start is ended, and the next start fetches the file again.
+// A cached file that is not what the manifest says (damaged, or cut short) must not stay: the start says so and drops
+// it, the worker that could not start is ended, and the next start fetches the file again.
 test("a damaged file in the cache fails the start once and is fetched again by the next one", async ({
   page,
   request,
@@ -352,7 +357,8 @@ test("a damaged file in the cache fails the start once and is fetched again by t
   await runSample(page);
 });
 
-// Only a real worker shows whether the reason gets across (worker.ts, `self.onerror`): its script throws outside any op.
+// Only a real worker shows whether the reason gets across (worker.ts,
+// `self.onerror`): its script throws outside any op.
 test("a worker that crashes twice while it starts: out of memory is named and keeps the start files; another error drops them", async ({
   page,
 }) => {
@@ -387,8 +393,8 @@ test("a worker that crashes twice while it starts: out of memory is named and ke
 
 // download() is the one writer of the Cache: a worker that finds its files missing there fetches them itself, and keeps
 // nothing (a host's error page for a missing file, sent with status 200, could otherwise end up in the cache for good).
-// A restart is that start: it fetches the build's list fresh and downloads nothing first. Here the Cache is emptied after
-// a first start (as a browser may evict it), then Reset.
+// A restart is that start: it fetches the build's list fresh and downloads nothing first. Here the Cache is emptied
+// after a first start (as a browser may evict it), then Reset.
 test("a restart whose files are no longer in the Cache works and writes nothing to it", async ({ page }) => {
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
   await page.goto("?test=manual");
@@ -476,7 +482,8 @@ test("engine lock: a second tab gets no engine and writes nothing; taking over e
   ]);
 
   // "Close editor" leaves for the landing page, and the landing page is what answers (e2e/landing.spec.ts too)
-  const leaving = page.waitForRequest((r) => r.isNavigationRequest() && r.url() === LOCAL_SITE_URL); // the site's origin: "/" is a path of the editor's too
+  // the site's origin: "/" is a path of the editor's too
+  const leaving = page.waitForRequest((r) => r.isNavigationRequest() && r.url() === LOCAL_SITE_URL);
   await otherTabDialog(page).getByRole("button", { name: "Close editor" }).click();
   await leaving;
   await expect(page.getByRole("heading", { level: 2, name: "Browsers that work" })).toBeVisible();

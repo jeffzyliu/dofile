@@ -1,9 +1,9 @@
-// The phone check: what Playwright's iPhone profile cannot see (iOS Safari itself, its on-screen keyboard, a finger's tap),
-// checked by numbers in an iPhone simulator. A Mac with Xcode and an iOS simulator runtime; not in CI.
+// The phone check: what Playwright's iPhone profile cannot see (iOS Safari itself, its on-screen keyboard, a finger's
+// tap), checked by numbers in an iPhone simulator. A Mac with Xcode and an iOS simulator runtime; not in CI.
 //   npm run phone                          build this tree, then check it
 //   npm run phone -- --app <web folder>    check that checkout's build (its dist/app) as it is
-// Every wait is for a condition and every tap is checked to have landed on what it was meant for. One line for each check;
-// the exit code is 1 when any failed. Each case's screenshot, and the UI test's log, are in .phone/.
+// Every wait is for a condition and every tap is checked to have landed on what it was meant for. One line for each
+// check; the exit code is 1 when any failed. Each case's screenshot, and the UI test's log, are in .phone/.
 import type { ChildProcess } from "node:child_process";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
@@ -342,7 +342,8 @@ async function main() {
   if (!existsSync(resolve(app, EDITOR_OUT, "index.html"))) throw new Error(`no build in ${app}/${EDITOR_OUT}`);
 
   mkdirSync(folder, { recursive: true });
-  for (const f of readdirSync(folder)) if (f !== "build") rmSync(resolve(folder, f), { recursive: true }); // Xcode's cache
+  // Xcode's cache
+  for (const f of readdirSync(folder)) if (f !== "build") rmSync(resolve(folder, f), { recursive: true });
 
   const port = await freePort();
   const preview: ChildProcess = spawn(

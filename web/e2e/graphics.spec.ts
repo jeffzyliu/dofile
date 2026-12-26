@@ -1,10 +1,11 @@
 // A lazy snapshot's graphics part (docs/lazy-matplotlib.md): matplotlib is in a file the page fetches after the start
-// files. Only a graph and a change to a workbook with pictures wait for it: a run at "ready" that draws nothing does not, a Break while a graph waits is an
-// ordinary Break (rc 1, data kept), and without the part (offline on a first visit) a graph fails with a clear error
-// and the part is fetched again for the next graph. A return visit reads it from the Cache while the engine starts, and
-// a run at "ready" does not wait for its unpack or import. Without a SharedArrayBuffer (no cross-origin isolation)
-// the part is a start file instead: downloaded with the others and written before "ready", so no graph waits for it. The part's
-// request is held or refused with page.route (it sees the page's requests and its worker's).
+// files. Only a graph and a change to a workbook with pictures wait for it: a run at "ready" that draws nothing does
+// not, a Break while a graph waits is an ordinary Break (rc 1, data kept), and without the part (offline on a first
+// visit) a graph fails with a clear error and the part is fetched again for the next graph. A return visit reads it
+// from the Cache while the engine starts, and a run at "ready" does not wait for its unpack or import. Without a
+// SharedArrayBuffer (no cross-origin isolation) the part is a start file instead: downloaded with the others and
+// written before "ready", so no graph waits for it. The part's request is held or refused with page.route (it sees the
+// page's requests and its worker's).
 import { readFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
 
@@ -71,7 +72,8 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
 }) => {
   const { release, seen } = await holdPart(page);
   const lines: string[] = [];
-  const stamped: [number, string][] = []; // Date.now(): stamped by the browser, a Firefox worker's line on arrival (later)
+  // Date.now(): stamped by the browser, a Firefox worker's line on arrival (later)
+  const stamped: [number, string][] = [];
   page.on("console", (m) => {
     if (!m.text().includes("[dofile] graphics part")) return;
     lines.push(m.text());
@@ -86,7 +88,8 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
   const r = await run(page, "clear\nset obs 5\ngen x = _n\ndisplay 1");
   expect(r.rc, r.log).toBe(0);
   expect(Date.now() - t0).toBeLessThan(20_000); // not held: the part is still held below
-  // "Graphs loading" and its ring show the part still coming (the status bar; the phone's strip), with its size as its name
+  // "Graphs loading" and its ring show the part still coming (the status bar; the
+  // phone's strip), with its size as its name
   await expect(page.locator("[data-graphics=fetching]")).toBeVisible();
   await expect(page.getByRole("progressbar", { name: /^Graphs loading, \d+\.\d of \d+\.\d MB$/ })).toBeVisible();
 
@@ -104,7 +107,8 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
   expect(kept.log).toContain("5");
 
   release();
-  await expect(page.locator("[data-graphics]")).toHaveCount(0, { timeout: 120_000 }); // landed: the status bar says nothing more
+  // landed: the status bar says nothing more
+  await expect(page.locator("[data-graphics]")).toHaveCount(0, { timeout: 120_000 });
   // the engine was idle: written there (the browser's decoder), then imported in the background
   await expect
     .poll(() => lines.join("\n"), { timeout: 60_000 })
@@ -151,9 +155,8 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
   expect(seen.hits, "read from the Cache, not fetched again").toBe(1);
 });
 
-// A persistent profile on disk, so that the reload is a real return visit on every project (WebKit's in-memory context
-// drops the Cache API). The order is read off the page's own clock (an init script), not the order console events
-// arrive in.
+// A profile on disk (withProfile), so that the reload is a real return visit on every project. The order is read off the
+// page's own clock (an init script), not the order console events arrive in.
 test("a return visit reads the part from the Cache before ready; a graph sent at ready draws", async ({
   playwright,
   browserName,
@@ -237,7 +240,8 @@ test("a graph submitted while the part downloads waits for it and draws", async 
 // One cell and one picture, xl/media/image1.png.
 const LOGO = readFileSync(new URL("../test/data/logo.xlsx", import.meta.url));
 
-/** The bytes of one entry of a zip, or null without it. Read from the central directory: a local header may leave the size 0. */
+/** The bytes of one entry of a zip, or null without it. Read from the central directory: a
+ *  local header may leave the size 0. */
 function zipEntry(zip: Buffer, name: string): Buffer | null {
   for (let at = zip.indexOf("PK\x01\x02"); at >= 0; at = zip.indexOf("PK\x01\x02", at + 4)) {
     if (zip.toString("latin1", at + 46, at + 46 + zip.readUInt16LE(at + 28)) !== name) continue;

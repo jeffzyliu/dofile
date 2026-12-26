@@ -1,5 +1,5 @@
-// The phone check's server: passes every request on to the build's own `vite preview` (so the page has the headers it is
-// served with), puts the agent (agent.ts) first in the page, and carries check.ts's questions to it.
+// The phone check's server: passes every request on to the build's own `vite preview` (so the page has the headers it
+// is served with), puts the agent (agent.ts) first in the page, and carries check.ts's questions to it.
 import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 

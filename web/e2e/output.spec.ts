@@ -1,10 +1,11 @@
 // The Output tabs (Graph, Data, Results), the full-size graph view and a .dta file's tab in real browsers
-// (src/app/views/output/). The tests reach the page through its test hook: `run` runs code through the run controller, `state`
-// holds the signals (a test sets `tabs` and `activeTab` itself, and the phone's view and the full-size view through `showPhone` and `showFullSize`). The
-// clipboard is replaced by a recorder in every page (reading the real one needs a permission each browser handles its own
-// way), so a test reads what the page copied.
+// (src/app/views/output/). The tests reach the page through its test hook: `run` runs code through the run controller,
+// `state` holds the signals (a test sets `tabs` and `activeTab` itself, and the phone's view and the full-size view
+// through `showPhone` and `showFullSize`). The clipboard is replaced by a recorder in every page (reading the real one
+// needs a permission each browser handles its own way), so a test reads what the page copied.
 //  - The empty states and a .dta tab with no engine need none: `?test=manual`.
-//  - Everything else is one test with an engine (each start costs a while): one run draws three graphs, fits a model and
+//  - Everything else is one test with an engine (each start costs a while): one run draws three graphs, fits a model
+//  and
 //    leaves a wide dataset, and the tabs are checked against that. On the phone profile there is no Graph tab (graphs
 //    show in the log), so only the full-size view is checked there, opened through `showFullSize`.
 import type { Page } from "@playwright/test";
@@ -21,7 +22,7 @@ import {
   test,
   toastOf,
   unblocked,
-} from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+} from "./fixtures.ts";
 import type { PhoneView } from "./seed.ts";
 import {
   addBanner,
@@ -59,7 +60,8 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-/** Show an Output tab: the Output tablist on a desktop, the phone's bottom bar (its `phoneView` signal, set by `showPhone`) on a phone. */
+/** Show an Output tab: the Output tablist on a desktop, the phone's bottom bar (its `phoneView`
+ *  signal, set by `showPhone`) on a phone. */
 async function showOutputTab(page: Page, outputTab: "graph" | "data" | "results") {
   if (isPhone(page))
     await showPhoneView(page, outputTab as PhoneView); // never "graph": the phone has no Graph tab
@@ -100,7 +102,8 @@ test("Copy image twice in the full-size view: the first 'Copied' timer does not 
   await expect(viewer.locator(".vsaid")).toHaveText("Copied");
   await page.clock.fastForward(2000);
   await copy.click();
-  await page.clock.fastForward(1000); // 3 s after the first copy: its timer (2.5 s) has fired, the second's (4.5 s) has not
+  // 3 s after the first copy: its timer (2.5 s) has fired, the second's (4.5 s) has not
+  await page.clock.fastForward(1000);
   await expect(viewer.locator(".vsaid")).toHaveText("Copied");
   await page.clock.fastForward(2000);
   await expect(viewer.locator(".vsaid")).toHaveText("");
@@ -329,7 +332,8 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
   if (!isPhone(page)) {
     await showOutputTab(page, "graph");
     const img = page.locator(".graph-wrap .graph-card img");
-    await expect(img).toHaveAttribute("alt", "Graph 3: scatter wage educ"); // two graphs share a command: the number is added
+    // two graphs share a command: the number is added
+    await expect(img).toHaveAttribute("alt", "Graph 3: scatter wage educ");
     await expect(page.locator(".foot-title")).toHaveText("graph 3 of 3 · scatter wage educ");
     await expect(page.getByRole("button", { name: /^Show graph/ })).toHaveCount(3);
     await page
@@ -490,7 +494,8 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
   await expect(sect.first()).toContainText("changed by the last run");
   await expect(sect.nth(1)).toContainText("r()"); // histogram sets r() too
   await expect(sect.nth(2)).toHaveText("Locals and globals");
-  await expect(page.getByRole("button", { name: /^Scalars/ }).first()).toHaveAttribute("aria-expanded", "true"); // e(): open
+  // e(): open
+  await expect(page.getByRole("button", { name: /^Scalars/ }).first()).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByRole("button", { name: /^Matrices/ }).first()).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("button", { name: /^Locals/ })).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator(".rs .row", { hasText: "`controls'" })).toContainText("age educ");
@@ -510,7 +515,8 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
       .locator("td")
       .first()
       .evaluate((td) => getComputedStyle(td).backgroundColor);
-  // The act cell holds its icon, whole: a 44 px column for a 24 px icon (a 44 px one on touch). Another font must not cut it
+  // The act cell holds its icon, whole: a 44 px column for a 24 px icon (a 44 px one on
+  // touch). Another font must not cut it
   const room = async (name: string) => {
     const m = await rowOf(name)
       .locator("td.act")
@@ -556,8 +562,8 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
   await expect(rowOf("e(rank)").locator("td").first()).toHaveCSS("cursor", "auto");
   await expect(rowOf("e(rank)").locator(".val")).toHaveCSS("cursor", "text");
   const copiesBefore = (await copied(page)).length;
-  // the toast of the copy above lasts 4 s, less than these steps can take: it is cleared, and every toast from here on is
-  // recorded, one that has gone again by the end too
+  // the toast of the copy above lasts 4 s, less than these steps can take: it is cleared, and every toast from here on
+  // is recorded, one that has gone again by the end too
   await clearToast(page);
   await expect(toastOf(page)).toHaveCount(0);
   await page.evaluate(() => {
@@ -597,7 +603,8 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
   }
   expect((await copied(page)).length, "a click on a scalar row copies nothing").toBe(copiesBefore);
   expect(await page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts), "no toast").toEqual([]);
-  // each row's icon is a Tab stop: Tab from a later group's head reaches its first row's icon, the row tinted, all digits
+  // each row's icon is a Tab stop: Tab from a later group's head reaches its first
+  // row's icon, the row tinted, all digits
   const tab = browserName === "webkit" ? "Alt+Tab" : "Tab"; // Safari's Tab skips buttons unless Option is held
   await page.getByRole("button", { name: /^Locals/ }).focus();
   await page.keyboard.press(tab);
@@ -622,7 +629,8 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
   const nextValue = await digitsOf(page.locator(".rs .row").filter({ has: page.locator("button.copy:focus") }));
   await page.keyboard.press("ControlOrMeta+c");
   expect((await copied(page)).at(-1)).toBe(nextValue);
-  // without the clipboard API (plain http, as on a LAN), the old way copies; a click leaves no focus ring, a key the focus
+  // without the clipboard API (plain http, as on a LAN), the old way copies; a click
+  // leaves no focus ring, a key the focus
   await page.evaluate(() => {
     window.__clip = navigator.clipboard;
     Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
@@ -642,8 +650,9 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
   await page.evaluate(() =>
     Object.defineProperty(navigator, "clipboard", { value: window.__clip, configurable: true }),
   );
-  // a matrix: a caret before the name ("e(b), 1 x 3", aria-expanded) and a click anywhere on the row open it in place or
-  // fold it; the copy icon copies it as tab-separated text without opening or toggling it; a click on a cell copies that cell
+  // a matrix: a caret before the name ("e(b), 1 x 3", aria-expanded) and a click anywhere on the row open it in place
+  // or fold it; the copy icon copies it as tab-separated text without opening or toggling
+  // it; a click on a cell copies that cell
   const log = await logLength(page);
   await page
     .getByRole("button", { name: /^Matrices/ })

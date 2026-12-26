@@ -3,9 +3,9 @@
 // every page of the test's context answers true to persisted() and persist(), unless the test turns it off:
 //   import { test, expect } from "./fixtures.ts";
 //   test.use({ persisted: false });   // in a file or a describe: the browser's own answers
-// A context the test makes itself (launchPersistentContext, browser.newContext) is not covered: call keepFiles(context).
-// Every page goto is retried once when a fresh page's first navigation stalls (retryFirstGoto, below). A page the test
-// makes itself (context.newPage()) is not covered: call retryFirstGoto(page).
+// A context the test makes itself (launchPersistentContext, browser.newContext) is not covered: call
+// keepFiles(context). Every page goto is retried once when a fresh page's first navigation stalls (retryFirstGoto,
+// below). A page the test makes itself (context.newPage()) is not covered: call retryFirstGoto(page).
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -35,7 +35,8 @@ export async function startEngine(page: Page) {
   });
 }
 
-/** Make storage.persisted() and persist() answer true in every page of `context` (none of its pages may be open yet). */
+/** Make storage.persisted() and persist() answer true in every page of `context`
+ *  (none of its pages may be open yet). */
 export const keepFiles = (context: BrowserContext) =>
   context.addInitScript(() => {
     const storage = navigator.storage;
@@ -115,9 +116,9 @@ export const twoFrames = (page: Page) =>
   page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
 /** Load every face the stylesheet declares, before a test that measures boxes. document.fonts.ready is not enough: it
- *  resolves while a face that nothing on screen uses yet is still unloaded, and what is measured while such a face loads is
- *  in a fallback font: the desktop wordmark's mono 700 on the iPhone profile, until the window widens (62.0 px wide
- *  against 60.2), and the arrow of a key chip, which is in a complete file that swaps in when it lands. */
+ *  resolves while a face that nothing on screen uses yet is still unloaded, and what is measured while such a face
+ *  loads is in a fallback font: the desktop wordmark's mono 700 on the iPhone profile, until the window widens (62.0 px
+ *  wide against 60.2), and the arrow of a key chip, which is in a complete file that swaps in when it lands. */
 export const loadFonts = async (page: Page) => {
   const faces = await page.evaluate(async () => (await Promise.all([...document.fonts].map((f) => f.load()))).length);
   expect(faces, "the stylesheet's faces").toBe(8); // four Latin subsets, four complete files
@@ -126,8 +127,9 @@ export const loadFonts = async (page: Page) => {
 /** The end of a window in which something late could still happen, in place of a sleep that asserts "nothing happened
  *  by now" (a late focus, a late write, a key's late effect). It covers a late move made by a task, a microtask, a
  *  Preact effect or a frame, and (with `{ store: true }`) a store write, which the store applies in the order issued.
- *  A move made by a timer of more than about 50 ms escapes it (a plant at 80 ms passed): the architecture rule "no focus
- *  move or store write inside a setTimeout or setInterval callback" (biome/architecture.grit) forbids that in src/app. What it waits for:
+ *  A move made by a timer of more than about 50 ms escapes it (a plant at 80 ms passed): the architecture rule "no
+ *  focus move or store write inside a setTimeout or setInterval callback" (biome/architecture.grit) forbids that in
+ *  src/app. What it waits for:
  *   - three frames, each followed by a task: what the page does at the next frame or in the next task (a Preact effect,
  *     which runs after the next paint, a queued microtask, a scroll event, a timer of 0 ms) has run, and so has what
  *     those did in turn (a signal set in an effect and the effect that follows it);
