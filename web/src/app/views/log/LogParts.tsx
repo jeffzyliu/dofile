@@ -13,7 +13,7 @@ import { isPhone, showOutputTab } from "#app/state/layout.ts";
 import { showToast } from "#app/state/notices.ts";
 import { graphs, selectGraph, showFullSize } from "#app/state/run.ts";
 
-import { editorCommands } from "#app/controllers/editor-commands.ts";
+import { goToLine } from "#app/controllers/editor-commands.ts";
 import { matches } from "#app/controllers/log-find.ts";
 import { runCommand } from "#app/controllers/run.ts";
 import { startFirst, startOffer } from "#app/controllers/start.ts";
@@ -25,7 +25,7 @@ import { ignoreHeldEnter } from "#app/ui/focus/keys.ts";
 import type { RunPart } from "./run-parts.ts";
 
 const Jump = ({ line, path }: { line: number; path?: string }) => (
-  <button type="button" class="jump" onClick={() => editorCommands.goToLine(line, path)}>
+  <button type="button" class="jump" onClick={() => void goToLine(line, path)}>
     {`Go to line ${line}`}
   </button>
 );
