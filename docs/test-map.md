@@ -211,8 +211,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
 - `rename.test.ts`: the inline rename and the draft rows (`app/controllers/file-rename.ts`, with the tree's state in
   `file-tree.ts`) over fake-indexeddb, as the focus request and the tree's state show them.
   - A field starting (the row in the tab order, the draft's free default, a blocked store), Enter, Esc and leaving a
-    rename (a usable name, one in use, one the store refuses or fails, a list that was not current), Enter then the blur (one
-    rename), another field started, and ended, meanwhile.
+    rename (a usable name, one in use, one the store refuses, fails or does not answer in time, one whose file is gone, one while another tab has the files),
+    Enter then the blur (one rename), another field started, and ended, meanwhile.
   - A draft: Esc, Enter with a typed name, an empty one, a path, one in use; leaving it (writes the typed name or the free
     default with a toast; opens nothing); a failed write; another field started meanwhile.
 - `documents.test.ts`: the open tabs and their documents (`app/controllers/documents.ts`), no view or a stand-in one: open,
@@ -223,7 +223,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   rename that retypes its tab, and the Save rule (an upload's Replace, "Reload from the run", a run's text shown cancel a
   pending Save; a run that keeps the edits does not), a Save pressed while a reload's or a run's read waits (cancelled: the
   read's turn comes first) or before it (it writes, and the read takes its text), and an upload's Replace answered
-  while a Save waits (the Save writes first; the upload asks again, and Replace leaves the upload, clean).
+  while a Save waits (the Save writes first; the upload asks again, and Replace leaves the upload, clean). A Save before and
+  after a rename that lands late under its tab's name.
   It pins what a Save writes (the text when pressed, under the tab's name and in the form that name takes) and where its
   outcome lands (dot, noted form, banners, toast and spoken failure on the tab it took, by the name it has then; nothing
   on a tab closed or reopened since).
@@ -241,7 +242,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   from the worker's `uncaught`, never from `onerror`; the start's facts
   (`about`, `startup`, `storeError`) are the live worker's, none after an ending or before a start is complete.
   - The lazy graphics part's page side, with a shared buffer: the header pending, then landed with the bytes; one that ends
-    short fails and is not cached; damaged:
+    short fails and is not cached, and a short one cached before is fetched again; damaged:
     dropped from the Cache, a copy counted, fetched again with `cache: "reload"`; a second damaged copy in a row fails the
     part with no fetch until a graph's `again`, and drops it from the Cache; failed: the reason written,
     then the worker's `again` and the browser's `online` fetch it again, with one `online` listener per part (that
