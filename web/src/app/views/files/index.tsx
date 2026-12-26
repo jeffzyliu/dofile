@@ -8,7 +8,7 @@ import { activeTab } from "#app/controllers/documents.ts";
 import { onFilesKey } from "#app/controllers/file-fold.ts";
 import { pickUpload, setPicker } from "#app/controllers/file-picker.ts";
 import { renaming, startDraft } from "#app/controllers/file-rename.ts";
-import { currentDir, folded, newFileDir, rovingPath } from "#app/controllers/file-tree.ts";
+import { folded, newFileDir, rovingPath, setCurrentDir } from "#app/controllers/file-tree.ts";
 import { downloadAll } from "#app/controllers/files.ts";
 
 import { Pane } from "#app/ui/controls/Pane.tsx";
@@ -46,7 +46,7 @@ function FilesBody() {
       class="files-body"
       ref={ref}
       onClick={(e) => {
-        if (!(e.target as HTMLElement).closest('[role="treeitem"], button, input')) currentDir.value = "";
+        if (!(e.target as HTMLElement).closest('[role="treeitem"], button, input')) setCurrentDir("");
       }}
     >
       {rows.length > 0 && (

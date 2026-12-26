@@ -218,7 +218,7 @@ test("the editor: typing marks the tab unsaved, Ctrl/Cmd+S saves it with a toast
   await page.keyboard.press("Enter");
 
   await expect
-    .poll(() => page.evaluate(() => window.__dofile.state.tabs.value.map((t: any) => [t.path, t.dirty])))
+    .poll(() => page.evaluate(() => window.__dofile.state.tabs.value.map((t) => [t.path, t.dirty])))
     .toEqual([["b.do", true]]);
   await expect(page.getByRole("tree", { name: "Files" }).getByRole("treeitem", { name: /^b\.do/ })).toBeFocused();
 
@@ -426,7 +426,7 @@ test("a rename while Save writes: the save follows the tab to its new name (clea
   await setUp(page, { "a.do": "display 1\n" });
   await open(page, "a.do");
   const content = page.locator(".cm-content");
-  const tabs = () => page.evaluate(() => window.__dofile.state.tabs.value.map((t: any) => [t.path, t.dirty]));
+  const tabs = () => page.evaluate(() => window.__dofile.state.tabs.value.map((t) => [t.path, t.dirty]));
 
   const hold = (fail: boolean) =>
     page.evaluate((fail) => {
@@ -458,9 +458,7 @@ test("a rename while Save writes: the save follows the tab to its new name (clea
     await page.keyboard.type(to);
     await page.keyboard.press("Enter");
 
-    await expect
-      .poll(() => page.evaluate(() => window.__dofile.state.tabs.value.map((t: any) => t.path)))
-      .toEqual([to]);
+    await expect.poll(() => page.evaluate(() => window.__dofile.state.tabs.value.map((t) => t.path))).toEqual([to]);
 
     await expect(
       page
@@ -522,7 +520,7 @@ test("a rename takes the reset banner's cut file to the new name (still one bann
   await expect(page.getByRole("tree", { name: "Files" }).getByRole("treeitem", { name: /^b\.do/ })).toBeFocused();
   const cut = () =>
     page.evaluate(() =>
-      window.__dofile.state.banners.value.filter((b) => b.b === "reset").map((b: any) => b.run?.path ?? null),
+      window.__dofile.state.banners.value.filter((b) => b.b === "reset").map((b) => b.run?.path ?? null),
     );
   expect(await cut()).toEqual(["b.do"]);
 });
@@ -550,7 +548,7 @@ test("a rename takes the reset banner's cut file along when that file is not ope
   await expect(page.getByRole("tree", { name: "Files" }).getByRole("treeitem", { name: /^e/ })).toBeFocused();
   const cut = () =>
     page.evaluate(() =>
-      window.__dofile.state.banners.value.filter((b) => b.b === "reset").map((b: any) => b.run?.path ?? null),
+      window.__dofile.state.banners.value.filter((b) => b.b === "reset").map((b) => b.run?.path ?? null),
     );
   expect(await cut()).toEqual(["e/a.do"]);
 });
@@ -593,19 +591,17 @@ test("a Save pressed while a rename is being written saves under the new name, n
   await page.keyboard.press("Enter");
 
   await expect
-    .poll(() => page.evaluate(async () => (await window.__dofile.store.list()).map((f: any) => f.path).sort()))
+    .poll(() => page.evaluate(async () => (await window.__dofile.store.list()).map((f) => f.path).sort()))
     .toEqual(["b.do"]);
   await page.keyboard.press("ControlOrMeta+s");
   await page.evaluate(() => (window as any).__answer());
 
   await expect(toastOf(page)).toHaveText("Saved b.do");
   await expect
-    .poll(() => page.evaluate(() => window.__dofile.state.tabs.value.map((t: any) => [t.path, t.dirty])))
+    .poll(() => page.evaluate(() => window.__dofile.state.tabs.value.map((t) => [t.path, t.dirty])))
     .toEqual([["b.do", false]]);
   expect(await storedText(page, "b.do")).toBe("display 1\ndisplay 2");
-  expect(await page.evaluate(async () => (await window.__dofile.store.list()).map((f: any) => f.path))).toEqual([
-    "b.do",
-  ]);
+  expect(await page.evaluate(async () => (await window.__dofile.store.list()).map((f) => f.path))).toEqual(["b.do"]);
 });
 
 test("a Save pressed while a delete is being written does not bring the file back", async ({ page }) => {
@@ -627,7 +623,7 @@ test("a Save pressed while a delete is being written does not bring the file bac
   await page.getByRole("alertdialog", { name: "Delete a.do?" }).getByRole("button", { name: "Delete" }).click();
 
   await expect
-    .poll(() => page.evaluate(async () => (await window.__dofile.store.list()).map((f: any) => f.path).sort()))
+    .poll(() => page.evaluate(async () => (await window.__dofile.store.list()).map((f) => f.path).sort()))
     .toEqual(["b.do"]);
   await page.keyboard.press("ControlOrMeta+s");
   await page.evaluate(() => (window as any).__answer());
@@ -635,9 +631,7 @@ test("a Save pressed while a delete is being written does not bring the file bac
   await expect.poll(() => page.evaluate(() => window.__dofile.state.tabs.value.length)).toBe(0);
 
   await settle(page, { store: true });
-  expect(await page.evaluate(async () => (await window.__dofile.store.list()).map((f: any) => f.path))).toEqual([
-    "b.do",
-  ]);
+  expect(await page.evaluate(async () => (await window.__dofile.store.list()).map((f) => f.path))).toEqual(["b.do"]);
   await expect(toastOf(page).filter({ hasText: "Saved" })).toHaveCount(0);
 });
 
@@ -1712,7 +1706,7 @@ test("Ctrl/Cmd+Enter runs from anywhere on the page, but not with a dialog open 
   await expect.poll(lastKind).toBe("file");
   await ready(page);
 
-  const heads = await page.evaluate(() => window.__dofile.state.log.value.filter((i: any) => i.t === "runhead").length);
+  const heads = await page.evaluate(() => window.__dofile.state.log.value.filter((i) => i.t === "runhead").length);
   expect(heads).toBe(2);
   expect(await logLength()).toBeGreaterThan(before);
 
@@ -1753,7 +1747,7 @@ test("Ctrl/Cmd+Enter with the focus on a toolbar button runs the file once and d
   await expect.poll(() => page.evaluate(() => window.__dofile.state.lastRun.value?.kind ?? null)).toBe("file");
   await ready(page);
   expect(await page.evaluate(() => (window as any).__pressed)).toBe(0);
-  const heads = await page.evaluate(() => window.__dofile.state.log.value.filter((i: any) => i.t === "runhead").length);
+  const heads = await page.evaluate(() => window.__dofile.state.log.value.filter((i) => i.t === "runhead").length);
   expect(heads).toBe(1);
 });
 
@@ -2254,7 +2248,7 @@ test("with no engine nothing offers to run: Run is Start engine and Ctrl/Cmd+Ent
   await page.waitForTimeout(200);
 
   expect(await page.evaluate(() => window.__dofile.state.lastRun.value)).toBeNull();
-  expect(await page.evaluate(() => window.__dofile.state.log.value.filter((i: any) => i.t === "text").length)).toBe(0);
+  expect(await page.evaluate(() => window.__dofile.state.log.value.filter((i) => i.t === "text").length)).toBe(0);
   expect(await page.evaluate(() => window.__dofile.drops())).toEqual([]);
 
   await expect(bar.getByRole("button", { name: "Start engine" })).toHaveCount(0);
@@ -2746,7 +2740,7 @@ test("Ctrl/Cmd+Enter that the engine does not take says why in a toast and start
 
   const content = page.locator(".cm-content");
   const toast = toastOf(page);
-  const runCount = () => page.evaluate(() => window.__dofile.state.log.value.filter((i: any) => i.t === "text").length);
+  const runCount = () => page.evaluate(() => window.__dofile.state.log.value.filter((i) => i.t === "text").length);
 
   const toEditor = async () => {
     if (isPhone(page)) await view(page, "Editor");

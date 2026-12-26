@@ -4,6 +4,7 @@ import { dirname, join, matchesGlob, relative, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { ENGINE_STATE_NAMES } from "./helpers.ts";
 import { ROOTS, resolveImport } from "./resolve-import.ts";
 
 const web = fileURLToPath(new URL("..", import.meta.url));
@@ -245,9 +246,11 @@ test("TypeScript as Node runs it: only syntax that can be erased, and no JSDoc t
     assert.doesNotMatch(readFileSync(join(web, f), "utf8"), jsdoc, `${f} has a JSDoc type`);
 });
 
-test("machine.ts has no variable at the top level and two casts (its imports and globals: Biome)", () => {
+test("machine.ts has no variable at the top level, no object there but its table, and two casts (its imports and globals: Biome)", () => {
   const text = source(LAYER.machine, true);
   assert.equal(count(text, /^(export\s+)?(let|var)\s/m), 0, "a variable at the top level");
+  const objects = [...text.matchAll(/^(?:export\s+)?const\s+(\w+)[^=]*=\s*(?:\{|\[|new\b)/gm)].map((m) => m[1]);
+  assert.deepEqual(objects, ["TABLE"], "an object at the top level could keep state between transitions");
   assert.equal(count(text, /\bas\b/), 2, "two casts in the whole file: mint() and the table lookup");
 });
 
@@ -276,8 +279,8 @@ test("the transport knows no state name, and run.ts does not read the engine's s
   const client = SRC.filter((f) => LAYER.pageTransport.test(f));
   assert.ok(client.length > 0, "the walk found the transport");
 
-  const names =
-    /"(none|checking-lock|checking-cache|ready|running|breaking|waiting|starting-list|starting-worker|asking|declined|downloading|failed-twice|other-tab-idle|other-tab-taking)"/;
+  const ERROR_KIND = "failed"; // a ClientError's kind too
+  const names = new RegExp(`"(${ENGINE_STATE_NAMES.filter((n) => n !== ERROR_KIND).join("|")})"`);
   for (const f of client) assert.equal(count(source(f), names), 0, `${f} names a state`);
 
   assert.ok(SRC.includes(LAYER.engineState), "the walk found the engine's state module");
@@ -289,15 +292,14 @@ test("the transport knows no state name, and run.ts does not read the engine's s
   assert.equal(count(source(LAYER.runController, true), /\.subscribe\(/), 0, "run.ts subscribes to nothing");
 });
 
-test("no CSS reads data-engine, and no view spells a set of engine state names", () => {
+test("no CSS reads data-engine, and nothing in views/ or ui/ spells a set of engine state names", () => {
   for (const f of files("src", /\.css$/))
     assert.equal(count(readFileSync(join(web, f), "utf8"), /data-engine/), 0, `${f} reads data-engine`);
 
-  const names =
-    "(?:none|asking|declined|checking-lock|checking-cache|failed|failed-twice|ready|running|breaking|waiting|starting-list|starting-worker|downloading|other-tab-idle|other-tab-taking)";
+  const names = `(?:${ENGINE_STATE_NAMES.join("|")})`;
   const set = new RegExp(`"${names}"\\s*(?:\\|\\||&&|,)\\s*(?:[\\w.]+\\s*===?\\s*)?"${names}"`);
 
-  for (const f of SRC.filter((f) => f.endsWith(".tsx")))
+  for (const f of SRC.filter((f) => /^src\/app\/(views|ui)\//.test(f)))
     assert.equal(
       count(source(f), set),
       0,

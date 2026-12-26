@@ -12,7 +12,7 @@ import { isConflict } from "#engine/store.ts";
 import { tabs } from "./documents.ts";
 import { openFile } from "./file-open.ts";
 import { createEntry, fail, NEW_NAMES, renameEntry } from "./file-ops.ts";
-import { currentDir, focusRow, focusTree, rovingPath, unfold } from "./file-tree.ts";
+import { currentDir, focusRow, focusTree, rovingPath, setCurrentDir, setRovingPath, unfold } from "./file-tree.ts";
 import { lateAnswer } from "./file-turns.ts";
 import { refresh } from "./files.ts";
 import { store } from "./store.ts";
@@ -30,7 +30,7 @@ function keepOpen(field: Renaming, problem: string) {
 }
 
 function endRenamed(field: Renaming, newPath: string) {
-  currentDir.value = movedPath(currentDir.value, field.path, newPath);
+  setCurrentDir(movedPath(currentDir.value, field.path, newPath));
   if (renaming.value?.id !== field.id) return;
   renaming.value = null;
   focusRow(newPath);
@@ -75,7 +75,7 @@ async function endDraft(field: Renaming, name: string | null, leaving: boolean) 
   if (name === null) {
     renaming.value = null;
 
-    rovingPath.value = field.from;
+    setRovingPath(field.from);
     focusTree();
     return;
   }
@@ -86,7 +86,7 @@ async function endDraft(field: Renaming, name: string | null, leaving: boolean) 
   let problem = askedName === undefined ? null : newPathProblem(askedName, dir, files.value);
   if (problem && !leaving) return keepOpen(field, problem);
 
-  if (leaving && rovingPath.value === field.path) rovingPath.value = field.from;
+  if (leaving && rovingPath.value === field.path) setRovingPath(field.from);
 
   progress.ending.add(field.id);
   let newPath: string;
@@ -137,7 +137,7 @@ export const renaming = signal<Renaming | null>(null);
 
 export function startRename(path: string, draft?: Renaming["draft"]) {
   renaming.value = { id: ++progress.lastFieldId, path, problem: null, draft, from: rovingPath.value };
-  rovingPath.value = path;
+  setRovingPath(path);
   cancel("tree");
 }
 
@@ -149,7 +149,7 @@ export function startDraft(kind: keyof typeof NEW_NAMES, dir: string) {
   }
 
   unfold(dir);
-  currentDir.value = dir;
+  setCurrentDir(dir);
   startRename(
     freePath(
       dir,
