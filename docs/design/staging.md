@@ -147,7 +147,7 @@ more exact (tracked files only: a file the runner generates cannot change it). T
 **Staleness afterwards.** One function per record, one message each. Today only S is told. After R5: `stageStaleness()` (the new
 `stage.json`) and `staleness()` (S's manifest) both compare with `inputs()`; build-web's step 3 can only fail with a reason that
 names its fix. S9 puts the snapshot's other knobs (quality, no-mpl, ...) in the manifest; that stays S9's and the plan's
-(`web-audit-plan.md` section 4), not here.
+(`archive/web-audit-plan.md` section 4), not here.
 
 ## 4. Changes R5 makes (so the sections above can be checked)
 

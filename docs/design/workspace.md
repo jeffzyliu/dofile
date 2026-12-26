@@ -1,6 +1,6 @@
 # The workspace: owners, order and modules
 
-Design note S0 of the web audit (`docs/web-audit-plan.md`, section 6): who owns the file list, the tabs, each open
+Design note S0 of the web audit (`docs/archive/web-audit-plan.md`, section 6): who owns the file list, the tabs, each open
 document and its saved text, and in what order the page writes files. S1, S2, S3, S5, S6 and R7r are built from it; it
 changes no code. **Status: proposed 2026-11-16. Approved by the maintainer 2026-11-16: choices a, b, c (R7r deletes `state.ts`;
 `hookState()` gathers the signals for the e2e hook), d, and decision 4. Decision 2 (the open documents) settled 2026-11-17:
@@ -156,7 +156,7 @@ S6 builds it.
 ## 3. The order of writes (decision 3; S2 and B1)
 
 **Update 2026-11-16.** S2 builds turn bodies as generators, run by `fileTurn`, with an async thunk as the fallback; the
-plan's S2 row (`docs/web-audit-plan.md`, phase 2) has the design. The rules below stand; only how a body is written
+plan's S2 row (`docs/archive/web-audit-plan.md`, phase 2) has the design. The rules below stand; only how a body is written
 changes. S2's first half built them: `fileTurn(body)` in `files/turns.ts` takes a `function*` over `Io`, and
 the comment at the top of that file is the guide to writing one. B1 built the rest of this section: the upload's
 writes, the first visit's sample and `openFile` take turns; `store.write` takes the expectation and `store.info` reads

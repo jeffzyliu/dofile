@@ -1,6 +1,6 @@
 # Web audit log
 
-The audit's own record (docs/web-audit-plan.md section 3): one section per phase.
+The audit's own record (docs/archive/web-audit-plan.md section 3): one section per phase.
 
 ## Phase 0 (session 1, branch audit/0-nets)
 
@@ -598,11 +598,11 @@ Each had a reviewer in a fresh context, every CI job, and the screenshot run (81
 failed once on #203 and passed on the next run: the check cleared its list of toasts while the first was still shown, and
 now waits for it to go.
 
-Next: the sweeps W1 to W7 (`web-audit-plan.md`, section 4, phase 3).
+Next: the sweeps W1 to W7 (`archive/web-audit-plan.md`, section 4, phase 3).
 
 ## Session 5, phase 3: the sweeps (2026-12-25)
 
-Built as `web-audit-plan.md`, section 4, phase 3. Each pull request goes to `main` by merge commit. The three source sweeps
+Built as `archive/web-audit-plan.md`, section 4, phase 3. Each pull request goes to `main` by merge commit. The three source sweeps
 start from 6b1c85f; 3.4 follows them in three parts. One thing the page does was meant to change, the toast for a file
 that does not open (#208).
 
@@ -632,7 +632,7 @@ pixel changed, in #206, #207, #208 and #211; `npm run phone` passed (#211).
 
 ### The maintainer's decisions of this session (2026-12-25)
 
-- The comment pass, and the five choices under "Decided for the sweeps", are in `web-audit-plan.md`, phase 3.
+- The comment pass, and the five choices under "Decided for the sweeps", are in `archive/web-audit-plan.md`, phase 3.
 - `.dofile/` is only for the installed MCP server's own files. Scratch work goes in `.claude/scratch/` (root `CLAUDE.md`).
 
 ### Flaky tests seen
@@ -726,7 +726,11 @@ Not run here: Linux (CI runs it), and a real phone (the maintainer's look at the
 ## Session 6: the final checks (2026-12-26)
 
 Five read-only agents, three for lost work and two for the goals: `archive/web-audit-surveys/16-final-checks.md` has the findings and
-what became of each. The planned general audit was dropped (`web-audit-plan.md`, "After phase 3"). Fixes: #222 (full paths)
+what became of each. The planned general audit was dropped (`archive/web-audit-plan.md`, "After phase 3"). Fixes: #222 (full paths)
 and #223 (renames, the reread after a run, missing messages).
 
-Next: the plan for what is left (`web-audit-plan.md`, section 8, with the list at the end of that report).
+## Session 7: the plan for what is left (2026-12-26)
+
+Four studies, one for each redesign still open: `archive/web-audit-surveys/` 17 to 20. The plan and the recommendations are
+`web-audit-redesigns.md`. The leftovers of session 6 became #228 and #229. The Break study found that a Break during a
+multi-line paste could let the later lines run: #230. The audit's plan and proposal moved to `archive/`.

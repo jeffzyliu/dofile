@@ -1,6 +1,6 @@
 # Lazy graphics on both threads
 
-The R1 note of the web audit (`docs/web-audit-plan.md`, section 6). A lazy snapshot's graphics part (matplotlib in a
+The R1 note of the web audit (`docs/archive/web-audit-plan.md`, section 6). A lazy snapshot's graphics part (matplotlib in a
 file fetched after the start, `docs/lazy-matplotlib.md`) is fetched by the page and handed to the worker in a shared
 buffer. This note is the one design R1 builds for it: a shared region written and read only through a small seqlock
 utility (section 3), the page's machine (section 1) and the worker's machine (section 2) on top of it, and the races

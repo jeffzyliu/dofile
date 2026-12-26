@@ -1,7 +1,7 @@
 # Execution plan for the full-web-code audit
 
 How the audit of `web/` is run: the items in order, who builds and reviews each, the pull requests, the gates, and
-what is planned after it. The reasons are in `docs/web-audit-proposal.md` (the proposal); the evidence is in
+what is planned after it. The reasons are in `docs/archive/web-audit-proposal.md` (the proposal); the evidence is in
 `docs/archive/web-audit-surveys/` (the reports). This file does not repeat an item's content: an id such as `S2` is
 defined in the proposal's section 3.
 

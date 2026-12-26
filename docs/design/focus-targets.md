@@ -1,6 +1,6 @@
 # Focus targets: the registry, the modal trap and the roving keys
 
-Design note for S6 of the web audit (`docs/web-audit-plan.md`, section 6, "The S6 note", and S6's row in phase 2's
+Design note for S6 of the web audit (`docs/archive/web-audit-plan.md`, section 6, "The S6 note", and S6's row in phase 2's
 table). It changes no code. **Status: proposed 2026-11-23, for the maintainer's approval.** Read from the code at
 856e5b4. It names targets, functions and rules, not lines: S3 and S5 move code that registers targets before S6 starts,
 and S6's builder checks this note against the code first and stops if what it relies on moved. Paths are under
