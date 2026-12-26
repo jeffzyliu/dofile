@@ -1,5 +1,3 @@
-// The log (docs/design/SPEC.md, section 3.5). The head, run-heads and the page's notes are shown only: Download log has
-// the runs' text alone.
 import type { RefObject } from "preact";
 import { Fragment } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
@@ -30,9 +28,8 @@ const ART = [
   "▄█▀▀▀██  ▄█▀▀▀█▄  ▀██▀▀  ██  ██   ▄█▀▀▀█▄",
   "██   ██  ██   ██   ██    ██  ██   ██▀▀▀▀▀",
   "▀█▄▄▄██  ▀█▄▄▄█▀   ██    ██  ▀█▄  ▀█▄▄▄▄▄",
-]; // each line is slanted by its height above the last
+];
 
-/** The log's head: the banner and the versions (shown only). A plain function, as drawRunParts is. */
 function logHead(m: Marker) {
   const commit = (ABOUT.engine_commit ?? "").slice(0, 7);
   return (
@@ -51,9 +48,8 @@ function logHead(m: Marker) {
   );
 }
 
-/** Find's field, over the log. */
 function FindBar({ total, pre }: { total: number; pre: RefObject<HTMLPreElement | null> }) {
-  // once per openFind: a LogView drawn again with Find open (another Output tab and back) takes no focus
+  // once per openFind: a log drawn again with Find open takes no focus
   const field = useFocusTarget<HTMLInputElement>("find-field");
   if (!findOpen.value) return null;
 
@@ -63,7 +59,6 @@ function FindBar({ total, pre }: { total: number; pre: RefObject<HTMLPreElement 
     findOpen.value = false;
     findText.value = "";
     const back = findReturn();
-    // back to what opened Find (the Log head's button, or the phone's ⋯); else the log itself, never the page
     (back?.isConnected && back.getClientRects().length ? back : pre.current)?.focus();
   };
 
@@ -110,10 +105,9 @@ export function LogView() {
   const m: Marker = { n: 0, query: findOpen.value ? findText.value : "", at: findAt.value };
   let head: RunHead | null = null;
 
-  const placed = new Set<number>(); // the graphs drawn inside their run's text
+  const placed = new Set<number>();
   for (const i of items) if (i.t === "text") for (const g of graphs.value) if (g.runId === i.runId) placed.add(g.n);
 
-  // every part is drawn here, in the log's order, so Find numbers and counts its matches as they are shown
   const body = items.map((item, k) => {
     switch (item.t) {
       case "head":
@@ -165,12 +159,10 @@ export function LogView() {
 
   useFollowEnd({ get: () => pre.current?.parentElement ?? null });
 
-  // Find scrolls to its match
   useLayoutEffect(() => {
     if (findOpen.value && findText.value) pre.current?.querySelector("mark.on")?.scrollIntoView({ block: "nearest" });
   }, [findAt.value, findText.value]);
 
-  // fewer matches than before (Clear log): the current one is the first again
   useLayoutEffect(() => {
     if (findAt.value >= total && findAt.value > 0) findAt.value = 0;
   });

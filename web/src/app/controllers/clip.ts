@@ -1,6 +1,3 @@
-// What the Output tabs do with the clipboard and with a graph's PNG (base64 text): copy text or an image, download the
-// PNG (on a phone, the share sheet). Each says so with a toast.
-
 import type { Graph } from "#app/types.ts";
 
 import { fromBase64 } from "#app/lib/files/bytes.ts";
@@ -16,8 +13,7 @@ function fallbackCopy(text: string): boolean {
   field.style.position = "fixed";
   field.style.opacity = "0";
 
-  // the focus comes back only to keyboard focus: after a click, focus() would bring it back as keyboard focus, ring and
-  // all (the browser's :focus-visible heuristic), so a click's focus is left off
+  // only keyboard focus is given back: after a click, focus() would draw a focus ring the visitor never asked for
   const active = document.activeElement;
   const keep = active instanceof HTMLElement && active.matches(":focus-visible") ? active : null;
 
@@ -36,11 +32,8 @@ function fallbackCopy(text: string): boolean {
   return ok;
 }
 
-/** A graph's file name: its .png's own name, else "graph-3.png". */
 const pngName = (g: Graph) => (g.from === "file" && g.path ? baseName(g.path) : "") || `graph-${g.n}.png`;
 
-/** Copy `text`. The clipboard API where the page may use it, else the old way through a hidden field. A toast says
- *  "Copied", or that the browser refused. Resolves whether it was copied. */
 export async function copyText(text: string, done = "Copied"): Promise<boolean> {
   let ok = false;
   try {
@@ -53,11 +46,8 @@ export async function copyText(text: string, done = "Copied"): Promise<boolean> 
   return ok;
 }
 
-/** Whether this browser can put an image on the clipboard (Firefox before 127 cannot): "Copy image" is off without
- *  it. */
 export const canCopyImage = () => typeof ClipboardItem !== "undefined" && Boolean(navigator.clipboard?.write);
 
-/** Copy the graph as an image. Resolves whether it was copied; a toast says so. */
 export async function copyImage(g: Graph): Promise<boolean> {
   try {
     const png = new Blob([fromBase64(g.png)], { type: "image/png" });
@@ -70,7 +60,6 @@ export async function copyImage(g: Graph): Promise<boolean> {
   }
 }
 
-/** Export PNG: the file goes to the browser's download; on a phone that can share files, to the share sheet. */
 export async function exportPng(g: Graph): Promise<void> {
   const file = new File([fromBase64(g.png)], pngName(g), { type: "image/png" });
   if (isPhone.value && navigator.canShare?.({ files: [file] })) {

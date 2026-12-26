@@ -1,57 +1,36 @@
-// What a run's version of an open text file does to its tab. CodeMirror keeps every line break as "\n", so texts are
-// compared in that form, or a clean tab of a "\r\n" file would never equal its saved text; Save writes the editor's
-// text back in the file's form (formOf, fileText). No DOM, so Node tests it.
+// CodeMirror keeps every line break as "\n": texts are compared in that form, and Save restores the file's own.
 
 const BOM = "\uFEFF";
 
 type LineBreak = "\r\n" | "\n";
 
-/** What the tab does with a run's version:
- *  - same: the run wrote the saved text again; nothing changes;
- *  - shown: no unsaved edits; the document changes from `from` to `to` into `insert` (one change where the two differ,
- *    so the caret, the selection and the undo history are kept), and the tab stays clean;
- *  - kept: unsaved edits, or a version that is not text; the editor keeps its text and takes the run's version as the
- *    saved one; `dirty`: whether the two differ (not when the run wrote the editor's own text). */
+// shown: replaces only the part that differs, which keeps the caret, the selection and the undo history
 type RanOver = { t: "same" } | { t: "shown"; from: number; to: number; insert: string } | { t: "kept"; dirty: boolean };
 
-/** The line break a file's text uses: "\r\n" when it has more "\r\n" than lone "\n", else "\n" (a tie, an empty file, a
- *  file with no line break). A lone "\r" (old Mac) is not counted, so a file of those is "\n". */
 function lineBreakOf(text: string): LineBreak {
   const crlf = text.match(/\r\n/g)?.length ?? 0;
   const lf = (text.match(/\n/g)?.length ?? 0) - crlf;
   return crlf > lf ? "\r\n" : "\n";
 }
 
-/** Whether a file of this name is written without its BOM: a do-file or an ado-file (case ignored). The engine reads a
- *  BOM as part of the first command (docs/opendta-issues.md, ODT-34), so a do-file saved here could not run in a nested
- *  `do`. The rule goes by the name it is saved under: a rename keeps the noted BOM, and the new name decides at the
- *  next Save. */
+// The engine reads a BOM as part of the first command (ODT-34), so a do-file saved with one could not run.
 const dropsBom = (path: string) => /\.(do|ado)$/i.test(path);
 
-/** `text` as the editor holds it: line breaks "\n" ("\r\n" and "\r" as "\n"), and no leading BOM, which neither Run nor
- *  the comparisons then see. */
 export const editorText = (text: string) => (text.startsWith(BOM) ? text.slice(1) : text).replace(/\r\n?/g, "\n");
 
-/** How a file is written: its line break and whether it starts with a BOM. */
 export type FileForm = { br: LineBreak; bom: boolean };
 
-/** The form of a file's text, decoded with its BOM kept (controllers/file-open.ts decodeText(bytes, true)). A file with both kinds
- *  of line break takes the more common one on its first Save. */
 export const formOf = (text: string): FileForm => ({ br: lineBreakOf(text), bom: text.startsWith(BOM) });
 
-/** The form the file `path` is written in: `form`, without the BOM for a do-file (dropsBom). After a Save it is the
- *  file's noted form, as the store now has it. */
 export const savedForm = (form: FileForm, path: string): FileForm =>
   form.bom && dropsBom(path) ? { ...form, bom: false } : form;
 
-/** The editor's text (line breaks "\n", no BOM) as the file `path` is written, in the form `form` (savedForm). */
 export function fileText(doc: string, form: FileForm, path: string) {
   const f = savedForm(form, path);
   return (f.bom ? BOM : "") + (f.br === "\n" ? doc : doc.replace(/\n/g, "\r\n"));
 }
 
-/** `doc`: the editor's text; `saved`: the saved text in the editor's form (null when the store's version is not text);
- *  `text`: the run's version as the store has it, or null when it is not text. */
+/** `saved` and `text`, the run's version, are null when they are not text. */
 export function followRun(doc: string, saved: string | null, text: string | null): RanOver {
   const runText = text === null ? null : editorText(text);
   if (runText !== null && runText === saved) return { t: "same" };

@@ -1,5 +1,3 @@
-// The bars over an open .csv, .tsv or .log in the editor (docs/design/SPEC.md, section 3.11). Draws nothing for other
-// files.
 import { useEffect, useState } from "preact/hooks";
 
 import { baseName, extOf, rowCountText } from "#app/lib/files/tree.ts";
@@ -18,7 +16,6 @@ import { Icon } from "#app/ui/controls/Icon.tsx";
 
 const TABLE = new Set([".csv", ".tsv"]);
 
-/** The row count of a table file, read again when the store's copy changes (its size or time in `files`). */
 function useRows(path: string | null) {
   const info = files.value.find((f) => f.path === path);
   const [rows, setRows] = useState<string | null>(null);

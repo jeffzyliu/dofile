@@ -1,7 +1,4 @@
-// Calls into the native libraries (scipy's LAPACK, sparse, fft, matplotlib's fonts, ...) from an engine restored from a
-// built snapshot. A restore that links a library wrong shows up here as "cannot resolve symbol" or "table index is out
-// of bounds" at the first call, which can end the whole process, so it is a test of its own. Skipped when
-// `npm run snapshot` has not been run.
+// In a file of its own: a restore that links a library wrong can end the whole process.
 
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";

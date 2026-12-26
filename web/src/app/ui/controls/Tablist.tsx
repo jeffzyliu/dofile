@@ -1,6 +1,3 @@
-// A tablist with roving focus: one tab in the tab order (the selected one); Left/Right (Up/Down too) move and select,
-// Home and End go to the ends. Each tab is `${idPrefix}-tab-${id}`; the selected one controls
-// `${idPrefix}-panel-${id}`, the panel that tabpanelProps makes.
 import type { Signal } from "@preact/signals";
 import { useSignal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
@@ -9,7 +6,6 @@ import { useRef } from "preact/hooks";
 import { useFocusRequest } from "#app/ui/focus/hooks.ts";
 import { roveKey } from "#app/ui/focus/keys.ts";
 
-/** One tab; it takes the focus when a key of its tablist asked for it (docs/web-page-flows.md, section 1). */
 function Tab<T extends string>({
   t,
   on,
@@ -80,7 +76,7 @@ export function Tablist<T extends string>({
 }) {
   const list = useRef<HTMLDivElement>(null);
 
-  // the tab a key moved to: it takes the focus when it is drawn
+  // the tab a key moved to: it takes the focus once it is drawn as selected
   const asked = useSignal<T | null>(null);
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -116,6 +112,5 @@ export function Tablist<T extends string>({
   );
 }
 
-/** The props of the panel that tab `id` of the tablist `idPrefix` controls. */
 export const tabpanelProps = (idPrefix: string, id: string) =>
   ({ role: "tabpanel", id: `${idPrefix}-panel-${id}`, "aria-labelledby": `${idPrefix}-tab-${id}` }) as const;

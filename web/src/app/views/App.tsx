@@ -1,6 +1,4 @@
-// The editor page's layout (SPEC section 2). One tree for every width, so the editor and the log are never mounted
-// twice; app.css arranges it by `data-layout` and the width. It places the views and hands one to another where a pane
-// holds a part of another view's: no view imports its neighbor.
+// One tree for every width, so the editor and the log are never mounted twice; app.css arranges it.
 import { OUTPUT_TABS } from "#app/lib/output/tabs.ts";
 
 import { isPhone, layout, outputTab, phoneView, showPhone, split } from "#app/state/layout.ts";
@@ -51,8 +49,7 @@ function OutputPane() {
   );
 }
 
-/** No Graph view on a phone: graphs show in its log. These banner slots hold only the banners shown on every phone
- *  view. */
+/** A phone has no Graph view: its graphs show in the log. */
 const PhoneOutputViews = () => (
   <>
     <Pane view="data" class="out-pane" label="Data">
@@ -98,7 +95,6 @@ export function App() {
           {phoneView.value === "log" && <LogActions place="strip" />}
         </PhoneStrip>
       )}
-      {/* no data-files on a phone: there the file list is a view, never folded */}
       <main
         class="main"
         data-files={phone ? undefined : filesOpen.value ? "open" : "folded"}

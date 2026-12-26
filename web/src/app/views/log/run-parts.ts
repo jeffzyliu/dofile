@@ -1,6 +1,3 @@
-// One run's text as the parts the log draws: its lines by kind, then what goes after them (graph links, notes, Go to
-// line, the end notes).
-
 import type { Graph, LogItem, RunHead } from "#app/types.ts";
 
 import { baseName } from "#app/lib/files/tree.ts";
@@ -11,17 +8,16 @@ import { jumpLine } from "#app/lib/run/words.ts";
 import { commandEnd, echoLines, echoText, nestedTarget, unsavedTarget } from "./align.ts";
 import { noteFor } from "./notes.ts";
 
-// about what a phone's log shows across; a wider block of output says it scrolls sideways
+// about what a phone's log shows across
 const PHONE_COLUMNS = 48;
 
 const BLOCK_LINES = 100;
 
-/** Some lines' parts, and what they were made from beside the lines. */
 interface Block {
   from: number;
-  to: number; // the line after its last
+  to: number; // exclusive
   widestBefore: number;
-  widestAfter: number; // the longest line of the output it ends in, which the next block may continue
+  widestAfter: number; // of the output it ends in, which the next block may continue
   marks: string;
   parts: RunPart[];
 }
@@ -33,18 +29,16 @@ interface Drawn {
   blocks: Block[];
   parts: RunPart[][];
 }
-/** One run's text, kept from one item to the next while the run streams. */
 interface RunText {
   item: TextItem;
   growing: GrowingText;
-  sameLines: number; // the lines before this one are as they were when `drawn` was made
+  sameLines: number; // the lines before this one have not changed since `drawn` was made
   drawn: Drawn | null;
-  echoes: { code: string; echoes: Map<number, number> } | null; // align.ts, for the code
+  echoes: { code: string; echoes: Map<number, number> } | null;
 }
 
-// by text item: an item is replaced when it changes
 const runTexts = new WeakMap<TextItem, RunText>();
-// the run in progress, whose next item is this one's text and more
+// the run's next item has this one's text and more
 const streaming: { runText: RunText | null } = { runText: null };
 
 function runTextOf(item: TextItem): RunText {
@@ -74,7 +68,6 @@ function echoesOf(runText: RunText, code: string) {
   return runText.echoes.echoes;
 }
 
-/** The unsaved file that `command` runs, or null. */
 function unsavedRun(command: string | null, unsaved: readonly string[]): string | null {
   const target = command === null ? null : nestedTarget(command);
   return target ? unsavedTarget(target, unsaved) : null;
@@ -82,12 +75,10 @@ function unsavedRun(command: string | null, unsaved: readonly string[]): string 
 
 const keyOf = (p: RunPart) => (p.t === "space" ? "" : p.key);
 
-/** A phone's hint block is one span: its lines' pieces, each after a space or a line break. */
 type ExplainPiece = { before: "" | "space" | "br"; text: string };
 
 export type TextItem = Extract<LogItem, { t: "text" }>;
 
-/** `key` identifies a part within its run's parts. */
 export type RunPart =
   | { t: "line"; key: number; kind: LineKind; text: string }
   | { t: "explain"; key: string; pieces: ExplainPiece[] }
@@ -100,27 +91,21 @@ export type RunPart =
   | { t: "endnote"; key: string; text: string };
 
 export type RunPartsInput = {
-  /** The run-head before this text, or null for a command typed in the command line. */
+  /** Null: typed in the command line. */
   head: RunHead | null;
   phone: boolean;
   graphs: readonly Graph[];
-  /** Whether a key chip says ⌘ (true) or Ctrl. */
   mac: boolean;
-  /** The code a run sent, by its head (controllers/editor-commands.ts codeOf). */
   sentCode: (run: RunHead) => string | undefined;
 };
 
-/** One run's text, with what goes after its lines, in blocks of lines: LogView draws the parts in the log's order, so
- *  every match of Find is numbered as it is shown. A block whose parts are the same as at the last call is the same
- *  array, so the view draws only the others.
- *  @param item - the text item, replaced by a new object whenever its text changes (the caches key on it).
- */
+/** An unchanged block is the same array as at the last call, so the view draws only the others. */
 export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
   const { head, phone, mac, sentCode } = input;
   const runText = runTextOf(item);
   const { lines } = runText.growing;
 
-  // the code it sent: kept by the editor (codeOf); a command's is its one echo
+  // a typed command is its one echo
   const code = head ? sentCode(head) : lines.find((l) => l.kind === "echo")?.text.replace(/^\. ?/, "");
   const graphs = input.graphs.filter((g) => g.from === "run" && g.runId === item.runId);
   const last = runText.drawn;
@@ -131,7 +116,7 @@ export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
 
   const after = new Map<number, RunPart[]>();
   const addAfter = (at: number, part: RunPart) => after.set(at, [...(after.get(at) ?? []), part]);
-  const lastLine = lines.length - (lines.at(-1)?.text === "" ? 2 : 1); // the last line with text
+  const lastLine = lines.length - (lines.at(-1)?.text === "" ? 2 : 1);
 
   // the walk reads the whole log, so only for a run with something to place
   const unsaved = item.unsaved ?? [];
@@ -142,10 +127,9 @@ export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
     addAfter(at === undefined ? lastLine : commandEnd(lines, at), { t: "graph", key: `g${g.n}`, graph: g });
   }
 
-  // one note per `do` line of the code, after its echo: a loop's body is echoed once however many passes run the file
+  // a loop's body is echoed once, however many passes run the file
   if (hasNote) {
     for (const at of echoes.values()) {
-      // the echo in any of its forms: `. do x`, a loop's or program's `  2. do x`
       const file = unsavedRun(echoText(lines[at]), unsaved);
       if (!file) continue;
       const name = baseName(file);
@@ -160,7 +144,7 @@ export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
 
   const end = item.end;
   const jumpTo = end ? jumpLine(end) : null;
-  let rcAt = -1; // the r(N); the jump goes beside
+  let rcAt = -1;
   if (end && end.rc !== 1 && jumpTo !== null) {
     for (let i = lines.length - 1; i >= 0; i--) {
       if (lines[i].kind === "err" && RC.test(lines[i].text)) {
@@ -170,7 +154,6 @@ export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
     }
   }
 
-  /** What goes after the lines from `from` to before `to`, as text to compare. */
   const marksIn = (from: number, to: number) => {
     const isIn = (at: number) => at >= from && at < to;
     const keys = [...after].filter(([at]) => isIn(at)).flatMap(([at, parts]) => parts.map((p) => `${at} ${keyOf(p)}`));
@@ -178,13 +161,12 @@ export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
     return keys.join("\n");
   };
 
-  /** The parts of the lines from `from`, with the longest line of the output they may continue. */
   const makeBlock = (from: number, widestBefore: number): Block => {
     let to = Math.min(from + BLOCK_LINES, lines.length);
-    while (lines[to]?.kind === "hint") to++; // a phone's hint block is one part
+    while (lines[to]?.kind === "hint") to++; // a phone draws the hint's lines as one part
 
     const out: RunPart[] = [];
-    let explain: ExplainPiece[] | null = null; // a phone's hint block in progress
+    let explain: ExplainPiece[] | null = null;
     let widest = widestBefore;
     for (let i = from; i < to; i++) {
       const l = lines[i];
@@ -223,7 +205,8 @@ export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
     return { from, to, widestBefore, widestAfter: widest, marks: marksIn(from, to), parts: out };
   };
 
-  // a block is kept when its lines, the line after them (a phone's wide-table hint looks at it) and its marks are
+  // a block is kept when its lines, its marks and the line after it are the same (a phone's wide-table hint looks at
+  // that line)
   const blocks: Block[] = [];
   for (let from = 0, widest = 0; from < lines.length; ) {
     const old = drawn?.blocks[blocks.length];
@@ -238,7 +221,7 @@ export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
     widest = block.widestAfter;
   }
 
-  const out = blocks[blocks.length - 1].parts; // after the text
+  const out = blocks[blocks.length - 1].parts;
   if (end?.rc === 1) {
     out.push({
       t: "stopped",
@@ -253,7 +236,7 @@ export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
     out.push({ t: "jump", key: "jump", line: jumpTo, path: end!.path }, { t: "space", text: "\n" });
   }
 
-  // the note under the error the run ended with (runError: not one an earlier `capture noisily` caught)
+  // the error the run ended with, not one that `capture noisily` caught
   const note = end && end.rc > 1 ? noteFor(end.rc, runError(lines)) : null;
   if (note) out.push({ t: "endnote", key: "note", text: note });
 

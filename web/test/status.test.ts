@@ -1,5 +1,3 @@
-// What the status bar and the phone's strip say (lib/engine/status.ts): each engine state's words in both forms, the
-// last run's words, the memory, the graphics ring, and which parts only the desktop's bar has. No DOM.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -22,7 +20,6 @@ const base: StatusInput = {
 };
 const run: RunHead = { kind: "selection", path: "a.do", lines: [14, 15], fresh_locals: false };
 
-/** The parts in a form a test can read: the state as "<bold>rest", the other parts by their tag and fields. */
 const show = (p: StatusPart): string => {
   switch (p.t) {
     case "state":
@@ -49,7 +46,6 @@ const say = (more: Partial<StatusInput>, form: StatusForm) => statusParts({ ...b
 const ended = (more: Partial<LastRun> = {}): LastRun =>
   ({ kind: "file", path: "a.do", rc: 0, line: null, seconds: 0.38, ...more }) as LastRun;
 
-/** Every engine state, with its words in the bar and in the strip (the type fails the check for a state left out). */
 const states: { [S in EngineState["s"]]: [EngineState & { s: S }, string, string] } = {
   "checking-lock": [{ s: "checking-lock" }, "state <Loading>", "state <Loading>"],
   "checking-cache": [{ s: "checking-cache" }, "state <Loading>", "state <Loading>"],

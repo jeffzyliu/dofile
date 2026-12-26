@@ -1,7 +1,3 @@
-// The order of the page's file changes (src/app/controllers/file-turns.ts) on the real store module over
-// fake-indexeddb, no view: how a turn's body runs, what it is refused, its time limit, the store's own order, and the
-// turns of the file actions.
-
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "fake-indexeddb/auto";
@@ -45,7 +41,7 @@ test("a turn's body: each yield* io.<op> is one store call whose answer the body
   await assert.rejects(
     fileTurn(function* (io) {
       yield* io.remove("a.do");
-      yield* io.rename("none.do", "x.do"); // not caught: the turn rejects with it
+      yield* io.rename("none.do", "x.do");
     }),
     /no such file/,
   );
@@ -103,7 +99,6 @@ test("a store call that does not answer in time rejects its turn (TurnTimeout) a
   let late = () => {};
   store.write = (path, data) =>
     new Promise((resolve, reject) => {
-      // the store gets to it later
       late = () => write.call(store, path, data).then(resolve, reject);
     });
 

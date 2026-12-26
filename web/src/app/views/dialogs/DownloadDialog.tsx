@@ -1,6 +1,5 @@
-// The engine's dialogs: the download prompt and its progress, and "dofile is open in another tab". The latter's first
-// focus is "Close editor": taking over ends the other tab's engine and data, so a stray Enter must not do it. It goes
-// to the landing page, since a page may close only a tab a script opened.
+// The "other tab" dialog focuses "Close editor" first: taking over ends the other tab's engine and its data, so a stray
+// Enter must not do it. The button goes to the landing page, since a page may close only a tab that a script opened.
 
 import type { DialogOf, Stage } from "#app/types.ts";
 
@@ -19,10 +18,9 @@ import { LANDING_URL, snapshotStart } from "#app/env.ts";
 
 import { useNow } from "./download-clock.ts";
 
-/** "48 MB": the download size from the build (start-files.json's compressed total, in the page's meta tag). */
+// the graphics part counts too, though it arrives after the start
 const size = engineBytes ? `${megabytes(engineBytes, 0)} MB` : null;
 
-/** S 2 and S 3 (phone S 8): downloading, then the stages. "Edit files while it loads" only closes the dialog. */
 function ProgressDialog() {
   const st = engine.value;
   const busy = engineStarting(st);
@@ -39,7 +37,6 @@ function ProgressDialog() {
   const elapsedS = busy ? Math.max(0, (now - st.t0) / 1000) : 0;
   const stepNo = current ? stages.indexOf(current) + 1 : 0;
 
-  // the graphics part is not in the bar (it follows the start): said under it
   const part = graphicsPart.value;
   const later = part && part.state !== "landed" ? `${megabytes(part.total, 1)} MB` : null;
   return (
@@ -98,7 +95,7 @@ function ProgressDialog() {
               s === "download" && st.s === "downloading" && st.total
                 ? ofTotal(st.received, st.total)
                 : finished
-                  ? s === "download" && size && !part // not the whole size when a part is still to come
+                  ? s === "download" && size && !part
                     ? `${size} · ${secs(done[s] ?? 0)}`
                     : secs(done[s] ?? 0)
                   : null;
@@ -182,7 +179,6 @@ export function OtherTabDialog(_: { dialog: DialogOf<"other-tab"> }) {
             class={`btn primary${inProgress ? " off" : ""}`}
             aria-disabled={inProgress ? "true" : undefined}
             onClick={() => {
-              // a second press does nothing, and adds no drop to the machine's record
               if (!inProgress) eng.takeOver();
             }}
           >

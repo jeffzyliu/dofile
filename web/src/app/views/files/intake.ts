@@ -1,10 +1,7 @@
-// The files of a file input or a drop, read into the items an upload takes. The browser's File and entry APIs only: no
-// store, no tabs.
 import { joinPath } from "#app/lib/files/tree.ts";
 
 import type { Incoming } from "#app/controllers/file-upload.ts";
 
-// the browser's entry API for a drop (FileSystemEntry), the parts used here
 interface Entry {
   isFile: boolean;
   isDirectory: boolean;
@@ -13,7 +10,6 @@ interface Entry {
   createReader?(): { readEntries(ok: (es: Entry[]) => void, no: (e: unknown) => void): void };
 }
 
-/** The files of a file input (`webkitRelativePath` keeps a folder upload's folders). */
 export async function fromFileList(list: Iterable<File>): Promise<Incoming[]> {
   return Promise.all(
     [...list].map(async (f) => ({
@@ -23,13 +19,12 @@ export async function fromFileList(list: Iterable<File>): Promise<Incoming[]> {
   );
 }
 
-/** The files of a drop, folders walked, paths kept. Call `entriesOf` inside the drop handler, before any await: the
- *  items are gone after it. */
+/** Call it in the drop handler, before any await: the items are gone after it. */
 export function entriesOf(dt: DataTransfer): (Entry | File)[] {
   const out: (Entry | File)[] = [];
   for (const item of dt.items ?? []) {
     if (item.kind !== "file") continue;
-    // a folder is walked through its entry; a file is taken as it is (a made-up drop's entry gives no file in WebKit)
+    // only a folder goes through its entry: in WebKit the entry of a drop made by script gives no file
     const entry = (item as DataTransferItem & { webkitGetAsEntry?(): Entry | null }).webkitGetAsEntry?.();
     const file = entry?.isDirectory ? null : item.getAsFile();
     if (file) out.push(file);
@@ -50,7 +45,7 @@ export async function fromDrop(entries: (Entry | File)[]): Promise<Incoming[]> {
     } else if (e.isDirectory && e.createReader) {
       const reader = e.createReader();
       for (;;) {
-        // at most 100 at a time
+        // gives at most 100 at a time
         const batch = await new Promise<Entry[]>((resolve, reject) => reader.readEntries(resolve, reject));
         if (!batch.length) break;
         for (const child of batch) await walk(child, path);

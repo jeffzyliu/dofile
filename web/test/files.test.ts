@@ -1,7 +1,3 @@
-// The file store with a running engine: the real worker.ts in a worker thread, the page's store in this thread
-// (fake-indexeddb), as a page and its worker share one database. A page change reaches /work one way: its journal row,
-// then `sync` (store.ts). The test starts and ends the workers itself (harness.ts).
-
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import "fake-indexeddb/auto";
@@ -29,14 +25,11 @@ import {
 } from "./harness.ts";
 import { bytes, sleep, text, until } from "./helpers.ts";
 
-/** An op's answer that is not `{ error }` (the tests read the fields of one they expect to succeed). */
 type Ok<T> = Exclude<T, { error: string }>;
 
 after(endWorkers);
 
 const byPath = (a: FileInfo, b: FileInfo) => (a.path < b.path ? -1 : 1);
-// The store and /work hold the same folders and files, byte for byte. The `files` op waits in the worker's queue behind
-// every page change posted before it, so /work is compared after those are in.
 async function same(store: FileStore, eng: EngineClient) {
   const inWork = (await eng.query("files")).sort(byPath);
   const inStore = await store.list();
@@ -49,12 +42,8 @@ async function same(store: FileStore, eng: EngineClient) {
     if (!f.dir) assert.deepEqual(await eng.query("read", { path: f.path }), await store.read(f.path), f.path);
   return inStore.map((f) => f.path);
 }
-// Stata code that writes `content` to the file `path`
 const writes = (path: string, content: string) =>
   `file open f using ${path}, write replace\nfile write f "${content}"\nfile close f`;
-// Start a run whose code has `display "go"` in it: `going` resolves when that line has reached the page (the log
-// streams before each command), so a test makes its changes while what follows (a `sleep`) goes on. No guess of how
-// long it takes.
 function untilGo(eng: EngineClient, code: string) {
   let log = "";
   let go!: () => void;
@@ -69,11 +58,11 @@ function untilGo(eng: EngineClient, code: string) {
     },
   });
 
-  // a run that ends first (or is cut): the assertions after it say what went wrong
+  // a run that ends first: the assertions after it say what went wrong
   running.then(go, go);
   return { running, going };
 }
-// a record's time in the store, set directly (the page's own writes always take the time now)
+// set directly: the page's own writes always take the time now
 const setMtime = (store: FileStore, path: string, mtime: number) =>
   store.tx(
     ["info"],
@@ -101,13 +90,12 @@ test("the store and the engine: the start copy, the after-run difference, page c
 }, async (t) => {
   const store = openStore({ indexedDB: new IDBFactory() });
 
-  // written before any worker exists
   await store.write("early.do", bytes('display "early " 6*7'));
   await store.write("data/in.txt", bytes("in the store first\n"));
   await store.mkdir("out");
   for (const name of ["a", "x", "y"]) await store.write(`${name}.txt`, bytes(`first ${name}`));
 
-  // a file whose time is an hour ahead (written by a clock that was ahead): the wait before each run must not skip it
+  // an hour ahead, from a clock that was wrong: the wait before each run must not skip it
   await setMtime(store, "early.do", Date.now() + 3_600_000);
   assert.deepEqual(await pendingRows(store), []);
 
@@ -128,11 +116,10 @@ test("the store and the engine: the start copy, the after-run difference, page c
     await store.rename("data/in.txt", "data/moved.txt");
     assert.equal(text(await store.read("data/moved.txt")), "in the store first\n");
 
-    // Changes whose result depends on their order. The worker copies the store as it is after all of them, and their
-    // syncs, queued behind mount, then find the journal empty: nothing is applied a second time on top of the copy.
+    // each of these gives another result when applied twice, and the worker's first copy has them all
     await store.rename("a.txt", "kept.txt");
-    await store.write("a.txt", bytes("second a")); // applied again: kept.txt would get this text
-    await store.rename("x.txt", "swap.tmp"); // a swap of x and y: applied again, it is undone
+    await store.write("a.txt", bytes("second a"));
+    await store.rename("x.txt", "swap.tmp");
     await store.rename("y.txt", "x.txt");
     await store.rename("swap.tmp", "y.txt");
 
@@ -198,7 +185,7 @@ test("the store and the engine: the start copy, the after-run difference, page c
 
       for (const [what, step] of steps) {
         await step();
-        const all = await same(store, eng); // `files` is answered after the change's sync
+        const all = await same(store, eng);
         assert.deepEqual(await pendingRows(store), [], what);
         if (what === "write it again") assert.equal(text(await eng.query("read", { path: "one/f.txt" })), "f, longer");
         if (what === "rename a folder") assert.ok(all.includes("three/deep") && !all.some((p) => p.startsWith("two")));
@@ -206,7 +193,6 @@ test("the store and the engine: the start copy, the after-run difference, page c
     },
   );
 
-  // Hold the worker's syncs while `changes` runs, so their rows wait in the journal; then one sync.
   const oneSync = async (changes: () => Promise<unknown>) => {
     const sync = store.sync!;
     const onClosed = store.onClosed;
@@ -294,7 +280,7 @@ test("the store and the engine: the start copy, the after-run difference, page c
     async () => {
       await store.write("keep.txt", bytes("keep"));
 
-      // same size as what the run copies over it: only the time tells
+      // the same size as what the run copies over it: only the time tells
       await store.write("change.txt", bytes("KEEP"));
       await store.write("gone.txt", bytes("to be erased"));
       const big = await store.write("big.bin", new Uint8Array(3 << 20).fill(7));
@@ -386,8 +372,7 @@ sleep 1000`,
     await store.remove("tick.txt");
   });
 
-  // MEMFS does not stamp a truncation with a time (its setattr takes no size time, and a write of 0 bytes sets none):
-  // only the size tells. The engine has no command that shortens a file but leaves it non-empty without writing to it.
+  // MEMFS gives a truncation no new time, so only the size tells.
   await t.test(
     "a run that empties a file, with no write or with an empty one: the file is saved as modified, 0 bytes",
     async () => {
@@ -463,7 +448,6 @@ copy src.txt other.txt, replace`,
       assert.equal(text(await eng.query("read", { path: "same.txt" })), "the user's text");
       assert.equal(text(await eng.query("read", { path: "renamed.txt" })), "the page's file");
 
-      // and the next run sees the page's versions and saves over them as usual
       const next = await runOn(eng, "type same.txt\ncopy src.txt same.txt, replace");
       assert.match(next.log, /the user's text/);
       assert.deepEqual(next.files, [{ name: "same.txt", status: "modified", bytes: 18 }]);
@@ -601,7 +585,7 @@ copy src.txt other.txt, replace`,
       undo();
       assert.ok(!(await store.list()).some((f) => f.path.startsWith("clash")), "the store has none of it");
 
-      await store.write("clash", bytes("a file")); // where /work has the run's folder
+      await store.write("clash", bytes("a file"));
       await store.write("after.txt", bytes("the next change still arrives"));
 
       assert.ok((await same(store, eng)).includes("clash"));
@@ -610,7 +594,6 @@ copy src.txt other.txt, replace`,
 
       assert.deepEqual((await runOn(eng, "display 1")).files, [], "nothing is owed for the run's folder or its file");
 
-      // and a run's change to it is saved again
       const again = await runOn(eng, writes("clash", "run"));
       assert.deepEqual(again.files, [{ name: "clash", status: "modified", bytes: 3 }]);
       await store.remove("clash");
@@ -618,8 +601,6 @@ copy src.txt other.txt, replace`,
     },
   );
 
-  // A run's file the store refused stands in /work where the page's version has a folder: above a file the page writes
-  // (a), or at a folder the page makes (b). The page's version wins: the run's file goes from /work and is not owed.
   for (const [name, page] of [
     ["clashA", "writes clashA/x.txt"],
     ["clashB", "makes the folder clashB"],
@@ -683,16 +664,12 @@ copy src.txt other.txt, replace`,
 
       undo();
 
-      // The page renames a file whose new text the store has not got. The page's version wins, as for a rename during a
-      // run: /work takes the store's n.txt (the text from before the run), and the run's text for m.txt is not owed.
       await store.rename("m.txt", "n.txt");
       assert.equal(text(await eng.query("read", { path: "n.txt" })), "old m", "/work has the store's version");
 
       const again = await runOn(eng, "display 1");
       assert.equal(again.store_error, undefined);
 
-      // the rest is written: a file the store had is "removed"; the folder is not listed as a file; neither name of the
-      // renamed file is listed
       assert.deepEqual(again.files!.map((f) => [f.name, f.status]).sort(), [
         ["fold/in.txt", "removed"],
         ["keep.txt", "removed"],
@@ -708,7 +685,6 @@ copy src.txt other.txt, replace`,
     },
   );
 
-  // the machine's RESET: end-worker, then start-worker (the run's rc 9998 result is the machine's own: machine.test.ts)
   await t.test(
     "end() during a run, then a new worker: the cut run wrote nothing, /work is rebuilt from the store, pending is empty",
     async () => {
@@ -750,7 +726,6 @@ copy src.txt other.txt, replace`,
     },
   );
 
-  // the machine's LOST: end-worker, and no start
   await t.test("end() with no new start: the worker is gone, and the store goes on without it", async () => {
     eng.end(live(eng), { kind: "stopped", reason: "session reset: another tab took over." });
     assert.equal(eng.worker, null);
@@ -765,7 +740,6 @@ test("after a start that failed, every store call works and nothing is journalle
   const store = openStore({ indexedDB: new IDBFactory() });
 
   const blocked = () => {
-    // as a worker script that never loads: an error event, no messages
     const port = {
       onmessage: null,
       onerror: null as null | ((e: Error) => void),
@@ -779,15 +753,12 @@ test("after a start that failed, every store call works and nothing is journalle
 
   const eng = new EngineClient({ createWorker: blocked, wheel, extraWheels, store });
 
-  // the start fails 10 ms after it is asked for: its rejection is awaited from here on, so a write that takes longer
-  // than that (a slow machine) does not leave it unhandled, which the test runner counts as a failure
+  // awaited from here on: during a slow write the rejection would be unhandled, which fails the test run
   const failed = assert.rejects(startWorker(eng), { type: "crashed", cause: "error", detail: "blocked" });
 
-  // a worker exists for a moment: journalled, and harmless
   await store.write("while-failing.do", bytes("display 1"));
   await failed;
 
-  // the machine's TWICE
   eng.end(live(eng), { kind: "failed-twice", reason: "the engine's worker failed twice (blocked); reload the page" });
 
   await store.write("a/b.do", bytes("display 2"));
@@ -858,7 +829,6 @@ test("a store that opens but whose files cannot be copied into /work: storeError
   const worker = () =>
     nodeWorker({
       store: {
-        // a folder and a file at one path: writing the file onto the folder fails (EISDIR)
         takeAll: async () => ({
           infos: [{ path: "a", dir: true, size: 0, mtime: 1 }],
           data: [["a", new Uint8Array([1]).buffer]],
@@ -906,7 +876,6 @@ test("a run's files are kept but /work cannot take the page's version afterwards
     nodeWorker({
       store: {
         takeAll: async () => ({ infos: [], data: [] }),
-        // takePageVersion throws on it
         applyRun: async () => ({ files: kept, skipped: [], resync: null }),
       } as unknown as FileStore,
     });
@@ -917,7 +886,6 @@ test("a run's files are kept but /work cannot take the page's version afterwards
 
   const r = await runOn(eng, writes("out.txt", "x"));
 
-  // the run's answer comes first: a crash said before it would cut the run (rc 9998) and lose its result
   assert.notEqual(said.at(-1)!.type, "crashed", "the run's answer comes before folderError");
   assert.equal(r.rc, 0, r.log);
   assert.deepEqual([r.files, r.store_error], [kept, undefined], "the files were kept: the run does not say otherwise");
@@ -983,7 +951,7 @@ display "DIES"`,
   );
 
   const next = eng.query("files");
-  const synced = store.write("page.txt", bytes("the page's")); // the journal is still taken
+  const synced = store.write("page.txt", bytes("the page's"));
 
   await assert.rejects(run, {
     kind: "op",
@@ -1062,10 +1030,9 @@ test("the browser deletes the database under a live worker: the transport says `
   const said: Answer<"start-worker">[] = [];
   const eng = new EngineClient({ createWorker: () => nodeWorker({ store }), wheel, extraWheels, store });
   const starting = startWorker(eng, null, said);
-  for (let i = 0; i < 5; i++) await store.write(`m${i}.txt`, bytes("x")); // while it mounts
+  for (let i = 0; i < 5; i++) await store.write(`m${i}.txt`, bytes("x"));
   await starting;
 
-  // "Clear site data": the store is empty now, and /work still has the five files
   await deleteDatabase(factory);
 
   assert.deepEqual(said.at(-1), {
@@ -1075,7 +1042,6 @@ test("the browser deletes the database under a live worker: the transport says `
     detail: "the browser closed the file storage",
   });
 
-  // the machine's RESET(crash): end-worker, then (the list fetched) start-worker
   eng.end(live(eng), { kind: "reset", reset: "crash", reason: "session reset: the browser closed the file storage." });
   const again = startWorker(eng);
 
@@ -1119,14 +1085,10 @@ test("the engine with its own database: the old /work database is left alone; Br
     assert.deepEqual(dbs.dofile.stores.pending, []);
   });
 
-  // The Break timer, its deadline and "Don't reset" are the machine's and the controller's (machine.test.ts,
-  // app-engine.test.ts). Here: what the engine does with the request (the `interrupt` effect) while no timer cuts it.
   await t.test(
     "interrupt() during a long command: it is not cut; it ends by itself, then the run stops with rc 1 and the data",
     async () => {
-      // One command that cannot stop mid-way and runs for more than a second: a sort of six million random numbers
-      // (`sleep` would not do: it stops at a Break). The Break comes just after the sort starts (the "go" line is sent
-      // before it).
+      // A sort of six million random numbers cannot stop part-way. `sleep` would not do: it stops at a Break.
       assert.equal(
         (
           await runOn(
@@ -1155,14 +1117,13 @@ test("the engine with its own database: the old /work database is left alone; Br
     },
   );
 
-  // the machine's RESET(break), when the grace time runs out: end-worker, then start-worker
   await t.test(
     "a command that has not stopped a while after interrupt() is still running; end() cuts it and a new worker answers",
     async () => {
       const worker = eng.worker;
       const { running, going } = untilGo(eng, 'display "go"\nsort k2');
       await going;
-      await sleep(30); // the sort is under way
+      await sleep(30);
       eng.interrupt(live(eng));
 
       let settled = false;
@@ -1185,7 +1146,7 @@ test("the engine with its own database: the old /work database is left alone; Br
       await startWorker(eng);
       assert.notEqual(eng.worker, worker);
 
-      // (the files are not checked here: this thread's database ended with the thread. The end() test above has them.)
+      // the files are not checked: the worker's own database ended with its thread
       const next = await runOn(eng, 'display "N=" _N');
       assert.match(next.log, /N=0/, "the data in memory is gone");
     },
@@ -1197,17 +1158,15 @@ test("the engine with its own database: the old /work database is left alone; Br
       await runOn(eng, "clear\nset obs 10\ngenerate x = 0");
       const running = runOn(eng, "while 1 {\n quietly replace x = x + 1\n}");
       await sleep(500);
-      eng.interrupt(live(eng)); // a loop takes a Break at its next pass
+      eng.interrupt(live(eng));
       assert.equal((await running).rc, 1);
 
-      eng.interrupt(live(eng)); // nothing is running
+      eng.interrupt(live(eng));
       const next = await runOn(eng, "display 1\ndisplay 2");
       assert.equal(next.rc, 0, "the worker clears the request when a run starts");
       assert.match(next.log, /^2$/m);
     },
   );
-
-  // ---- the worker ops (SPEC.md section 6). Python's side is src/dofile/browser.py ----
 
   await t.test("an op's error has the error's name, and a file system error is readable", async () => {
     await assert.rejects(eng.query("read", { path: "nothing-here.txt" }), {

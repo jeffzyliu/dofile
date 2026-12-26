@@ -1,10 +1,5 @@
-// The landing page and its links in real browsers. The landing page is static HTML at the root of the site's origin
-// (SITE: LOCAL_SITE_URL), the commands page at SITE/commands/, the editor a single-page app at the root of its own
-// origin (EDITOR: LOCAL_EDITOR_URL, Playwright's baseURL, so a relative URL is the editor's). The tests assert the
-// landing page's own content after each link, not only the URL: a host that answers a missing page with the editor
-// would pass a URL check. And they compare the whole address, origin included: "/" is a path of both origins. Also: the
-// build's numbers in the text, the theme button, the Copy buttons, and axe on the real page in both themes (`npm run
-// axe` reads the mockups from file: URLs; the built pages need a server).
+// A host that answers a missing page with the editor would pass a check of the URL alone, so these tests assert the
+// page's own content after each link. The origin counts too: "/" is a path of both the site and the editor.
 import { readFileSync } from "node:fs";
 
 import { AxeBuilder } from "@axe-core/playwright";
@@ -19,7 +14,6 @@ const PACKAGE_VERSION = /^version = "(.+)"$/m.exec(
 )?.[1];
 if (!PACKAGE_VERSION) throw new Error("no version in pyproject.toml");
 
-/** The editor's address, and the page's address without its query and hash: origin and path. */
 const EDITOR = LOCAL_EDITOR_URL;
 const where = (url: string) => {
   const u = new URL(url);
@@ -27,7 +21,6 @@ const where = (url: string) => {
 };
 const landingHeading = (page: Page) =>
   page.getByRole("heading", { level: 1, name: "dofile: run Stata-syntax do-files in your browser" });
-/** The visible "Open the editor →": the desktop card's or the phone's hero (the other is display: none). */
 const openEditor = (page: Page) => page.getByRole("link", { name: "Open the editor →" }).locator("visible=true");
 
 test("the landing page shows its content, and the pages that do not exist are 404, not the editor", async ({
@@ -43,12 +36,11 @@ test("the landing page shows its content, and the pages that do not exist are 40
     page.getByText("Stata is a registered trademark of StataCorp LLC; dofile is not affiliated with StataCorp."),
   ).toBeVisible();
 
-  // the version is the package's (pyproject.toml), not a literal
   await expect(page.locator("body")).toContainText(PACKAGE_VERSION);
 
   const landing = await request.get(SITE);
   expect(landing.status()).toBe(200);
-  expect(await landing.text()).not.toContain("{{"); // every placeholder is filled by the build
+  expect(await landing.text()).not.toContain("{{");
 });
 
 test("Open the editor leads to the editor; its wordmark (or, on a phone, About dofile) leads back to the landing page", async ({
@@ -59,14 +51,12 @@ test("Open the editor leads to the editor; its wordmark (or, on a phone, About d
   await expect.poll(() => where(page.url())).toBe(EDITOR);
   await expect(landingHeading(page)).toHaveCount(0);
 
-  // a first visit: the download prompt is over the page until it is answered, and the sample's analysis.do is open
   await page.getByRole("dialog", { name: "Download the engine?" }).getByRole("button", { name: "Not now" }).click();
   await expect(page.locator(".cm-content")).toContainText("A first look at wages, age and schooling");
 
   if (isPhone(page)) {
     await page.getByRole("button", { name: "More actions" }).click();
 
-    // Commands opens the commands page in a new tab too
     const [commands] = await Promise.all([
       page.context().waitForEvent("page"),
       page.getByRole("menuitem", { name: "Commands" }).click(),
@@ -77,7 +67,6 @@ test("Open the editor leads to the editor; its wordmark (or, on a phone, About d
 
     await page.getByRole("button", { name: "More actions" }).click();
 
-    // About dofile opens in a new tab (leaving the editor would end the engine): that tab is the landing page
     const [landing] = await Promise.all([
       page.context().waitForEvent("page"),
       page.getByRole("menuitem", { name: /About dofile/ }).click(),
@@ -188,16 +177,12 @@ test("the theme button cycles System, Light, Dark; the choice is kept under the 
   expect(await theme()).toBe("dark");
   await expect(button).toHaveAccessibleName("Theme: dark. Press to follow the system, then light.");
 
-  // the first paint: the inline script in <head> sets it, before any module runs (here no module runs at all)
   await page.route("**/*.js", (route) => route.abort());
   await page.reload();
   expect(await theme()).toBe("dark");
-  await expect(button).toBeHidden(); // with no script, no theme button
+  await expect(button).toBeHidden();
   await page.unroute("**/*.js");
 
-  // the key is the editor's button's (test/site.test.ts compares them), but the editor is another origin, and the
-  // browser keeps the choice per origin: the editor starts from the system's (SPEC section 8,
-  // "URLs": what does not follow the editor)
   expect(await page.evaluate(() => localStorage.getItem("dofile.theme"))).toBe("dark");
 
   await page.goto("?test=manual");
@@ -205,8 +190,8 @@ test("the theme button cycles System, Light, Dark; the choice is kept under the 
   expect(await page.evaluate(() => localStorage.getItem("dofile.theme"))).toBeNull();
 
   await page.goto(SITE);
-  expect(await theme()).toBe("dark"); // the landing page's own choice stays
-  await page.getByRole("button", { name: /^Theme:/ }).click(); // dark -> system
+  expect(await theme()).toBe("dark");
+  await page.getByRole("button", { name: /^Theme:/ }).click();
   expect(await theme()).toBeNull();
 });
 
@@ -224,7 +209,7 @@ test("the theme button shows its word and a different icon for each choice, at t
   const icons = new Set<string>();
   for (const name of ["System", "Light", "Dark"]) {
     await expect(word).toHaveText(name);
-    await expect(word).toBeVisible(); // a phone too: the word is not hidden
+    await expect(word).toBeVisible();
     const box = (await word.boundingBox())!;
     expect(box.width).toBeGreaterThan(15);
     const ico = await icon();
@@ -234,7 +219,7 @@ test("the theme button shows its word and a different icon for each choice, at t
   }
 
   expect(icons.size).toBe(3);
-  await expect(word).toHaveText("System"); // round again
+  await expect(word).toHaveText("System");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -254,20 +239,19 @@ test("Copy: the text is copied, the button says Copied without changing size, an
   const before = (await pip.boundingBox())!;
 
   await expect(pip.locator(".copy-idle")).toBeVisible();
-  await expect(pip.locator(".copy-idle .i-copy")).toBeVisible(); // the clipboard icon
+  await expect(pip.locator(".copy-idle .i-copy")).toBeVisible();
   await expect(pip.locator(".copy-done")).toBeHidden();
 
   await pip.click();
   await expect(pip.locator(".copy-done")).toBeVisible();
   await expect(pip.locator(".copy-done")).toHaveText("Copied");
   await expect(pip.locator(".copy-idle")).toBeHidden();
-  await expect(pip).toHaveAccessibleName("Copy pip install dofile"); // the name stays
+  await expect(pip).toHaveAccessibleName("Copy pip install dofile");
   const after = (await pip.boundingBox())!;
   expect(after.width).toBeCloseTo(before.width, 1);
   expect(after.height).toBeCloseTo(before.height, 1);
   await expect(page.locator("#copy-status")).toHaveText("Copied to the clipboard");
 
-  // "Copied" in the ok color on the button reads in both themes (the axe tests below run with no button pressed)
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     const { violations } = await new AxeBuilder({ page }).include(".cmd").withRules(["color-contrast"]).analyze();
@@ -284,7 +268,7 @@ test("Copy: the text is copied, the button says Copied without changing size, an
     'claude mcp add dofile -- uv run --directory /path/to/dofile --extra mcp dofile-mcp --workdir "$PWD"',
   );
 
-  await expect(pip.locator(".copy-done")).toBeHidden({ timeout: 4000 }); // after 2 s
+  await expect(pip.locator(".copy-done")).toBeHidden({ timeout: 4000 });
   await expect(pip.locator(".copy-idle")).toBeVisible();
 });
 
@@ -301,7 +285,6 @@ test("each Copy button fits inside its code box, and the one-line box is as high
     expect(b.height, name).toBeGreaterThanOrEqual(24); // WCAG 2.2's target size
   }
 
-  // pip install: the box is one line of code plus its padding and border, as if it had no button
   const cmd = page.locator(".cmd").first();
   const line = await cmd.locator("code").evaluate((e) => e.getBoundingClientRect().height);
   const box = (await cmd.boundingBox())!;
@@ -309,7 +292,6 @@ test("each Copy button fits inside its code box, and the one-line box is as high
 });
 
 test("the banner's rows are one line apart, so its slanted strokes join", async ({ page }) => {
-  // on a phone the hero's banner (each row a block in a <pre>); wider, welcome.do's first five numbered lines
   await page.goto(SITE);
 
   const rows = await page.evaluate((phoneLayout) => {
@@ -329,7 +311,7 @@ test("the banner's rows are one line apart, so its slanted strokes join", async 
 test("welcome.do and the run's log scroll sideways where they are too wide, by keyboard; the page does not", async ({
   page,
 }) => {
-  // the two-column layout at a width where both are cut (as an iPhone shows the page in its desktop mode, about 980 px)
+  // where both are cut, as in an iPhone's desktop mode (about 980 px)
   await page.setViewportSize({ width: 980, height: 900 });
   await page.goto(SITE);
   await page.evaluate(() => document.fonts.ready);
@@ -367,8 +349,6 @@ for (const scheme of ["light", "dark"] as const) {
   test(`axe finds nothing on the landing and commands pages, ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
 
-    // the project's own width, then 980 px, where welcome.do and the run's log scroll
-    // sideways (their regions checked too)
     for (const url of [SITE, `${SITE}commands/`, `${SITE}#980`]) {
       if (url === `${SITE}#980`) await page.setViewportSize({ width: 980, height: 900 });
       await page.goto(url);
@@ -398,7 +378,6 @@ test("the pages do not scroll sideways at this width, light or in forced colors"
   await page.goto(SITE);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-  // the banner takes the system's text color, not the accent (site.css, forced-colors block)
   const same = await page.evaluate(() => {
     const art = document.querySelector(".art-ink:not([hidden])") as HTMLElement;
     return getComputedStyle(art).color === getComputedStyle(document.body).color;
@@ -420,7 +399,6 @@ test("the pages' addresses, on the site's origin: / and /commands/, a folder wit
     expect(r.headers()["cross-origin-embedder-policy"], url).toBeUndefined();
   }
 
-  // a folder's other addresses go to the folder, the query kept, as the host does (Cloudflare's auto-trailing-slash)
   for (const [from, to] of [
     ["/commands", "/commands/"],
     ["/commands.html", "/commands/"],
@@ -431,7 +409,6 @@ test("the pages' addresses, on the site's origin: / and /commands/, a folder wit
     expect(r.headers().location, from).toBe(to);
   }
 
-  // nothing that is not a page of the site is answered with one: 404, never the editor (which is not on this origin)
   for (const url of [
     "/nope.html",
     "/nope/",
@@ -454,7 +431,6 @@ test("the editor's addresses, on its own origin: the editor at its base, every p
     expect(r.headers()["cross-origin-embedder-policy"], url).toBe("require-corp");
   }
 
-  // the editor's page
   expect(await (await get("/")).text()).toContain('name="dofile-engine-bytes"');
 
   for (const [from, to] of [
@@ -495,13 +471,11 @@ test("the landing and commands pages load none of the editor's files: only their
         false,
       );
 
-      // the icons are the pages' own copies (src/icons/; a browser may fetch one, as Firefox does the apple-touch icon)
       expect(new URL(full).pathname, url).toMatch(
         /^\/assets\/([\w.-]+\.(js|css|woff2)|(favicon|favicon-32|apple-touch-icon)-[\w-]+\.(svg|png))$/,
       );
     }
 
-    // the scripts are the pages' own (site.ts with the theme and Copy buttons, and the commands page's filter)
     for (const js of rest.filter((p) => p.endsWith(".js")))
       expect(new URL(js).pathname, url).toMatch(/^\/assets\/(site|landing|commands)-/);
   }
@@ -518,14 +492,13 @@ test.describe("with scripts off", () => {
     await expect(openEditor(page)).toHaveAttribute("href", LOCAL_EDITOR_URL);
     await expect(page.locator("main")).toContainText("pip install dofile");
 
-    // Copy and the theme button work only with the script
     await expect(page.getByRole("button")).toHaveCount(0);
 
     await page.goto(`${SITE}commands/`);
     await expect(page.getByRole("heading", { level: 1, name: "Commands" })).toBeVisible();
     await expect(page.locator("#names li")).not.toHaveCount(0);
     await expect(page.locator("#names li:visible")).toHaveCount(await page.locator("#names li").count());
-    await expect(page.getByRole("searchbox")).toHaveCount(0); // the filter needs the script
+    await expect(page.getByRole("searchbox")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Open the editor" })).toHaveAttribute("href", LOCAL_EDITOR_URL);
   });
 });

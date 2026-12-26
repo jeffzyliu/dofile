@@ -1,15 +1,12 @@
-// Cloudflare Workers static assets refuse a file over 25 MiB. The brotli-11 snapshot is built only for a deploy (the tests
-// build it at quality 5), so this runs after that build, before wrangler. `node scripts/check-sizes.ts`: an error for
-// each file over the limit (exit 1), a warning for each within 2 MiB of it, over the two build folders.
+// Cloudflare Workers refuse a static file over 25 MiB.
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { EDITOR_OUT, SITE_OUT } from "./urls.ts";
 
-export const LIMIT_BYTES = 25 * 1024 * 1024; // 26214400
+export const LIMIT_BYTES = 25 * 1024 * 1024;
 export const NEAR_BYTES = 23 * 1024 * 1024;
 
-/** Every file under `dirs` bigger than NEAR_BYTES, with its size and whether it is over LIMIT_BYTES. */
 export function bigFiles(dirs: string[]): { file: string; bytes: number; over: boolean }[] {
   return dirs.flatMap((dir) =>
     readdirSync(dir, { recursive: true, withFileTypes: true })

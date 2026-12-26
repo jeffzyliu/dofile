@@ -1,4 +1,4 @@
-/* Components, on the tokens: the editor page (web/, with its layout in app.css) and the design pages (docs/design/) both use them. */
+/* Components, for the editor page and the design pages (docs/design/). */
 @import url(./tokens.css);
 
 * {
@@ -19,8 +19,7 @@ code,
 .mono {
   font-family: var(--font-mono);
 }
-/* only the shipped weights (tokens.css: --w-bold-ui, --w-bold-mono); the browser's default bold (700, "bolder") would be
-   faked in Sans. docs/design/fonts.mjs checks every text node. */
+/* only the weights we ship: the browser's default bold would be faked in Sans */
 h1,
 h2,
 h3,
@@ -38,7 +37,6 @@ a {
   color: var(--accent);
   text-underline-offset: 2px;
 }
-/* buttons are real <button>s in the page; this reset makes one look like the text it replaces */
 button {
   font: inherit;
   color: inherit;
@@ -49,8 +47,7 @@ button {
   cursor: pointer;
   text-align: inherit;
 }
-/* keyboard focus: the --focus ring on everything focusable; inside panes that clip (overflow: hidden) an inset ring */
-/* the transparent outline is drawn only in forced colors (Windows High Contrast), which removes box shadows */
+/* the transparent outline shows only in forced colors, which drop box shadows */
 :where(a, button, input, select, textarea, [tabindex], [role="tab"], [role^="menuitem"]):focus-visible {
   outline: 2px solid transparent;
   outline-offset: 2px;
@@ -61,7 +58,6 @@ button {
   box-shadow: inset 0 0 0 2px var(--accent);
   outline-offset: -2px;
 }
-/* text for screen readers only */
 .visually-hidden {
   position: absolute !important;
   width: 1px;
@@ -74,7 +70,7 @@ button {
   border: 0;
 }
 
-/* icons: our own SVG shapes as masks, so they take the text color (Plex has no ▶ ■ ▾ ● ⋯) */
+/* icons: masks, so they take the text color */
 .ico {
   display: inline-block;
   width: 1em;
@@ -103,8 +99,6 @@ button {
 .i-more {
   --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='3' cy='8' r='1.5'/%3E%3Ccircle cx='8' cy='8' r='1.5'/%3E%3Ccircle cx='13' cy='8' r='1.5'/%3E%3C/svg%3E");
 }
-/* the theme button's icon says the choice (a screen: System, a sun: Light, a moon: Dark), from <html data-theme> alone,
-   which both pages' scripts set (app/state/theme.ts, site/site.ts) */
 .i-theme {
   --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1.7' y='2.2' width='12.6' height='8.8' rx='1.2' fill='none' stroke='black' stroke-width='1.4'/%3E%3Cpath d='M7.3 11h1.4v2.2H7.3zM4.8 13h6.4v1.4H4.8z'/%3E%3C/svg%3E");
 }
@@ -114,7 +108,6 @@ button {
 :root[data-theme="dark"] .i-theme {
   --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M13.8 10.4A6.2 6.2 0 0 1 5.6 2.2a6.2 6.2 0 1 0 8.2 8.2z'/%3E%3C/svg%3E");
 }
-/* Copy: a clipboard */
 .i-copy {
   --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3' y='2.8' width='10' height='11.7' rx='1.5' fill='none' stroke='black' stroke-width='1.4'/%3E%3Crect x='5.5' y='1.3' width='5' height='3' rx='0.8'/%3E%3C/svg%3E");
 }
@@ -130,8 +123,6 @@ button {
 .i-warn {
   --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 1.5 15 14H1zm-.8 4.3v4.4h1.6V5.8zm0 5.6v1.5h1.6v-1.5z'/%3E%3C/svg%3E");
 }
-/* the pane head's Split / Unsplit: a rounded rectangle, with a line across its middle (the Log and the output stacked) or a
-   short line across its top (one pane under a tab row) */
 .i-split {
   --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2.5' y='2.5' width='11' height='11' rx='1.5' fill='none' stroke='black' stroke-width='1.4'/%3E%3Crect x='3' y='7.3' width='10' height='1.4'/%3E%3C/svg%3E");
 }
@@ -147,7 +138,6 @@ button {
   flex: none;
 }
 
-/* toolbar */
 .toolbar {
   display: flex;
   align-items: center;
@@ -200,8 +190,7 @@ button {
   opacity: var(--disabled-opacity);
   cursor: default;
 }
-/* hover and pressed: a step darker (lighter in dark mode); none on disabled buttons */
-/* :hover only with a real pointer (a tap on iOS leaves :hover on); .hover draws the state in the mockups */
+/* :hover only with a real pointer: a tap on iOS leaves it on. .hover draws the state in the mockups. */
 .btn:where(:not([disabled], .off)).hover {
   background: var(--surface-2);
 }
@@ -265,7 +254,6 @@ button {
 .btn.primary .dot {
   color: var(--on-accent);
 }
-/* every toolbar control is one height, with or without a key chip; ⋯ is square */
 .toolbar :is(.btn, .theme) {
   height: var(--control);
   padding-block: 0;
@@ -280,8 +268,6 @@ button {
 .spacer {
   flex: 1;
 }
-/* a control's labels in one cell (app/ui/controls/Icon.tsx Labels): it keeps the size of its widest label, so a change of state
-   moves nothing around it; only the current label is seen and named */
 .labels {
   display: inline-grid;
 }
@@ -296,7 +282,6 @@ button {
 .labels > .label[aria-hidden] {
   visibility: hidden;
 }
-/* a key label: UI font (its ⌘ comes from the system font; other systems show Ctrl), a chip that reads at a glance */
 .key {
   font: 400 var(--text-xs) / 1 var(--font-ui);
   padding: 3px 5px 2px;
@@ -318,7 +303,6 @@ button {
   border-color: color-mix(in srgb, var(--surface) 60%, transparent);
 }
 
-/* the light/dark toggle: follows the system until pressed; three states, one button (System → Light → Dark) */
 .theme {
   display: inline-flex;
   align-items: center;
@@ -339,7 +323,6 @@ button {
   font-size: 15px;
 }
 
-/* panes */
 .pane {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -360,8 +343,7 @@ button {
   border-bottom: 1px solid var(--border);
   font-size: var(--text-sm);
 }
-/* the Log pane's head is a size container. As it narrows, the three log links give way to a "Log actions" ⋯ button
-   (LogActions; both are drawn, one is display: none), then Split's word goes and its icon stays. Tabs are never clipped. */
+/* As the head narrows, the links give way to one ⋯ button, then Split loses its word. */
 .log-pane > .pane-head {
   container-type: inline-size;
 }
@@ -410,8 +392,7 @@ button {
   font-weight: var(--w-bold-ui);
   border-bottom-color: var(--accent);
 }
-/* a tab's label keeps its bold width while it is not bold, so no tab moves when it becomes the selected one: a hidden bold
-   copy (visibility: hidden keeps it out of the tab's name) */
+/* a hidden bold copy holds the width, so no tab moves when it is selected */
 .tl::after {
   content: attr(data-label);
   display: block;
@@ -420,7 +401,7 @@ button {
   visibility: hidden;
   font-weight: var(--w-bold-ui);
 }
-/* a tablist inside a pane head: a real flex box (not display: contents, which older WebKit strips of its role) */
+/* not display: contents, which older WebKit strips of its role */
 .tabstrip {
   display: flex;
   align-self: stretch;
@@ -431,7 +412,7 @@ button {
   height: 7px;
   color: var(--accent);
 }
-/* close: a 22 px square (24 px with the tab's padding around it), for the mouse; the keyboard uses Delete */
+/* small, for the mouse: the keyboard has Delete */
 .tab .x {
   color: var(--muted);
   font-weight: 400;
@@ -453,7 +434,6 @@ button {
     color: var(--ink);
   }
 }
-/* links in a pane head: the accent color, so they don't read as captions */
 .head-link {
   display: inline-flex;
   align-items: center;
@@ -475,7 +455,7 @@ button {
   text-decoration: none;
 }
 .head-link.danger {
-  color: var(--error); /* a destructive link in a pane head ("Clear"), as the menus' .danger */
+  color: var(--error);
 }
 .head-link.icon {
   color: var(--muted);
@@ -489,7 +469,7 @@ button {
   }
 }
 
-/* files: one row per file or folder; --d is the depth. Each level indents 16 px and draws a faint guide line. */
+/* files: --d is a row's depth */
 .files {
   list-style: none;
   margin: 0;
@@ -527,8 +507,7 @@ button {
   color: var(--muted);
   font-size: 12px;
 }
-/* the current folder (docs/web-page-flows.md, section 1): the name in the accent and a 1 px inset outline, no fill (the
-   fill is the open file's, and both show at once); the keyboard focus ring (2 px) stays over the outline */
+/* an outline, not a fill: the fill is the open file's, and both show at once */
 .files li.current {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
@@ -538,8 +517,7 @@ button {
 .files li.current .name {
   color: var(--accent);
 }
-/* a folder's caret (12 px icon in a 24 px square): the click target that folds or unfolds, not a tab stop; it takes no
-   room beyond the icon (the negative margins) */
+/* a 24 px target that takes only its icon's room (the negative margins) */
 .files .caret {
   margin: -3px -6px -3px -8px;
   width: 24px;
@@ -564,8 +542,6 @@ button {
 .files .dot {
   color: var(--accent);
 }
-/* a row's ⋯ (24 px square): seen on the hovered, focused or open row, always on touch. It is the mouse's and the
-   finger's way to the row menu; the keyboard opens the same menu with Shift+F10 or the menu key on the focused row. */
 .files .row-more {
   margin: -3px -6px -3px auto;
   color: var(--muted);
@@ -588,7 +564,6 @@ button {
 .files li:not(.open, .current).hover {
   background: var(--surface-2);
 }
-/* :hover only with a real pointer (a tap on iOS leaves :hover on until the next tap elsewhere) */
 @media (hover: hover) {
   .files li:hover .row-more {
     opacity: 1;
@@ -603,7 +578,7 @@ button {
     opacity: 1;
   }
 }
-/* touch: rows, menu items and small icon buttons get a finger-sized (44 px) target */
+/* touch: 44 px targets */
 @media (pointer: coarse) {
   .files li,
   .menu [role^="menuitem"] {
@@ -649,7 +624,7 @@ button {
   font-size: var(--text-sm);
 }
 
-/* .code (the landing page and the mockups): the gutter keeps a gap between the error bar and the line number */
+/* .code: the landing page and the mockups */
 .code {
   font: var(--code) / 1.6 var(--font-mono);
   padding: var(--s2) 0;
@@ -672,8 +647,6 @@ button {
 .code .ln.sel {
   background: var(--accent-soft);
 }
-/* lines being run: a bar in the gutter (the error bar's shape, in the accent), not the selection's tint. It marks the
-   text that was sent (a copy), so it moves with that text if lines are added above it while the run goes on. */
 .code .ln.run {
   box-shadow: inset var(--bar) 0 0 var(--accent);
 }
@@ -693,7 +666,6 @@ button {
   color: var(--warn);
   font-weight: var(--w-bold-mono);
 }
-/* a lint message under its line, as CodeMirror's lint shows it when the cursor is on the word (and announced) */
 .code .lint {
   display: block;
   margin: 2px var(--s3) 4px calc(4ch + 1.5ch + 10px + var(--s2));
@@ -708,7 +680,7 @@ button {
 }
 .code .lint b {
   font-weight: var(--w-bold-ui);
-} /* UI text inside the mono <pre> */
+}
 .code .caret {
   border-left: 2px solid var(--ink);
   margin-left: -1px;
@@ -734,7 +706,6 @@ button {
   text-underline-offset: 3px;
 }
 
-/* log */
 .log {
   font: var(--log) / 1.5 var(--font-mono);
   padding: var(--s2) var(--s3);
@@ -774,7 +745,6 @@ button {
   font-family: var(--font-ui);
   font-size: var(--text-sm);
 }
-/* the page's own line before each run's output: what ran and what it starts from (shown only, never in a saved log) */
 .log .runhead {
   display: block;
   white-space: normal;
@@ -792,7 +762,6 @@ button {
 .log .warn {
   color: var(--warn);
 }
-/* a warning inside the run-head: a local the selection uses that no earlier run has set */
 .log .runwarn {
   display: flex;
   gap: 6px;
@@ -812,7 +781,7 @@ button {
   font-size: 12px;
   font-weight: var(--w-bold-mono);
 }
-/* the page's own startup lines at the top of the Log pane: shown only, never in a saved or downloaded log */
+
 .log .head {
   display: block;
   color: var(--muted);
@@ -847,7 +816,6 @@ button {
   font: inherit;
 }
 
-/* graph */
 .graph-wrap {
   padding: var(--s3);
   display: flex;
@@ -890,7 +858,6 @@ button {
   outline-offset: 1px;
 }
 
-/* status bar */
 .statusbar {
   display: flex;
   align-items: center;
@@ -921,7 +888,6 @@ button {
   background: var(--accent);
 }
 
-/* banner */
 .banner {
   display: flex;
   gap: var(--s3);
@@ -942,7 +908,7 @@ button {
   border-left-color: var(--warn);
   background: var(--warn-soft);
 }
-/* the text's cell may be narrower than its buttons (the Files pane, 230 px): it wraps inside the banner, and so do they */
+/* may be narrower than its buttons (the Files pane), so both wrap */
 .banner > div {
   min-width: 0;
 }
@@ -953,7 +919,6 @@ button {
   margin-top: var(--s2);
 }
 
-/* data: the header facts, the variables, Browse */
 .facts {
   display: flex;
   flex-wrap: wrap;
@@ -1023,11 +988,10 @@ button {
 .t tr.picked td:first-child {
   box-shadow: inset var(--bar) 0 0 var(--accent);
   font-weight: var(--w-bold-mono);
-} /* a variable name, mono */
+}
 .t .muted {
   color: var(--muted);
 }
-/* a variable's name: a button that picks it (marks its column in Browse) */
 .t .var {
   font: inherit;
   color: var(--accent);
@@ -1062,11 +1026,9 @@ button {
   background: var(--surface-2);
   font-weight: 400;
 }
-/* the variable picked in the list: its column in Browse */
 .grid .picked {
   background: var(--accent-soft);
 }
-/* a matrix cell in Results copies its value on a click */
 .grid td.cell {
   cursor: pointer;
 }
@@ -1080,7 +1042,7 @@ button {
   color: var(--ink);
 }
 
-/* results: one list, three fixed columns (name | value | action); sections (e(), r(), macros) hold groups that fold */
+/* results: three fixed columns, name | value | action */
 .rs {
   width: 100%;
   border-collapse: collapse;
@@ -1091,7 +1053,7 @@ button {
   width: 30%;
 }
 .rs col.act {
-  width: 44px; /* one icon button: 24 px, 44 px on touch (e2e/output.spec.ts measures the room) */
+  width: 44px;
 }
 .rs td {
   padding: 4px var(--s3);
@@ -1142,15 +1104,12 @@ button {
   color: var(--muted);
   font-family: var(--font-ui);
 }
-/* a matrix row shows or hides its grid on a click anywhere: the pointer. Other rows do nothing on a click, and their value
-   is text a drag or a double-click selects (the text cursor over it). */
 .rs .row.mx {
   cursor: pointer;
 }
 .rs .val {
   cursor: text;
 }
-/* the caret before a matrix's name, one step in from the group head's (a nested tree row) */
 .rs .rowfold {
   font: inherit;
   color: inherit;
@@ -1163,8 +1122,7 @@ button {
   font-size: 11px;
   margin-right: 6px;
 }
-/* a hovered row, or one with keyboard focus in it, is tinted and shows all digits and the copy icon (hover only under
-   hover: hover, SPEC 1); .focusrow is the mockups' still drawing of that row */
+/* .focusrow draws the state in the mockups */
 .rs .val .full {
   display: none;
 }
@@ -1177,8 +1135,6 @@ button {
 .rs :is(.row:has(:focus-visible), .focusrow) .val .full {
   display: inline;
 }
-/* a row's copy icon (24 px square, as the Files tree's ⋯): seen on the hovered row or one with focus in it, always on
-   touch; a check, in the ok color, for 2 s after a copy */
 .rs .copy {
   color: var(--muted);
   width: 24px;
@@ -1223,7 +1179,6 @@ button {
     opacity: 1;
   }
 }
-/* a group's header folds and unfolds (aria-expanded) */
 .rs .fold {
   font: inherit;
   color: inherit;
@@ -1234,7 +1189,7 @@ button {
   padding: 2px var(--s3) var(--s2) calc(var(--s3) + 17px);
 }
 
-/* help: OpenDTA's help text as a page (its sections become headings) */
+/* help: OpenDTA's help text as a page */
 .help {
   padding: var(--s3) var(--s4);
   font-size: var(--text-md);
@@ -1279,8 +1234,6 @@ button {
   margin: 0;
 }
 
-/* dialog and sheet */
-/* the scrim dims in both themes (black, not the ink color, which is light in dark mode) */
 .scrim {
   position: absolute;
   inset: 0;
@@ -1319,7 +1272,6 @@ button {
   font-size: var(--text-sm);
   color: var(--muted);
 }
-/* the page's dialogs are native <dialog>s opened modal: the browser draws the scrim as ::backdrop */
 dialog.dialog {
   color: var(--ink);
   width: min(460px, calc(100vw - 2 * var(--s4)));
@@ -1328,7 +1280,7 @@ dialog.dialog {
 dialog.dialog::backdrop {
   background: var(--scrim);
 }
-/* a bottom sheet on a phone: from the bottom edge, the buttons full width in thumb reach, the primary on top */
+/* on a phone: from the bottom edge, the primary button on top */
 .sheet,
 dialog.dialog.sheet {
   margin: auto 0 0;
@@ -1392,7 +1344,6 @@ dialog.dialog.sheet {
   color: var(--ink);
 }
 
-/* menu: from a ⋯ button; items are buttons with role=menuitem, a destructive one in the error color */
 .menu {
   background: var(--surface);
   border: 1px solid var(--border-strong);
@@ -1426,9 +1377,8 @@ dialog.dialog.sheet {
 .menu .danger {
   color: var(--error);
 }
-/* the phone's open files: the tab list scrolls, so the items around it (Save, Close, Show all files) stay in reach */
 .menu-scroll {
-  max-height: min(60dvh, 100dvh - 12rem); /* a short (landscape) phone: Save, Close and Show all files fit around it */
+  max-height: min(60dvh, 100dvh - 12rem); /* leaves the items around it in reach, on a landscape phone too */
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -1441,7 +1391,6 @@ dialog.dialog.sheet {
   color: inherit;
   text-decoration: none;
 }
-/* a switch item (role=menuitemcheckbox): a track with a knob; on = knob right and track filled */
 .menu .switch {
   margin-left: auto;
   display: inline-flex;
@@ -1477,7 +1426,7 @@ dialog.dialog.sheet {
   cursor: default;
   background: none;
 }
-/* the page's open menu (app/ui/controls/Menu.tsx): placed by script at its trigger, in the top layer where the popover API is */
+
 .menu.floating {
   position: fixed;
   inset: auto;
@@ -1486,7 +1435,7 @@ dialog.dialog.sheet {
   color: var(--ink);
 }
 
-/* the phone's top bar and its tab bar "Views" */
+/* the phone's top bar and tab bar */
 .topbar {
   padding: 6px var(--s3);
 }
@@ -1504,15 +1453,14 @@ dialog.dialog.sheet {
   font-size: 15px;
   padding: 10px 18px;
   height: auto;
-} /* the phone's Run: bigger */
-/* Break on a phone: Run's place, another shape (a pill) and color, so it can't be taken for Run */
+}
 .btn.pill {
   border-radius: 999px;
   padding: 10px 16px;
 }
 .tabbar {
   box-sizing: border-box;
-  height: var(--tabbar-h); /* set by app.css on a phone: the toast is placed against it */
+  height: var(--tabbar-h); /* set in app.css, where the toast is placed by it */
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   background: var(--surface);
@@ -1547,7 +1495,6 @@ dialog.dialog.sheet {
   background: var(--accent);
 }
 
-/* progress: a determinate bar (role=progressbar) and the start-up stages as a list */
 .progress {
   height: 8px;
   border-radius: 4px;
@@ -1593,7 +1540,6 @@ dialog.dialog.sheet {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-/* the stage in progress: a ring that turns; with reduced motion it stays still (the words carry the state) */
 .spin {
   width: 12px;
   height: 12px;
@@ -1619,9 +1565,7 @@ dialog.dialog.sheet {
   }
 }
 
-/* toast: a short confirmation that asks nothing of the user; anything to act on or read twice is a banner. It never takes
-   focus (the page's hidden live region says the same words). One at a time, bottom center above the status bar; how long:
-   state/notices.ts, toastMs. */
+/* toast */
 .toasts {
   position: fixed;
   left: 50%;
@@ -1629,7 +1573,7 @@ dialog.dialog.sheet {
   transform: translateX(-50%);
   z-index: var(--z-toast);
   pointer-events: none;
-  width: max-content; /* a long text wraps at the viewport's width less a margin, not at half of it */
+  width: max-content; /* or a long text wraps at half the viewport */
   max-width: calc(100vw - 2 * var(--s4));
 }
 .toast {
@@ -1660,7 +1604,6 @@ dialog.dialog.sheet {
   }
 }
 
-/* empty states inside a tab */
 .empty {
   padding: var(--s6) var(--s5);
   text-align: center;
@@ -1678,9 +1621,8 @@ dialog.dialog.sheet {
   color: var(--ink);
 }
 
-/* forced colors (Windows High Contrast): the system replaces every color and drops backgrounds and box shadows, which
-   would hide the icons (masks over a background), the dots, the progress fill and the marker bars. Draw them in
-   system colors instead. The focus ring is handled by the transparent outline at the top. */
+/* Forced colors drop backgrounds and box shadows, and with them the icons (masks), the dots, the progress and the
+   marker bars. Draw them in system colors. */
 @media (forced-colors: active) {
   .ico,
   .dot,
@@ -1701,12 +1643,10 @@ dialog.dialog.sheet {
     forced-color-adjust: none;
     background: Highlight;
   }
-  /* the current folder: a real outline (the inset box-shadow is dropped here), no fill, as outside forced colors */
   .files li.current {
     outline: 1px solid Highlight;
     outline-offset: -1px;
   }
-  /* its focus ring stays 2 px, as on any row */
   .files li.current:focus-visible {
     outline-width: 2px;
     outline-offset: -2px;
@@ -1716,7 +1656,7 @@ dialog.dialog.sheet {
   .t tr.picked td:first-child {
     border-left: var(--bar) solid Highlight;
   }
-  /* the error line: the whole line in the system's highlight pair, so it differs from the open file's bar */
+  /* the whole line, so that it differs from the open file's bar */
   .code .ln.err,
   .code .ln.err :is(*, .n) {
     forced-color-adjust: none;

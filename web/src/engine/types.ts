@@ -1,50 +1,31 @@
-// The engine's types, shared by the worker, the transport, the store and the page. Keep them and docs/design/SPEC.md,
-// sections 6 and 7, in step.
-
-// ---- what the state machine (machine.ts) and the page share ----
-
-/** The signal number the page and the worker write into the interrupt buffer. */
 export const SIGINT = 2;
 
-/** The rows the Data tab asks for at a time. */
 export const BROWSE_ROWS = 50;
 
-/** How long Break waits before the engine is reset: the one place the 5 s is written. */
 export const BREAK_GRACE_MS = 5000;
 
-/** One start-up stage. The snapshot start has no "packages"; ?snapshot=0 has no "unpack". */
+// "packages" only with ?snapshot=0, "unpack" only without
 export type Stage = "download" | "unpack" | "python" | "files" | "packages" | "engine";
-/** Why the engine did not start: worked out from an error's `kind`, `reason` and `name` by whoever raises the event,
- *  never from its text. "updated": the site was updated since the page loaded (offer "Reload the page", keyed on this
- *  reason). */
+/** "updated": the site changed since the page loaded, so only a reload helps. */
 export type FailReason = "no-wasm" | "download" | "memory" | "updated" | "unknown";
-/** What a run sends and how the page names it (SPEC section 4). `lines` are 1-based lines of the active file. */
 export interface RunHead {
   kind: "file" | "selection" | "command";
   path?: string;
-  lines?: [number, number];
+  lines?: [number, number]; // 1-based, both included
   fresh_locals: boolean;
 }
-/** What `mount` needs of the build's list for a snapshot start. null: the normal start (?snapshot=0). */
 export type Build = { built: number; files: SnapshotFiles };
 
-// ---- the worker protocol (SPEC section 6) ----
+// ---- the worker protocol ----
 
-// The ops, in three sets. The set decides who can send an op: the transport's types (client.ts) let nothing else
-// through.
-
-/** Ops that change the engine. */
 export interface LifecycleOps {
   mount: { args: MountArgs; result: void };
   boot: { args: BootArgs; result: About };
   startup: { args: void; result: Startup };
   run: { args: { code: string } & RunOptions; result: RunResult };
-  /** The graphics part in the shared buffer landed, failed or is fetched again. Only with a buffer: without one boot
-   *  writes the part. */
   graphics: { args: void; result: void };
 }
-/** Ops DECLARED to change nothing: not the data, r(), e(), the macros, the matrices, the graphs, the sort order, the
- *  log or /work. Anyone may send one. The declaration is tested (test/engine.test.ts, the fingerprint), not proved. */
+/** Must change nothing: a view may send one at any time. Only test/engine.test.ts checks that. */
 export interface ReadOps {
   describe: { args: DescribeArgs; result: DataSummary };
   describe_file: { args: { path: string }; result: DataSummary };
@@ -52,65 +33,45 @@ export interface ReadOps {
   macros: { args: void; result: Macros };
   browse: { args: DescribeArgs; result: BrowseRows };
   memory: { args: void; result: Memory };
-  files: { args: void; result: FileInfo[] }; // /work as it is: for the tests, not for views
+  // for the tests: the page reads the store
+  files: { args: void; result: FileInfo[] };
   read: { args: { path: string }; result: Uint8Array };
 }
-/** The op that brings the page's file changes into /work. It carries nothing: the worker reads the journal (`pending`),
- *  takes the store's version of those paths and clears the journal, in one transaction, then puts that version into
- *  /work. */
 export interface JournalOps {
   sync: { args: void; result: void };
 }
 export type Ops = LifecycleOps & ReadOps & JournalOps;
 export type Op = keyof Ops;
-/** The read ops the page asks for through the controller's call: not the two views of /work. */
 export type ViewOp = Exclude<keyof ReadOps, "files" | "read">;
 export type ToWorker = { [K in Op]: { id: number; op: K; args: Ops[K]["args"] } }[Op];
 export type FromWorker =
   | { id: number; result: Ops[Op]["result"] }
-  | { id: number; error: string; name: string; type?: string; saved?: SavedRun } // saved: only a `run`
-  | { id: number; log: string } // a chunk of a running run's log
-  | { stage: Stage } // a start-up stage began
-  // /work could not take the page's version after a run (the store has the run's files): it is out of step with the
-  // store. Sent right after that run's answer.
+  | { id: number; error: string; name: string; type?: string; saved?: SavedRun }
+  | { id: number; log: string }
+  | { stage: Stage }
   | { folderError: string }
-  | { uncaught: PageError } // an error thrown outside any op: the worker crashed
-  // the lazy graphics part in the shared buffer: "again" (a graph found it failed) or "damaged" (the page
-  // refetches it), about `copy`, the copy the graph or the unpack read. Without a buffer boot writes the part and none
-  // is sent
+  | { uncaught: PageError }
   | { graphics: "again" | "damaged"; copy: number };
 
-/** Where the worker's copy of the file store failed: "open" (the storage did not open, or could not be read), "copy"
- *  (it was read, but the files could not be written into /work). */
+/** "open": the browser's storage could not be read; "copy": its files could not go into /work. */
 export type StoreCause = "open" | "copy";
-/** An error as the worker tells the page: `type` is the Python exception class of a PythonError. An op's error answer
- *  carries it as {id, error: message, name, type?}. */
 export type PageError = { message: string; name: string; type?: string };
-/** Why the worker has no file store, and what the error was. */
 export type StoreError = PageError & { cause: StoreCause };
 
-/** The dofile wheel, or one of the extra wheels: a URL, or its name and bytes. */
 export type Wheel = string | { name: string; bytes: Uint8Array };
-/** `boot`'s arguments. `interruptBuffer`: an Int32Array on a SharedArrayBuffer (Break), or null. */
 export type BootArgs = {
   wheel: Wheel;
   extraWheels?: Wheel[];
   interruptBuffer?: Int32Array | null;
-  /** A lazy snapshot's graphics part. `sab`: the buffer the page hands it over in (layout: lazy-part.ts); null: no
-   *  buffer, so `boot` fetches, unpacks and writes the part before it answers (a start file, download()). */
-  graphics?: { file: SnapshotFile; sab: SharedArrayBuffer | null };
+  graphics?: { file: SnapshotFile; sab: SharedArrayBuffer | null }; // null: boot fetches and writes the part itself
 };
 
-/** `mount`'s arguments. A snapshot start has `snapshot` (the URL of its folder, ending in "/"), `built` (which names
- *  the Cache, `dofile-snapshot-<built>`) and `files` (its two big files), from the build's list. `?snapshot=0` has
- *  none. */
 export type MountArgs = {
   indexURL?: string;
   brotli?: string;
-  /** The cap on the WebAssembly heap in MiB (memcap.ts); absent or 0: none. */
-  memcap?: number;
+  memcap?: number; // MiB
 } & (
-  | { snapshot: string; built: number; files: SnapshotFiles }
+  | { snapshot: string; built: number; files: SnapshotFiles } // a folder's URL, ending in "/"
   | { snapshot?: undefined; built?: undefined; files?: undefined }
 );
 
@@ -123,7 +84,6 @@ export interface About {
 }
 
 export interface Startup {
-  // seconds; the fields depend on mode
   mode: "snapshot" | "normal";
   filesS: number;
   engineS: number;
@@ -134,10 +94,10 @@ export interface Startup {
   sitePackagesS?: number;
   decoder?: "native" | "wasm" | "none";
   restoreS?: number;
-  notCached?: string[]; // snapshot
+  notCached?: string[];
   runtimeS?: number;
-  packagesS?: number; // normal
-  storeError?: StoreError; // the worker has no store; /work started empty
+  packagesS?: number;
+  storeError?: StoreError;
 }
 
 export interface FileInfo {
@@ -145,17 +105,16 @@ export interface FileInfo {
   dir: boolean;
   size: number;
   mtime: number;
-} // path inside the working folder
+}
 
-// null: missing "." (or infinity); ".a" to ".z": extended missing
+/** null: missing "."; ".a" to ".z": extended missing. */
 export type Value = number | string | null;
 export interface ResultSet {
   scalars: Record<string, Value>;
   macros: Record<string, string>;
-  matrices: Record<string, string>;
-} // "3x3"
+  matrices: Record<string, string>; // the size only: "3x3"
+}
 export interface Results {
-  /** The worker's number of the run that made these results (it counts its runs, when each starts); the `matrix` op names it. */
   runId: number;
   e: ResultSet;
   r: ResultSet;
@@ -164,8 +123,8 @@ export interface Results {
 }
 
 export interface RunOptions {
-  fresh_locals?: boolean; // true: clear the top-level locals first. Default false.
-  plot_theme?: "light" | "dark"; // the style of the PNGs in `images` only
+  fresh_locals?: boolean;
+  plot_theme?: "light" | "dark";
 }
 
 export interface FileChange {
@@ -174,14 +133,11 @@ export interface FileChange {
   bytes: number;
 }
 
-/** What the after-run save did: RunResult's fields. A `run` op that fails says it with its error. */
 export type SavedRun = { files: FileChange[]; skipped: string[]; store_error?: string };
 
 export type ResetKind = "break" | "crash" | "user";
-/** What crashed the engine: the worker's error; the browser closed the file store; /work out of step with the store. */
+/** "storage": the browser closed the file store; "folder": /work fell out of step with it. */
 export type CrashCause = "error" | "storage" | "folder";
-/** The `kind` of an rc 9998 run result (machine.ts, cutResult): a reset, another tab took the engine ("stopped"), or
- *  the run's op failed in the worker ("run-failed": that worker stays). */
 export type CutKind = ResetKind | "stopped" | "run-failed";
 
 export interface RunResult {
@@ -189,21 +145,19 @@ export interface RunResult {
   error: string | null;
   error_command: string | null;
   log: string;
-  results: Results | null; // null only in the machine's rc 9998 result
+  results: Results | null; // null only for a run the machine cut
   nobs: number;
   nvars: number;
   new_graphs: number;
   images: string[]; // base64 PNG, the last 5 at most
-  // seconds; absent for rc 9998
-  timing?: { engine: number; encode: number; parse: number; save: number };
-  // 1-based line of the failed command in the text sent; null inside a nested do-file, or rc 0
-  error_line: number | null;
-  graph_commands: string[]; // the command that drew each entry of `images`, same order
-  graph_lines: (number | null)[]; // 1-based line of that command in the text sent; same order
-  files?: FileChange[]; // what the after-run difference wrote to the store
-  store_error?: string; // the store refused that write
-  skipped?: string[]; // a run's files under a folder the page removed or renamed during the run
-  kind?: CutKind; // only on the machine's rc 9998 result
+  timing?: { engine: number; encode: number; parse: number; save: number }; // seconds
+  error_line: number | null; // 1-based, in the text sent; null for an error in a nested do-file
+  graph_commands: string[]; // one per image, as in graph_lines
+  graph_lines: (number | null)[];
+  files?: FileChange[];
+  store_error?: string;
+  skipped?: string[]; // lost with a folder the page removed or renamed during the run
+  kind?: CutKind;
 }
 
 export interface Variable {
@@ -224,9 +178,7 @@ export type DataSummary =
       filename: string | null;
     }
   | { error: string };
-// names as "eq:name"
 export type Matrix = { rows: string[]; cols: string[]; data: Value[][] } | { error: string };
-/** `changed`: a later run than `runId` has made the results since, so the matrix is not the one the page showed. */
 export type MatrixAnswer = Matrix | { changed: true };
 export interface Macros {
   locals: Record<string, string>;
@@ -249,91 +201,68 @@ export interface DescribeArgs {
 
 // ---- client.ts ----
 
-/** An error the transport (client.ts) rejects with. By `kind`:
- *  - "failed": download() or build(): the list or a file did not arrive as the list says (`reason` "download"), or the
- *    build has no snapshot, or the Cache broke (`reason` "unknown"). Also a call cut because its worker's start failed.
- *  - "failed-twice": a call cut because its worker failed twice while starting.
- *  - "updated": the list is of another build than the page (checkBuild); the page must reload.
- *  - "reset": a call cut by a reset; `reset` says which.
- *  - "stopped": a call cut because another tab took the engine.
- *  - "no-engine": query() or run() with no live worker.
- *  - "op": the worker answered the call with an error; `name` is the worker's error name.
- *  download() rejects with an AbortError instead when its signal aborts. */
+/**
+ * "op" is an error the worker answered with, "no-engine" a call with no live worker, "updated" a site newer
+ * than the page. The other kinds say why a call was cut; "failed" is also a download that went wrong.
+ */
 export interface ClientError extends Error {
   kind: "failed" | "failed-twice" | "updated" | "reset" | "stopped" | "no-engine" | "op";
-  reason?: "download" | "unknown"; // "failed", from download() and build() only
-  reset?: ResetKind; // "reset"
-  type?: string; // "op": the Python exception class, when the worker's error is a PythonError
-  saved?: SavedRun; // "op" of a `run`: what was saved of its files all the same
+  reason?: "download" | "unknown";
+  reset?: ResetKind;
+  type?: string;
+  saved?: SavedRun;
 }
 
 export interface Progress {
   received: number;
   total: number;
 }
-/** Progress of a lazy snapshot's graphics part, fetched after the start files: bytes as sent (compressed). `state`:
- *  "pending" is not asked for yet; `error` says why it failed. */
 export interface GraphicsProgress extends Progress {
   state: "pending" | "fetching" | "landed" | "failed";
   error?: string;
 }
-/** What download() resolves with. `build`: what `mount` needs of the list download() has just checked (null: the normal
- *  start), so that a start the visitor begins does not fetch the list a second time. */
 export type Downloaded = ({ cached: true; received: number; total: number } | { cached: false; why: string }) & {
   build: Build | null;
 };
 
-/** The build's list of start files (start-files.json, scripts/start-files.ts): the one statement of the build.
- *  `buildId`: scripts/build-id.ts; the page compares it with its own (checkBuild). */
 export interface StartFiles {
   built: number;
   buildId: string;
   size: number;
-  compressed: number; // every file's compressed size, the page's own included
-  // the compressed size of the files `download()` fetches (`download: true`): the size the visitor is told
-  download: number;
-  snapshot: SnapshotFiles; // the snapshot's two big files, for `mount`
-  // `path` is relative to the list's URL; `size` is on disk, `compressed` as a host sends it; `download`: download()
-  // fetches it (the rest came with the page)
+  compressed: number;
+  download: number; // compressed, without what came with the page: the size the visitor is told
+  snapshot: SnapshotFiles;
+  // `path` is relative to the list's URL; `download` is false for what came with the page
   files: { path: string; size: number; compressed: number; download: boolean }[];
 }
 
-// ---- the file store (SPEC section 7; store.ts) ----
+// ---- the file store ----
 
-/** A row of the journal (`pending`): a page change that /work has not taken yet. */
 export interface PendingRow {
   op: "write" | "mkdir" | "remove" | "rename";
   path: string;
   to?: string;
 }
 
-// ---- the snapshot (snapshot.ts, scripts/make-snapshot.ts) ----
+// ---- the snapshot ----
 
-/** One big file of the snapshot: its name, its size decompressed (`raw`) and as stored (`size`, brotli). */
 export interface SnapshotFile {
   name: string;
-  raw: number;
+  raw: number; // decompressed
   size: number;
 }
-/** The snapshot's two big files: the heap and the site-packages bundle. */
 export interface SnapshotFiles {
   snapshot: SnapshotFile;
-  bundle: SnapshotFile;
-  /** A lazy snapshot only (docs/lazy-matplotlib.md): matplotlib and what only it needs, left out of the heap and the
-   *  bundle. Not a start file: the page fetches it after them. snapshot-build.ts, packGraphics, has its layout. */
+  bundle: SnapshotFile; // site-packages
   graphics?: SnapshotFile;
 }
-/** public/snapshot/manifest.json: what the snapshot was built from (scripts/build-id.ts, BuildInputs), its time and its
- *  two big files. The build's record, not deployed: scripts/start-files.ts copies from it into start-files.json.
- *  `extraWheels`: file name -> SHA-256 of web/wheels/*.whl (a manifest without it is stale). */
 export interface SnapshotManifest {
   wheel: string;
   wheelHash: string;
-  extraWheels: Record<string, string>;
+  extraWheels: Record<string, string>; // file name to SHA-256
   pyodide: string;
   built: number;
-  /** The build's settings (scripts/build-id.ts, SnapshotKnobs): PYTHONOPTIMIZE, Brotli quality, no matplotlib in the heap,
-   *  Pyodide's trampoline kept. Optional in the type: a manifest from before they were recorded has none of the last three. */
+  // the build's settings; an older manifest lacks the optional ones
   optimize: 0 | 2;
   quality?: number;
   noMpl?: boolean;

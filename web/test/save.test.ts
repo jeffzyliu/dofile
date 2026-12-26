@@ -1,7 +1,3 @@
-// Save (src/app/controllers/documents.ts save) on the real store module over fake-indexeddb, no view: its turn against
-// a rename and a delete, and the Save rule (docs/design/workspace.md, section 3): a reload, "Reload from the run", an
-// upload's Replace or a run's text shown in the tab cancels a pending Save of that tab.
-
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "fake-indexeddb/auto";
@@ -37,15 +33,12 @@ beforeEach(async () => {
   S.closeDialog();
 });
 
-/** Open `path` with `text` in the store, as the active tab. */
 async function openWithText(path: string, content: string) {
   await store.write(path, bytes(content));
   await refresh();
   await openFile(path);
 }
 
-/** A turn that holds the chain until `open()` (its one store read answers then): a Save pressed meanwhile is pending.
- *  Resolves once that read has been asked for, so the turn is in progress, not merely queued. */
 async function hold() {
   const { read } = store;
   let open = () => {};
@@ -74,12 +67,10 @@ async function hold() {
   };
 }
 
-/** Resolves once the clash dialog is open. */
 async function awaitClash() {
   await until(() => S.dialog.value?.d === "clash", "the clash dialog", { tries: 200 });
 }
 
-/** Answer each clash dialog as it opens with `a`. */
 function answerClashes(a: ClashAnswer) {
   return effect(() => {
     if (S.dialog.value?.d !== "clash") return;
@@ -97,7 +88,7 @@ test("Save writes the tab's text in the file's form and clears the dot and the b
   const open = await hold();
 
   const saved = D.save();
-  edit("win.csv", "y"); // typed after Save was pressed
+  edit("win.csv", "y");
   open();
 
   assert.equal(await saved, true);
@@ -105,8 +96,8 @@ test("Save writes the tab's text in the file's form and clears the dot and the b
   assert.equal(tab("win.csv")?.dirty, true, "the later keystroke is unsaved");
   assert.deepEqual(S.banners.value, []);
 
-  edit("win.csv", ""); // no change
-  D.update("win.csv", { changes: { from: 0, to: 1, insert: "" } }); // undo the keystroke by hand
+  edit("win.csv", "");
+  D.update("win.csv", { changes: { from: 0, to: 1, insert: "" } });
   assert.equal(tab("win.csv")?.dirty, false, "the saved text is what Save wrote");
 });
 
@@ -169,8 +160,6 @@ test("Save against rename: a rename pressed before it is honoured, the text writ
   assert.deepEqual(D.tabs.value, [{ path: "b.do", kind: "text", dirty: false }]);
 });
 
-/** The store's writes are issued at once (the store's order) and answer when `answer()` is called; with `refused` they
- *  write nothing and `answer()` rejects with it. `issued()` tells whether a write was asked for. */
 function heldWrites(refused?: Error) {
   const { write } = store;
   let answer = () => {};
@@ -306,7 +295,7 @@ test("a rename pressed before a Save decides the BOM by the new name, and the fo
 });
 
 test("Save against a rename that retypes its clean tab (a.do to a.dta): nothing is written", async () => {
-  await openWithText("a.do", "1"); // an edited tab keeps its text under the new name: no retype
+  await openWithText("a.do", "1");
   const open = await hold();
 
   const renamed = Ops.renameEntry("a.do", "a.dta");
@@ -336,8 +325,6 @@ test("Save against delete: a delete pressed before it closes the tab, and nothin
   assert.deepEqual(S.banners.value, []);
 });
 
-// ---- the Save rule: the later action wins ----
-
 test("Save rule: an upload's Replace of the tab whose turn comes before a pending Save cancels it: the store keeps the upload, the tab shows it clean", async () => {
   await openWithText("a.do", "mine");
   edit("a.do");
@@ -348,10 +335,9 @@ test("Save rule: an upload's Replace of the tab whose turn comes before a pendin
   const open = await hold();
   S.closeDialog();
 
-  // the upload's write takes the turn after the held one
   Up.answerClash({ replace: true, isForRest: false });
   await sleep(0);
-  const saved = D.save("a.do"); // and the Save the one after that
+  const saved = D.save("a.do");
   open();
   await done;
 
@@ -380,7 +366,7 @@ test("an upload's Replace answered while a Save of the tab waits: the Save write
     open();
   };
 
-  // the held turn ends when the upload's write is issued, or after 50 ms when that write waits for its turn
+  // after 50 ms at the latest: the upload's write waits for its turn, as it should
   store.write = (...args: Parameters<typeof write>) => {
     writes.push(text(args[1]));
     const w = write.apply(store, args);
@@ -394,7 +380,6 @@ test("an upload's Replace answered while a Save of the tab waits: the Save write
     if (S.dialog.value?.d === "clash") clashDialogs.add(S.dialog.value);
   });
 
-  // the open dialog, and any asked again
   const stop = answerClashes({ replace: true, isForRest: false });
 
   try {
@@ -418,7 +403,7 @@ test("an upload's Replace answered while a Save of the tab waits: the Save write
 test('Save rule: "Reload from the run" whose turn comes before a pending Save of the edited tab cancels it: the store keeps the run\'s text', async () => {
   await openWithText("out.log", "old");
   edit("out.log");
-  await store.write("out.log", bytes("the run's")); // as the run wrote it
+  await store.write("out.log", bytes("the run's"));
   S.addBanner({ b: "run-changed", path: "out.log" });
 
   const open = await hold();
@@ -438,9 +423,9 @@ test("Save rule: a run's text shown in the tab in a turn before a pending Save's
   await openWithText("t.csv", "old");
 
   const open = await hold();
-  await store.write("t.csv", bytes("the run's")); // the run's write, not a turn
+  await store.write("t.csv", bytes("the run's"));
   const ran = afterRun([{ name: "t.csv", status: "modified", bytes: 9 }]);
-  const saved = D.save("t.csv"); // a clean tab: Save would write
+  const saved = D.save("t.csv");
   open();
   await ran;
 
@@ -483,8 +468,7 @@ test("a run against unsaved edits (afterRun keeps them): a Save pressed while it
   assert.deepEqual(S.banners.value, [], "the run-changed banner goes with the Save");
 });
 
-/** The store's reads answer after 10 ms and its writes after 30 ms, each issued at once (the store's order);
- *  `readIssued` resolves when the next read is issued. Returns the undo. */
+/** Reads answer after 10 ms and writes after 30 ms, each issued at once. */
 let readIssued: Promise<void> = Promise.resolve();
 function delayStore() {
   const { read, write } = store;

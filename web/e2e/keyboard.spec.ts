@@ -1,23 +1,18 @@
-// The phone's on-screen keyboard (app/controllers/viewport.ts, the ?kblog overlay app/dev/keyboard-log.ts; the iPhone
-// measurements: docs/phone-keyboard-experiment.md). No profile here has a real on-screen keyboard, so these tests guard
-// the layout with viewport.ts's attributes set by script, the editor's caret with a stand-in visualViewport, and the
-// overlay; what Safari does is for the real iPhone. Every profile runs them at a phone's size
-// (the phone layout is under 700 px).
+// No browser here has a real on-screen keyboard. viewport.ts's attributes are set by script, or a stand-in
+// visualViewport plays the keyboard; what Safari does is for the real iPhone (docs/phone-keyboard-experiment.md).
 import type { Page } from "@playwright/test";
 
 import { expect, test, twoFrames, unblocked } from "./fixtures.ts";
 import { seedGraphs, showPhoneView } from "./seed.ts";
 
 const PHONE = { width: 390, height: 844 };
-const KBLOG_ID = "kblog"; // the overlay's id (app/dev/keyboard-log.ts)
-/** The editor page at a phone's size with the test hook and no engine, `query` added to the URL. */
+const KBLOG_ID = "kblog";
 async function open(page: Page, query = "") {
   await page.setViewportSize(PHONE);
-  await page.emulateMedia({ reducedMotion: "reduce" }); // places, not their way in
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(`?test=manual${query}`);
   await page.waitForFunction(() => "__dofile" in window);
 }
-/** What viewport.ts sets while the keyboard is open: the visible area, `height` px tall from the top. */
 const keyboard = (page: Page, height: number) =>
   page.evaluate((h) => {
     const root = document.documentElement;
@@ -41,14 +36,13 @@ test("the keyboard's layout: with the keyboard open, .app is the visible area fr
   await twoFrames(page);
 
   expect(await rect(page, ".app")).toEqual({ top: 0, bottom: 400, height: 400 });
-  expect(await rect(page, ".views")).toBeNull(); // the tab bar is hidden
+  expect(await rect(page, ".views")).toBeNull();
   const cmdline = (await rect(page, ".cmdline"))!;
   expect(cmdline.bottom).toBeCloseTo(400, 0);
   const toast = (await rect(page, ".toast"))!;
   expect(toast.bottom).toBeLessThanOrEqual(cmdline.top);
   expect(toast.top).toBeGreaterThanOrEqual(0);
 
-  // the keyboard closes: .app fills the window again
   await page.evaluate(() => {
     const root = document.documentElement;
     root.style.removeProperty("--vv-height");
@@ -71,18 +65,16 @@ test("the keyboard's layout: the full-size graph view covers the visible area wi
 
   await expect(page.getByRole("dialog", { name: "Full-size graph" })).toBeVisible();
 
-  // the view takes the focus, and viewport.ts looks again (no keyboard here) before the next line
+  // the view takes the focus, and viewport.ts, which sees no keyboard, would clear the attributes set below
   await twoFrames(page);
   await keyboard(page, 400);
   await twoFrames(page);
 
   const viewer = (await rect(page, ".viewer"))!;
-  expect(viewer.top).toBeLessThanOrEqual(0); // the visible area, 0 to 400 px, is covered
+  expect(viewer.top).toBeLessThanOrEqual(0);
   expect(viewer.bottom).toBeGreaterThanOrEqual(400);
 });
 
-// The command line takes a tap's focus itself, with preventScroll, so iOS does not pan the page up to it
-// (views/log/CommandLine.tsx); only the profiles with touch tap.
 test("a tap on the phone's command line focuses it without scrolling the page, the caret at the end", async ({
   page,
   hasTouch,
@@ -91,7 +83,6 @@ test("a tap on the phone's command line focuses it without scrolling the page, t
 
   await open(page);
 
-  // with no engine the field is read-only
   await showPhoneView(page, "log", { engine: { s: "ready" } });
   const field = page.getByRole("textbox", { name: "Command" });
 
@@ -111,7 +102,6 @@ test("?kblog: the overlay lists the events, takes no taps, and is not there with
   await expect(log).toBeVisible();
   await expect(log).toContainText("start");
 
-  // the taps go through it, to what is under it
   const through = await page.evaluate((id) => {
     const box = document.getElementById(id)!.getBoundingClientRect();
     const under = document.elementFromPoint(box.left + box.width / 2, box.top + 5);
@@ -120,15 +110,12 @@ test("?kblog: the overlay lists the events, takes no taps, and is not there with
   expect(through.pointer).toBe("none");
   expect(through.under).not.toBe(KBLOG_ID);
 
-  // a focus is listed
   await showPhoneView(page, "log");
   await page.getByRole("textbox", { name: "Command" }).focus();
   await expect(log).toContainText("focusin");
   expect(await page.evaluate(() => document.activeElement?.id)).not.toBe(KBLOG_ID);
 });
 
-/** Before the page loads: a stand-in visualViewport, which plays the keyboard when
- *  resizeViewport changes its height. */
 const standInViewport = (page: Page) =>
   page.addInitScript((height) => {
     const vv = Object.assign(new EventTarget(), { height, width: 390, offsetTop: 0, offsetLeft: 0, scale: 1 });
@@ -142,10 +129,7 @@ const resizeViewport = (page: Page, height: number) =>
     vv.dispatchEvent(new Event("resize"));
   }, height);
 
-// With the keyboard open, the editor's caret is scrolled above it, at once when the keyboard is first seen (and again
-// once it has settled). A stand-in visualViewport (set before the page loads) plays the keyboard: its height drops to
-// 400 px and it fires a resize. Three taps under the coming keyboard: a line of text, an empty line (a DOM range has no
-// box there; a first build that measured one missed it) and the file's last line.
+// An empty line is a case of its own: a DOM range has no box there.
 for (const tap of ["a low line", "an empty line", "the last line"] as const)
   test(`the editor's caret on ${tap}, under the keyboard, is scrolled above it when the keyboard opens`, async ({
     page,
@@ -173,9 +157,8 @@ for (const tap of ["a low line", "an empty line", "the last line"] as const)
 
     await twoFrames(page);
 
-    // the bottom of the caret's line (the caret's own box is empty on an empty line), and whether it is shown above the
-    // keyboard: 20 px clear (the line is a few px taller than the caret, whose margin is 24), or, with the editor
-    // scrolled to its end so it can go no further, inside the editor
+    // The caret's own box is empty on an empty line, so this is its line's. Clear means 20 px above the keyboard (the
+    // line is a few px taller than the caret, whose margin is 24), or the editor scrolled to its end.
     const caret = () =>
       page.evaluate(() => {
         const node = getSelection()!.focusNode!;
@@ -186,18 +169,15 @@ for (const tap of ["a low line", "an empty line", "the last line"] as const)
         return { bottom, shown: bottom <= 400 - 20 || (atEnd && bottom <= scroller.getBoundingClientRect().bottom) };
       });
 
-    expect((await caret()).bottom).toBeGreaterThan(400); // under the coming keyboard
+    expect((await caret()).bottom).toBeGreaterThan(400);
 
     await resizeViewport(page, 400);
     expect(await page.evaluate(() => "keyboard" in document.documentElement.dataset)).toBe(true);
     await twoFrames(page); // CodeMirror scrolls in its next measure
     expect((await caret()).shown).toBe(true);
-    expect((await caret()).bottom).toBeGreaterThan(300); // just above the keyboard, not further
+    expect((await caret()).bottom).toBeGreaterThan(300);
   });
 
-// A draft's name field (the Files pane, a plain input in .files-body, a scroller) is scrolled into view when the
-// keyboard opens, with its reason line under it: the stand-in visualViewport as above, a
-// long tree so the draft is at the foot.
 test("a new file's name field and its reason line are inside the list's visible part when the keyboard opens", async ({
   page,
 }) => {
@@ -218,7 +198,7 @@ test("a new file's name field and its reason line are inside the list's visible 
 
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("a00.do");
-  await page.keyboard.press("Enter"); // a name in use: the reason line shows under the field
+  await page.keyboard.press("Enter");
   await expect(page.locator(".rename-problem")).toBeVisible();
 
   await resizeViewport(page, 400);
@@ -236,10 +216,6 @@ test("a new file's name field and its reason line are inside the list's visible 
   expect(await inside(".rename-problem")).toBe(true);
 });
 
-// While the keyboard is open a drag that no scroller under the finger can follow is cancelled (the drag guard,
-// app/controllers/viewport.ts), so iOS does not pan the page by the keyboard's height. Synthetic events: that Safari
-// then does not pan is for the real iPhone. The stand-in visualViewport plays the keyboard, as above; the guard is on
-// only after viewport.ts sees the keyboard open.
 test("with the keyboard open a touchmove is cancelled unless a scroller under the finger can follow it, and not after it closes", async ({
   page,
 }) => {
@@ -247,14 +223,13 @@ test("with the keyboard open a touchmove is cancelled unless a scroller under th
   await open(page);
 
   await page.evaluate(() => {
-    const box = document.createElement("div"); // a scroller with room, over a bar's place
+    const box = document.createElement("div");
     box.id = "scroller";
     box.style.cssText = "position:fixed;top:60px;left:0;width:100px;height:50px;overflow-y:auto";
     box.innerHTML = '<div id="inner" style="height:500px"></div>';
     document.body.append(box);
   });
 
-  /** Whether a touchmove on `sel` that moves the finger by `dy` px (up when positive) and `dx` (left) was cancelled. */
   const cancelled = (sel: string, dy: number, dx = 0) =>
     page.evaluate(
       ([s, d, h]) => {
@@ -276,27 +251,23 @@ test("with the keyboard open a touchmove is cancelled unless a scroller under th
       [sel, dy, dx],
     );
 
-  expect(await cancelled(".topbar", 40)).toBe(false); // no keyboard yet
+  expect(await cancelled(".topbar", 40)).toBe(false);
 
   await resizeViewport(page, 400);
   expect(await page.evaluate(() => "keyboard" in document.documentElement.dataset)).toBe(true);
-  expect(await cancelled(".topbar", 40)).toBe(true); // a bar cannot scroll
-  expect(await cancelled("html", -40)).toBe(true); // nor the page's edge
-  expect(await cancelled("#scroller", 40)).toBe(false); // room to go on
-  expect(await cancelled("#scroller", -40)).toBe(true); // at its start, dragged further
+  expect(await cancelled(".topbar", 40)).toBe(true);
+  expect(await cancelled("html", -40)).toBe(true);
+  expect(await cancelled("#scroller", 40)).toBe(false);
+  expect(await cancelled("#scroller", -40)).toBe(true);
 
-  // a touch on a child: the walk up finds the scroller
   expect(await cancelled("#inner", 40)).toBe(false);
   expect(await cancelled("#inner", -40)).toBe(true);
 
-  // a move too short to give an axis is judged on both: a scroller that can go on is not cancelled, a bar is
   expect(await cancelled("#scroller", 0)).toBe(false);
   expect(await cancelled("#scroller", 1, 2)).toBe(false);
   expect(await cancelled(".topbar", 0)).toBe(true);
   expect(await cancelled(".topbar", 1, 2)).toBe(true);
 
-  // selected text (a selection handle's drag) is left to the browser, but not what holds it: the page, .app, or the
-  // text's common parent are still cancelled. A caret alone is not a selection.
   await page.evaluate(() => {
     const p = document.createElement("p");
     p.id = "para";
@@ -311,7 +282,6 @@ test("with the keyboard open a touchmove is cancelled unless a scroller under th
   expect(await cancelled("#w1", 40)).toBe(true);
   await page.evaluate(() => document.getElementById("para")!.remove());
 
-  // the same in a text field, whose selection getSelection() does not show
   await page.evaluate(() => {
     const input = Object.assign(document.createElement("input"), { id: "field", value: "display 1" });
     document.body.append(input);

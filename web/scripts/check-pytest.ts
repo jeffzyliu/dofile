@@ -1,12 +1,7 @@
-// dofile's and OpenDTA's own pytest files, run inside Pyodide, to compare with CPython test by test (`npm run
-// check-pytest`). check-snapshot.ts runs the conformance corpus and the Stata 14 logs; this runs the unit tests, which
-// reach commands those do not.
-//
+// Each file's outcomes go to DIR/<file>.json, for tools/compare-pytest.ts.
 //   node scripts/check-pytest.ts [--paths a.py,b.py] [--shards 4] [--timeout 900] [--out DIR] [--no-shim] [--ios]
-//
-// Each test file runs in its own process and writes DIR/<file>.json (see pytest_report.py). The CPython baseline is
+// The CPython side, for one file:
 //   uv run python web/scripts/pytest_report.py OUT.json FILE -q -p no:cacheprovider
-// and `node tools/compare-pytest.ts BASELINE_DIR DIR` lists the differences.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
@@ -22,15 +17,13 @@ import { repo } from "./lib/paths.ts";
 import { runChild, runShards } from "./lib/shards.ts";
 
 const out = resolve(arg("--out", `${repo}/.claude/scratch/pytest-wasm`));
-// The repo's dofile tests that make sense in the page's Python. Left out: those that start subprocesses or need the `mcp`
-// package or the repo's src/ tree, and those web/test covers.
+// Left out: tests that start subprocesses or need the `mcp` package or the repo's src/ tree, and what web/test covers.
 const REPO_TESTS = ["tests/test_engine.py"];
 
 if (hasFlag("--child")) {
   const file = arg("--child", "");
 
-  // --ios: Pyodide's loader creates no WebAssembly trampoline function (getPyEMTrampolinePtr) for an iPhone/iPad
-  // navigator.userAgent; this makes Node look like that, to run the suite the way an iPhone runs the engine
+  // for an iPhone's navigator.userAgent, Pyodide's loader makes no WebAssembly trampoline function
   if (hasFlag("--ios"))
     Object.defineProperty(globalThis, "navigator", {
       configurable: true,
@@ -67,7 +60,6 @@ pytest_report.run(OUT, ["/repo/" + FILE, "-q", "-p", "no:cacheprovider", "--root
   // the table is one entry shorter without the trampoline: proof of which mode ran
   const result = {
     ...JSON.parse(py.FS.readFile("/tmp/result.json", { encoding: "utf8" })),
-    // Emscripten exports wasmTable; AsmModule does not declare it
     wasmTableLength: (py._module as typeof py._module & { wasmTable: WebAssembly.Table }).wasmTable.length,
     ios: hasFlag("--ios"),
   };
@@ -75,7 +67,6 @@ pytest_report.run(OUT, ["/repo/" + FILE, "-q", "-p", "no:cacheprovider", "--root
   process.exit(0);
 }
 
-// ---- the parent ------------------------------------------------------------------------------------------------------
 const shards = Number(arg("--shards", 4));
 const timeoutS = Number(arg("--timeout", 900));
 const files = arg("--paths", null)?.split(",") ?? [

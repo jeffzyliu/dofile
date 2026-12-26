@@ -1,5 +1,3 @@
-// The folded file list's moves: the Files button opens it and takes the focus back when Esc or the button folds it.
-
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 
@@ -8,7 +6,6 @@ import { cancel, register } from "#app/state/focus-targets.ts";
 import { filesOpen, foldFiles, onFilesKey } from "#app/controllers/file-fold.ts";
 import { focusWanted } from "#app/controllers/file-tree.ts";
 
-/** The Files button as the registry reads it: focus(), isConnected, getClientRects() and the document's focus. */
 const toggle = (rects = 1) => {
   const doc = { activeElement: null as unknown };
   const t = {
@@ -27,11 +24,9 @@ const key = (k: string, defaultPrevented = false) => {
   const e = { key: k, defaultPrevented, preventCount: 0, preventDefault: () => e.preventCount++ };
   return e;
 };
-/** The tree's focus request: what the fold asked for, or null. */
 const listFocus = () => (focusWanted.value ? [focusWanted.value.anywhere] : []);
 
 let unregister = () => {};
-/** The button is the registry's `files-toggle` target until the test ends. */
 const hold = (t: ReturnType<typeof toggle> | null) => {
   unregister();
   unregister = t ? register("files-toggle", { get: () => t as unknown as HTMLElement }) : () => {};

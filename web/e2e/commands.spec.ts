@@ -1,5 +1,3 @@
-// The commands page in real browsers. It is on the site's origin (SITE), not the editor's (Playwright's baseURL). The
-// build writes the list into the page, so it is there with no script; the script adds the filter.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -27,17 +25,14 @@ test("the page lists every command of the engine's registry, once, in columns", 
   expect(new Set(shown).size).toBe(total);
   await expect(page.locator("main")).toContainText(`The ${total} commands`);
 
-  // columns: the first and the last name of the first screen are not in one column
   const xs = await page
     .locator("#names li")
     .evaluateAll((lis) => [...new Set(lis.map((l) => Math.round(l.getBoundingClientRect().left)))]);
   expect(xs.length).toBeGreaterThan(1);
 
-  // the shortest form is in bold: `regress` can be typed `reg`
   const abbreviation = data.commands.regress;
   await expect(page.locator('#names li[data-name="regress"] b')).toHaveText("regress".slice(0, abbreviation));
 
-  // the prefixes, and the two commands this page switches off
   await expect(page.locator("#prefixes li")).toHaveCount(6 + data.prefixes.length);
   await expect(page.locator('#names li[data-name="shell"]')).toContainText("off in the browser");
   await expect(page.locator('#names li[data-name="webuse"]')).toContainText("off in the browser");
@@ -57,7 +52,6 @@ test("the filter keeps the names that contain the text, says how many, and bring
   await field.fill("  REG ");
   await expect(names(page)).toHaveCount(Object.keys(data.commands).filter((n) => n.includes("reg")).length);
 
-  // a prefix only: the commands' section goes, the prefixes' stays with its note, and the count says both
   await field.fill("quietly");
   await expect(names(page)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Command names", level: 2 })).toBeHidden();
@@ -71,7 +65,6 @@ test("the filter keeps the names that contain the text, says how many, and bring
   await expect(page.getByText("No command starts with or contains that.")).toBeVisible();
   await expect(page.locator("#prefixes")).toBeHidden();
 
-  // the note goes with its list
   await expect(page.getByText("A prefix goes before another command")).toBeHidden();
 
   await field.fill("");

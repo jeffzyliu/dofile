@@ -1,6 +1,3 @@
-// The Run gate (src/app/controllers/runnable.ts): which tabs Run is offered for, by their path, and how it combines
-// with the engine's state. No DOM.
-
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 

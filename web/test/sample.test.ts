@@ -1,8 +1,3 @@
-// The sample project's page logic (src/app/controllers/sample.ts) on the real store over fake-indexeddb, no DOM: the
-// first visit writes it into an empty store and opens analysis.do, and never over a visitor's own files; "Restore the
-// sample" is an upload of it. Also: the generated module is what scripts/make-sample.ts makes from web/sample/, and the
-// files hold only our own words.
-
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { beforeEach, test } from "node:test";
@@ -16,8 +11,7 @@ import type { ClashAnswer } from "#app/controllers/file-upload.ts";
 import { moduleText } from "../scripts/make-sample.ts";
 import { bytes, sleep, text } from "./helpers.ts";
 
-// localStorage and a page's location, which Node lacks: state/saved.ts reads the first at load, sample.ts the second
-// when called
+// Node lacks both; state/saved.ts reads localStorage as it loads
 const memory = new Map<string, string>();
 Object.assign(globalThis, {
   localStorage: {
@@ -85,7 +79,6 @@ test("never over a visitor's own files, and a visitor who deleted everything is 
   await store.write("mine.do", bytes("display 1"));
   assert.equal(await sample.seedSample(), false);
   assert.deepEqual(await names(), ["mine.do"]);
-  // the mark is set: after a delete-all the sample does not come back by itself
   await store.remove("mine.do");
   assert.equal(await sample.seedSample(), false);
   assert.deepEqual(await names(), []);
@@ -112,7 +105,6 @@ test("a blocked store (another tab has the files) is not written", async () => {
   assert.deepEqual(await names(), []);
 });
 
-/** Answer the clash dialogs of a restore, in order; returns what each one showed. */
 function answering(answers: ClashAnswer[]) {
   const seen: { dialog: unknown; words: unknown }[] = [];
 
@@ -151,7 +143,7 @@ test("Restore the sample: missing files are written with no question, other file
 test("Restore the sample asks about a file that differs, in the clash dialog with the sample's words; Keep mine writes nothing, Replace writes the sample's version; analysis.do opens either way", async () => {
   await sample.seedSample();
   await store.write("helpers.do", bytes("* mine"));
-  await openFile("helpers.do"); // made active
+  await openFile("helpers.do");
   const mine = D.stateOf("helpers.do");
 
   const keepMine = answering([{ replace: false, isForRest: false }]);
@@ -196,7 +188,6 @@ test("a seed whose write fails sets no mark, never rejects, and is tried again o
 });
 
 test("a seed whose opening of analysis.do throws resolves (no unhandled rejection), with the files written", async () => {
-  // a view that fails to show a text
   const detach = D.attachView({
     extensions: [],
     show(state) {
@@ -230,8 +221,6 @@ test("Restore the sample asks about a sample file open with unsaved edits, even 
   );
   assert.equal(D.tabs.value[0].dirty, false, "the edits are dropped");
 
-  // the editor is given the file's text as it reads a file: the sample's own form, "\n" and no BOM (its Save then keeps
-  // it)
   const given = D.textOf("analysis.do")!;
   assert.equal(given, text(sample.sampleFiles()[0].bytes));
   assert.ok(!given.includes("\r") && !given.startsWith("\uFEFF"));
@@ -250,8 +239,6 @@ test("Restore the sample over an open tab whose file has \\r\\n and a BOM: the e
   assert.equal(D.textOf("helpers.do"), text(sample.sampleFiles()[1].bytes), "and Save writes the sample's form");
 });
 
-// Where the browser may clear the files, the sample's own writes bring no storage banner; the visitor's first
-// change does
 async function seededWithoutStorage() {
   connectFiles(store, notKept);
   own();
@@ -284,10 +271,9 @@ for (const [what, change] of [
 test("a change of the visitor's made while the first visit's sample is being written brings the storage banner", async () => {
   try {
     connectFiles(store, notKept);
-    await keep(notKept); // persisted is false before anything is written
-    own(); // the seed starts: it lists the store, then writes
+    await keep(notKept);
+    own();
 
-    // the visitor's upload, while the seed is in progress
     await store.write("mine.do", bytes("display 1"));
     assert.equal(storageBanner(), true);
   } finally {

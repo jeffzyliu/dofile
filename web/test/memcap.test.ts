@@ -1,7 +1,3 @@
-// The memory cap's rule (src/engine/memcap.ts): which devices are capped, and the ?memcap flag. And the loader patch
-// that makes the cap possible (snapshot.ts): it applies to this Pyodide's pyodide.asm.mjs, and fails when the text
-// changes. The cap at work, in a real engine: engine.test.ts ("a heap cap").
-
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -64,7 +60,6 @@ test("factsOf reads the navigator, and the console line says the cap and why", (
   assert.match(capLine(chooseCap(device(), null)), /cap: none .*not iOS/);
 });
 
-// the loader's text, from the pyodide package the page and the build use (the CDN's file is the same version)
 const asm = readFileSync(fileURLToPath(new URL("../node_modules/pyodide/pyodide.asm.mjs", import.meta.url)), "utf8");
 
 test("the heap cap patch applies to this Pyodide's loader (in the snapshot's and in the normal boot's), once, and fails on another text", () => {

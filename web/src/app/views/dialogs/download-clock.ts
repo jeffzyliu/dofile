@@ -1,10 +1,7 @@
-// The download dialog's times re-render on this timer. The machine has no clock (its events carry the time); a view may
-// read Date.now().
 import { useEffect, useState } from "preact/hooks";
 
 const REFRESH_MS = 250;
 
-/** The time now in ms, updated every REFRESH_MS while the component is shown (`on` false: not updated). */
 export function useNow(on = true): number {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {

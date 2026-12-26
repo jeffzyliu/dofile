@@ -1,5 +1,3 @@
-// The run controller (src/app/controllers/run.ts): the log, graphs, history, rows, toasts and banners.
-
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
@@ -83,7 +81,6 @@ test("canClearLog: false for the head alone and for a streaming run's text; true
 });
 
 test("Clear log during a run keeps the run's text item, so its log still arrives; the graph numbers start again", async () => {
-  // this test counts the log's items: it starts with none, not with the head
   writable(S.log).value = [];
   await readyEngine();
   const done = runCode("x", FILE);
@@ -222,7 +219,6 @@ test("runCommand: added to history (not twice in a row), run as a command with t
 });
 
 test("runCommand: a command that does not run is not in history (so the field keeps it): refused, with no engine too, where it opens no prompt; one that runs is, an error too", async () => {
-  // the page load: refused, in both of its states
   setUp();
   engine.open();
   assert.deepEqual([S.engine.value.s, runCommand("display 1").how], ["checking-lock", "refused"]);
@@ -232,7 +228,6 @@ test("runCommand: a command that does not run is not in history (so the field ke
   const first = runCommand("regress y x");
   assert.equal(first.how, "started");
 
-  // a run is on: refused, nothing sent, history unchanged
   const busy = runCommand("describe");
   assert.equal(busy.how, "refused");
   assert.equal(await busy.done, null);
@@ -243,7 +238,6 @@ test("runCommand: a command that does not run is not in history (so the field ke
   await first.done;
   assert.deepEqual(S.history.value, ["regress y x"], "a command that ran and failed stays in history");
 
-  // starting (a reset): refused
   engine.reset();
   state("starting-list");
   assert.equal(runCommand("summarize").how, "refused");
@@ -256,8 +250,6 @@ test("runCommand: a command that does not run is not in history (so the field ke
     { type: "run", row: "starting-worker", why: "not-valid" },
   ]);
 
-  // no engine (declined): refused, no prompt, not in history, nothing sent; the same while the prompt asks; once the
-  // engine is ready, nothing runs until the command is run again
   await load();
   engine.decline();
   writable(S.history).value = [];
@@ -325,17 +317,15 @@ test('moreRows(): "Show 50 more" appends the next rows to `rows`; nothing is app
   );
   assert.deepEqual((S.rows.value as typeof first).rows[50], ["51", "abc"]);
 
-  // a run replaced `rows` while the request was on its way: the answer is dropped
   const late = moreRows(20);
   assert.deepEqual(client.calls.at(-1), ["browse", { offset: 100, limit: 20 }]);
   const replaced = page(0, 50, 70);
-  writable(S.rows).value = replaced; // refreshData(), after a run
+  writable(S.rows).value = replaced;
   answers[1].resolve(page(100, 20, 0));
   assert.equal(await late, false);
   assert.equal(S.rows.value, replaced);
   assert.equal((S.rows.value as typeof first).rows.length, 50);
 
-  // the engine was reset meanwhile: the call rejects, and nothing is written
   const cut = moreRows();
   answers[2].reject(failure("session reset", { kind: "reset" }));
   assert.equal(await cut, false);
@@ -429,7 +419,6 @@ test("showToast, holdToast; addBanner replaces one of a kind and path, dismiss r
     mock.timers.tick(1);
     assert.equal(S.toast.value, null);
 
-    // an error: the warning icon's flag, and 6 s at least; a long text stays by its length, 10 s at most
     S.showToast("Couldn't copy: the browser refused", "error");
     assert.equal(S.toastError.value, true);
     mock.timers.tick(5999);
@@ -471,7 +460,6 @@ test("a run's promise settles even when the after-run work throws (an open tab's
   store.blocked = false;
   const warn = t.mock.method(console, "warn", () => {});
 
-  // a view that fails to show a run's text in the open tab
   const detach = D.attachView({
     extensions: [],
     show() {},
@@ -536,7 +524,6 @@ test("selectGraph picks a graph by its number, and it stays shown when the oldes
   assert.equal(S.graphIndex.value, 0);
   S.selectGraph(b.n);
 
-  // the oldest (a) drops off the front: b moves to the front of the list and is still the one shown
   writable(S.graphs).value = S.graphs.value.slice(1);
   assert.equal(S.graphs.value[0], b);
   assert.equal(S.graphIndex.value, 0);

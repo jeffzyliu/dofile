@@ -1,8 +1,5 @@
-// numpy.linalg in Pyodide returns NaN instead of raising LinAlgError for a singular or not positive definite matrix,
-// and dofile's browser host fixes that (src/dofile/linalgshim.py). CPython cannot show the problem, so this runs in the
-// real WebAssembly numpy. ml.maximize tests concavity with `except LinAlgError`, so without the shim a fit that takes
-// 0.2 s on CPython runs to the 16,000-iteration limit (docs/browser-engine.md). Run `npm run wheel` first (npm test
-// does).
+// Only the real WebAssembly numpy returns NaN where it should raise LinAlgError. Without the shim a 0.2 s fit runs to
+// its 16,000-iteration limit.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -17,7 +14,6 @@ async function boot() {
   return py;
 }
 
-// the three functions, on matrices that must fail; "raises" or "NaN" for each
 const PROBE = `
 import json, numpy as np
 def what(f):

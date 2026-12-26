@@ -1,6 +1,3 @@
-// The worker's dispatch (src/engine/worker-dispatch.ts) over a table of stand-in handlers, without Pyodide: what is
-// posted for a result and for an error, and the order of the queue. engine.test.ts runs it in the real worker.
-
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
@@ -29,11 +26,8 @@ const OPS: Op[] = [
 ];
 const ERRNO = { ENOENT: 44, EISDIR: 31 };
 
-/** A stand-in entry: its result need not be the op's. */
 type Stand = Partial<Omit<OpEntry<Op>, "handle">> & { handle?: (args: unknown, id: number) => unknown };
 
-/** Every op answers undefined in the queue, but those given. A post fails as a browser's does on what it cannot
- *  clone. */
 function setup(entries: Partial<Record<Op, Stand>> = {}, hooks: Partial<DispatchHooks> = {}) {
   const posted: { message: unknown; transfer: Transferable[] }[] = [];
   const events: string[] = [];
@@ -70,7 +64,7 @@ test("an op with no entry is answered with an error, in the queue, and the queue
   const { send, messages } = setup({ macros: { handle: () => ({ globals: {} }) } });
 
   send(1, "nope");
-  send(2, "toString"); // a name every object has is not an op
+  send(2, "toString");
   send(3, "macros");
   await tick();
 
@@ -188,7 +182,7 @@ test("boot's answer is posted before its answered hook (which settles `booted`),
       boot: {
         queued: false,
         handle: async () => {
-          if (fails) throw undefined; // a rejection without a reason is still a failure
+          if (fails) throw undefined;
           return { dofile: "0" };
         },
         answered: (failed) => events.push(`answered ${failed ? "error" : "ok"}`),

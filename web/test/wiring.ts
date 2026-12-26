@@ -1,11 +1,4 @@
-// The stand-in transport, store and engine lock, and the wiring of the controllers (src/app/controllers/engine.ts,
-// run.ts, files.ts) that the app-*.test.ts files share.
-//
-// Every wiring ends with the drop record as the test expects it: empty, unless the test provokes a race and names the
-// events that must be dropped (expectDrops). It is asserted when the wiring is replaced (setUp) and when the test ends
-// (useWiring), so a stale or invalid event in an earlier wiring of a test fails it too.
-//
-// The localStorage stand-in must exist before the controllers are imported: keep these `await import`s below it.
+// A wiring must end with the drops its test expects (expectDrops), so a stale event in any test fails it.
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach } from "node:test";
@@ -32,8 +25,6 @@ import type { Builds, Lifecycle, Reader } from "#engine/client.ts";
 
 import { bytes, sleep, tick } from "./helpers.ts";
 
-// A log item and a banner with every member's fields, for reading in assertions: a test reads the fields of the member
-// it expects.
 export type AnyLogItem = { t: LogItem["t"] } & Partial<{
   run: RunHead;
   runId: number;
@@ -52,7 +43,7 @@ export type AnyBanner = { b: Banner["b"] } & Partial<{
   message: string;
 }>;
 
-// localStorage, as the page has it (Node's needs a file)
+// The controllers need localStorage as they load, so the `await import`s stay below this.
 export const stored = new Map<string, string>();
 Object.defineProperty(globalThis, "localStorage", {
   configurable: true,
@@ -64,7 +55,6 @@ Object.defineProperty(globalThis, "localStorage", {
 });
 
 export const { S } = await import("./state-all.ts");
-/** The open tabs and their documents. */
 export const D = await import("#app/controllers/documents.ts");
 D.startDocuments();
 export const engine = await import("#app/controllers/engine.ts");
@@ -80,7 +70,6 @@ export const { setSplit, toggleWrap } = await import("#app/state/layout.ts");
 export const { decodeText } = await import("#app/controllers/file-open.ts");
 export const { watchViewport, KEYBOARD_MIN_PX, SETTLE_MS } = await import("#app/controllers/viewport.ts");
 
-/** The engine's state, which must be `name`: that member of EngineState, with its own fields. */
 export function state<N extends EngineStateName>(name: N): Extract<EngineState, { s: N }> {
   const st = S.engine.value;
   assert.equal(st.s, name);
@@ -88,11 +77,9 @@ export function state<N extends EngineStateName>(name: N): Extract<EngineState, 
 }
 export const logItems = (): AnyLogItem[] => S.log.value;
 export const banners = (): AnyBanner[] => S.banners.value;
-/** A read-only signal, to set up or clear in a test what only its owner writes in the page. */
 export const writable = <T>(signal: ReadonlySignal<T>) => signal as Signal<T>;
 
 export { tick };
-/** A promise the test settles: resolve(value), reject(error). A rejection nobody waits for is not an error. */
 export type Later<T = unknown> = Promise<T> & {
   resolve(value?: T | PromiseLike<T>): void;
   reject(error: unknown): void;
@@ -131,7 +118,6 @@ export const BUILD: Build = {
   built: 777,
   files: { snapshot: { name: "heap.bin", raw: 4, size: 2 }, bundle: { name: "bundle.bin", raw: 4, size: 2 } },
 };
-/** What download() resolves with when the files are in the Cache. */
 export const DONE: Downloaded = { cached: true, received: 100, total: 100, build: BUILD };
 export const CRASH = { type: "crashed", cause: "error", reason: "unknown", detail: "boom" } as const;
 export const FILE: RunHead = { kind: "file", path: "a.do", fresh_locals: true };
@@ -146,14 +132,12 @@ export type FakeWorker = {
 };
 export type FakeDownload = { signal: AbortSignal; progress: (progress: Progress) => void; done: Later<Downloaded> };
 
-// A transport that does what the test says, when it says: each download(), build() and run() waits on a promise the
-// test settles, and a worker says what the test makes it say (worker.reply). It keeps the transport's own rules:
-// start() with a worker still live throws, end() fails the ended worker's run and its waiting read ops with the
-// ending's kind.
+// Keeps the real transport's rules: start() throws while a worker is live, and end() fails the run and the waiting
+// reads.
 export class FakeTransport implements Reader, Lifecycle, Builds {
-  isCached: boolean | Promise<boolean> = false; // what cached() answers
-  deaf = false; // download() does not hear its abort: the test can still complete it
-  hold = false; // read ops wait (until their worker is ended)
+  isCached: boolean | Promise<boolean> = false;
+  deaf = false;
+  hold = false;
   downloads: FakeDownload[] = [];
   buildFetches: Later<Build | null>[] = [];
   workers: FakeWorker[] = [];
@@ -162,7 +146,6 @@ export class FakeTransport implements Reader, Lifecycle, Builds {
   forgetCount = 0;
   live: FakeWorker | null = null;
   waiting: Later<unknown>[] = [];
-  /** The latest download, list fetch and worker. */
   get dl() {
     return this.downloads.at(-1)!;
   }
@@ -172,7 +155,6 @@ export class FakeTransport implements Reader, Lifecycle, Builds {
   get worker() {
     return this.workers.at(-1)!;
   }
-  /** The latest run of the latest worker. */
   get latestRun() {
     return this.worker.runs.at(-1)!;
   }
@@ -228,14 +210,13 @@ export class FakeTransport implements Reader, Lifecycle, Builds {
     return answer as Promise<ReadOps[K]["result"]>;
   }
 }
-/** The page's store as files.ts uses it; a test gives it a zip() when it needs one. */
 export type FakeStore = {
   blocked: boolean;
   onChange: null | (() => void);
   list: () => Promise<FileInfo[]>;
   zip?: () => Promise<Blob>;
   read: (path: string) => Promise<Uint8Array>;
-  texts: Map<string, string>; // what read() gives; a test sets it
+  texts: Map<string, string>;
 };
 export const fakeStore = (paths: string[] = []): FakeStore => {
   const texts = new Map<string, string>();
@@ -258,12 +239,10 @@ export const fakeLock = (free = true) => ({
   },
 });
 
-/** What the drop record of the wiring in use must hold when that wiring ends: nothing, unless the test says. */
 let dropsWanted: ReturnType<typeof engine.drops> = [];
 export const expectDrops = (wanted: typeof dropsWanted) => {
   dropsWanted = wanted;
 };
-/** The wiring in use ends here: its drop record is what the test expects. */
 export function checkDrops(when: string) {
   const wanted = dropsWanted;
   dropsWanted = [];
@@ -281,8 +260,6 @@ export type Wiring = {
   transport?: Reader & Lifecycle & Builds;
 };
 export let client: FakeTransport, store: ReturnType<typeof fakeStore>, lock: ReturnType<typeof fakeLock>;
-/** A new wiring: a transport (the stand-in, unless the test gives one), a store (blocked, as app/controllers/store.ts
- *  opens it) and an engine lock. open() then starts the machine. */
 export function wire({
   free = true,
   snapshotStart = true,
@@ -306,14 +283,11 @@ export function wire({
   engine.connectRun(handlers);
   engine.connectEngine({ client: transport ?? client, lock, snapshotStart, manual, graceMs, canInterrupt });
 }
-/** Replace the wiring in a test: the one that ends must have dropped only what the test said it would. */
 export function setUp(opts: Wiring = {}) {
   checkDrops("of the wiring that is replaced");
   wire(opts);
 }
 
-/** The writable signals of the state modules: every exported signal that takes an assignment (a computed one does
- *  not). */
 const initial = new Map<string, unknown>();
 const writables = Object.entries(S).filter(([, v]) => {
   const proto = v !== null && typeof v === "object" ? Object.getPrototypeOf(v) : null;
@@ -321,32 +295,24 @@ const writables = Object.entries(S).filter(([, v]) => {
 }) as [string, Signal<unknown>][];
 for (const [name, signal] of writables) initial.set(name, structuredClone(signal.peek()));
 
-/** Every writable signal of `S` (src/app/dev/hook-state.ts) back to its value at load, the controllers' own state, the
- *  stand-ins and the drop record: a new wiring that nothing of an earlier test can reach. A signal added to one of them
- *  is reset too. */
 export function resetState() {
   stored.clear();
   dropsWanted = [];
-  wire(); // not opened: nothing of the last test's can act, and the drop record is empty
+  wire(); // not opened, so nothing of the last test's can act
 
-  // the controllers' own state: the count of the session's runs, what the old engine left
   handlers.engineGone();
   for (const [name, signal] of writables) signal.value = structuredClone(initial.get(name));
-  S.setLayout("desktop"); // read-only for the views: set through its function
+  S.setLayout("desktop");
   S.holdToast(true); // no toast timer left over
   for (const t of D.tabs.value) D.close(t.path);
   clearLog();
 }
 
-/** The states whose `engine` value had a ticket key: view() (controllers/engine.ts) lists each field, so there are
- *  none. */
 const ticketed = new Set<EngineStateName>();
 S.engine.subscribe((st) => {
   if ("ticket" in st) ticketed.add(st.s);
 });
 
-/** Each test starts from resetState() and ends with the drop record as it expected, and with no ticket on the `engine`
- *  signal in any state it went through. Call it once at the top of a file. */
 export function useWiring() {
   beforeEach(resetState);
   afterEach(() => {
@@ -356,19 +322,16 @@ export function useWiring() {
     checkDrops("at the end of the test");
   });
 }
-/** What the live region says over the next window(s). */
 export async function heard() {
   await sleep(70);
   return S.announce.value;
 }
 
-/** The page load: the engine lock answers, and (with the lock) the cache check. */
 export async function load(opts?: Wiring) {
   setUp(opts);
   engine.open();
   await tick();
 }
-/** A worker that starts: from `downloading`, the download completes; from `starting-list`, the list arrives. */
 export async function begin() {
   if (S.engine.value.s === "downloading") client.dl.done.resolve(DONE);
   else client.buildFetch.resolve(BUILD);

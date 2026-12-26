@@ -1,6 +1,3 @@
-// What the log draws after a run's lines (views/log/run-parts.ts): graph links, the unsaved-do note, a phone's hint
-// block and wide-table hint, Go to line, the end notes. No DOM: the view that draws the parts is LogParts.tsx.
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -18,7 +15,6 @@ const graph = (n: number, line: number): Graph =>
 const ended = (rc: number, more: Partial<LastRun> = {}): LastRun =>
   ({ kind: "file", path: "a.do", rc, line: 3, seconds: 1, ...more }) as LastRun;
 
-/** The parts in a form a test can read: `kind:text` for a line, the line break as \n, the rest by their tag. */
 const shapeOf = (p: RunPart): string => {
   switch (p.t) {
     case "line":
@@ -52,7 +48,6 @@ test("a graph's link goes after the end of its command's echo, or after the last
   const placed = (line: number | undefined) =>
     shape(runParts(log, { ...desktop, graphs: [{ ...graph(1, line ?? 0), line } as Graph] }));
 
-  // no line: the link goes after the last line with text
   assert.deepEqual(placed(undefined), [
     "echo:. scatter x y",
     "\\n",
@@ -179,7 +174,6 @@ test("the end notes: Break, the note under an error, files not kept, files the b
   assert.match(two.at(-1) ?? "", /^endnote:Not kept: a, b\. Their folder/);
 });
 
-/** Every kind of line, and lines whose kind depends on the ones around them. */
 const LINES = [
   ". display 1",
   "  2.   scatter y x",
@@ -220,7 +214,6 @@ test("a run's text drawn chunk by chunk has the parts it has when drawn at once,
     const last = { unsaved, end: ended(199) };
     const graphs = [graph(1, 1), { ...graph(1, 1), runId: 2 } as Graph];
 
-    // the finished run, from the last chunk's
     const reused = shape(runParts(text(whole, last), { ...input, graphs }));
     cuts.forEach((at, i) => {
       const atOnce = runParts(text(whole.slice(0, at), { runId: 2, unsaved }), input);

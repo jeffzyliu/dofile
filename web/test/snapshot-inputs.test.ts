@@ -1,7 +1,3 @@
-// scripts/snapshot-inputs.txt is the one list of what the memory snapshot is made of and checked by; web.yml (the
-// snapshot job's trigger) and .github/actions/build-web (the cache key) read it through snapshot-inputs.sh. Needs a git
-// checkout.
-
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -68,7 +64,7 @@ test("every file make-snapshot.ts runs is in the build section: what it imports,
     seen.add(path);
     if (!built.has(path)) missing.push(path);
 
-    // an import of our own code that is not type-only (a type is erased: it cannot change the snapshot)
+    // a type-only import is erased, so it cannot change the snapshot
     for (const m of text(path).matchAll(
       /^(?:import|export)\s+(?!type\b)[^;]*?from\s+"([.#][^"]+)"|\bimport\("([.#][^"]+)"\)/gm,
     ))
@@ -109,7 +105,7 @@ test("the cache key hashes each file's sha256sum line; a file that cannot be has
 
   assert.equal(key().stdout, `${sha256(["a.txt", "b.txt"].map((f) => `${sha256(f)}  ${f}\n`).join(""))}\n`);
 
-  rmSync(`${dir}/b.txt`); // still tracked
+  rmSync(`${dir}/b.txt`);
   const r = key();
   assert.notEqual(r.status, 0);
   assert.equal(r.stdout, "", "no hash printed");

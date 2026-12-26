@@ -1,13 +1,9 @@
-// Correctness check of a built snapshot (`npm run check-snapshot [-- --dir path --shards 4]`): in Node, with the page's
-// restore code, the engine restored from it must give the results the normal engine gives. It runs
-//   conformance  the corpus (CHECK values against tests/conformance/data/ref.json to 1e-6), the probes, a graph export
-//   compat       the Stata 14 reference cases of tests_opendta/compat, through compare.py's own functions and its
-//                known differences, as tests/test_stata_compat.py does under CPython
-// Each compat case runs in its own process (a fresh engine), N at a time (--shards N, default 4), and is killed after
-// --timeout seconds (default 300): a failure "timeout". Options: --cases a,b,c (only those compat cases; no
-// conformance), --only conformance|compat, --dir, --normal, --pandas (with --normal: load pandas, which the page does not).
-// Exit 1 if anything differs, times out or crashes; 2 for an unknown case, or a missing or stale snapshot (not with
-// --normal; run `npm run snapshot`). Over 30 minutes for everything.
+//   npm run check-snapshot [-- options]
+//   --only conformance|compat    the corpus and the probes, or the Stata 14 reference cases
+//   --cases a,b,c                only those reference cases
+//   --shards 4  --timeout 300    processes at a time; seconds for each case
+//   --dir PATH                   another snapshot folder
+//   --normal [--pandas]          the normal engine instead; with pandas, which the page does not load
 
 import { existsSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -23,7 +19,6 @@ import { runChild as runScript, runShards } from "./lib/shards.ts";
 import { bootFromSnapshot, defaultDir, NATIVE_CHECKS } from "./snapshot-node.ts";
 
 const dir = resolve(arg("--dir", defaultDir));
-// Slow in Pyodide (docs/browser-engine.md, "Open investigation"): started first, so a long tail does not hide the rest.
 const PYODIDE_SLOW = [
   "0408_mata_moptimize",
   "1907_models",
@@ -43,7 +38,6 @@ const PYODIDE_SLOW = [
 
 async function boot() {
   if (hasFlag("--normal")) {
-    // the baseline: Pyodide booted and the wheel installed the way the page does without a snapshot
     const py = await loadPyodide({ stdout: () => {}, stderr: () => {} });
     const wheel = await installEngine(py, { pandas: hasFlag("--pandas") });
     return { py, manifest: { wheel: `${wheel} (normal boot, no snapshot)` } };
@@ -51,13 +45,12 @@ async function boot() {
   return bootFromSnapshot(dir);
 }
 
-// ---- a child process: one share of the work ------------------------------------------------------------------------
 if (hasFlag("--child")) {
   const kind = arg("--child", "");
   const mine = arg("--case", "").split(",").filter(Boolean);
   const { py, manifest } = await boot();
 
-  // --no-shim: without numpy.linalg raising LinAlgError
+  // without it, numpy.linalg does not raise LinAlgError
   if (!hasFlag("--no-shim")) py.runPython("from dofile import linalgshim; linalgshim.install()");
 
   const say = (...a: unknown[]) => console.log(`[${kind === "compat" ? mine.join(",") : kind}]`, ...a);
@@ -184,13 +177,10 @@ def run_case(case):
   process.exit(0);
 }
 
-// ---- the parent: start the children, collect their results -------------------------------------------------------------
-// A snapshot of another wheel or Pyodide would check the old engine, and its results would say nothing of this checkout.
 if (!hasFlag("--normal")) {
   const record = readManifest(dir);
   const why = record ? staleness(record, inputs()) : `no snapshot in ${dir}`;
   if (why) {
-    // when --dir points elsewhere, the fix names it (`npm run snapshot` writes public/snapshot, or SNAPSHOT_OUT)
     const fix = dir === defaultDir ? "npm run snapshot" : `SNAPSHOT_OUT=${dir} npm run snapshot`;
     console.error(`${why.replace(/\. Run `npm run snapshot` in web\/$/, "")}. Run \`${fix}\` in web/`);
     process.exit(2);
@@ -210,12 +200,11 @@ const passArgs = [
 ];
 const t0 = performance.now();
 
-// Runs one child; stdout lines are echoed, the RESULT line is parsed. A child over `limitS` seconds is killed.
 type ChildOutcome = { code: number | null; result: { failed?: number } | null; timedOut: boolean };
 const runChild = async (childArgs: string[], limitS: number): Promise<ChildOutcome> => {
   let result: ChildOutcome["result"] = null;
   const { code, timedOut } = await runScript(fileURLToPath(import.meta.url), ["--child", ...childArgs, ...passArgs], {
-    limitS: limitS || undefined, // 0: no limit
+    limitS: limitS || undefined,
     onLine: (line) => {
       if (line.startsWith("RESULT ")) result = JSON.parse(line.slice(7));
       else console.log(line);
@@ -241,9 +230,8 @@ const cases = (wanted ?? allCases).sort((a, b) => {
   return (ra < 0 ? 1e6 : ra) - (rb < 0 ? 1e6 : rb) || (a < b ? -1 : 1);
 });
 
-// Cases that differ because the page has no pandas (5 MB, left out on purpose): 1701 and 1911 call `export sasxport`,
-// and what follows cascades. Expected like a strict xfail: a difference is accepted, and one that now passes is
-// reported. `--normal --pandas` loads pandas and expects no difference: run it for these two after an engine change.
+// The page has no pandas (5 MB), so `export sasxport` fails in these two and what follows cascades. A strict xfail: one
+// that passes is reported. After an engine change, run them with `--normal --pandas`.
 const EXPECTED_DIFFER = hasFlag("--pandas") ? [] : ["1701_datamgmt_options", "1911_datamgmt"];
 const problems: string[] = [];
 const timeouts: string[] = [];
@@ -278,7 +266,6 @@ await Promise.all([conformance, runShards(only === "conformance" ? [] : cases, s
 const expectedDiffer = problems.filter((c) => EXPECTED_DIFFER.includes(c));
 problems.splice(0, problems.length, ...problems.filter((c) => !EXPECTED_DIFFER.includes(c)));
 
-// the package arrived: take it off the list
 const nowPass = passed.filter((c) => EXPECTED_DIFFER.includes(c));
 
 console.log(

@@ -1,6 +1,4 @@
-// Compile-time only (npm run check): the writable signals the state modules and the controllers export are the views'
-// own state, or shared by views and controllers. A signal with an owner is exported as ReadonlySignal, so a view that
-// assigns it fails to compile; a new writable export fails here until it is named below, on purpose.
+// a new writable export fails here until it is named below, on purpose
 import type { S as AllState } from "./state-all.ts";
 
 type S = typeof AllState;
@@ -22,7 +20,6 @@ type OutputSignals =
   | "copiedRow"
   | "openMatrices"
   | "dtaInfo";
-// what a view and a controller both write
 type ControllerSignals =
   | "editorAsked"
   | "filesOpen"

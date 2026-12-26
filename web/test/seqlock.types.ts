@@ -1,6 +1,3 @@
-// What the seqlock's types refuse (src/engine/seqlock.ts), checked by `npm run check`: an asynchronous write section, a
-// write that returns a value, and an asynchronous or thenable read result.
-
 import { failPart, partReason, partRegion } from "#engine/lazy-part.ts";
 import type { SeqRead } from "#engine/seqlock.ts";
 import { readSeq, seqRegion, writeSeq } from "#engine/seqlock.ts";

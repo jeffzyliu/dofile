@@ -1,7 +1,3 @@
-// The landing and commands pages' plain logic (scripts/site-pages.ts, src/site/filter.ts) and what their source says:
-// the commands list is made from src/stata/commands.json and nothing else, the placeholders are all known, the numbers
-// are the build's, and the clean-room greps.
-
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
@@ -54,11 +50,9 @@ test("the commands in the page are the registry's: every name of commands.json, 
   assert.deepEqual(names, Object.keys(data.commands));
   assert.equal(count, Object.keys(data.commands).length);
 
-  // summarize's shortest form is `su`: "su" in bold, then the rest
   const min = (data.commands as Record<string, number>).summarize;
   assert.ok(list.includes(`<b>${"summarize".slice(0, min)}</b>${"summarize".slice(min)}`));
 
-  // a command that cannot be shortened has no bold
   const whole = Object.entries(data.commands).find(([n, m]) => m === n.length)!;
   assert.ok(list.includes(`<code>${whole[0]}</code>`));
 });
@@ -96,11 +90,9 @@ test("commands.html and landing.html: no placeholder is left once filled, and ev
 test("the pages' links: the editor's address from the build, the site's pages by absolute path, the section the editor's banner links to", () => {
   for (const f of ["landing.html", "commands.html"]) {
     const html = web(f);
-    // a preload's href is a file of the page's own (the build rewrites ./src/ to the hashed asset), not a link
     const preloads = [...html.matchAll(/<link rel="preload" href="([^"]*)"/g)].map((m) => m[1]);
     for (const h of preloads) assert.match(h, /^\.\/src\/styles\/fonts\/[\w-]+\.woff2$/, `${f}: preload ${h}`);
 
-    // so is an icon's (the editor's are checked in the icons test below)
     const icons = [...html.matchAll(/<link rel="(?:icon|apple-touch-icon)" href="([^"]*)"/g)].map((m) => m[1]);
 
     const hrefs = [...html.matchAll(/href="([^"]*)"/g)]
@@ -118,7 +110,6 @@ test("the pages' links: the editor's address from the build, the site's pages by
   assert.match(web("landing.html"), /<section class="browsers" id="browsers"/);
 });
 
-/** Run `body` with these globals set, then put them back (a module that reads the page's globals when it loads). */
 async function withGlobals(globals: Record<string, unknown>, body: () => Promise<void>) {
   const before = Object.keys(globals).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)] as const);
   for (const [k, value] of Object.entries(globals)) Object.defineProperty(globalThis, k, { configurable: true, value });
@@ -134,7 +125,7 @@ async function withGlobals(globals: Record<string, unknown>, body: () => Promise
 }
 
 test("the editor's address for the landing and commands pages is the build's site address (env.ts)", async () => {
-  // a query makes a second instance of the module: it reads the globals when it loads
+  // a query makes a second instance of the module, which reads the globals again
   const loadEnv = async (query: string): Promise<typeof import("#app/env.ts")> =>
     import(new URL(`../src/app/env.ts?${query}`, import.meta.url).href);
   const page = (url: string) => ({ __ABOUT__: {}, __DEV_SITE_PORT__: 5174, location: new URL(url) });
@@ -145,7 +136,6 @@ test("the editor's address for the landing and commands pages is the build's sit
     assert.equal(env.COMMANDS_URL, "https://site.test/commands/");
   });
 
-  // in dev there is no build address: the pages' dev server at the page's own host name
   await withGlobals({ ...page("http://phone.lan:5173/"), __SITE_URL__: undefined }, async () => {
     const env = await loadEnv("dev");
     assert.equal(env.LANDING_URL, "http://phone.lan:5174/");
@@ -168,7 +158,6 @@ test("the three pages have the same icons, each a file of the page's own (./src/
 
   for (const l of editor) {
     const href = l.match(/href="([^"]*)"/)![1];
-    // relative, never root-absolute: the editor's base is the build's (BASE_URL), and each origin serves its own copy
     assert.match(href, /^\.\/src\/icons\/[\w-]+\.(svg|png)$/, href);
     assert.ok(web(href.slice(2)).length > 0, `${href} exists`);
   }
@@ -191,7 +180,6 @@ test("where each page is served, and the headers file: isolation on the editor's
   assert.doesNotMatch(headersFile("/editor/"), /^\/\*$/m, "no rule for the whole site");
   assert.match(headersFile("/"), rule("/"), "an editor at the root of its own origin: every path");
 
-  // a build that is not production's: noindex on every path, in the editor's one block when it is at the root
   assert.doesNotMatch(headersFile("/"), /X-Robots-Tag/, "a production build is indexed");
   assert.match(
     headersFile("/", true),
@@ -212,8 +200,6 @@ test("a production build's canonical links: each page's production address", () 
 });
 
 test("the editor's location is one setting: scripts/urls.ts, read by the config, the e2e config and the scripts", () => {
-  // the editor is at the root of its own origin; the two addresses the pages link each other by are whole URLs ending
-  // in a slash (links are joined to them), the production ones unless the environment says otherwise
   assert.equal(PRODUCTION_SITE_URL, "https://dofile.dev/");
   assert.equal(PRODUCTION_EDITOR_URL, "https://app.dofile.dev/");
   for (const url of [LOCAL_SITE_URL, LOCAL_EDITOR_URL]) assert.match(url, /^https?:\/\/.*\/$/, url);
@@ -229,11 +215,6 @@ test("the editor's location is one setting: scripts/urls.ts, read by the config,
   ])
     assert.match(web(f), /from "\.{1,2}\/(scripts\/)?urls\.ts"/, f);
 
-  // Nothing else spells the editor's path where a program reads it: after a quote, a backquote, `(` (CSS url()) or `=`
-  // (an HTML attribute), followed by anything but a letter or digit ("/app/", "/app?test", "/app.html", "/app#x").
-  // Comments may name it. Read: the sources (CSS and JSON too), the scripts, the e2e tests, the configs, the pages, the
-  // workflows and the local actions (.github/actions/). A path made by joining strings ("/" + "app") is not caught:
-  // never write one. The check is for "/app/" because the editor is at the root of its own origin.
   const walk = (dir: string): string[] =>
     readdirSync(fileURLToPath(new URL(`../${dir}`, import.meta.url)), { withFileTypes: true }).flatMap((e) =>
       e.isDirectory()
@@ -264,16 +245,12 @@ test("the editor's location is one setting: scripts/urls.ts, read by the config,
   assert.doesNotMatch(`"${path}s/"`, spelled, "another name that starts the same");
   for (const f of files) assert.doesNotMatch(web(f), spelled, f);
 
-  // Nor the origins: the production addresses are scripts/urls.ts's, and a link to another origin is made from SITE_URL
-  // and EDITOR_URL (the Wrangler configs spell the two domains without a scheme, and a test below compares them)
   const origin = /["'`]https?:\/\/(?:app\.)?dofile\.dev/;
   for (const probe of ['"https://dofile.dev/"', "`https://app.dofile.dev`", "'http://dofile.dev'"])
     assert.match(probe, origin, probe);
   for (const f of files) assert.doesNotMatch(web(f), origin, `${f}: an address of the site's origins`);
 });
 
-/** Runs `args` in web/ with the environment's DOFILE_URLS, DOFILE_SITE_URL and DOFILE_EDITOR_URL replaced by
- *  `env`'s. */
 const withURLs = (env: Record<string, string>, args: string[]) => {
   const inherited: Record<string, string | undefined> = { ...process.env, ...env };
   for (const k of ["DOFILE_URLS", "DOFILE_SITE_URL", "DOFILE_EDITOR_URL"]) if (!(k in env)) delete inherited[k];
@@ -293,7 +270,6 @@ test("the URLs the build is given must end with a slash: a link is joined to the
   assert.match(bad.stderr, /DOFILE_SITE_URL must end with "\/"/);
   assert.match(load({ DOFILE_EDITOR_URL: "https://x.workers.dev" }).stderr, /DOFILE_EDITOR_URL must end with "\/"/);
 
-  // without a scheme the link would be relative, and the build would take both for one origin
   assert.match(load({ DOFILE_EDITOR_URL: "x.workers.dev/" }).stderr, /DOFILE_EDITOR_URL must be a whole http\(s\) URL/);
   assert.match(load({ DOFILE_SITE_URL: "/" }).stderr, /DOFILE_SITE_URL must be a whole http\(s\) URL/);
   assert.equal(
@@ -315,7 +291,6 @@ test("no default addresses: production, local or both URLs, said outright; a bui
     return r.status === 0 ? JSON.parse(r.stdout) : r.stderr;
   };
 
-  // nothing (or only empty values: a workflow's input that was not given) is no addresses, and no production build
   assert.deepEqual(urls({}), [null, null, false]);
   assert.deepEqual(urls({ DOFILE_URLS: "", DOFILE_SITE_URL: "", DOFILE_EDITOR_URL: "" }), [null, null, false]);
   assert.deepEqual(urls({ DOFILE_URLS: "production" }), [PRODUCTION_SITE_URL, PRODUCTION_EDITOR_URL, true]);
@@ -327,14 +302,12 @@ test("no default addresses: production, local or both URLs, said outright; a bui
   };
   assert.deepEqual(urls(pair), [pair.DOFILE_SITE_URL, pair.DOFILE_EDITOR_URL, false]);
 
-  // the production addresses given one by one are a production build too
   assert.deepEqual(urls({ DOFILE_SITE_URL: PRODUCTION_SITE_URL, DOFILE_EDITOR_URL: PRODUCTION_EDITOR_URL })[2], true);
   assert.match(urls({ DOFILE_URLS: "prod" }), /DOFILE_URLS must be "production" or "local": prod/);
   assert.match(urls({ DOFILE_SITE_URL: pair.DOFILE_SITE_URL }), /go together: give both/);
   assert.match(urls({ DOFILE_EDITOR_URL: pair.DOFILE_EDITOR_URL }), /go together: give both/);
   assert.match(urls({ DOFILE_URLS: "production", ...pair }), /give one or the other/);
 
-  // both builds (the editor's, the pages') stop before they start, with the choices in the message
   const vite = fileURLToPath(new URL("../node_modules/vite/bin/vite.js", import.meta.url));
   for (const mode of [[], ["--mode", "site"]]) {
     const r = withURLs({}, [process.execPath, vite, "build", ...mode, "--outDir", "dist/never-written"]);
@@ -360,7 +333,6 @@ test("the two Wrangler configs agree with scripts/urls.ts: the folder each Worke
   assert.equal(site.assets.directory, `./${SITE_OUT}`);
   assert.equal(app.assets.directory, `./${EDITOR_OUT}`);
 
-  // a custom domain is a host name: the production URL's
   assert.deepEqual(site.routes, [{ pattern: new URL(PRODUCTION_SITE_URL).hostname, custom_domain: true }]);
   assert.deepEqual(app.routes, [{ pattern: new URL(PRODUCTION_EDITOR_URL).hostname, custom_domain: true }]);
 
@@ -454,7 +426,6 @@ test("the theme button of the landing and commands pages has the editor's words,
   assert.deepEqual(site.ARIA, app.THEME_ARIA);
   assert.deepEqual(site.NEXT, app.THEME_NEXT);
 
-  // and the editor keeps that key in step with its theme signal
   const { setTheme } = app;
   const kept = new Map<string, string>();
   const storage = {
@@ -472,12 +443,9 @@ test("the theme button of the landing and commands pages has the editor's words,
     stop();
   });
 
-  // the pages' first-paint script reads the same key
   for (const f of ["landing.html", "commands.html", "index.html"])
     assert.ok(web(f).includes(`localStorage.getItem("${site.KEY}")`), f);
 });
-
-// ---- clean room (LICENSE-POLICY.md): what the checks can see ----
 
 test("clean room: the pages say Stata only as the policy allows, name no real dataset, and keep the trademark line", () => {
   for (const f of ["landing.html", "commands.html"]) {
@@ -495,13 +463,11 @@ test("clean room: the pages say Stata only as the policy allows, name no real da
     );
   }
 
-  // the sample: our own comments, our own variable names; no Stata dataset or help text
   for (const f of ["sample/analysis.do", "sample/helpers.do", "sample/make_sample.py"]) {
     const text = web(f);
     assert.doesNotMatch(text, /sysuse|webuse|\bauto\b.*\.dta|nlsw88|census|lifeexp/i, f);
   }
 
-  // all five: no manual, no help file or ado-file, no link to StataCorp's site
   for (const f of ["landing.html", "commands.html", "sample/analysis.do", "sample/helpers.do", "sample/make_sample.py"])
     assert.doesNotMatch(web(f), /\bmanuals?\b|\.sthlp\b|\.ado\b|stata\.com/i, f);
 });

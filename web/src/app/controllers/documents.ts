@@ -1,5 +1,4 @@
-// The open tabs and their documents (docs/design/workspace.md, section 2): one record per tab, with no DOM; `tabs`,
-// `activeTab`, `selection` and each dot are computed from the records.
+// The open tabs and their text, with no DOM: the Editor attaches its view when it mounts.
 
 import type { Extension, StateEffect, Text, TransactionSpec } from "@codemirror/state";
 import { Compartment, EditorState } from "@codemirror/state";
@@ -36,40 +35,36 @@ import { fileTurn } from "./file-turns.ts";
 
 interface TextPart {
   kind: "text";
-  state: Signal<EditorState>; // always current, shown or not: the view writes it through edited()
-  // the store's text in the editor's form (ran-over.ts editorText); null: not text
-  saved: Signal<string | null>;
-  form: FileForm; // line break and BOM, as Save writes them; no computed reads it
-  dirty: ReadonlySignal<boolean>; // the text differs from `saved` (always, when `saved` is null)
+  state: Signal<EditorState>;
+  saved: Signal<string | null>; // null: the store's version is not text
+  form: FileForm;
+  dirty: ReadonlySignal<boolean>;
 }
 interface DtaPart {
   kind: "dta";
 }
 interface Doc {
-  path: Signal<string>; // a rename changes it
-  // a retype, a reload or a run's text shown swaps in a new part: compare by identity
+  path: Signal<string>;
+  // a reload or a retype replaces it whole, so code compares parts by identity
   content: Signal<TextPart | DtaPart>;
-  // where its text was when it was last hidden (EditorSurface.scrollSnapshot); null: the top
-  scroll: StateEffect<unknown> | null;
-  marked: RunHead | null; // the selection run whose lines its text marks
+  scroll: StateEffect<unknown> | null; // null: the top
+  marked: RunHead | null;
 }
 
-const records = signal<Doc[]>([]); // in the tabs' order
+const records = signal<Doc[]>([]);
 const active = signal<Doc | null>(null);
 
-// the active record when it is a text tab: the one the view shows
 const shownDoc = computed(() => {
   const d = active.value;
   return d && d.content.value.kind === "text" ? d : null;
 });
 
-/** The whole lines selected in the shown text. The same lines keep the same array, so a keystroke that moves no line
- *  boundary changes nothing downstream. */
 function linesOfShown() {
   let last: [number, number] | null = null;
   return computed(() => {
     const part = shownDoc.value?.content.value as TextPart | undefined;
     const lines = part ? wholeLines(part.state.value) : null;
+    // the same lines keep the same array, so a keystroke that moves no line boundary wakes nobody
     if (!(lines && last && lines[0] === last[0] && lines[1] === last[1])) last = lines;
     return last;
   });
@@ -77,26 +72,23 @@ function linesOfShown() {
 
 // ---- the state of a text document ----
 
-// the file's language and its name, which change when it is renamed
 const language = new Compartment();
-// EditorView.lineWrapping while the "Wrap lines" preference is on, else nothing
 const wrapping = new Compartment();
-const viewing = new Compartment(); // the view's extensions (EditorSurface), once it is attached
+const viewing = new Compartment();
 const wrapExt = () => (wrap.value ? EditorView.lineWrapping : []);
 const languageExtensions = (path: string): Extension => [
   languageOf(path),
   EditorView.contentAttributes.of({ "data-editor": "", "aria-label": `Editor: ${baseName(path)}` }),
 ];
 
-/** The view, and what it shows now. */
 type Attached = { surface: EditorSurface; part: TextPart | null; doc: Doc | null };
-let attached: Attached | null = null; // null until attachView, and once it is detached
+let attached: Attached | null = null;
 
 function stateFor(path: string, text: string) {
   return EditorState.create({
     doc: text,
     extensions: [
-      // first: its keys (Ctrl/Cmd+Enter) go before minimalSetup's
+      // first, so that its keys (Ctrl/Cmd+Enter) go before minimalSetup's
       viewing.of(attached?.surface.extensions ?? []),
       minimalSetup,
       lineNumbers(),
@@ -110,14 +102,12 @@ function stateFor(path: string, text: string) {
   });
 }
 
-/** A text document of `path` from the store's text `file` (its strict UTF-8 decoding, a BOM kept), or from `state`. */
 function textPart(path: string, file: string, state?: EditorState): TextPart {
-  // the saved text as the editor holds it, so it compares with the document
   const text = editorText(file);
   const st = signal(state ?? stateFor(path, text));
   const saved = signal<string | null>(text);
 
-  // a selection or a mark changes the state, not the text: compare again only when the text or `saved` changed
+  // a cursor move changes the state too, and must not compare the whole text
   let doc: unknown = null;
   let was: string | null = null;
   let differs = false;
@@ -139,17 +129,11 @@ const textOfDoc = (d: Doc | undefined) => {
 };
 const isOpen = (d: Doc) => records.peek().includes(d);
 
-/** Change `part`'s state by `spec`: through the view while it shows it, else in place. */
 function updatePart(part: TextPart, spec: TransactionSpec) {
   if (attached?.part === part) attached.surface.dispatch(spec);
   else part.state.value = part.state.peek().update(spec).state;
 }
 
-// ---- the run's marks, the wrap setting ----
-
-// The run's marks: a selection run's lines while it runs, and the file's error line (error-mark.ts has the rule). Each
-// effect depends on its one signal (`engine`, `lastRun`) and on nothing it reads while it marks, the shown tab above
-// all: a tab switch would place the error again at the run's line number, not where its text has moved since.
 function clearRunLines(but: RunHead | null) {
   for (const d of records.peek()) {
     if (!d.marked || d.marked === but) continue;
@@ -158,6 +142,8 @@ function clearRunLines(but: RunHead | null) {
     if (part) updatePart(part, { effects: setRunLines.of(null) });
   }
 }
+// These follow one signal each, and read the rest untracked. Following the shown tab as well would put the error back
+// on the run's line number at each tab switch, not where its text has moved since.
 function followRuns() {
   const st = engine.value;
   untracked(() => {
@@ -186,7 +172,6 @@ function markErrors({ clear, set }: MarkChange) {
   const part = set ? textOfDoc(find(set.path)) : undefined;
   if (set && part && set.line <= part.state.peek().doc.lines) updatePart(part, { effects: setErrorLine.of(set.line) });
 }
-/** The "Wrap lines" preference, for hidden tabs' states too. */
 function followWrap() {
   const ext = wrapExt();
   untracked(() => {
@@ -197,21 +182,13 @@ function followWrap() {
   });
 }
 
-/** What Editor.tsx hands attachView() when it mounts. */
 interface EditorSurface {
-  /** What needs the view (the key bindings, the listener that calls edited()); every document gets them. */
   extensions: Extension;
-  /** Show `state` (null: the empty view) at `scroll`, a scrollSnapshot() of its text (null: the top). The state the
-   *  view shows already keeps its place. */
   show(state: EditorState | null, scroll: StateEffect<unknown> | null): void;
-  /** Change the shown state; the view's listener then calls edited(). */
   dispatch(spec: TransactionSpec): void;
-  /** Where the shown text is scrolled to, for show() (null: the top); while the editor's pane is hidden, where it was
-   *  last seen. */
   scrollSnapshot(): StateEffect<unknown> | null;
 }
 
-/** Keep the documents' marks and wrapping in step with the runs and the preference. Returns the stop. */
 export function startDocuments(): () => void {
   const stops = [effect(followRuns), effect(followErrors), effect(followWrap)];
   return () => {
@@ -219,25 +196,16 @@ export function startDocuments(): () => void {
   };
 }
 
-// ---- what the page reads ----
-
-/** The open tabs, in order, each with its unsaved dot. Changes when a dot flips, not at each keystroke. */
 export const tabs: ReadonlySignal<EditorTab[]> = computed(() =>
   records.value.map((d) => {
     const c = d.content.value;
     return { path: d.path.value, kind: c.kind, dirty: c.kind === "text" && c.dirty.value };
   }),
 );
-/** Null with no tab open. */
 export const activeTab: ReadonlySignal<string | null> = computed(() => active.value?.path.value ?? null);
-/** The selected lines of the shown text, 1-based and whole, or null with no selection. Run selection is enabled only
- *  with one. */
+/** 1-based, whole lines. */
 export const selection: ReadonlySignal<[number, number] | null> = linesOfShown();
 
-// ---- what the file code calls ----
-
-/** Open a text tab of `path` with the store's text `file` (its strict UTF-8 decoding, a BOM kept), at the end. Does
- *  not make it active (activate). Nothing when `path` is open already. */
 export function addText(path: string, file: string): void {
   if (find(path)) return;
   records.value = [
@@ -246,7 +214,6 @@ export function addText(path: string, file: string): void {
   ];
 }
 
-/** Open a .dta tab of `path`, at the end. Nothing when `path` is open already. */
 export function addDta(path: string): void {
   if (find(path)) return;
   records.value = [
@@ -260,22 +227,17 @@ export function activate(path: string): void {
   if (d) active.value = d;
 }
 
-/** Close the tab of `path` with no question: the tab to its right becomes active (else the one to its left). Its
- *  run-changed and save-failed banners go, and a Save waiting for its turn writes nothing. */
 export function close(path: string): void {
   setAside([path]).close();
 }
 
-/** Take the tabs `paths` out of the open tabs, so that nothing can be typed in them while a store call decides whether
- *  they close: then `close` them (as close() does), or `putBack` where they were, with their text, undo and, unless the
- *  visitor chose another tab meanwhile, the active one active again. */
+/** Takes tabs out while a store call decides whether they close, so that nothing can be typed in them meanwhile. */
 export function setAside(paths: string[]): { close(): void; putBack(): void } {
   const before = records.peek();
   const docs = before.filter((d) => paths.includes(d.path.peek()));
   const activeBefore = active.peek();
   const shown = attached?.doc;
 
-  // for putBack
   if (attached && shown && docs.includes(shown)) shown.scroll = attached.surface.scrollSnapshot();
 
   batch(() => {
@@ -308,13 +270,11 @@ export function setAside(paths: string[]): { close(): void; putBack(): void } {
       });
 
       const st = engine.peek();
-      clearRunLines(runOn(st) ? st.run : null); // its run may have ended meanwhile
+      clearRunLines(runOn(st) ? st.run : null); // the run may have ended meanwhile
     },
   };
 }
 
-/** The ×, Delete on a tab, the phone's "Close": a tab with unsaved edits asks first (dialog close-tab); another closes.
- *  Returns true when it closed now. */
 export function askClose(path: string): boolean {
   const tab = tabs.peek().find((t) => t.path === path);
   if (!tab) return false;
@@ -326,14 +286,11 @@ export function askClose(path: string): boolean {
   return true;
 }
 
-/** The tabs of `top` and of everything under it are closed (it was deleted), and the not-text banner under it goes. */
 export function closeUnder(top: string): void {
   for (const t of tabs.peek().filter((t) => within(t.path, top))) close(t.path);
   for (const b of banners.peek()) if (b.b === "not-text" && within(b.path, top)) dismiss(b);
 }
 
-/** `from` (a file or a folder) was renamed or moved to `to`: every tab under it takes its new path, keeping its text,
- *  edits and undo. Its banners and a Save in progress follow it. Returns the tabs' new paths. */
 export function moved(from: string, to: string): string[] {
   const docs = records.peek().filter((d) => within(d.path.peek(), from));
   const paths: string[] = [];
@@ -347,7 +304,6 @@ export function moved(from: string, to: string): string[] {
       const part = textOfDoc(d);
       if (part) updatePart(part, { effects: language.reconfigure(languageExtensions(now)) });
 
-      // its banners follow it
       for (const b of banners.peek())
         if ((b.b === "run-changed" || b.b === "save-failed") && b.path === was) {
           dismiss(b);
@@ -358,8 +314,7 @@ export function moved(from: string, to: string): string[] {
   return paths;
 }
 
-/** The tab `path` opens another way after a rename: as text with the store's text `file`, or as a .dta (no `file`).
- *  It keeps its place and the active tab; a Save waiting for its turn writes nothing, as for a tab closed. */
+/** With no `file`, the tab becomes a .dta. */
 export function retype(path: string, file?: string): void {
   const d = find(path);
   if (!d) return;
@@ -368,46 +323,33 @@ export function retype(path: string, file?: string): void {
   d.content.value = file === undefined ? { kind: "dta" } : textPart(path, file);
 }
 
-/** The text a tab had when the visitor agreed to drop it. */
 export type Seen = Text;
 
-/** The text of the open text tab `path` now, for isUnchanged later; undefined when there is no such tab. */
 export const seenText = (path: string): Seen | undefined => textOfDoc(find(path))?.state.peek().doc;
 
-/** Whether the text tab `path` still has the text `seen`. */
 export const isUnchanged = (path: string, seen: Seen | undefined): boolean => {
   const now = seenText(path);
   return now !== undefined && seen !== undefined && now.eq(seen);
 };
 
-/** A Save of the text tab `path` that waits for its turn writes nothing: save() writes only the part it took. */
 export function cancelSave(path: string): void {
   const d = find(path);
   const part = textOfDoc(d);
+  // a waiting save() compares the part by identity, so a copy stops it
   if (d && part) d.content.value = { ...part };
 }
 
-/** The store's copy of the open text file `path` was replaced (an upload over it, "Reload from the run"): show `file`;
- *  unsaved edits are dropped, the dot cleared, and its run-changed and save-failed banners go. Only file-follow.ts calls
- *  it: whether the edits may go is decided there. */
 export function reload(path: string, file: string): void {
   const d = find(path);
-  if (!textOfDoc(d)) return; // closed, renamed or retyped meanwhile
+  if (!textOfDoc(d)) return;
   d!.content.value = textPart(path, file);
-  // the editor has the store's text again: neither a run's banner nor a failed save's applies
   for (const b of banners.peek()) if ((b.b === "run-changed" || b.b === "save-failed") && b.path === path) dismiss(b);
 }
 
-/** A run rewrote the open text file `path`; `text` is the store's version, or null when it is not text. Answers what
- *  the tab did:
- *  - "same": nothing changed (the run wrote the saved text again, or no such file is open), or the run wrote the
- *    editor's own text over edits: the tab is clean again and its run-changed banner goes;
- *  - "shown": no unsaved edits, so the run's text is shown, keeping the caret, the selection and the undo history;
- *  - "kept": unsaved edits, or a version that is not text: the tab keeps its text and takes the run's version as the
- *    saved one, so it stays unsaved and Save replaces the run's version knowingly. The caller then adds the
- *    run-changed banner.
- *  Not `reload`, which drops edits. Another browser tab's version, after a take-over, is followed the same way.
- *  `cancelsSave`: when "kept", a Save waiting for its turn writes nothing. */
+/**
+ * The store has a new version of the open file; `text` is null when that is not text. "kept": the tab keeps its own
+ * text, as an unsaved change to the new version.
+ */
 export function ranOver(
   path: string,
   text: string | null,
@@ -418,12 +360,10 @@ export function ranOver(
   if (!d || !part) return "same";
 
   const r = followRun(part.state.peek().doc.toString(), part.saved.peek(), text);
-  if (r.t === "same") return "same"; // rewritten with the same text: nothing changes
+  if (r.t === "same") return "same";
 
   const saved = text === null ? null : editorText(text);
   if (r.t === "shown") {
-    // change only where the texts differ, so the caret, the selection and the undo history are kept; then a new part
-    // with that state. One batch: `tabs` sees no dot in between, and the view is handed the state it already shows
     batch(() => {
       updatePart(part, { changes: { from: r.from, to: r.to, insert: r.insert } });
       d.content.value = textPart(path, text!, part.state.peek());
@@ -431,42 +371,31 @@ export function ranOver(
   } else {
     part.saved.value = saved;
 
-    // the run's rows are now the saved ones, and their form with them (not when the run wrote the editor's own rows,
-    // or something that is not text)
+    // Save now writes over the run's file, so it takes that file's line breaks and BOM
     if (text !== null && r.dirty) part.form = formOf(text);
   }
 
   const dirty = r.t === "kept" && r.dirty;
   if (dirty && cancelsSave) cancelSave(path);
 
-  // an earlier run's banner (one that was not text, say) no longer applies
   if (!dirty) for (const b of banners.peek()) if (b.b === "run-changed" && b.path === path) dismiss(b);
   return r.t === "shown" ? "shown" : dirty ? "kept" : "same";
 }
 
-// ---- what the editor and its banners read ----
-
-/** The state of the open text tab `path` as it is now, shown or not. */
 export const stateOf = (path: string): EditorState | undefined => textOfDoc(find(path))?.state.peek();
 
-/** The editor's text of an open file, saved or not, in the file's form (line break, BOM), as Save writes it (the
- *  save-failed banner's Download), or null. */
 export function textOf(path: string): string | null {
   const part = textOfDoc(find(path));
   return part ? fileText(part.state.peek().doc.toString(), part.form, path) : null;
 }
 
-/** Whether the store's version of an open file is text, as far as the editor knows (false after a run wrote something
- *  that is not text over it; the run-changed banner says so). */
 export const savedIsText = (path: string): boolean => textOfDoc(find(path))?.saved.peek() !== null;
 
-/** Change the state of the open text tab `path` (shown or not) by `spec`. */
 export function update(path: string, spec: TransactionSpec): void {
   const part = textOfDoc(find(path));
   if (part) updatePart(part, spec);
 }
 
-/** The view's state changed (its listener calls this): the shown document has it. */
 export function edited(state: EditorState): void {
   const part = attached?.part;
   if (part && part.state.peek() !== state) part.state.value = state;
@@ -474,21 +403,18 @@ export function edited(state: EditorState): void {
 
 // ---- Save ----
 
-/** Save `path` (default: the active tab): its text as it is now, written in its turn (controllers/file-turns.ts) under the tab's
- *  path then, so a rename or delete pressed before it is honoured. The later action wins (the Save rule, SPEC section
- *  4): a tab closed, retyped, reloaded or showing a run's text by then is not written. A save that answers after a rename leaves its outcome on the tab under the new name;
- *  the store has the bytes there too, as its rename is called after the write is issued. Resolves true once written,
- *  false when not (no such text tab, cancelled, the store refused: the save-failed banner says why). */
+/**
+ * Saves the text as it is now, under the name the tab has when its turn comes. What happens to the tab before that
+ * wins: a tab closed, reloaded or retyped meanwhile is not written.
+ */
 export async function save(path: string | undefined = activeTab.peek() ?? undefined): Promise<boolean> {
   const d = path ? find(path) : undefined;
   const part = textOfDoc(d);
   if (!d || !part) return false;
 
-  // taken now: a keystroke while it waits is not saved
   const text = part.state.peek().doc.toString();
-  // the document it took is still the tab's
   const ours = () => isOpen(d) && d.content.peek() === part;
-  let written = d.path.peek(); // the name the text is written under: the tab's when its turn comes
+  let written = d.path.peek();
 
   try {
     const issued = await fileTurn(function* (io) {
@@ -498,7 +424,6 @@ export async function save(path: string | undefined = activeTab.peek() ?? undefi
     });
     if (!issued) return false;
 
-    // after the turn: a rename or a delete pressed meanwhile is not held by a slow write
     await issued.answer;
   } catch (e) {
     const message = (e as Error)?.message ?? String(e);
@@ -509,7 +434,6 @@ export async function save(path: string | undefined = activeTab.peek() ?? undefi
 
   const now = ours() ? d.path.peek() : null;
   if (now !== null) {
-    // the store has `text`: it is the saved text, in the form as written (the name decided whether the BOM was dropped)
     part.saved.value = text;
     part.form = savedForm(part.form, written);
     for (const b of banners.peek()) if ((b.b === "save-failed" || b.b === "run-changed") && b.path === now) dismiss(b);
@@ -521,8 +445,6 @@ export async function save(path: string | undefined = activeTab.peek() ?? undefi
 
 // ---- the view ----
 
-/** The Editor mounted: every document, open now or later, gets the view's extensions, and the view shows the active
- *  text tab from now on. Returns the detach, for the Editor's unmount. */
 export function attachView(view: EditorSurface): () => void {
   const mine: Attached = { surface: view, part: null, doc: null };
   attached = mine;
@@ -538,8 +460,7 @@ export function attachView(view: EditorSurface): () => void {
     untracked(() => {
       if (part === mine.part) return;
 
-      // the place in the text the view leaves, when its tab is open and still text: a tab hidden keeps it, and a part
-      // swapped in the shown tab (a reload, a run's text) takes it
+      // after a reload the same tab has a new part, which takes over the scroll place of the old one
       const left = mine.doc && isOpen(mine.doc) && textOfDoc(mine.doc) ? mine.doc : null;
       const place = left ? view.scrollSnapshot() : null;
       if (left && left !== d) left.scroll = place;

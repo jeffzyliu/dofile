@@ -1,9 +1,3 @@
-// Stages web/public/ (gitignored): the files the editor serves from its own origin besides the snapshot. The dofile wheel
-// (the newest in .wheel/), the extra wheels (wheels/) and Pyodide's runtime (RUNTIME_FILES, copied from the npm package: the
-// snapshot start takes them from the page's own origin; ?snapshot=0, the normal boot, keeps the CDN, which also has the
-// packages). `npm run stage` builds the wheel first. This is the only writer of these files: vite.config.ts only reads
-// them (stageStaleness(), build-id.ts), and the snapshot is public/snapshot/, which make-snapshot.ts owns and this never touches.
-// `node scripts/stage.ts` alone stages the wheel already in .wheel/.
 import { copyFileSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 
 import type { BuildInputs, StageRecord } from "./build-id.ts";
@@ -13,11 +7,8 @@ import { extraWheelsDir, wheelDir } from "./lib/wheels.ts";
 import { RUNTIME_FILES } from "./start-files.ts";
 
 /**
- * Replaces what is staged in `dir` with the files of `current`: removes every wheel and pyodide/ there (an older wheel
- * would be deployed with the page), copies, and writes stage.json last.
- * @param dir - public/, unless a test gives another
- * @param current - what to stage (inputs() reads the wheel in .wheel/)
- * @returns the record written
+ * The record goes first and comes back last, so a stage that died half-way leaves none. Old wheels are removed, or they
+ * would be deployed with the page.
  */
 export function stage(dir: string = publicDir, current: BuildInputs = inputs()): StageRecord {
   rmSync(`${dir}/stage.json`, { force: true });

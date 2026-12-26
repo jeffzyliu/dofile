@@ -1,7 +1,3 @@
-// The sample project (web/sample/) run in the page's own engine (Pyodide in a worker thread, the built wheel): its
-// do-files end with rc 0 and draw a graph, and the run the landing page shows is the one it makes. Run `npm run
-// wheel` first.
-
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, test } from "node:test";
@@ -35,7 +31,6 @@ test("the sample's do-files run with rc 0 in the page's engine, draw a graph, an
 
   const main = SAMPLE.find((f) => f.path === "analysis.do")!.text!;
 
-  // the whole file, as the editor's Run sends it (the text, no locals), and the second file by itself
   const r = await runOn(eng, main, { fresh_locals: true });
 
   assert.equal(r.rc, 0, `analysis.do: rc ${r.rc} ${r.error}\n${r.log}`);
@@ -47,7 +42,6 @@ test("the sample's do-files run with rc 0 in the page's engine, draw a graph, an
   const h = await runOn(eng, "do helpers.do", { fresh_locals: true });
   assert.equal(h.rc, 0, h.log);
 
-  // the landing page's output is this run's: every line of its <pre> is in the log
   const html = readFileSync(`${root}/web/landing.html`, "utf8");
   const pre = /<pre class="sample">([\s\S]*?)<\/pre>/.exec(html)![1];
   const text = pre

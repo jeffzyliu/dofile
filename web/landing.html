@@ -4,12 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <!-- the four Latin fonts start with the page, so they are there for the first paint (tokens.css: font-display optional) -->
+  <!-- the four Latin fonts start with the page, so they are there for the first paint -->
   <link rel="preload" href="./src/styles/fonts/ibm-plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./src/styles/fonts/ibm-plex-sans-600.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./src/styles/fonts/ibm-plex-mono-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./src/styles/fonts/ibm-plex-mono-700.woff2" as="font" type="font/woff2" crossorigin>
-  <!-- the icon: the banner's d on an --ink tile, the same in both themes (the build hashes the files, as the fonts') -->
   <link rel="icon" href="./src/icons/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="icon" href="./src/icons/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./src/icons/apple-touch-icon.png">
@@ -17,7 +16,6 @@
   <meta name="description" content="Run Stata-syntax do-files in your browser. No license, no account: the engine runs inside the page, on your own computer.">
   <!-- the theme the visitor chose (site/site.ts keeps it), before the first paint, so a dark page does not flash light -->
   <script>try { const t = localStorage.getItem("dofile.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}</script>
-  <!-- served at / (the site's root). The build fills the version, the editor's download size and its address (scripts/vite/site-plugins.ts, scripts/site-pages.ts) -->
 </head>
 <body class="site landing">
 <header class="top">

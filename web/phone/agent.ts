@@ -1,10 +1,8 @@
-// The phone check's eyes: a script the check's own server (server.ts) puts first in the editor's page. It runs what
-// check.ts sends and answers with the result, and it keeps what a look from outside would miss between two questions:
-// where the last tap landed, every toast, every wording of the strip, when the visible area last changed.
-// `agent` runs in the page: server.ts sends its source, so it may use nothing from outside itself.
+// Runs in the editor's page during the phone check: it answers what check.ts asks, and notes what would be missed
+// between two questions (taps, toasts, when the visible area moved). server.ts sends the source of `agent`, so it may
+// use nothing from outside itself.
 
 interface Tap {
-  /** The element under the finger, and the engine's state at that moment. */
   target: Element;
   engine: string | undefined;
   x: number;
@@ -17,9 +15,9 @@ declare global {
       tap: Tap | null;
       toasts: string[];
       strips: string[];
-      /** performance.now() when the visible area last changed. */
+      /** performance.now() of its last change. */
       viewportAt: number;
-      /** The one element on show that matches; with `like`, whose aria-label or whole text matches that pattern. */
+      /** `like`: a pattern for its aria-label or its whole text. */
       find(selector: string, like?: string): HTMLElement | null;
     };
   }
@@ -93,7 +91,6 @@ export function agent() {
 
         await fetch("/__phone/answer", { method: "POST", body: JSON.stringify({ id, ...answer }) });
       } catch {
-        // the server is gone, or the page is leaving
         await new Promise((resolve) => setTimeout(resolve, 200));
       }
     }

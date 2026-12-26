@@ -1,5 +1,9 @@
-// The engine's Web Worker: Pyodide, the dofile wheel, and the user's files in /work. One op at a time; `boot` and
-// `graphics` run outside the queue. A new op gets an entry in `table` (protocol: types.ts).
+// The engine's Web Worker: Python, dofile, and the user's files in /work. It answers the page's ops, one answer each.
+//
+// Python does one thing at a time, so the ops wait in a queue. Two of them skip it. `graphics` only takes note of
+// something. `boot` is the second half of the start: `mount`, in the queue, starts Python and copies in the files, and
+// then `boot` loads the engine beside the queue, so that the page's changes to the files are taken meanwhile. An op
+// that needs the engine waits for `booted` when its turn comes.
 
 import type { About, FileInfo, RunOptions, RunResult, SavedRun, Stage, Startup, ToWorker } from "./types.ts";
 import { BROWSE_ROWS } from "./types.ts";
@@ -15,26 +19,25 @@ import { dispatcher, errorForPage as pageError } from "./worker-dispatch.ts";
 import { graphicsWorker } from "./worker-graphics.ts";
 
 declare global {
-  // in the Node tests, a stand-in for the store (test/node-worker.ts)
+  // the Node tests' stand-in for the store
   var dofileStore: MirrorStore | undefined;
 }
 // The DOM types make `self` a Window, which has no postMessage(message, transfer).
 declare const self: Window & typeof globalThis & { postMessage(message: unknown, transfer: Transferable[]): void };
 
 let py: SnapshotPy;
-// py's, read once: reading a name of a dead `py` throws
-let errnoCodes: Record<string, number> | undefined;
+let errnoCodes: Record<string, number> | undefined; // read once, as a dead `py` throws at any name
 let browser: Browser;
 let interrupt: Int32Array | null = null;
 let snapshotStart = false;
-let mirror: WorkMirror | undefined; // /work: made in mount, once Pyodide is there
-let resultsRunId = 0; // the run that made the engine's results now: counted as each run starts
+let mirror: WorkMirror | undefined;
+let resultsRunId = 0;
 
 const stage = (id: Stage) => self.postMessage({ stage: id });
 
 const errorForPage = (e: unknown) => pageError(e, errnoCodes);
 
-/** After a fatal error (a WebAssembly trap, no memory for the interpreter) every public name of `py` throws when read. */
+/** After a fatal error (a WebAssembly trap, no memory for the interpreter) every public name of `py` throws. */
 function pythonDied(): boolean {
   try {
     void py?.ERRNO_CODES;
@@ -44,8 +47,9 @@ function pythonDied(): boolean {
   }
 }
 
-/** Python died, by `e` or before it: thrown again outside any op, it reaches the page as a crash of the worker, which
- *  the page then replaces. In a task of its own, so an op's answer goes first. */
+/**
+ * Thrown again outside any op, the error reaches the page as a crash; in its own task, so an op's answer goes first.
+ */
 function crashIfDied(e: unknown): boolean {
   const died = pythonDied();
   if (died) {
@@ -56,22 +60,17 @@ function crashIfDied(e: unknown): boolean {
   return died;
 }
 
-/** /work fell out of step with the store in a run: said after its answer, so the page keeps its result. */
 function sayOutOfStep() {
   const outOfStep = mirror?.takeOutOfStep();
   if (outOfStep) self.postMessage({ folderError: outOfStep });
 }
 
-// Starting is two steps so the page can show the user's files early. `mount` is an ordinary queued op, so every `sync`
-// posted after it waits for it. `boot` runs outside the queue, so `sync`, `files` and `read` are answered while it
-// loads; the ops that need the engine (run, describe, matrix) wait for it.
 let bootDone: { resolve: () => void; reject: (e: unknown) => void };
 const booted = new Promise<void>((resolve, reject) => {
   bootDone = { resolve, reject };
 });
-booted.catch(() => {}); // the error reaches the page through boot's own answer
+booted.catch(() => {}); // the page hears of it in boot's own answer
 
-// ---- a lazy snapshot's graphics part: its record and its work are in worker-graphics.ts ----
 const graphics = graphicsWorker({
   py: () => py,
   browser: () => browser,
@@ -83,11 +82,8 @@ const graphics = graphicsWorker({
   post: (message) => self.postMessage(message),
 });
 
-// Where the start's time went, in seconds, for the page's status line (the "startup" op). storeError: the files could
-// not be copied from the store, so the engine runs and nothing it writes is kept.
 const startup: Partial<Startup> = {};
 
-// Each op's entry: the lifecycle ops, then the read ops, then the journal's (the three sets of Ops, types.ts).
 const table: OpTable = {
   mount: {
     queued: true,
@@ -97,7 +93,6 @@ const table: OpTable = {
       py = python.py;
       errnoCodes = py.ERRNO_CODES;
 
-      // mount's `brotli`: "wasm" forces brotli-wasm
       graphics.mounted({
         snapshotURL: args.snapshot ?? "",
         built: args.built ?? 0,
@@ -114,8 +109,6 @@ const table: OpTable = {
       if (mirror.storeError) startup.storeError = mirror.storeError;
     },
   },
-  // Outside the queue (see `booted`); its answer settles `booted`.
-  // wheel: URL or {name, bytes}; extraWheels: the same, installed with it; interruptBuffer: Int32Array or null
   boot: {
     queued: false,
     async handle(args) {
@@ -137,12 +130,10 @@ const table: OpTable = {
   startup: {
     queued: true,
     async handle() {
-      graphics.startupAnswered(); // the part's work may begin
-      // mode, filesS and engineS are set by now: the page asks only after boot's answer
-      return startup as Startup;
+      graphics.startupAnswered();
+      return startup as Startup; // complete: the page asks only after boot's answer
     },
   },
-  // {id, log} chunks go to the page while the run prints.
   run: {
     queued: true,
     arrived() {
@@ -153,7 +144,7 @@ const table: OpTable = {
         await booted;
         graphics.runStarts();
 
-        // counted before the engine runs: a run whose op fails after it ran changed e() and r() too
+        // counted before the engine runs: a run that fails later has still changed e() and r()
         const resultsId = ++resultsRunId;
         const result = await runNow({ code, fresh_locals, plot_theme }, id);
         if (result.results) result.results.runId = resultsId;
@@ -163,15 +154,13 @@ const table: OpTable = {
       }
     },
   },
-  // the page's graphics part landed, failed, or is fetched again. Outside the queue: it only notes the part, so a run
-  // sent after it does not wait for it
   graphics: {
     queued: false,
     handle() {
       graphics.pageWrote();
     },
   },
-  // undefined becomes Python's None (null would become JsNull)
+  // undefined becomes Python's None; null would become JsNull
   describe: {
     queued: true,
     async handle({ vars, offset = 0, limit }) {
@@ -179,7 +168,6 @@ const table: OpTable = {
       return JSON.parse(browser.describe(vars, offset, limit));
     },
   },
-  // a .dta in /work, without loading it
   describe_file: {
     queued: true,
     async handle({ path }) {
@@ -192,7 +180,7 @@ const table: OpTable = {
     queued: true,
     async handle({ name, runId }) {
       await booted;
-      // the ops run in order: a run ahead of this one made newer results
+      // a run ahead of this op in the queue has made newer results
       if (runId !== resultsRunId) return { changed: true };
       return JSON.parse(browser.matrix(name));
     },
@@ -211,7 +199,6 @@ const table: OpTable = {
       return JSON.parse(browser.browse(vars ?? undefined, offset ?? 0, limit ?? BROWSE_ROWS));
     },
   },
-  // heap_bytes: the size of this worker's WebAssembly memory
   memory: {
     queued: true,
     async handle() {
@@ -219,7 +206,6 @@ const table: OpTable = {
       return { ...JSON.parse(browser.memory()), heap_bytes: py._module.HEAPU8.length };
     },
   },
-  // views of /work, for the tests: the page lists and reads the store
   files: {
     queued: true,
     handle() {
@@ -232,7 +218,6 @@ const table: OpTable = {
       return py.FS.readFile(mirror!.pathInRoot(path));
     },
   },
-  // no mirror (before mount, or after one that failed): no store either, so nothing to take
   sync: {
     queued: true,
     async handle() {
@@ -241,7 +226,7 @@ const table: OpTable = {
   },
 };
 
-/** Pyodide's type takes only a TypedArray; undefined turns its reading of the buffer off (its docs). */
+/** undefined turns the buffer off, which Pyodide's type does not say. */
 function setInterruptBuffer(buffer: Int32Array | null) {
   (py.setInterruptBuffer as (b: Int32Array | undefined) => void)(buffer ?? undefined);
 }
@@ -251,9 +236,8 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
     const before = mirror!.beforeRun();
     const t0 = performance.now();
 
-    // Positional: a plain Pyodide call passes no keyword arguments; undefined (not null) is Python's None.
-    // Python reads the buffer only during a run: a Break pressed while an op ahead of the run was answered waits there
-    // for it (Python would take it as no run's and drop it), and the page clears it when it sends a run
+    // Only during the run. A Break pressed while the run still waited in the queue is then read by the run, not dropped
+    // by the op before it.
     setInterruptBuffer(interrupt);
 
     let result: RunResult;
@@ -264,7 +248,7 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
           self.postMessage({ id, log }),
         );
       } finally {
-        // it would throw, in place of the error that ended Python
+        // on a dead Python this throws, and would hide the error that ended it
         if (!pythonDied()) setInterruptBuffer(null);
       }
 
@@ -276,7 +260,6 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
     const t1 = performance.now();
     Object.assign(result, await mirror!.saveRun(before));
 
-    // The Python side gave engine and encode; save is writing the run's files to the store.
     const k = result.timing;
     if (k)
       result.timing = { ...k, parse: (t1 - t0) / 1000 - k.engine - k.encode, save: (performance.now() - t1) / 1000 };
@@ -286,9 +269,7 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
 
 const CRASHED = "the engine crashed during the run, so your stored files are as they were before it";
 
-/** A run whose op failed: what it wrote is saved all the same, unless Python died. That may have been in the middle of a
- *  write or between two (a file emptied, then filled), so a file in /work may be half of what the run meant to write.
- *  @returns the error to answer with: `e`, with what was saved as its `saved` */
+/** Saves what the run wrote before it failed. Not when Python died: a file may then be half written. */
 async function saveFailedRun(before: FileInfo[], e: unknown): Promise<unknown> {
   let saved: SavedRun = { files: [], skipped: [] };
   try {
@@ -312,14 +293,14 @@ const dispatch = dispatcher(table, {
 });
 self.onmessage = ({ data }: MessageEvent<ToWorker>) => dispatch(data);
 
-// An error thrown outside any op. Only here is the thrown value known: the page's ErrorEvent has `error` null.
+// The page's own error event does not have the thrown value, so the worker reports it.
 self.onerror = (_message, _source, _line, _column, thrown) => {
-  if (thrown == null) return false; // nothing more to say: the page's onerror hears of it
-  // logged here because `true` keeps the browser from it, and before the post: the page ends this worker on that message,
-  // and WebKit with an inspector open (Playwright's too) crashes the page when a worker ends inside a console call
+  if (thrown == null) return false;
+  // Before the post: the page ends this worker on that message, and WebKit with an inspector open (Playwright's too)
+  // crashes the page when a worker ends inside a console call.
   console.error("[dofile] uncaught in the worker", thrown);
   self.postMessage({ uncaught: errorForPage(thrown) });
-  return true; // handled: the page's onerror does not fire as well
+  return true; // so the page's onerror does not fire as well
 };
 
 export { table };

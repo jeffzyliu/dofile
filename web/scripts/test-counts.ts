@@ -1,10 +1,5 @@
-// Test counts, printed on demand (docs/test-map.md keeps no numbers).
-//   npm run test-counts          both
-//   npm run test-counts unit     the unit tests only: it runs them (Node has no list mode, and a file may make tests in a
-//                                loop), so it needs the wheel (`npm run wheel`) and the snapshot (`npm run snapshot`);
-//                                without the snapshot, snapshot-native counts 1 and engine.test.ts 2 fewer
-//   npm run test-counts e2e      the e2e tests only (`playwright test --list`: no server, no build)
-// E2E skips are decided while a test runs, so the list cannot count them: `npx playwright test` ends with "N skipped".
+// Node has no list mode, so the unit tests are run to count them, and need the wheel and the snapshot. E2E skips are
+// decided while a test runs, so the list cannot count them: `npx playwright test` ends with "N skipped".
 import { spawn, spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 
@@ -17,7 +12,6 @@ const printTable = (rows: [string, number][], unit: string): void => {
   console.log(`  ${"total".padEnd(width)}  ${rows.reduce((sum, [, n]) => sum + n, 0)} ${unit}`);
 };
 
-/** One `node --test` per file, all at once; the count is the TAP summary's `# tests`. */
 const countUnit = async (): Promise<void> => {
   const files = readdirSync("test")
     .filter((f) => f.endsWith(".test.ts"))

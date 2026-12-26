@@ -1,26 +1,21 @@
-// Which devices cap the engine's WebAssembly heap, and how much (docs/browser-engine.md, "The memory cap"). By device,
-// not by layout width: a narrow desktop window has the memory of its machine.
-
 type NavigatorFacts = Pick<Navigator, "userAgent" | "maxTouchPoints"> & {
   userAgentData?: { mobile?: boolean };
   deviceMemory?: number;
 };
 
-/** `mib`: the cap in MiB, 0 for none; `why`: one phrase for the console. */
 interface Cap {
-  mib: number;
+  mib: number; // 0: no cap
   why: string;
 }
 
-/** The cap on a phone, in MiB. The heap is 3.5 to 6 times the data (generate and replace copy a column), so this holds
- *  roughly 150 to 250 MB of data. Above the restored heap (130 MB), under where an iPhone died (1.1 GB). */
+// Above the restored heap (130 MB) and below where an iPhone died (1.1 GB). The heap is 3.5 to 6 times the data, as
+// generate and replace copy a column, so this holds about 150 to 250 MB of data.
 export const PHONE_CAP_MIB = 750;
 
-/** What the rule reads of the browser. `mobile`: navigator.userAgentData?.mobile; `deviceMemory`:
- *  navigator.deviceMemory (GB, a power of two, at most 8). Both are Chromium only. */
 export interface DeviceFacts {
   userAgent: string;
   maxTouchPoints: number;
+  // these two in Chromium only; deviceMemory is in GB
   mobile?: boolean;
   deviceMemory?: number;
 }
@@ -32,9 +27,7 @@ export const factsOf = (nav: NavigatorFacts): DeviceFacts => ({
   deviceMemory: nav.deviceMemory,
 });
 
-/** The cap for this device.
- *  @param flag - the URL's ?memcap value (null: absent): whole MiB, 0 for none. It wins over the device rule. Anything
- *  else is ignored, and `why` says so. */
+// by device, not by layout width: a narrow desktop window has the memory of its machine
 export function chooseCap({ userAgent, maxTouchPoints, mobile, deviceMemory }: DeviceFacts, flag: string | null): Cap {
   let ignored = "";
   if (flag !== null) {
@@ -42,7 +35,7 @@ export function chooseCap({ userAgent, maxTouchPoints, mobile, deviceMemory }: D
     ignored = ` (?memcap=${flag} ignored: it must be a number of MB, 0 for none)`;
   }
 
-  // every iOS browser is WebKit; an iPad asks for the desktop site and says Macintosh, but a Mac has no touch screen
+  // an iPad says Macintosh when it asks for the desktop site, but a Mac has no touch screen
   const ios = /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
   if (ios) return { mib: PHONE_CAP_MIB, why: `iOS or iPadOS${ignored}` };
   if (mobile === true) return { mib: PHONE_CAP_MIB, why: `a mobile browser (userAgentData.mobile)${ignored}` };

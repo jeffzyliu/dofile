@@ -1,5 +1,5 @@
-// The hook's `state` object as one namespace, for the tests: `S.engine`, `S.log`, `S.showToast`, ...
-// Import it with `await import` after the test has set the globals the modules read at load (localStorage, matchMedia).
+// Import this with `await import`, after setting the globals that the state modules read as they load (localStorage,
+// matchMedia).
 
 const { hookState } = await import("#app/dev/hook-state.ts");
 

@@ -1,6 +1,3 @@
-// The files' actions, "+" and the menu "File actions" (docs/design/SPEC.md, section 3.1): in the Files pane's head, and on
-// a phone, which hides that head, in the strip while the Files view is shown.
-
 import { files, hasFiles } from "#app/state/files.ts";
 import { openDialog } from "#app/state/notices.ts";
 
@@ -15,7 +12,6 @@ import type { MenuItem } from "#app/ui/controls/Menu.tsx";
 import { MenuButton } from "#app/ui/controls/Menu.tsx";
 import { useFocusTarget } from "#app/ui/focus/hooks.ts";
 
-/** The menu "File actions". */
 const fileMenuItems = (): MenuItem[] => [
   { label: "New .do file", onSelect: () => startDraft("file", newFileDir()) },
   { label: "New folder", onSelect: () => startDraft("folder", newFileDir()) },
@@ -45,7 +41,6 @@ const fileMenuItems = (): MenuItem[] => [
   },
 ];
 
-/** The "+": a new file in the current folder (newFileDir). */
 function NewFileButton({ class: cls }: { class: string }) {
   const dir = newFileDir();
   const label = dir ? `New file in ${dir}/` : "New file";
@@ -57,7 +52,7 @@ function NewFileButton({ class: cls }: { class: string }) {
 }
 
 function HeadActions() {
-  // with no rows a request for the row in the tab order comes here, File actions
+  // with no rows, this button stands in for the tree
   const button = useFocusTarget<HTMLButtonElement>("tree", { get: (own) => (files.value.length ? null : own) });
   return (
     <>

@@ -1,5 +1,3 @@
-// The screen wake lock (src/app/controllers/wakelock.ts) with a fake `wakeLock` and a fake document: the sentinels, the
-// visibility and the engine state are all driven here.
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -34,7 +32,6 @@ class Sentinel extends EventTarget {
   }
 }
 
-/** A wakeLock whose requests wait for the test: `grant()` answers the oldest, `refuse()` rejects it. */
 function fakeWakeLock() {
   const waiting: { resolve: (s: Sentinel) => void; reject: (e: Error) => void }[] = [];
   const made: Sentinel[] = [];
@@ -136,7 +133,6 @@ test("hidden then shown: the browser's release is answered by a new request when
   const first = lock.grant();
   await tick();
 
-  // the browser lets the lock go as the page is hidden
   page.show(false);
   await first.release();
   assert.equal(lock.calls, 1, "hidden: no new request");
@@ -148,11 +144,9 @@ test("hidden then shown: the browser's release is answered by a new request when
   await tick();
   assert.equal(lock.held, 1);
 
-  // shown again with the lock still held: no second one
   page.show(true);
   assert.equal(lock.calls, 2);
 
-  // hidden and shown after the run ended: nothing wanted, nothing asked
   go("ready");
   page.show(false);
   page.show(true);
@@ -192,7 +186,6 @@ test("a request still pending when the run ends is let go when it arrives; one t
   assert.equal(late.released, true);
   assert.equal(lock.held, 0);
 
-  // wanted, not wanted, wanted again before the answer: one request, one lock
   go("running");
   go("ready");
   go("running");
@@ -229,7 +222,6 @@ test("stop() lets the lock go, takes the listeners off, and later changes ask fo
   page.show(true);
   assert.equal(lock.calls, 1);
 
-  // a request in flight at stop() is let go on arrival
   const b = setup("running");
   b.watcher.stop();
   const late = b.lock.grant();

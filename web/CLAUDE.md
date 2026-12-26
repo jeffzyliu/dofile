@@ -44,8 +44,8 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   types; one `tsconfig.json` covers them all); Node strips the types, so imports spell the `.ts` extension and only erasable syntax is allowed (no `enum`,
   `namespace` or constructor parameter properties; `npm run check` enforces it). The engine's types are
   `src/engine/types.ts`; keep them and SPEC section 6 in step.
-- **Code style: `web/STYLE.md`** (comments, functions, where exports go, the contract of the shared UI helpers in `src/app/ui/`). Read it before
-  writing or reviewing code here.
+- **Code style: `web/STYLE.md`.** Read it, and the Glossary below, before writing or reviewing code here. What a tool
+  checks is written only in the tool: `biome.json`, `biome/architecture.grit` and the tests named below.
 - **State.** One module of signals per owner, in `src/app/state/` (`engine.ts`, `files.ts`, `run.ts`, `layout.ts`,
   `notices.ts`, `saved.ts`, `theme.ts`, `clock.ts`; `output.ts`: the Output tabs; `focus-targets.ts`: who takes the focus), except the open tabs:
   `src/app/controllers/documents.ts` keeps one record per tab, its `tabs`, `activeTab` and `selection` are computeds over them,
@@ -90,7 +90,8 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
 - **Architecture rules are Biome rules, a type check and tests**: `biome.json` (imports by folder),
   `biome/architecture.grit` (a Biome plugin: each rule's files are a regex on `$filename`), `test/signals.types.ts`,
   `test/imports.test.ts` and `test/cycles.test.ts`. `biome.json` matches the path as written, so another folder's code is
-  imported by its root (`#app/`, `#views/`, `#engine/`, ...: `STYLE.md`, Imports), which a test checks. Each rule says itself in its
+  imported by its root (`#app/`, `#views/`, `#engine/`, ...), which a test checks. The rules and tests match
+  identifiers by name, so grep them before a rename: a rule for the old name would pass without checking anything. Each rule says itself in its
   message or test name. A violation
   fails `npm run check`, `npm run lint:strict` or `npm test`: fix the code, not the rule, unless the rule has changed.
   A type a view needs lives in `src/app/types.ts`, not in a registry (type imports count as cycles). Tests that read
@@ -145,6 +146,23 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   (`scripts/site-pages.ts`); an unknown one fails `test/site.test.ts`.
 - **The sample** is `sample/`; `npm run sample` rebuilds its data and the generated `src/app/controllers/sample-files.ts` (a test
   fails when it is stale). Under `?test` the first-visit sample is off unless the URL has `?sample`.
+
+## Glossary
+
+One word per concept. Names that cross a boundary (the worker protocol, `start-files.json`, state tags, SPEC, the DOM)
+keep their spelling. Biome bans the old names that are never right; these need judgment:
+
+- **`ticket`:** the number of a request the machine issued.
+- **`unpack`, `decoder`:** decompression, and which one does it. `decode` is for text.
+- **`built`, `buildId`:** a build's number and its string. **`Build`:** what `mount` needs of the start files.
+- **`browser`:** the Python module `dofile.browser`, never the web browser.
+- **`EditorTab`:** a file open in the editor; `tab` alone only in editor and files code, `editorTab` elsewhere.
+  **`outputTab`:** a tab of the Output pane. **`phoneView`:** what the phone's bottom bar picks. **`browserTab`,
+  `otherTab`:** tabs of the web browser.
+- **`engineLock`:** the Web Lock that lets one browser tab own the engine.
+- **`run`:** a run's record; a count says what it counts (`engineRuns`, `runsInFlight`).
+- **`snapshotStart`, `snapshotURL`, `snapshotFiles`, `heap`:** whether a start uses the snapshot, its folder, its files,
+  and the memory image in it.
 
 ## Python files the page runs (`src/dofile/`, web demo only)
 

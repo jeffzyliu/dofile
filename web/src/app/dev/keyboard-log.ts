@@ -1,19 +1,12 @@
-// The keyboard experiment's overlay (?kblog; docs/phone-keyboard-experiment.md): one row per event around a phone's
-// on-screen keyboard, to show the order Safari gives them in. Each row also goes to the console.
-//
-// Columns: ms since the tap that began the sequence (a touch with no text field focused), the event, the visual
-// viewport's offsetTop and height, window.scrollY, window.innerHeight, <html>'s clientHeight and .app's top on screen.
-// `raf` rows are frames in which one of those changed with no event (sampled for 1.5 s after each event); `focusin`
-// adds the caret's bottom (`c...`) when there is a selection.
+// ?kblog: an overlay with one row per event around a phone's on-screen keyboard, to show the order Safari gives them in
+// (docs/phone-keyboard-experiment.md). A `raf` row is a frame where something moved with no event.
 
-/** How long after an event the frames are sampled (ms). */
-const SAMPLE_MS = 1500;
+const SAMPLE_MS = 1500; // how long frames are watched after an event
 
 const isField = (el: Element | null) =>
   Boolean(el?.matches("input, textarea, [contenteditable]:not([contenteditable=false])"));
 
 const KBLOG_ID = "kblog";
-/** How many rows the overlay keeps. */
 const KBLOG_ROWS = 28;
 
 export function showKbLog(): void {
@@ -82,7 +75,7 @@ export function showKbLog(): void {
     "touchstart",
     (e) => {
       if (!isField(document.activeElement)) {
-        t0 = performance.now(); // a new sequence
+        t0 = performance.now();
         rows.length = 0;
       }
       add(`touch y${e.touches[0]?.clientY.toFixed(0) ?? "?"}`);

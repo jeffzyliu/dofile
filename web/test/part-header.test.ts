@@ -1,6 +1,3 @@
-// The shared region the lazy graphics part is handed over in (src/engine/lazy-part.ts, on seqlock.ts): what the page's
-// writers leave, as the worker's readPart sees it, and the layout.
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -24,7 +21,6 @@ const make = (room: number) => {
   const sab = new SharedArrayBuffer(PART_HEADER + room);
   return { sab, part: partRegion(sab) };
 };
-// what the worker sees: one whole snapshot, the bytes copied
 const see = (part: ReturnType<typeof partRegion>): PartRead => {
   const read = readPart(part, 0, { withBytes: true });
   assert.ok("value" in read, "not busy: no write is under way");

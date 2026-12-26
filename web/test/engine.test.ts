@@ -1,8 +1,3 @@
-// The engine worker and the transport in Node: worker.ts in a worker thread, Pyodide, the built dofile wheel (run
-// `npm run wheel` first). No state machine: the test starts and ends the workers itself (harness.ts). The page's
-// file changes go through a store in this thread (fake-indexeddb): its journal and the op `sync`. `files` and `read`
-// are the worker's views of /work.
-
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import "fake-indexeddb/auto";
@@ -26,14 +21,10 @@ import { about, buildId, inputs, readManifest, staleness } from "../scripts/buil
 import { endWorkers, extraWheels, live, runOn, startWorker, nodeWorker as storeWorker, wheel } from "./harness.ts";
 import { bytes, sleep, text } from "./helpers.ts";
 
-/** An op's answer that is not `{ error }` (the tests read the fields of one they expect to succeed). */
 type Ok<T> = Exclude<T, { error: string }>;
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
-// Every worker started here is ended when the file's tests are done, passed or failed: a failing assertion skips the
-// `eng.worker.terminate()` at the end of its test, and a live worker keeps the process (and so `npm test`) from
-// exiting.
 const started = new Set<Worker>();
 after(() => {
   for (const w of started) w.terminate();
@@ -55,37 +46,26 @@ function nodeWorker() {
 
   w.on("message", (data) => port.onmessage?.({ data }));
   w.on("error", (e) => port.onerror?.(e));
-  return port as typeof port & globalThis.Worker; // what client.ts wants of a (Web) Worker
+  return port as typeof port & globalThis.Worker;
 }
 
-// The page's store, in a fresh database of this thread, and a worker that uses it (harness.ts). A change resolves once
-// its `sync` is posted, and the worker answers in order, so a `files` or `read` asked after it sees the change.
 function pageStore() {
   const store = openStore({ indexedDB: new IDBFactory() });
   return { store, createWorker: () => storeWorker({ store }) };
 }
-// Everything about the engine that a visitor's code or the page can observe, gathered with the read ops and one run of
-// commands that change nothing (the probe). What it does not see: a change below a variable's display format (the
-// values are compared as `list` prints them), and state inside Python that no command shows (a cache, the heap).
-// `graphs`: list the graphs in memory too. Only `graph dir` lists them, and it sets r(list) (as Stata's does), so it is
-// in the probe only once r() is already what it leaves: the test runs `graph dir` first.
-// the number of the results the last fingerprint's probe left: what a matrix read must name
+// reading the graphs sets r(list), so a test that asks for them runs `graph dir` first
 let latestRunId = 0;
 async function fingerprint(eng: EngineClient, graphs: boolean) {
-  // the variables in order, with type, format and labels; the counts; the file name
   const described = await eng.query("describe");
   const nobs = "nobs" in described ? described.nobs : 0;
 
-  // every value of every observation, in the data's order
   const rows = await eng.query("browse", { limit: Math.max(nobs, 1) });
-  const macros = await eng.query("macros"); // the locals and the globals
+  const macros = await eng.query("macros");
 
-  // the data's size (not the heap, which may grow)
+  // the data's size, not the heap's, which may grow
   const { data_bytes } = await eng.query("memory");
-  const files = await eng.query("files"); // /work, with sizes and times
+  const files = await eng.query("files");
 
-  // the sort order, the user's matrices, the graphs in memory: the probe's log. Its results: r() and e() (scalars,
-  // macros, the matrices' sizes), and that the probe itself changed neither.
   const probe = await runOn(eng, `display "sorted by: \`: sortedby'"\nmatrix dir${graphs ? "\ngraph dir" : ""}`);
   assert.equal(probe.rc, 0, probe.log);
   assert.deepEqual(
@@ -94,19 +74,17 @@ async function fingerprint(eng: EngineClient, graphs: boolean) {
     "the probe leaves r() and e() as they were",
   );
 
-  // each probe is a run: its number is not the engine's state
+  // each probe is a run, so its number is not the engine's state
   const { runId, ...results } = probe.results!;
   latestRunId = runId;
 
-  const matrices: Record<string, Matrix> = {}; // the values of each matrix of r() and e()
+  const matrices: Record<string, Matrix> = {};
   for (const set of ["e", "r"] as const) {
     for (const name of Object.keys(results[set].matrices))
       matrices[`${set}(${name})`] = (await eng.query("matrix", { name: `${set}(${name})`, runId })) as Matrix;
   }
   return { described, rows, macros, data_bytes, files, results, matrices, log: probe.log };
 }
-// Each read op, with arguments other than the defaults. A new read op fails the check until it has a row here.
-// (A matrix's runId is set to the latest results' when it is sent.)
 const READ_ARGS: { [K in keyof ReadOps]: ReadOps[K]["args"][] } = {
   describe: [{ vars: "x s", offset: 1, limit: 1 }, { vars: "nosuchvar" }],
   describe_file: [{ path: "fp.dta" }, { path: "nothing.dta" }],
@@ -123,7 +101,6 @@ const READ_ARGS: { [K in keyof ReadOps]: ReadOps[K]["args"][] } = {
   read: [{ path: "fp.dta" }],
 };
 
-/** The stages a start said, in order, and how it ended. */
 const stagesOf = (said: Answer<"start-worker">[]) => said.map((a) => (a.type === "stage" ? a.stage : a.type));
 
 test("matrix: a run whose op fails after the engine ran has replaced the results too: the old number is refused", {
@@ -137,11 +114,9 @@ test("matrix: a run whose op fails after the engine ran has replaced the results
   const shown = (await runOn(eng, "clear\nset obs 20\ngenerate x = _n\ngenerate y = x + mod(_n, 3)\nregress y x"))
     .results!;
 
-  // the engine ran the regression and its log came back unreadable: the page keeps `shown`, e(b) is the new one
   await assert.rejects(runOn(eng, 'quietly regress y\ndisplay "UNREADABLE"'), { kind: "op" });
   assert.deepEqual(await ask(shown.runId), { changed: true });
 
-  // the next run's results carry the new number
   const next = (await runOn(eng, "regress y x")).results!;
   assert.deepEqual(((await ask(next.runId)) as Ok<Matrix>).cols, ["x", "_cons"]);
 });
@@ -151,7 +126,7 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
 }, async (t) => {
   const said: Answer<"start-worker">[] = [];
   const { store, createWorker: storedWorker } = pageStore();
-  let buffer!: Int32Array; // the live worker's interrupt buffer, as its boot was given it
+  let buffer!: Int32Array;
 
   const createWorker = () => {
     const w = storedWorker();
@@ -212,26 +187,22 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
     assert.equal((await runOn(eng, "shell ls")).rc, 199);
   });
 
-  // The engine answers one op at a time, in the order they came: a run ahead of a matrix request has replaced the
-  // results the request was made for.
   await t.test("matrix: refused when a later run replaced the results the request names", async () => {
     const ask = (runId: number) => eng.query("matrix", { name: "e(b)", runId });
     const cols = async (answer: ReturnType<typeof ask>) => ((await answer) as Ok<Matrix>).cols;
     const shown = (await runOn(eng, "regress lwage yrsed")).results!;
 
-    const ahead = ask(shown.runId); // before the next run: answered for the results it names
+    const ahead = ask(shown.runId);
     const next = runOn(eng, "regress lwage");
     assert.deepEqual(await cols(ahead), ["yrsed", "_cons"]);
     const newer = (await next).results!;
     assert.ok(newer.runId > shown.runId, "each run's results have a number of their own");
 
-    // a run on its way, then the request: refused, not answered
     const running = runOn(eng, "regress lwage yrsed");
-    const behind = ask(newer.runId); // with the later run's matrix
+    const behind = ask(newer.runId);
     assert.deepEqual(await behind, { changed: true });
     const latest = (await running).results!;
 
-    // two runs ahead
     const twice = [runOn(eng, "regress lwage"), runOn(eng, "regress lwage yrsed, robust")];
     const stale = ask(latest.runId);
     const [, last] = await Promise.all(twice);
@@ -251,8 +222,6 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
     assert.match(engine_commit!, /^[0-9a-f]{40}$/);
   });
 
-  // ReadOps is a declaration (types.ts): anyone may send one, at any time, because each is said to change nothing. No
-  // type can prove that of a call into Python: this is the evidence.
   await t.test(
     "the read ops change nothing: the engine's fingerprint is the same after each, called twice",
     async () => {
@@ -279,7 +248,6 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
 
       const unchangedByEveryReadOp = async (graphs: boolean) => {
         const before = await fingerprint(eng, graphs);
-        // the helper itself changes nothing it reads: this covers the six read ops it is made of
         assert.deepEqual(await fingerprint(eng, graphs), before, "fingerprint() twice in a row");
 
         for (const op of Object.keys(READ_ARGS) as (keyof ReadOps)[]) {
@@ -293,8 +261,6 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
         return before;
       };
 
-      // 1. With r() as the visitor's code left it. What the fingerprint sees: data in a sort order, r() and e() with their
-      // matrices, macros, a user matrix, files.
       const first = await unchangedByEveryReadOp(false);
       assert.match(first.log, /sorted by: y x/);
       assert.match(first.log, /\bM\b/, "the user's matrix");
@@ -307,14 +273,12 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
       assert.ok("rows" in first.rows && first.rows.rows.length === 30 && first.data_bytes > 0);
       assert.ok(first.files.some((f) => f.path === "fp.dta"));
 
-      // 2. The graphs in memory too. `graph dir` sets r(list): from here r() is that, before and after each probe.
       assert.equal((await runOn(eng, "graph dir")).results!.r_changed, true);
       const second = await unchangedByEveryReadOp(true);
       assert.match(second.log, /^\s*Graph\s*$/m, "the graph in memory");
       assert.deepEqual(second.results!.r.macros, { list: "Graph" });
       assert.deepEqual([second.described, second.rows, second.matrices], [first.described, first.rows, first.matrices]);
 
-      // 3. And the fingerprint does see a change: each of these, made by a run, gives another one.
       let last = await fingerprint(eng, false);
       for (const change of [
         "sort x",
@@ -358,8 +322,7 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
     const described = eng.query("describe");
     const running = runOn(eng, 'display "first"\nwhile 1 {\n quietly replace x = x + 1\n}');
 
-    // SIGINT written once, not through interrupt(), whose repeats would hide a worker that loses it: the worker has not
-    // taken the run yet, the describe is ahead of it
+    // written once, not through interrupt(), whose repeats would hide a worker that loses it
     Atomics.store(buffer, 0, 2);
 
     let lost = false;
@@ -384,7 +347,6 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
     assert.equal(r.rc, 0, r.log);
   });
 
-  // the machine's RESET: end-worker, then start-worker (the run's rc 9998 result is the machine's own: machine.test.ts)
   await t.test(
     "end() during a run: the run's call fails with the ending's kind, and a new worker answers",
     async () => {
@@ -406,15 +368,12 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
   eng.worker!.terminate();
 });
 
-// The machine's RESET(crash) for a first crash: end-worker, then start-worker. That a worker which always fails is not
-// started for ever is machine.test.ts's and app-engine.test.ts's.
 test("a worker that fails to load says `crashed`; after end() the next start finishes", {
   timeout: 120_000,
 }, async () => {
   let first = true;
 
   const blocked = () => {
-    // as WebKit's refusal of a worker script: an error event, no messages
     const port = {
       onmessage: null,
       onerror: null as null | ((e: Error) => void),
@@ -452,15 +411,13 @@ test("files can be listed, written and read while the engine is still loading, a
   const { store, createWorker } = pageStore();
   const eng = new EngineClient({ createWorker, wheel, extraWheels, store });
 
-  // not awaited: the page shows the files without waiting for this
+  // not awaited, as on the page
   const starting = startWorker(eng);
   let booted = false;
   void starting.then(() => {
     booted = true;
   });
 
-  // written straight after start(): mount's copy has it, or its sync (queued behind mount) brings it, so the ops asked
-  // after it see it either way
   await store.write("early.do", bytes("display 6*7"));
   assert.deepEqual(
     (await eng.query("files")).map((f) => f.path),
@@ -469,7 +426,6 @@ test("files can be listed, written and read while the engine is still loading, a
   assert.equal(text(await eng.query("read", { path: "early.do" })), "display 6*7");
   assert.equal(booted, false, "the files were answered before the engine finished loading");
 
-  // a run asked for before the engine is up waits for it (it does not fail)
   const r = await runOn(eng, "do early.do");
   assert.equal(r.rc, 0, r.log);
   assert.match(r.log, /42/);
@@ -478,16 +434,10 @@ test("files can be listed, written and read while the engine is still loading, a
   eng.worker!.terminate();
 });
 
-// The snapshot start (npm run snapshot builds public/snapshot/). Skipped when it has not been built, or is stale (built
-// from other wheels or another Pyodide: a build refuses it, and so does the page's checkBuild: the test after this
-// one).
 const snapshotDir = fileURLToPath(new URL("../public/snapshot/", import.meta.url));
 const manifest = readManifest();
 const current = inputs();
 const haveSnapshot = Boolean(manifest) && staleness(manifest!, current) === null;
-// What the build's list (start-files.json) says of the snapshot: the transport compares its build id with the page's
-// (checkBuild) and gives the worker the build's time (`built`) and the snapshot's two big files. The worker reads the
-// files from disk, so their own entries are not needed here.
 const STAMP = "engine.test.ts";
 const startFiles = manifest && {
   built: manifest.built,
@@ -503,7 +453,7 @@ test("engine from a memory snapshot: native code, graphs, files, Break; the work
   timeout: 180_000,
   skip: !haveSnapshot && "no current snapshot: npm run snapshot",
 }, async (t) => {
-  // The snapshot's files, in a folder with no manifest.json: a worker that read one would fail to start.
+  // no manifest.json: a worker that read one would fail to start
   const bare = mkdtempSync(join(tmpdir(), "dofile-snapshot-"));
   after(() => rmSync(bare, { recursive: true, force: true }));
   for (const f of readdirSync(snapshotDir)) if (f !== "manifest.json") symlinkSync(`${snapshotDir}${f}`, join(bare, f));
@@ -521,7 +471,7 @@ test("engine from a memory snapshot: native code, graphs, files, Break; the work
   });
 
   const t0 = performance.now();
-  const build = await eng.build(); // the list, checked: what mount needs of it
+  const build = await eng.build();
   assert.deepEqual(build, { built: manifest!.built, files: manifest!.files });
   await startWorker(eng, build, said);
   console.log(`snapshot start: ${((performance.now() - t0) / 1000).toFixed(2)} s`);
@@ -609,11 +559,8 @@ test("a heap cap on a snapshot start: small objects fill the heap, the run ends 
 
   await startWorker(eng, await eng.build());
 
-  // Globals of 1000 characters: each pass adds about 115 MB of strings, none of them large enough to be refused alone.
-  // The heap fills wherever the next allocation is: in a command (r(909)), or in the interpreter's own work
-  // between commands (a loop, or Python looking up a module file: OSError ENOMEM); unhandled, that is rc 9999 or a
-  // PythonError ("Error in sys.excepthook: MemoryError") out of the run. After the first refusal the heap stays full, so
-  // more passes meet the other places too. Each ends as r(909) (or fits); the page's memory query still answers.
+  // Strings of about 115 MB a pass, none big enough to be refused alone, so the heap fills up wherever the next
+  // allocation is. Each later pass must end as r(909), or fit.
   const big = "x".repeat(1000);
   const fill = (name: string, n: number) => runOn(eng, `forvalues i = 1/${n} {\n global ${name}_\`i' "${big}"\n}`);
 
@@ -633,9 +580,8 @@ test("a heap cap on a snapshot start: small objects fill the heap, the run ends 
   const { heap_bytes } = await eng.query("memory");
   assert.ok(heap_bytes <= CAP_MIB * 1024 * 1024, `the heap (${heap_bytes}) is within the cap`);
   for (let again = 0; again < 4; again++) {
-    // the full heap refuses, whichever allocation comes first
     const more = await fill(`h${again}`, 20_000);
-    if (more.rc !== 0) refused(more); // (a pass may fit in what a freed ballast left)
+    if (more.rc !== 0) refused(more); // a pass may fit in what a freed ballast left
     await eng.query("memory");
   }
 

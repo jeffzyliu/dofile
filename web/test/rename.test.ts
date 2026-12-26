@@ -1,5 +1,3 @@
-// The inline rename and the draft rows (controllers/file-rename.ts) over fake-indexeddb: how a field starts, and how
-// Enter, Esc and leaving it end, as the focus request and the tree's state show them.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "fake-indexeddb/auto";
@@ -14,11 +12,10 @@ const R = await import("#app/controllers/file-rename.ts");
 const TS = await import("#app/controllers/file-tree.ts");
 const { cancel } = await import("#app/state/focus-targets.ts");
 
-// what the store holds (the page's list follows a change a moment later)
 const paths = async () => (await store.list()).map((f) => f.path).sort();
 const NOT_ALLOWED = "That name isn't allowed.";
 
-// what say() has announced: it speaks after a 50 ms window
+// say() speaks after a 50 ms window
 async function announcement() {
   await sleep(70);
   return S.announce.value;
@@ -43,7 +40,6 @@ async function reset(files: Record<string, string> = {}) {
 }
 beforeEach(() => reset());
 
-/** Count the store's renames and writes while `body` runs. */
 async function countCalls(body: () => Promise<void>) {
   const calls: string[] = [];
   const { rename, write } = store;
@@ -67,8 +63,6 @@ async function countCalls(body: () => Promise<void>) {
   return calls;
 }
 
-// ---- a field starts ----
-
 test("startRename: the field takes the row in the tab order, remembers the row it came from, and ends a waiting focus request", () => {
   TS.rovingPath.value = "b.do";
   TS.focusRow("b.do");
@@ -91,7 +85,7 @@ test("startRename: the field takes the row in the tab order, remembers the row i
 test("startDraft: the name of a tab still open on a file that is gone is not offered, and Enter writes the name offered", async () => {
   await reset({ "untitled.do": "u" });
   D.addText("untitled.do", "u");
-  await store.remove("untitled.do"); // as a run's erase does: the tab stays
+  await store.remove("untitled.do");
   await refresh();
 
   R.startDraft("file", "");
@@ -123,8 +117,6 @@ test("startDraft: a row for the free default name in the folder, unfolded and ma
   assert.equal(R.renaming.value, null);
   assert.equal(await announcement(), "Couldn't create the file");
 });
-
-// ---- Enter, Esc and leaving a rename ----
 
 test("Enter with a usable name renames, closes the field, and asks the focus for the new row", async () => {
   await reset({ "a.do": "a", "data/x.do": "x" });
@@ -194,7 +186,7 @@ test("a name that cannot be used keeps the field open with the reason under it, 
 
 test("a name the list calls free but the store has: the field says it exists; a source the store has lost: the field says it is not allowed", async () => {
   await reset({ "a.do": "a" });
-  await store.write("b.do", bytes("b")); // the list was not read again
+  await store.write("b.do", bytes("b"));
 
   R.startRename("a.do");
   await R.endRename("b.do");
@@ -232,7 +224,7 @@ test("leaving a rename's field: a usable name renames, the same name or a name t
   assert.deepEqual(TS.focusWanted.value, { path: "c.do" });
 
   R.startRename("b.do");
-  await R.leaveField(R.renaming.value!, "c.do"); // taken
+  await R.leaveField(R.renaming.value!, "c.do");
   assert.deepEqual(await paths(), ["b.do", "c.do"]);
   assert.equal(R.renaming.value, null, "cancelled, not kept open");
   assert.deepEqual(TS.focusWanted.value, { path: "b.do" });
@@ -242,7 +234,7 @@ test("leaving a rename's field: a usable name renames, the same name or a name t
   assert.equal(R.renaming.value, null);
 
   R.startRename("b.do");
-  await R.leaveField(R.renaming.value!, "a/b.do"); // cannot be used
+  await R.leaveField(R.renaming.value!, "a/b.do");
   assert.deepEqual(await paths(), ["b.do", "c.do"]);
   assert.equal(R.renaming.value, null);
 });
@@ -259,15 +251,13 @@ test("a field that another field has replaced is left alone: its blur does nothi
 
   R.startRename("a.do");
   const slow = R.endRename("b.do");
-  R.startRename("c.do"); // started while the rename writes
+  R.startRename("c.do");
   await slow;
 
   assert.deepEqual(await paths(), ["b.do", "c.do"]);
   assert.equal(R.renaming.value!.path, "c.do", "the new field stays");
   assert.equal(TS.focusWanted.value, null, "and no row is asked to take the focus");
 });
-
-// ---- drafts ----
 
 test("a draft's Esc writes nothing and gives the focus back to the row the field came from", async () => {
   await reset({ "a.do": "a" });
@@ -381,7 +371,7 @@ test("leaving a draft's field with a name that cannot be used writes the free de
   assert.deepEqual(await paths(), ["a.do", "folder", "untitled.do"]);
   assert.match(S.toast.value ?? "", /Made folder instead\.$/);
 
-  await store.write("b.do", bytes("b")); // in the store, not in the list
+  await store.write("b.do", bytes("b"));
   R.startDraft("file", "");
   await R.leaveField(R.renaming.value!, "b.do");
   assert.deepEqual(await paths(), ["a.do", "b.do", "folder", "untitled-2.do", "untitled.do"].sort());
