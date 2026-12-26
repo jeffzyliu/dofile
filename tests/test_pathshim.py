@@ -186,6 +186,37 @@ def test_a_write_goes_to_the_paths_folder_not_to_a_same_named_file_above_it(shim
     assert (root / "out" / "d.dta").exists() == (case != "erase")
 
 
+@pytest.mark.parametrize("prefix", PREFIXES)
+@pytest.mark.parametrize("case", FOLDER_WINS)
+def test_a_write_to_a_folder_that_is_not_here_leaves_a_same_named_file_at_the_top(shim, case, prefix):
+    eng, root = shim
+    raw = (root / "data" / "d.dta").read_bytes()
+    (root / "d.dta").write_bytes(raw)
+    folder = PREFIXES[prefix] + "/output"
+    (root / "code" / "save.do").write_text(FOLDER_WINS["save"].replace("{F}", folder))
+    code = FOLDER_WINS[case].replace("{F}", folder).removeprefix("capture ")
+    r = eng.run(code)
+    assert (root / "d.dta").read_bytes() == raw
+    assert r.rc == (601 if case == "erase" else 602), r.log
+    assert 'there is no folder "output" here' in r.log
+
+
+def test_a_refused_write_goes_through_once_its_folder_is_made(shim):
+    eng, root = shim
+    (root / "d.dta").write_bytes(b"mine")
+    save = "clear\nset obs 1\ngen z = 1\nsave {P}/output/d, replace".replace("{P}", PREFIXES["windows"])
+    assert eng.run(save).rc == 602
+    assert eng.run("mkdir output\n" + save).rc == 0
+    assert (root / "output" / "d.dta").exists() and (root / "d.dta").read_bytes() == b"mine"
+
+
+def test_a_relative_write_out_of_the_working_folder_leaves_a_same_named_file_at_the_top(shim):
+    eng, root = shim
+    (root / "d.dta").write_bytes(b"mine")
+    assert eng.run("clear\nset obs 1\ngen z = 1\nsave ../output/d.dta, replace").rc == 602
+    assert (root / "d.dta").read_bytes() == b"mine"
+
+
 def test_a_read_still_finds_a_file_uploaded_without_its_folder(shim):
     eng, root = shim
     (root / "d.dta").write_bytes((root / "data" / "d.dta").read_bytes())

@@ -26,6 +26,16 @@ _SAVED = re.compile(r"""\s*(?:`"(.*?)"'|"([^"]*)"|([^,()"]*)[,)])""")  # the fil
 _saved: dict = {}  # the commands as they were before install()
 
 
+class OtherFolder(Exception):
+    """A write or delete whose own folder is not here, while a file of that name is at the top."""
+
+    def __init__(self, folder: str, name: str) -> None:
+        super().__init__(
+            f'there is no folder "{folder}" here, and the {name} in the top folder may be a different file. '
+            f'Make the folder "{folder}" first, or name the file by its path here: {name}'
+        )
+
+
 def _inside(path: str, folder: str) -> bool:
     return path == folder or path.startswith(folder.rstrip("/") + "/")
 
@@ -53,6 +63,7 @@ def resolve(text: str, root: str, reading: bool = False) -> tuple[str, bool]:
     path is mapped to the longest tail of it that exists under root (`data/x.dta`, else `x.dta`), or, for a new file, the
     longest tail whose folder exists. A path that is written or deleted (_writes) takes a tail whose folder exists over a
     shorter one that exists: saving to `C:\\proj\\clean\\x.dta` with a `clean` folder must not replace the `x.dta` above it.
+    With no `clean` folder either, an `x.dta` at the top may be another file: OtherFolder.
     Paths under root, temp files and paths that exist as written are left alone.
     """
     root = os.path.realpath(root)
@@ -66,7 +77,10 @@ def resolve(text: str, root: str, reading: bool = False) -> tuple[str, bool]:
         return root, True
     found = next((c for c in tails if os.path.exists(c)), None) if reading else None
     # a new file, or a write: the last tail always fits
-    return found or next(c for c in tails if os.path.exists(c) or os.path.isdir(posixpath.dirname(c))), True
+    hit = found or next(c for c in tails if os.path.exists(c) or os.path.isdir(posixpath.dirname(c)))
+    if not reading and hit == tails[-1] and len(tails) > 1 and os.path.isfile(hit):
+        raise OtherFolder(posixpath.basename(posixpath.dirname(full)), posixpath.basename(hit))
+    return hit, True
 
 
 def _writes(name: str, args: str, path: Path) -> bool:
@@ -99,6 +113,7 @@ def _writes(name: str, args: str, path: Path) -> bool:
 def install(root: str, note: Callable[[str], None]) -> None:
     """Map user paths into `root` and replace `cd`. `note` writes one line to the log."""
     from ._vendor.opendta.commands import registry
+    from ._vendor.opendta.core.errors import StataError
     from ._vendor.opendta.lang.words import strip_outer_quotes
     from ._vendor.opendta.session import Session  # noqa: F401  (registers all commands)
 
@@ -119,7 +134,12 @@ def install(root: str, note: Callable[[str], None]) -> None:
         s = str(p)
         if writes is None:  # none running: the page asks about a file (describe_file)
             writes = bool(running) and _writes(*running[-1], p)
-        hit, mapped = resolve(s, root, reading=not writes)
+        try:
+            hit, mapped = resolve(s, root, reading=not writes)
+        except OtherFolder as e:
+            erases = bool(running) and running[-1][0] in ("erase", "rm")
+            # explain=False: the engine's own advice for r(602) is to add `replace`
+            raise StataError(601 if erases else 602, f"{s}: {e}", explain=False) from None
         if mapped:
             note(f"(path {s} is {posixpath.relpath(hit, root)} in the working folder)")
         return Path(hit)
