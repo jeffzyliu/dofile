@@ -34,7 +34,7 @@ class OtherFolder(Exception):
     """A write or delete whose own folder is not here, while the top folder has a file of that name."""
 
     def __init__(self, folder: str, hit: str) -> None:
-        name, here = posixpath.basename(hit), posixpath.relpath(hit, os.getcwd())
+        name, here = posixpath.basename(hit), os.path.relpath(hit).replace(os.sep, "/")
         super().__init__(
             f'there is no folder "{folder}" here, and the {name} in the top folder may be a different file. '
             f'Make the folder "{folder}" in the top folder first, or name the file by its path here: {here}'
@@ -61,7 +61,7 @@ def _key(path: str, mod=os.path) -> str:
 
 def _candidates(text: str, root: str) -> tuple[str, list[str]]:
     """The path as a normalized absolute path, and the tails of it under root, longest first."""
-    t = _DRIVE.sub("", text.replace("\\", "/"), count=1)
+    t = _DRIVE.sub("", text.replace("\\", "/"), count=1) or "/"  # a bare `D:` is the drive's root
     if text[:1] == "~":
         t = "/" + t[1:]  # someone else's home folder
     full = posixpath.normpath(posixpath.join(os.getcwd(), t))
@@ -84,7 +84,8 @@ def resolve(text: str, root: str, reading: bool = False) -> tuple[str, bool]:
     if os.path.exists(text) or (os.path.isabs(text) and _inside(_key(os.path.realpath(text)), tmp)):  # tempfiles
         return text, False
     full, tails = _candidates(text, root)
-    if _inside(full, root):
+    other_drive = _DRIVE.match(text) and not _DRIVE.match(root)  # `C:\work` is not the page's /work
+    if _inside(full, root) and not other_drive:
         return full, False  # relative, maybe with backslashes or `..` that stays inside
     if not tails:
         if not reading:
@@ -113,11 +114,7 @@ def _writes(name: str, args: str, path: Path) -> bool:
                 return True
             continue
         saved = Path(next(g for g in m.groups() if g is not None).strip())
-        if name == "zipfile":  # it may zip x.dta into x.zip
-            saved = saved if saved.suffix else saved.with_suffix(".zip")
-            if saved.name == path.name:
-                return True
-        elif saved.stem == path.stem:
+        if saved.stem == path.stem:
             return True
     first = args.split(maxsplit=1)[0] if args.strip() else ""
     if name in READS:

@@ -149,6 +149,7 @@ estimated splits) are the study's, not checked again here.
   - `checksum ..., save` writes its `.sum` beside the file it read, outside the check; `irf set` counts as a write;
   - `saving()` with a full path is not mapped in `simulate`, `jackknife`, `permute` and `rolling` (r(603)), and `bootstrap` writes no
     file and says nothing;
+  - `export sasxport` also replaces the `.sas` file beside its `.xpt`, outside the check (rc 199 in the page today: no pandas);
   - a file saved to `/tmp` is reported as saved and never kept.
 - **Two tabs, one store: ownership is not in the database.** After a take-over, an old tab whose page is frozen for seconds
   while its worker goes on can still store its run over the new tab's save. Seen only in a test with a made delay. The fix is an

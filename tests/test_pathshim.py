@@ -211,7 +211,7 @@ def test_a_refused_write_goes_through_once_its_folder_is_made(shim):
     assert (root / "output" / "d.dta").exists() and (root / "d.dta").read_bytes() == b"mine"
 
 
-OUTSIDE = ("../output/d.dta", "D:\\d.dta", "/d.dta", "../" * 40 + "d.dta")
+OUTSIDE = ("../output/d.dta", "D:\\d.dta", "D:/d.dta", "/d.dta", "../" * 40 + "d.dta")
 
 
 @pytest.mark.parametrize("path", OUTSIDE)
@@ -228,7 +228,12 @@ def test_more_writes_that_leave_the_files_at_the_top(shim):
     eng, root = shim
     (root / "d.dta").write_bytes(b"mine")
     (root / "t.txt").write_bytes("é".encode("latin-1"))
-    assert eng.run('copy data/d.dta "C:\\", replace').rc == 602
+    for drive in ("C:\\", "C:/", "C:"):
+        assert eng.run(f'copy data/d.dta "{drive}", replace').rc == 602, drive
+    if os.sep == "/":
+        assert eng.run(f'use data/d, clear\nsave "C:{root}/d.dta", replace').rc == 602, (
+            "not this root, a drive's folder"
+        )
     assert eng.run('unicode encoding set latin1\nunicode translate "C:\\proj\\output\\*.txt"').rc == 602
     assert (root / "d.dta").read_bytes() == b"mine" and (root / "t.txt").read_bytes() == "é".encode("latin-1")
 
@@ -248,6 +253,16 @@ def test_the_advice_is_relative_to_the_current_folder(shim):
     (root / "d.dta").write_bytes(b"mine")
     r = eng.run('cd data\nuse d, clear\nsave "C:\\proj\\output\\d.dta", replace')
     assert r.rc == 602 and "by its path here: ../d.dta" in r.log, r.log
+
+
+def test_zipfile_saving_a_name_without_zip_goes_to_its_own_folder(shim):
+    eng, root = shim
+    for name in ("data.zip", "z.zip"):
+        (root / name).write_bytes(b"mine")
+    assert eng.run('zipfile data, saving("C:\\proj\\out\\data", replace)').rc == 0
+    assert (root / "out" / "data.zip").exists()
+    assert eng.run('zipfile data, saving("C:\\proj\\output\\z", replace)').rc == 602
+    assert (root / "data.zip").read_bytes() == b"mine" and (root / "z.zip").read_bytes() == b"mine"
 
 
 def test_zipfile_and_unicode_analyze_only_read_what_they_name(shim):
