@@ -1078,7 +1078,7 @@ test("call(): a read op with no worker is rejected (no-engine); one that waits b
   assert.deepEqual(answer, { nobs: 60 });
 });
 
-test('A1: a tab that loses the lock while the files are still being listed: the download is aborted and no worker starts; "Use dofile in this tab" still works', async () => {
+test('a tab that loses the lock while the files are still being listed: the download is aborted and no worker starts; "Use dofile in this tab" still works', async () => {
   setUp({ cached: true });
   const listed = later<FileInfo[]>();
   store.list = () => listed;
@@ -1201,7 +1201,7 @@ test("a run cut by losing the engine lock does not set lastRun, and the store is
   assert.equal(store.blocked, true);
 });
 
-test('C2: "Not now" during the download aborts it: no start follows, also when the download completes anyway', async () => {
+test('"Not now" during the download aborts it: no start follows, also when the download completes anyway', async () => {
   await load();
   client.deaf = true; // the download does not stop in time
   engine.start();

@@ -345,7 +345,7 @@ test("partStep: the page's table, row by row, with the events it drops", () => {
       { effect: "retry", facts: facts({ fetch: fetchOf(4), fresh: true, damagedCopy: 3 }) },
     ],
     [
-      "damaged right after a damaged copy: decision B",
+      "damaged right after a damaged copy",
       landed(2),
       facts({ damagedCopy: 1 }),
       { type: "damaged", copy: 2 },
@@ -359,7 +359,7 @@ test("partStep: the page's table, row by row, with the events it drops", () => {
       { effect: "none", facts: facts({ damagedCopy: 0 }) },
     ],
     [
-      "damaged, failed by decision B already",
+      "damaged, failed for a second damaged copy already",
       failed(2),
       facts({ damagedCopy: 2 }),
       { type: "damaged", copy: 2 },

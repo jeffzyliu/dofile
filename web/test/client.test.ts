@@ -1352,7 +1352,7 @@ test("graphics part: after a damaged copy, a re-fetch that fails is retried with
   assert.deepEqual(f.modes, ["no-cache", "reload", "reload"], "a 304 would hand back the damaged copy");
 });
 
-test("graphics part (decision B): a second damaged copy in a row starts no fetch without a graph: the part fails and is dropped from the Cache; a graph's `again` fetches it once more", async () => {
+test("graphics part: a second damaged copy in a row starts no fetch without a graph: the part fails and is dropped from the Cache; a graph's `again` fetches it once more", async () => {
   const caches = fakeCaches();
   const f = partFetch([1, 2, 3]);
   const page = lazyPage(f.fetch, caches);
@@ -1395,7 +1395,7 @@ function fakeOnline(t: { after(f: () => void): void }) {
   return online;
 }
 
-test("graphics part: one `online` listener per part: a failure sets it, and again once it has fired, not each failure; decision B's failure sets it too", async (t) => {
+test("graphics part: one `online` listener per part: a failure sets it, and again once it has fired, not each failure; so does the failure for a second damaged copy in a row", async (t) => {
   const online = fakeOnline(t);
   const caches = fakeCaches();
   const f = partFetch(["offline", "offline", 3, 4, 5]);

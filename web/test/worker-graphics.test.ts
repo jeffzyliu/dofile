@@ -361,7 +361,7 @@ test("a read that throws in an idle step is not damage: nothing is posted or wri
   assert.deepEqual(w.posted, []);
 });
 
-test("finding 15: a warm step's throw is a warning that stops the warm-up, not damage: nothing is posted, no further step is tried, and a graph draws", async () => {
+test("a warm step's throw is a warning that stops the warm-up, not damage: nothing is posted, no further step is tried, and a graph draws", async () => {
   const w = part({ brotli: "wasm" });
   w.warmThrows();
   w.land(1);
