@@ -300,8 +300,8 @@ own that finds the cause.
   `check-snapshot`, `check-pytest`, `check-numeric` and `uv run poe test tests`.
 - Stop rule: two failed fix rounds on an item, or an item at twice its size, goes back to you.
 
-**Independent cross-check.** After the audit, `ponytail:ponytail-audit` is run over `web/` as a read that did not come
-from this plan (`docs/web-audit-plan.md`, section 4, "After phase 3").
+**Independent cross-check.** After the audit, fresh agents read `web/` with no part in this plan (`docs/web-audit-plan.md`,
+section 4, "After phase 3").
 
 ## 6. Cost
 

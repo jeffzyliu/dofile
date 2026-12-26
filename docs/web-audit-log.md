@@ -723,4 +723,10 @@ engine behaviour.
 
 Not run here: Linux (CI runs it), and a real phone (the maintainer's look at the preview, before the merge to `main`).
 
-Next: the independent audit (`web-audit-plan.md`, session 6), then the plan for what is left (its section 8).
+## Session 6: the final checks (2026-12-26)
+
+Five read-only agents, three for lost work and two for the goals: `archive/web-audit-surveys/16-final-checks.md` has the findings and
+what became of each. The planned general audit was dropped (`web-audit-plan.md`, "After phase 3"). Fixes: #222 (full paths)
+and #223 (renames, the reread after a run, missing messages).
+
+Next: the plan for what is left (`web-audit-plan.md`, section 8, with the list at the end of that report).
