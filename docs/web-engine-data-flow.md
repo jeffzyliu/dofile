@@ -365,7 +365,7 @@ After every run (`applyRun(changes)`) it writes the run's changes and takes the 
   `crashed` with cause `folder`, and the same reset.
 - If the worker cannot open the store, it still mounts, with an empty `/work` and `startup.storeError` (the error's name and
   message, and `cause`: `open` or `copy`, where it failed); the transport detaches the store from that worker, so the page's changes stay in the store and do not reach
-  `/work`, and says `started` with `storeFailed`: the machine adds the `store-failed` banner. A `VersionError` (another
+  `/work`, and says `started` with `storeFailure`: the machine adds the `store-failed` banner. A `VersionError` (another
   page of a newer build upgraded the database) is `start-failed` with reason `updated` instead: only a reload helps.
 
 ## 2.7 Flow: Break, reset, crash

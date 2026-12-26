@@ -776,7 +776,7 @@ test("a store that opens but whose files cannot be copied into /work: storeError
   const eng = new EngineClient({ createWorker: worker, wheel, extraWheels });
   const said: Answer<"start-worker">[] = [];
   await startWorker(eng, null, said);
-  assert.deepEqual(said.at(-1), { type: "started", storeFailed: "copy" });
+  assert.deepEqual(said.at(-1), { type: "started", storeFailure: "copy" });
   assert.equal(eng.storeError!.cause, "copy");
   assert.equal(eng.storeError!.name, "ErrnoError");
   eng.worker!.terminate();

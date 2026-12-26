@@ -1624,8 +1624,8 @@ test("graphics part without a shared buffer (no cross-origin isolation): downloa
 test("a worker that could not open the file store: `started` says so, the store is detached, and storeError keeps the error's name; a VersionError is start-failed, reason updated", async () => {
   const newer = "The requested version (1) is less than the existing version (2).";
   for (const [name, message, wanted] of [
-    ["QuotaExceededError", "the quota is full", { type: "started", storeFailed: "open" }],
-    ["ErrnoError", "file system error EISDIR", { type: "started", storeFailed: "copy" }],
+    ["QuotaExceededError", "the quota is full", { type: "started", storeFailure: "open" }],
+    ["ErrnoError", "file system error EISDIR", { type: "started", storeFailure: "copy" }],
     ["VersionError", newer, { type: "start-failed", reason: "updated", detail: newer }],
   ] as const) {
     const store = fakeStore();

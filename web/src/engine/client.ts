@@ -682,7 +682,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
         if (storeError?.name === "VersionError")
           return reply({ type: "start-failed", reason: "updated", detail: storeError.message });
         live.facts = { about, startup, storeError };
-        reply(storeError ? { type: "started", storeFailed: storeError.cause } : { type: "started" });
+        reply(storeError ? { type: "started", storeFailure: storeError.cause } : { type: "started" });
         this.#wantGraphics(build);
       },
       (e: ClientError) => {

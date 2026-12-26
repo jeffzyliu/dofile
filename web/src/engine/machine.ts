@@ -147,7 +147,7 @@ type Happening =
   | { type: "list-failed"; ticket: Ticket; reason: FetchFailReason; detail: string }
   // the worker
   | { type: "stage"; ticket: Ticket; stage: Stage }
-  | { type: "started"; ticket: Ticket; storeFailed?: StoreCause } // storeFailed: the worker has no file store, and why
+  | { type: "started"; ticket: Ticket; storeFailure?: StoreCause } // storeFailure: the worker has no file store, and why
   | {
       type: "start-failed";
       ticket: Ticket;
@@ -553,7 +553,7 @@ const TABLE: { [R in RowName]: Row<R> } = {
         { do: "say", line: "ready" },
         { do: "engine-ready" },
       ];
-      if (e.storeFailed) effects.push({ do: "add-store-banner", cause: e.storeFailed });
+      if (e.storeFailure) effects.push({ do: "add-store-banner", cause: e.storeFailure });
       return step({ ...m, crashes: 0, state: { s: "ready", ticket: m.state.ticket } }, effects);
     },
     "start-failed": (m, e) => FAIL(m, e.reason, e.detail),

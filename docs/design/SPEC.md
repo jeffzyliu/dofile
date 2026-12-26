@@ -710,7 +710,7 @@ As built:
   logging any error; the machine's effect `forget-download` calls it after `failed-twice` whose reason is not `memory` or
   `no-wasm`.
 - `start(ticket, build, reply)` makes the worker of `ticket` and sends `mount`, `boot` and `startup` to it in order. It says what happens
-  through `reply`: `stage` as each stage begins, then `started` (with `storeFailed`, `storeError.cause`, when it is set);
+  through `reply`: `stage` as each stage begins, then `started` (with `storeFailure`, `storeError.cause`, when it is set);
   `start-failed` when there is no WebAssembly, the worker cannot be made, `mount`, `boot` or `startup` fails in the worker,
   or the store is of a newer version (`storeError.name` `VersionError`: reason `updated`); `crashed` when the worker errors
   (cause `error`; the reason from the worker's `{uncaught}` as for a failed start, `unknown` from `worker.onerror`; an op's
