@@ -666,8 +666,6 @@ All fixed in #211.
 - `check-pytest` cannot collect OpenDTA's `test_graphics.py`: run as a file of its own, it meets a circular import in the vendored
   engine (CPython too). In the whole suite (`poe ci`) it runs and passes. The script still ends with exit 0.
 - `check-snapshot --timeout 0` means no limit, and a limit of 0 in `scripts/lib/shards.ts` ends a case at once.
-- The reset of the echoes kept in `run-parts.ts` has no test, and neither has the removal of the download's `abort` listener
-  (`client.ts`).
 - Labels of the drawings ("S 9", "P/.csv") are gone from the CSS and remain in TypeScript comments; `STYLE.md` does not say
   whether they may stay.
 - Three exported lists declare several names in one statement (`state/notices.ts`, `engine/lazy-part.ts`); Biome lets them pass.

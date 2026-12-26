@@ -236,7 +236,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
 - `promise-queue.test.ts`: the queue behind turns and uploads (`app/lib/async/promise-queue.ts`): one
   task at a time in order, each call's value, a failed task rejects its call and the queue goes on, two queues
   independent.
-- `client.test.ts`: engine client and worker transport: downloading start files into the Cache (size checks, abort,
+- `client.test.ts`: engine client and worker transport: downloading start files into the Cache (size checks, abort and its listener,
   build mismatch, stale entries, `cache: "reload"` after a failed start), start and end rules, error kinds, interrupt (`run()` clears the buffer as it posts; a lost
   SIGINT is written again while the run is on, never into the next run); store failures (`started` with `storeFailure`,
   `VersionError` as reason `updated`, a failed `sync` or `folderError` as `crashed`, cause `folder`); a crash's reason
@@ -315,7 +315,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - The loader patch applies to `pyodide.asm.mjs` once and throws on other text.
 - `run-parts.test.ts`: what the log draws after a run's lines (`views/log/run-parts.ts`, no DOM): graph links, the unsaved-do
   note in each layout's words, a phone's hint block and wide-table hint, Go to line, the end notes; a text drawn chunk by
-  chunk has the parts it has drawn at once, and a chunk's work is counted (patterns tried, parts made).
+  chunk has the parts it has drawn at once, a streaming run's graph finds an echo from a later chunk, and a chunk's work is
+  counted (patterns tried, parts made).
 - `layout.test.ts`: the layout's actions (`state/layout.ts`, no DOM): Wrap lines flips the signal and keeps "1" in localStorage
   only while on; Split and Unsplit keep the choice and leave the Output tab the pane can show (Unsplit: the Log; Split:
   Graph instead of the Log tab, Data and Results as they were).
