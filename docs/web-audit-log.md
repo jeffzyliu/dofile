@@ -658,13 +658,6 @@ All fixed in #211.
 - In WebKit, the first time the window widens to the desktop layout, the wordmark is about 1.8 px wider while its font
   loads, or keeps the fallback font (seen in iPhone emulation).
 
-**Save faults the unit tests miss.** Four narrow ones, put into the code on purpose by #210's review; the code has none of
-them:
-- the noted form (line break, byte order mark) taken from the tab's name when the answer comes, not from the name written;
-- a late answer applied to a tab whose text a reload or a run replaced while the write was out;
-- a late refusal applied to such a tab;
-- `save()` with no argument taking the first tab, not the active one.
-
 **In the code and the tests.**
 - `DownloadDialog.tsx` spells a set of state names (`asking`, `none`, `declined`); `test/imports.test.ts` does not list
   those three and lets it pass.

@@ -228,7 +228,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   folder renamed meanwhile.
   It pins what a Save writes (the text when pressed, under the tab's name and in the form that name takes) and where its
   outcome lands (dot, noted form, banners, toast and spoken failure on the tab it took, by the name it has then; nothing
-  on a tab closed or reopened since).
+  on a tab closed, reopened or given another text since). With no tab named, the active one is saved.
 - `turns.test.ts`: the order of the page's file changes (`app/controllers/file-turns.ts`) over fake-indexeddb: a turn body's store
   calls and errors (one thrown at once too), a yield that is not a store operation and a turn started inside a body refused, the time limit
   (`TurnTimeout`; the late write still applied, before the next turn's calls), the store's own order, Delete
