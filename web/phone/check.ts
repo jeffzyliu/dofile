@@ -1,9 +1,9 @@
-// The phone check: what Playwright's iPhone profile cannot see (iOS Safari itself, its on-screen keyboard, a finger's tap),
-// checked by numbers in an iPhone simulator. A Mac with Xcode and an iOS simulator runtime; not in CI.
+// The phone check: what Playwright's iPhone profile cannot see (iOS Safari itself, its on-screen keyboard, a finger's
+// tap), checked by numbers in an iPhone simulator. A Mac with Xcode and an iOS simulator runtime; not in CI.
 //   npm run phone                          build this tree, then check it
 //   npm run phone -- --app <web folder>    check that checkout's build (its dist/app) as it is
-// Every wait is for a condition and every tap is checked to have landed on what it was meant for. One line for each check;
-// the exit code is 1 when any failed. Each case's screenshot, and the UI test's log, are in .phone/.
+// Every wait is for a condition and every tap is checked to have landed on what it was meant for. One line for each
+// check; the exit code is 1 when any failed. Each case's screenshot, and the UI test's log, are in .phone/.
 import type { ChildProcess } from "node:child_process";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
@@ -22,8 +22,8 @@ import { waitFor } from "./wait.ts";
 
 const web = resolve(import.meta.dirname, "..");
 const folder = resolve(web, ".phone");
-const GAP = 8; // --s2: the toast's distance from what is under it
-const WIDTH = 393;
+const GAP_PX = 8; // --s2: the toast's distance from what is under it
+const WIDTH_PX = 393;
 
 let failures = 0;
 function check(what: string, got: unknown, ok: boolean) {
@@ -57,7 +57,7 @@ function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number })
             return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
           };
           const before = middle();
-          await new Promise((done) => setTimeout(done, 100));
+          await new Promise((resolve) => setTimeout(resolve, 100));
           const { x, y } = middle();
           if (x !== before.x || y !== before.y || !el.contains(document.elementFromPoint(x, y))) return null;
           window.__phone.tap = null;
@@ -148,7 +148,7 @@ function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number })
     check(
       `the strip fits, ${what}`,
       { right: Math.round(s.right), overflow: s.overflow },
-      s.right <= WIDTH && s.overflow <= 0 && !s.overlap && !s.wrapped,
+      s.right <= WIDTH_PX && s.overflow <= 0 && !s.overlap && !s.wrapped,
     );
   };
 
@@ -160,7 +160,7 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
   [
     "the start: the page fits the phone, and the strip says each step",
     async (d) => {
-      same("the page's width", await d.ask(() => innerWidth), WIDTH);
+      same("the page's width", await d.ask(() => innerWidth), WIDTH_PX);
       same("cross-origin isolated", await d.ask(() => crossOriginIsolated), true);
       await d.until("the download prompt", () => document.documentElement.dataset.engine === "asking", 60_000);
       await d.strip("with no engine", /^No engine yet$/);
@@ -179,7 +179,7 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
     async (d) => {
       await d.closed("Log");
       const m = await d.measure();
-      near("the toast's foot", m.toast.bottom, m.line!.top - GAP);
+      near("the toast's foot", m.toast.bottom, m.line!.top - GAP_PX);
       check("the command line is above the tab bar", [m.line!.bottom, m.tabs?.top], m.line!.bottom <= m.tabs!.top + 1);
     },
   ],
@@ -192,7 +192,7 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       const m = await d.measure();
       same("the tab bar", m.tabs, null);
       near("the command line's foot", m.line!.bottom, m.foot);
-      near("the toast's foot", m.toast.bottom, m.line!.top - GAP);
+      near("the toast's foot", m.toast.bottom, m.line!.top - GAP_PX);
       const top = await d.keyboardTop();
       check(
         "the visible area ends above the keyboard's top on the screen",
@@ -208,7 +208,7 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       for (const name of ["Editor", "Files", "Data", "Results"]) {
         await d.closed(name);
         const m = await d.measure();
-        near(`${name}: the toast's foot`, m.toast.bottom, m.tabs!.top - GAP);
+        near(`${name}: the toast's foot`, m.toast.bottom, m.tabs!.top - GAP_PX);
       }
     },
   ],
@@ -220,7 +220,7 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       await d.keyboard(true);
       const m = await d.measure();
       same("the tab bar", m.tabs, null);
-      near("the toast's foot", m.toast.bottom, m.foot - GAP);
+      near("the toast's foot", m.toast.bottom, m.foot - GAP_PX);
       const top = await d.keyboardTop();
       check(
         "the visible area ends above the keyboard's top on the screen",
@@ -306,10 +306,10 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
 ];
 
 const freePort = () =>
-  new Promise<number>((done) => {
+  new Promise<number>((resolve) => {
     const s = createServer().listen(0, () => {
       const { port } = s.address() as AddressInfo;
-      s.close(() => done(port));
+      s.close(() => resolve(port));
     });
   });
 
@@ -342,7 +342,8 @@ async function main() {
   if (!existsSync(resolve(app, EDITOR_OUT, "index.html"))) throw new Error(`no build in ${app}/${EDITOR_OUT}`);
 
   mkdirSync(folder, { recursive: true });
-  for (const f of readdirSync(folder)) if (f !== "build") rmSync(resolve(folder, f), { recursive: true }); // Xcode's cache
+  // Xcode's cache
+  for (const f of readdirSync(folder)) if (f !== "build") rmSync(resolve(folder, f), { recursive: true });
 
   const port = await freePort();
   const preview: ChildProcess = spawn(

@@ -1,13 +1,12 @@
-// The engine in real browsers, through the page's test hook (app/dev/test-hook.ts). Files go in with store.write, code runs through
-// the run controller (window.__dofile.run), Break and Reset through the engine controller (breakRun, reset).
+// The engine in real browsers, through the page's test hook (app/dev/test-hook.ts). Files go in with store.write, code
+// runs through the run controller (window.__dofile.run), Break and Reset through the
+// engine controller (breakRun, reset).
 
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 
 import type { Page } from "@playwright/test";
 
-import { engineState, expect, keepFiles, ready, retryFirstGoto, SAMPLE, startEngine, test } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+import { engineState, expect, ready, retryFirstGoto, run, SAMPLE, startEngine, test, withProfile } from "./fixtures.ts";
 import { seedLog } from "./seed.ts";
 
 const data = new URL("../../tests/conformance/data/", import.meta.url);
@@ -23,12 +22,6 @@ async function upload(page: Page, name: string) {
       ),
     [name, b64] as const,
   );
-}
-async function run(page: Page, code: string, rc = 0) {
-  const r = await page.evaluate((code) => window.__dofile.run(code), code);
-  expect(r, "the engine was ready").not.toBeNull();
-  expect(r!.rc, r!.log.slice(-2000)).toBe(rc);
-  return r!;
 }
 
 test("runs .do code on stored files, breaks at a safe point with the data kept, and keeps the files across a reload and a reset", async ({
@@ -56,8 +49,8 @@ scatter lwage yrsed`,
   expect(Math.abs(b - ref.ols_b_yrsed)).toBeLessThan(1e-6 * Math.abs(ref.ols_b_yrsed));
   expect(r.images).toHaveLength(1);
 
-  // Break, as the toolbar's Break does it (the engine controller): `breaking`, then the interrupt buffer stops the loop at
-  // a safe point, rc 1; the data stays, and no reset happened
+  // Break, as the toolbar's Break does it (the engine controller): `breaking`, then the interrupt buffer stops the loop
+  // at a safe point, rc 1; the data stays, and no reset happened
   const loop = page.evaluate(() => window.__dofile.run("while 1 {\n quietly replace exper = exper + 1\n}"));
   await expect.poll(() => page.evaluate(() => window.__dofile.state.engine.value.s)).toBe("running");
   await page.waitForTimeout(1500);
@@ -69,7 +62,8 @@ scatter lwage yrsed`,
   ).toBe("breaking");
   expect((await loop)?.rc).toBe(1);
   expect(await page.evaluate(() => window.__dofile.state.engine.value.s)).toBe("ready");
-  expect(await page.evaluate(() => window.__dofile.state.banners.value)).toEqual([]); // no reset; no storage banner (fixtures.ts)
+  // no reset; no storage banner (fixtures.ts)
+  expect(await page.evaluate(() => window.__dofile.state.banners.value)).toEqual([]);
   expect((await run(page, 'display "N=" _N')).log).toContain("N=15528");
 
   // a reload: the files come back from the store
@@ -126,20 +120,7 @@ test("the default start: from the memory snapshot, runs native code and a graph,
   playwright,
   browserName,
 }, testInfo) => {
-  // A persistent profile on disk, as a real browser has. Playwright's default context keeps storage in memory, and WebKit
-  // drops the whole Cache API when such a page is reloaded, so "read from cache" after a reload could never hold there.
-  const dir = mkdtempSync(join(tmpdir(), "dofile-e2e-"));
-  const u = testInfo.project.use;
-  const context = await playwright[browserName].launchPersistentContext(dir, {
-    baseURL: u.baseURL,
-    userAgent: u.userAgent,
-    viewport: u.viewport,
-    deviceScaleFactor: u.deviceScaleFactor,
-    isMobile: u.isMobile,
-    hasTouch: u.hasTouch,
-  });
-  try {
-    await keepFiles(context); // the fixture covers only the test's own context
+  await withProfile(playwright[browserName], testInfo, async (context) => {
     const page = await context.newPage();
     retryFirstGoto(page);
     const notes: string[] = [];
@@ -189,17 +170,14 @@ test("the default start: from the memory snapshot, runs native code and a graph,
     await page.reload();
     await expect(page.getByRole("dialog", { name: "Download the engine?" })).toBeVisible({ timeout: 30_000 });
     expect(await engineState(page)).toBe("asking");
-  } finally {
-    await context.close();
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
-// The cap on the engine's heap (engine/memcap.ts, snapshot.ts HEAP_MAX_PATCH): the page passes ?memcap=<MB> to the worker, a
-// big allocation fails inside Python as MemoryError, which the engine reports as r(909), and the data and the engine
-// stay. The iPhone project is capped by its user agent (750 MB) in every other test too. 400 MB is above the restored
-// heap (130 MB) and under what 10 million doubles and the copies `generate` makes need (about 1 GB uncapped).
-const CAP_MB = 400;
+// The cap on the engine's heap (engine/memcap.ts, snapshot.ts HEAP_MAX_PATCH): the page passes ?memcap=<MB> to the
+// worker, a big allocation fails inside Python as MemoryError, which the engine reports as r(909), and the data and the
+// engine stay. The iPhone project is capped by its user agent (750 MB) in every other test too. 400 MB is above the
+// restored heap (130 MB) and under what 10 million doubles and the copies `generate` makes need (about 1 GB uncapped).
+const CAP_MIB = 400;
 async function overTheCap(page: Page, query: string) {
   const logged: string[] = [];
   page.on("console", (m) => logged.push(m.text()));
@@ -207,41 +185,43 @@ async function overTheCap(page: Page, query: string) {
   await page.goto(query);
   await startEngine(page);
   await ready(page);
-  expect(logged).toContain(`[dofile] engine memory cap: ${CAP_MB} MB, ?memcap=${CAP_MB}`);
+  expect(logged).toContain(`[dofile] engine memory cap: ${CAP_MIB} MB, ?memcap=${CAP_MIB}`);
   await run(page, "clear\nset obs 10000000");
   const r = await run(page, "generate double x1 = runiform()", 909);
   expect(r.error).toBe("op. sys. refuses to provide memory");
   expect(r.log).toContain("r(909);");
   const { heap_bytes } = await page.evaluate(() => window.__dofile.engine.query("memory"));
-  expect(heap_bytes).toBeLessThanOrEqual(CAP_MB * 1024 * 1024);
+  expect(heap_bytes).toBeLessThanOrEqual(CAP_MIB * 1024 * 1024);
   // an ordinary error: the engine is alive and ready (no reset), the data is kept, and a small command runs
   expect(await engineState(page)).toBe("ready");
   const after = await run(page, "describe, short\ndisplay 1+1");
   expect(after.nobs).toBe(10_000_000);
   expect(after.log).toMatch(/^2$/m);
-  // and it does real work again (a new small dataset: another 10-million-row generate would not fit under this cap either)
+  // and it does real work again (a new small dataset: another 10-million-row generate
+  // would not fit under this cap either)
   const small = await run(page, "clear\nset obs 1000\ngenerate x = _n\nsummarize x");
   expect(small.nobs).toBe(1000);
 }
 
 test("?memcap=400: a big allocation fails as r(909) with the data kept and the engine alive", async ({ page }) => {
   test.setTimeout(120_000);
-  await overTheCap(page, `?test&memcap=${CAP_MB}`);
+  await overTheCap(page, `?test&memcap=${CAP_MIB}`);
 });
 
-// The same cap on the normal boot (Pyodide's own loader from the CDN, patched in the worker). Chromium only: the normal boot
-// loads about 60 MB from the CDN, and in WebKit it stalls now and then (see shell.spec.ts); the cap's code is the same there.
+// The same cap on the normal boot (Pyodide's own loader from the CDN, patched in the worker). Chromium only: the normal
+// boot loads about 60 MB from the CDN, and in WebKit it stalls now and then (see
+// shell.spec.ts); the cap's code is the same there.
 test("?snapshot=0&memcap=400: the normal boot is capped too", async ({ page, browserName }) => {
   test.skip(
     browserName !== "chromium",
     "the normal boot is slow and CDN-bound; the cap's code does not differ by browser",
   );
   test.setTimeout(300_000);
-  await overTheCap(page, `?snapshot=0&test&memcap=${CAP_MB}`);
+  await overTheCap(page, `?snapshot=0&test&memcap=${CAP_MIB}`);
 });
 
-// Browsers refuse a buffer with a RangeError. Refused here in the worker's script: the unpacked heap and site-packages are
-// over 50 MB each, and nothing else the start allocates by length is.
+// Browsers refuse a buffer with a RangeError. Refused here in the worker's script: the unpacked heap and site-packages
+// are over 50 MB each, and nothing else the start allocates by length is.
 test("too little memory to unpack the start files: the start fails with reason memory and the files stay in the Cache", async ({
   page,
 }) => {
@@ -301,7 +281,8 @@ test("a streamed run: the log shows its lines in order while the run goes, and t
   const r = await done;
   expect(r!.rc, r!.log).toBe(0);
   await expect.poll(async () => lineNumbers((await log.textContent()) ?? "")).toEqual([1, 2, 3, 4, 5, 6]);
-  // each text the signal took was the one before it, longer: the page grew the item, and the lines came in several steps
+  // each text the signal took was the one before it, longer: the page grew the item,
+  // and the lines came in several steps
   const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
   for (let i = 1; i < seen.length; i++)
     expect(seen[i].startsWith(seen[i - 1]), `step ${i} extends step ${i - 1}`).toBe(true);
@@ -311,8 +292,8 @@ test("a streamed run: the log shows its lines in order while the run goes, and t
   ).toBeGreaterThanOrEqual(4);
 });
 
-// Cost of the log per streamed chunk (opt in: DOFILE_STREAM_BENCH=1; each size is a run of its own, a line and 10 ms of work per pass: lines printed in one burst
-// reach the page as few chunks). The log item is
+// Cost of the log per streamed chunk (opt in: DOFILE_STREAM_BENCH=1; each size is a run of its own, a line and 10 ms of
+// work per pass: lines printed in one burst reach the page as few chunks). The log item is
 // replaced by each chunk, so the log's per-item caches miss and the whole text is split again: the time from a chunk to
 // the log's DOM change should grow with the text. It measures and asserts only that the run completes.
 test("a long streamed run: the log's cost per chunk (a measurement, DOFILE_STREAM_BENCH=1)", async ({ page }, info) => {

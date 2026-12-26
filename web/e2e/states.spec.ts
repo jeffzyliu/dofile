@@ -1,11 +1,12 @@
-// The dialogs and states in real browsers (docs/design/SPEC.md, sections 3.10 and 5; src/app/views/dialogs/, src/app/views/banners/). With
-// `?test=manual` the machine is in `none` and takes no step by itself, so a test sets the `engine` signal through the
-// hook to show a state that is hard to reach (a failed start of each reason, Break pending, ...); that is a view test, not
-// a machine test (test/machine.test.ts decides the states). The real machine is used where it is cheap: the prompt's
-// "Not now" and the declined banner's "Start engine" go through ask() and decline(). One test starts a real engine for
-// Reset: its dialog (asked once anything has run on the engine), Cancel, Reset, the reset banner. Where the focus goes
-// when a banner that holds it goes away is checked as `activeElement.closest("[data-editor]")`, so it holds for the
-// stand-in and for CodeMirror (whose focused `.cm-content` carries the attribute or sits inside it).
+// The dialogs and states in real browsers (docs/design/SPEC.md, sections 3.10 and 5; src/app/views/dialogs/,
+// src/app/views/banners/). With `?test=manual` the machine is in `none` and takes no step by itself, so a test sets the
+// `engine` signal through the hook to show a state that is hard to reach (a failed start of each reason, Break pending,
+// ...); that is a view test, not a machine test (test/machine.test.ts decides the states). The real machine is used
+// where it is cheap: the prompt's "Not now" and the declined banner's "Start engine" go through ask() and decline().
+// One test starts a real engine for Reset: its dialog (asked once anything has run on the engine), Cancel, Reset, the
+// reset banner. Where the focus goes when a banner that holds it goes away is checked as
+// `activeElement.closest("[data-editor]")`, so it holds for the stand-in and for CodeMirror (whose focused
+// `.cm-content` carries the attribute or sits inside it).
 import type { Locator, Page } from "@playwright/test";
 
 import {
@@ -14,13 +15,16 @@ import {
   expect,
   isPhone,
   putFiles,
+  ready,
   retryFirstGoto,
   startEngine,
   statusBar,
   test,
   toastOf,
   toolbarOf,
-} from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+  twoFrames,
+  unblocked,
+} from "./fixtures.ts";
 import type { Banner, EngineSeed, PhoneView } from "./seed.ts";
 import {
   addBanner,
@@ -42,6 +46,20 @@ test.beforeEach(async ({ page }) => {
   await expect.poll(() => engineState(page)).toBe("none");
 });
 
+/** A failed run's log, whose "help summarize" link is a control the engine's state turns off; a phone shows the log. */
+async function showLogWithHelp(page: Page) {
+  await seedLog(page, [
+    { t: "head" },
+    {
+      t: "text",
+      runId: 1,
+      text: '. summarize sex\nsex not found\n  → "sex" is not a variable.\n    Learn more: help summarize\nr(111);\n',
+      end: { kind: "command", fresh_locals: false, rc: 111, line: null, seconds: 0.1 },
+    },
+  ]);
+  if (isPhone(page)) await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Log" }).click();
+}
+
 test("no engine: the banner brings the prompt back; Not now leads to the banner again", async ({ page }) => {
   await showEngine(page, { s: "declined" });
   const banner = bannerOf(page, "The engine isn't downloaded.");
@@ -58,7 +76,8 @@ test("no engine: the banner brings the prompt back; Not now leads to the banner 
   await expect.poll(() => engineState(page)).toBe("declined");
   await expect(prompt).toHaveCount(0);
   await expect(bannerOf(page, "The engine isn't downloaded.")).toBeVisible();
-  // the banner's button was gone while the prompt was open: the prompt gives the focus back to the editor, not to <body>
+  // the banner's button was gone while the prompt was open: the prompt gives the
+  // focus back to the editor, not to <body>
   await expect.poll(() => inEditor(page)).toBe(true);
 });
 
@@ -149,16 +168,7 @@ test("a second tab: Start engine goes into the take-over dialog, never straight 
 test("where nothing can start the engine from the page (a failed start that needs a reload or another browser, failed twice, a take-over in progress): the command line and its Start engine are off, and say so; the help link's toast says the engine isn't running", async ({
   page,
 }) => {
-  await seedLog(page, [
-    { t: "head" },
-    {
-      t: "text",
-      runId: 1,
-      text: '. summarize sex\nsex not found\n  → "sex" is not a variable.\n    Learn more: help summarize\nr(111);\n',
-      end: { kind: "command", fresh_locals: false, rc: 111, line: null, seconds: 0.1 },
-    },
-  ]);
-  if (isPhone(page)) await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Log" }).click();
+  await showLogWithHelp(page);
   const field = page.getByRole("textbox", { name: "Command" });
   const start = page.locator(".cmdline").getByRole("button", { name: "Start engine" });
   const help = page.getByRole("log", { name: "Log" }).getByRole("button", { name: "help summarize" });
@@ -260,7 +270,8 @@ test("a failed start: the words and the first action follow the reason", async (
   const twice = bannerOf(page, "The engine stopped after failing twice");
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(twice).toContainText("(out of memory)");
-  await expect(twice).toContainText("Your files are safe: you can still edit and download them."); // as the failed banner says
+  // as the failed banner says
+  await expect(twice).toContainText("Your files are safe: you can still edit and download them.");
   await expect(twice.getByRole("button", { name: "Reload the page" })).toBeVisible();
   await expect(twice.getByRole("button", { name: "Download all (.zip)" })).toBeVisible();
 });
@@ -269,7 +280,7 @@ test("Download all in the failure banner is off while the store has no file, and
   page,
 }) => {
   // the store answers once the engine lock has (own-files lists it); a new context's store is empty
-  await page.waitForFunction(() => window.__dofile.store.blocked === false);
+  await unblocked(page);
   expect(await page.evaluate(() => window.__dofile.state.files.value.length)).toBe(0);
   await showEngine(page, { s: "failed", reason: "download", detail: "", message: "x" });
   const button = bannerOf(page).getByRole("button", { name: "Download all (.zip)" });
@@ -292,12 +303,12 @@ test("Reset during a run always asks, even before the run has any data or result
 test("a banner that goes with the focus in it hands the focus on: the editor, or More actions when it is hidden", async ({
   page,
 }) => {
-  const ph = isPhone(page);
+  const phone = isPhone(page);
   // on a phone the log is its own view, so the editor is hidden there: More actions takes the focus
-  if (ph) await showPhoneView(page, "log");
+  if (phone) await showPhoneView(page, "log");
   const more = page.getByRole("button", { name: "More actions" });
   const handedOn = async () => {
-    if (ph) await expect(more).toBeFocused();
+    if (phone) await expect(more).toBeFocused();
     else await expect.poll(() => inEditor(page)).toBe(true);
   };
   const run = { kind: "command", fresh_locals: false };
@@ -319,7 +330,7 @@ test("a banner that goes with the focus in it hands the focus on: the editor, or
 test("the editor's and the Files pane's banners hand the focus on too: save-failed, run-changed (Dismiss, Reload from the run), not-text", async ({
   page,
 }) => {
-  const ph = isPhone(page);
+  const phone = isPhone(page);
   const more = page.getByRole("button", { name: "More actions" });
   // run-changed with no such file open or stored: "Reload from the run" reads nothing and only dismisses it
   const cases: { banner: Banner; words: string; button?: string; view?: PhoneView }[] = [
@@ -334,14 +345,14 @@ test("the editor's and the Files pane's banners hand the focus on too: save-fail
     { banner: { b: "not-text", path: "s.xlsx" }, words: "s.xlsx can't be opened in the editor.", view: "files" },
   ];
   for (const { banner, words, button = "Dismiss", view = "editor" } of cases) {
-    if (ph) await showPhoneView(page, view);
+    if (phone) await showPhoneView(page, view);
     await addBanner(page, banner);
     const press = bannerOf(page, words).getByRole("button", { name: button });
     await press.focus(); // the keyboard's way: a click does not focus a button in Safari
     await page.keyboard.press("Enter");
     await expect(press).toHaveCount(0);
     // on a phone the Files view hides the editor: More actions takes the focus there
-    if (ph && view !== "editor") await expect(more, `${banner.b}: ${button}`).toBeFocused();
+    if (phone && view !== "editor") await expect(more, `${banner.b}: ${button}`).toBeFocused();
     else await expect.poll(() => inEditor(page), `${banner.b}: ${button}`).toBe(true);
   }
 });
@@ -365,7 +376,7 @@ test("a Reload that finds the file is no longer text: the banner stays in other 
 test("the storage, store-failed and download-failed banners hand the focus on too, dismissed by keyboard", async ({
   page,
 }) => {
-  const ph = isPhone(page);
+  const phone = isPhone(page);
   const more = page.getByRole("button", { name: "More actions" });
   const cases: { banner: Banner; words: string; view: PhoneView }[] = [
     { banner: { b: "store-failed", cause: "open" }, words: "Your files couldn't be opened:", view: "log" },
@@ -374,14 +385,14 @@ test("the storage, store-failed and download-failed banners hand the focus on to
   ];
   for (const { banner, words, view } of cases) {
     // on a phone the log is its own view, so the editor is hidden there: More actions takes the focus
-    if (ph) await showPhoneView(page, view);
+    if (phone) await showPhoneView(page, view);
     await addBanner(page, banner);
     // on a phone every view draws these banners; the hidden views' copies are display: none
     const dismiss = page.locator(".banner:visible", { hasText: words }).getByRole("button", { name: "Dismiss" });
     await dismiss.focus(); // the keyboard's way: a click does not focus a button in Safari
     await page.keyboard.press("Enter");
     await expect(dismiss).toHaveCount(0);
-    if (ph && view !== "editor") await expect(more, banner.b).toBeFocused();
+    if (phone && view !== "editor") await expect(more, banner.b).toBeFocused();
     else await expect.poll(() => inEditor(page), banner.b).toBe(true);
   }
 });
@@ -389,8 +400,8 @@ test("the storage, store-failed and download-failed banners hand the focus on to
 test("a dialog whose opener has left the page gives the focus to the editor, or More actions, not to the page", async ({
   page,
 }) => {
-  const ph = isPhone(page);
-  if (ph) await showPhoneView(page, "log");
+  const phone = isPhone(page);
+  if (phone) await showPhoneView(page, "log");
   const run = { kind: "command", fresh_locals: false };
   await showEngine(page, { s: "breaking", run, t0: Date.now() - 9000, resetAt: Date.now() + 3000 });
   await expect(page.getByRole("button", { name: "Don't reset: wait for it" })).toBeFocused();
@@ -402,7 +413,7 @@ test("a dialog whose opener has left the page gives the focus to the editor, or 
   await closeDialog(page);
   await showEngine(page, { s: "none" });
   await expect(dlg).toHaveCount(0);
-  if (ph) await expect(page.getByRole("button", { name: "More actions" })).toBeFocused();
+  if (phone) await expect(page.getByRole("button", { name: "More actions" })).toBeFocused();
   else await expect.poll(() => inEditor(page)).toBe(true);
 });
 
@@ -410,7 +421,7 @@ test("with a .dta tab active, a banner that goes with the focus hands it to that
   page,
 }) => {
   test.skip(isPhone(page), "a phone's banner sits on the Log view, where the Editor view's tab is hidden");
-  await page.waitForFunction(() => window.__dofile.store.blocked === false);
+  await unblocked(page);
   await page.evaluate(() => window.__dofile.store.write("d.dta", new TextEncoder().encode("not read here")));
   await page
     .getByRole("tree", { name: "Files" })
@@ -458,7 +469,7 @@ test("from the stopping banner to the waiting banner the focus goes straight acr
   await showEngine(page, { s: "waiting", run, t0: Date.now() - 9000 }); // "Don't reset: wait for it" was pressed
   const waiting = bannerOf(page, "Waiting for this command to end.");
   await expect(waiting).toBeFocused();
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await twoFrames(page);
   await expect(waiting).toBeFocused();
   expect(await page.evaluate(() => (window as any).__focused)).toEqual(["banner"]);
 });
@@ -587,7 +598,8 @@ test("the storage, store-failed, reset and download-failed banners", async ({ pa
   const reset = bannerOf(page, "The engine was reset:");
   await expect(reset).toContainText("The engine was reset: the code did not stop at Break.");
   await expect(reset).toContainText("The data in memory is lost; your files are kept.");
-  await expect(reset.getByRole("button", { name: "Run the file again" })).toHaveCount(0); // no run was cut: only Dismiss
+  // no run was cut: only Dismiss
+  await expect(reset.getByRole("button", { name: "Run the file again" })).toHaveCount(0);
   // a cut run of a file, with no engine to run it: the button is there and off
   await addBanner(page, {
     b: "reset",
@@ -606,7 +618,7 @@ test("Reset asks once anything has run on the engine (data, a global, a scalar);
 }) => {
   await page.goto("?test");
   await startEngine(page);
-  await expect.poll(() => engineState(page), { timeout: 300_000 }).toBe("ready");
+  await ready(page);
   const more = async () => {
     await page.getByRole("button", { name: "More actions" }).click();
     await page.getByRole("menuitem", { name: "Reset the engine…" }).click();
@@ -629,7 +641,7 @@ test("Reset asks once anything has run on the engine (data, a global, a scalar);
   if (isPhone(page)) await showPhoneView(page, "log");
   const banner = bannerOf(page, "You reset the engine.");
   await expect(banner).toBeVisible();
-  await expect.poll(() => engineState(page), { timeout: 300_000 }).toBe("ready");
+  await ready(page);
   expect(
     await page.evaluate(() => {
       const data = window.__dofile.state.data.value;
@@ -643,8 +655,9 @@ test("Reset asks once anything has run on the engine (data, a global, a scalar);
   await expect.poll(() => engineState(page)).not.toBe("ready");
   await expect(bannerOf(page, "You reset the engine.")).toBeVisible();
 
-  // anything a run leaves counts, not only data and e() or r() results: a run that made only a global and a Stata scalar asks
-  await expect.poll(() => engineState(page), { timeout: 300_000 }).toBe("ready");
+  // anything a run leaves counts, not only data and e() or r() results: a run that made
+  // only a global and a Stata scalar asks
+  await ready(page);
   expect(await page.evaluate(() => window.__dofile.state.engineRuns.value)).toBe(0); // a new engine: nothing has run
   expect((await page.evaluate(() => window.__dofile.run("global g hello\nscalar k = 3")))?.rc).toBe(0);
   expect(
@@ -665,8 +678,8 @@ test("Reset asks once anything has run on the engine (data, a global, a scalar);
   expect(await engineState(page)).toBe("ready");
   expect((await page.evaluate(() => window.__dofile.run('display "$g"')))?.rc).toBe(0); // Cancel kept the global
 
-  // "Run the file again" with 4b's editor: it runs the file whose run the reset cut, not the active tab; it is on with the
-  // engine ready and that file open as text, and it is not offered after a Reset the visitor asked for
+  // "Run the file again" with 4b's editor: it runs the file whose run the reset cut, not the active tab; it is on with
+  // the engine ready and that file open as text, and it is not offered after a Reset the visitor asked for
   await page.evaluate(() => window.__dofile.store.write("again.do", new TextEncoder().encode("display 40+2\n")));
   await page.evaluate(() => window.__dofile.store.write("other.do", new TextEncoder().encode("display 7\n")));
   for (const name of ["again.do", "other.do"]) {
@@ -724,16 +737,7 @@ test("Reset asks once anything has run on the engine (data, a global, a scalar);
 test("a hint's help link pressed while a run is on or a start is on its way says why in a toast, and runs nothing", async ({
   page,
 }) => {
-  await seedLog(page, [
-    { t: "head" },
-    {
-      t: "text",
-      runId: 1,
-      text: '. summarize sex\nsex not found\n  → "sex" is not a variable.\n    Learn more: help summarize\nr(111);\n',
-      end: { kind: "command", fresh_locals: false, rc: 111, line: null, seconds: 0.1 },
-    },
-  ]);
-  if (isPhone(page)) await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Log" }).click();
+  await showLogWithHelp(page);
   const help = page.getByRole("log", { name: "Log" }).getByRole("button", { name: "help summarize" });
   const toast = toastOf(page);
   const cases: [string, EngineSeed, string][] = [

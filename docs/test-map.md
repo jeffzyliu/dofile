@@ -486,13 +486,13 @@ Specs:
 - `hook.ts` and `seed.ts` (no tests): the hook's type (`DofileHook`, from `src/app/dev/test-hook.ts`) and the named helpers that
   put the page's state in a shape (an engine state, a banner, log items, ...); the tabs' helpers (`markDirty`, `showTabs`,
   `seedEditorBox`) call the page's `src/app/dev/seeds.ts` through the hook's `documents`, so a seeded tab has a document; `fixtures.ts` holds the helpers shared by
-  several specs (`isPhone`, `ready`, `twoFrames`, `settle`, `putFiles`, `storedText`, `SAMPLE`, and the locators `toastOf`, `bannerOf`, `statusBar`, `toolbarOf`).
+  several specs (`isPhone`, `engineState`, `ready`, `unblocked`, `run`, `twoFrames`, `loadFonts`, `settle`, `putFiles`, `storedText`,
+  `withProfile`, `SAMPLE`, and the locators `toastOf`, `bannerOf`, `statusBar`, `toolbarOf`).
   `settle(page)` replaces a fixed sleep that asserts "nothing moved after this" (a late focus, a late write, a key's late
   effect): three frames, each followed by a task, and with `{ store: true }` a read of the store between them. Use it after
   the expected event, so the test still fails when the late move exists; a move from a timer longer than a few frames is
   not covered. The sleeps that remain guard something else: a loop that must be running before Break (`engine.spec.ts`,
-  `graphics.spec.ts`, `editor.spec.ts` Break), a sample seed that must not write (`sample.spec.ts`), and a run, dialog or
-  download that must not start (`editor.spec.ts`).
+  `editor.spec.ts` Break), and a run, dialog or download that must not start (`editor.spec.ts`).
 - `fixtures.spec.ts` (no browser page): `retryFirstGoto` in `fixtures.ts`, which the `page` fixture applies to every
   test's page (and `engine.spec.ts`, `start-and-lock.spec.ts` and `states.spec.ts` to pages they open themselves). A timeout on
   a page still at `about:blank` is retried once and logs "timed out on a fresh page" (WebKit bug 325840); a second
@@ -642,8 +642,9 @@ Sightings in CI, not fixed (2026-11-12 unless said). A run id is a GitHub Action
   and 43350296329 attempt 1 (`[webkit]`). Now skipped in the two WebKit projects (#34).
 - **`shell.spec.ts` "the toolbar does not move"** failed about 3 runs in 8 on the phone profile (locally 5 in 8; no CI
   sighting in 133 runs): its first measurement could come before the web fonts, in the fallback font. Fixed
-  2026-11-13: it and the next test wait for `document.fonts.ready`, and the Latin fonts are preloaded with
-  `font-display: optional` (32 of 32 passed on the phone profile, locally).
+  2026-11-13 by preloading the Latin fonts with `font-display: optional`, and on 2026-12-26 for two later cases
+  (`document.fonts.ready` resolves while a face not yet on screen is unloaded): it and the next test load every face
+  first (`loadFonts`, `web/e2e/fixtures.ts`).
 - **`engine.test.ts` "engine worker: files, run, describe, matrix, Break, a new worker after end()"** failed once when
   Pyodide's CDN did not answer (`micropip`: `fetch failed`, then `ModuleNotFoundError`; run 43381169730, `types, unit
   tests, build`, on #27 `ad1d85e`, 2026-11-13). Passed on the next run.

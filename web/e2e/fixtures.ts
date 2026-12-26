@@ -3,10 +3,14 @@
 // every page of the test's context answers true to persisted() and persist(), unless the test turns it off:
 //   import { test, expect } from "./fixtures.ts";
 //   test.use({ persisted: false });   // in a file or a describe: the browser's own answers
-// A context the test makes itself (launchPersistentContext, browser.newContext) is not covered: call keepFiles(context).
-// Every page goto is retried once when a fresh page's first navigation stalls (retryFirstGoto, below). A page the test
-// makes itself (context.newPage()) is not covered: call retryFirstGoto(page).
-import type { BrowserContext, Locator, Page } from "@playwright/test";
+// A context the test makes itself (launchPersistentContext, browser.newContext) is not covered: call
+// keepFiles(context). Every page goto is retried once when a fresh page's first navigation stalls (retryFirstGoto,
+// below). A page the test makes itself (context.newPage()) is not covered: call retryFirstGoto(page).
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import type { BrowserContext, BrowserType, Locator, Page, TestInfo } from "@playwright/test";
 import { test as base, errors, expect } from "@playwright/test";
 
 export { expect };
@@ -31,7 +35,8 @@ export async function startEngine(page: Page) {
   });
 }
 
-/** Make storage.persisted() and persist() answer true in every page of `context` (none of its pages may be open yet). */
+/** Make storage.persisted() and persist() answer true in every page of `context`
+ *  (none of its pages may be open yet). */
 export const keepFiles = (context: BrowserContext) =>
   context.addInitScript(() => {
     const storage = navigator.storage;
@@ -39,6 +44,33 @@ export const keepFiles = (context: BrowserContext) =>
     storage.persisted = async () => true;
     storage.persist = async () => true;
   });
+
+/** Run `use` in a context on a profile on disk, as a real browser has, with storage kept, then close it and remove the
+ *  profile. Playwright's own context keeps storage in memory, and WebKit drops the whole Cache API when such a page is
+ *  reloaded. The options are the project's. A page `use` opens needs retryFirstGoto(page). */
+export async function withProfile(
+  type: BrowserType,
+  testInfo: TestInfo,
+  use: (context: BrowserContext) => Promise<void>,
+) {
+  const dir = mkdtempSync(join(tmpdir(), "dofile-e2e-"));
+  const u = testInfo.project.use;
+  const context = await type.launchPersistentContext(dir, {
+    baseURL: u.baseURL,
+    userAgent: u.userAgent,
+    viewport: u.viewport,
+    deviceScaleFactor: u.deviceScaleFactor,
+    isMobile: u.isMobile,
+    hasTouch: u.hasTouch,
+  });
+  try {
+    await keepFiles(context);
+    await use(context);
+  } finally {
+    await context.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 /** Make `page.goto` retry once when it times out while the page is still at about:blank. On Linux, WebKit now and then
  *  cancels a fresh page's first navigation (WebKit bug 325840) and goto waits out its timeout with nothing loaded.
@@ -71,15 +103,33 @@ export const engineState = (page: Page) => page.evaluate(() => document.document
 /** Wait for the engine to be ready (a start can take minutes without a snapshot in the Cache). */
 export const ready = (page: Page) => expect.poll(() => engineState(page), { timeout: 300_000 }).toBe("ready");
 
+/** Run code through the page's run controller, and check its return code. */
+export async function run(page: Page, code: string, rc = 0) {
+  const r = await page.evaluate((code) => window.__dofile.run(code), code);
+  expect(r, "the engine was ready").not.toBeNull();
+  expect(r!.rc, r!.log.slice(-2000)).toBe(rc);
+  return r!;
+}
+
 /** Two animation frames: what a signal change renders has been laid out. */
 export const twoFrames = (page: Page) =>
-  page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+
+/** Load every face the stylesheet declares, before a test that measures boxes. document.fonts.ready is not enough: it
+ *  resolves while a face that nothing on screen uses yet is still unloaded, and what is measured while such a face
+ *  loads is in a fallback font: the desktop wordmark's mono 700 on the iPhone profile, until the window widens (62.0 px
+ *  wide against 60.2), and the arrow of a key chip, which is in a complete file that swaps in when it lands. */
+export const loadFonts = async (page: Page) => {
+  const faces = await page.evaluate(async () => (await Promise.all([...document.fonts].map((f) => f.load()))).length);
+  expect(faces, "the stylesheet's faces").toBe(8); // four Latin subsets, four complete files
+};
 
 /** The end of a window in which something late could still happen, in place of a sleep that asserts "nothing happened
  *  by now" (a late focus, a late write, a key's late effect). It covers a late move made by a task, a microtask, a
  *  Preact effect or a frame, and (with `{ store: true }`) a store write, which the store applies in the order issued.
- *  A move made by a timer of more than about 50 ms escapes it (a plant at 80 ms passed): the architecture rule "no focus
- *  move or store write inside a setTimeout or setInterval callback" (biome/architecture.grit) forbids that in src/app. What it waits for:
+ *  A move made by a timer of more than about 50 ms escapes it (a plant at 80 ms passed): the architecture rule "no
+ *  focus move or store write inside a setTimeout or setInterval callback" (biome/architecture.grit) forbids that in
+ *  src/app. What it waits for:
  *   - three frames, each followed by a task: what the page does at the next frame or in the next task (a Preact effect,
  *     which runs after the next paint, a queued microtask, a scroll event, a timer of 0 ms) has run, and so has what
  *     those did in turn (a signal set in an effect and the effect that follows it);
@@ -88,7 +138,7 @@ export const twoFrames = (page: Page) =>
  *  Call it after the event the late thing would follow (an expect that the first, expected move happened). */
 export const settle = (page: Page, { store = false }: { store?: boolean } = {}) =>
   page.evaluate(async (store) => {
-    const frame = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+    const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
     for (let i = 0; i < 3; i++) await frame();
     if (store) {
       await window.__dofile.store.list();

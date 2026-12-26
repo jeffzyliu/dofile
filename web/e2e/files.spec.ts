@@ -1,13 +1,13 @@
 // The file tree, the editor's tabs, upload and its name clashes, the row menus, opening files, in real browsers
-// (docs/design/SPEC.md, sections 3.1, 3.2, 3.10, 3.11). No engine is needed (?test=manual): files go in through the test
-// hook's store or the upload inputs. Dirty tabs are made with `markDirty` (seed.ts); the close-tab
+// (docs/design/SPEC.md, sections 3.1, 3.2, 3.10, 3.11). No engine is needed (?test=manual): files go in through the
+// test hook's store or the upload inputs. Dirty tabs are made with `markDirty` (seed.ts); the close-tab
 // dialog's Save saves through the editor and closes the tab (editor.spec.ts types real edits).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { bannerOf, expect, isPhone, putFiles, settle, storedText, test, toastOf } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+import { bannerOf, expect, isPhone, putFiles, settle, storedText, test, toastOf } from "./fixtures.ts";
 import type { DofileHook } from "./hook.ts";
 import { markDirty, openDialog } from "./seed.ts";
 
@@ -39,8 +39,8 @@ const recordMoves = (page: Page) =>
   });
 const movesOf = (page: Page) => page.evaluate(() => (window as unknown as { moves: string[] }).moves);
 
-/** Open the file actions menu: the Files head's "File actions"; on a phone the "Files ⋯" button at the right of the strip
- *  under the top bar, on the Files view. */
+/** Open the file actions menu: the Files head's "File actions"; on a phone the "Files ⋯" button at the right of the
+ *  strip under the top bar, on the Files view. */
 async function fileActions(page: Page) {
   await page.getByRole("button", { name: "File actions" }).click();
   return page.getByRole("menu", { name: "File actions" });
@@ -229,8 +229,8 @@ test("Save in the close-tab dialog, cancelled while the file is written: the tab
     const { store } = window.__dofile;
     const write = store.write.bind(store);
     store.write = async (...args) => {
-      await new Promise<void>((done) => {
-        (window as unknown as { release: () => void }).release = done;
+      await new Promise<void>((resolve) => {
+        (window as unknown as { release: () => void }).release = resolve;
       });
       return write(...args);
     };
@@ -294,7 +294,8 @@ test("rename in place: F2; a name in use keeps the field open with the reason; E
   await page.keyboard.type("b");
   await page.keyboard.press("Enter");
   await expect(field).toHaveAttribute("aria-invalid", "true");
-  // in the tree: the live region says the same words 50 ms later (state/notices.ts say), and two matches fail the locator
+  // in the tree: the live region says the same words 50 ms later (state/notices.ts
+  // say), and two matches fail the locator
   await expect(tree(page).getByText("b.do already exists here.")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(field).toBeHidden();
@@ -309,24 +310,27 @@ test("rename in place: F2; a name in use keeps the field open with the reason; E
   expect(await storedText(page, "main.do")).toBe("1\n");
 });
 
-test("a renamed row drawn after the visitor clicked into the editor leaves the focus in the editor", async ({
-  page,
-}) => {
-  test.skip(isPhone(page), "a phone shows the tree and the editor in separate views: a hidden row takes no focus");
-  await setUp(page, { "a.do": "1\n" });
-  await row(page, /^a\.do/).click();
-  // the store's lists wait for the test, so the renamed row is drawn only when the test says
-  await page.evaluate(() => {
+/** Hold the store's lists, so a renamed row is drawn only when the test calls `window.__answer()`. */
+const holdLists = (page: Page) =>
+  page.evaluate(() => {
     const s = window.__dofile.store;
     const real = s.list;
     let answer!: () => void;
-    const gate = new Promise<void>((ok) => (answer = ok));
+    const gate = new Promise<void>((resolve) => (answer = resolve));
     (window as any).__answer = () => {
       s.list = real;
       answer();
     };
     s.list = () => gate.then(() => real.call(s));
   });
+
+test("a renamed row drawn after the visitor clicked into the editor leaves the focus in the editor", async ({
+  page,
+}) => {
+  test.skip(isPhone(page), "a phone shows the tree and the editor in separate views: a hidden row takes no focus");
+  await setUp(page, { "a.do": "1\n" });
+  await row(page, /^a\.do/).click();
+  await holdLists(page);
   await row(page, /^a\.do/).focus();
   await page.keyboard.press("F2");
   await expect(page.getByRole("textbox", { name: "New name for a.do" })).toBeFocused();
@@ -351,18 +355,7 @@ test("a renamed row drawn after the visitor clicked another row leaves the focus
     "a phone shows the tree and the editor in separate views: a click on a row opens it and leaves",
   );
   await setUp(page, { "a.do": "1\n", "c.do": "3\n" });
-  // the store's lists wait for the test, so the renamed row is drawn only when the test says
-  await page.evaluate(() => {
-    const s = window.__dofile.store;
-    const real = s.list;
-    let answer!: () => void;
-    const gate = new Promise<void>((ok) => (answer = ok));
-    (window as any).__answer = () => {
-      s.list = real;
-      answer();
-    };
-    s.list = () => gate.then(() => real.call(s));
-  });
+  await holdLists(page);
   await row(page, /^a\.do/).focus();
   await page.keyboard.press("F2");
   await expect(page.getByRole("textbox", { name: "New name for a.do" })).toBeFocused();
@@ -419,7 +412,8 @@ test("an item that turns enabled while a menu is open does not move the focus", 
   await expect(item("Download all (.zip)")).not.toHaveAttribute("aria-disabled", "true");
   await settle(page); // the three frames after the item turned enabled: a late move of the focus would have run
   await expect(item("Restore the sample")).toBeFocused();
-  await page.keyboard.press("ArrowUp"); // the keys go on from the focused item, and the one that turned enabled takes part
+  // the keys go on from the focused item, and the one that turned enabled takes part
+  await page.keyboard.press("ArrowUp");
   await expect(item("Download all (.zip)")).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(item("Restore the sample")).toBeFocused();
@@ -431,7 +425,8 @@ test("after a click on a disabled item, Home and the arrows go on from it", asyn
   const menu = await fileActions(page);
   const item = (name: string) => menu.getByRole("menuitem", { name });
   await expect(item("New .do file")).toBeFocused();
-  await item("Download all (.zip)").click({ force: true }); // aria-disabled, so not "actionable": force; a browser may focus the clicked button, and the menu stays open
+  // aria-disabled, so not "actionable": force; a browser may focus the clicked button, and the menu stays open
+  await item("Download all (.zip)").click({ force: true });
   await expect(menu).toBeVisible();
   await page.keyboard.press("Home");
   await expect(item("New .do file")).toBeFocused();
@@ -474,7 +469,8 @@ test("the row menu (Shift+F10, right click, the ⋯): Delete asks, Cancel is the
     "Delete…",
   ]);
   await page.keyboard.press("Escape");
-  // the file actions: the Files head's menu; on a phone that head is hidden and the same menu is the "Files ⋯" button in the strip
+  // the file actions: the Files head's menu; on a phone that head is hidden and the same menu
+  // is the "Files ⋯" button in the strip
   const head = await fileActions(page);
   if (isMobile) await expect(page.locator(".files-pane > .pane-head")).toBeHidden();
   await expect(head.getByRole("menuitem")).toHaveText([
@@ -496,10 +492,11 @@ test("the row menu (Shift+F10, right click, the ⋯): Delete asks, Cancel is the
   await expect(page.getByRole("menuitem", { name: "Delete all files…" })).toHaveAttribute("aria-disabled", "true");
 });
 
-/** Press arrow, Home, End and Delete keys with Alt, then Ctrl, then Cmd (Meta) held, as events made in the page on the element
- *  that has the focus (a real Alt+Left could take a browser Back, which a test must not). A `keydown` listener on the
- *  document records whether each was default-prevented, after the widget's own handlers have run. Returns what went wrong:
- *  the keys that were prevented (the browser's Back is then swallowed) and the keys that moved the focus. */
+/** Press arrow, Home, End and Delete keys with Alt, then Ctrl, then Cmd (Meta) held, as events made in the page on the
+ *  element that has the focus (a real Alt+Left could take a browser Back, which a test must not). A `keydown` listener
+ *  on the document records whether each was default-prevented, after the widget's own handlers have run. Returns what
+ *  went wrong: the keys that were prevented (the browser's Back is then swallowed)
+ *  and the keys that moved the focus. */
 const modifierKeys = (page: Page) =>
   page.evaluate(() => {
     const prevented: string[] = [];
@@ -572,8 +569,8 @@ test("the folded file list: Esc in an inline rename cancels the rename and leave
   await toggle.focus();
   await page.keyboard.press("Enter");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  // the unfolded list gives the focus to the tree's row after its render (file-fold.ts): wait for it, or that late focus
-  // would take the focus from the rename field below (a blur ends the rename) on a loaded machine
+  // the unfolded list gives the focus to the tree's row after its render (file-fold.ts): wait for it, or that late
+  // focus would take the focus from the rename field below (a blur ends the rename) on a loaded machine
   await expect(row(page, /^a\.do/)).toBeFocused();
   await page.keyboard.press("F2");
   const field = page.getByRole("textbox", { name: "New name for a.do" });
@@ -586,8 +583,8 @@ test("the folded file list: Esc in an inline rename cancels the rename and leave
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
 });
 
-// New .do file and New folder draw the name field at once, with nothing written (docs/web-page-flows.md, section 1, rule 8);
-// the file or folder is written when the field is left
+// New .do file and New folder draw the name field at once, with nothing written (docs/web-page-flows.md, section 1,
+// rule 8); the file or folder is written when the field is left
 const nameField = (page: Page, name: string) => page.getByRole("textbox", { name: `New name for ${name}` });
 const storePaths = (page: Page) =>
   page.evaluate(async () => (await window.__dofile.store.list()).map((f) => f.path).sort());
@@ -617,7 +614,8 @@ test("New .do file: the name field is drawn with nothing written; Enter writes t
 });
 
 // An iPhone raises the keyboard only for a focus made while it handles the tap: the field is in the page, focused,
-// before the microtask after the click ends (nothing is awaited between the tap and the field). No test here shows the keyboard.
+// before the microtask after the click ends (nothing is awaited between the tap and the
+// field). No test here shows the keyboard.
 test("New .do file and New folder: the name field has the focus within the tap's microtasks, from the link and from the menu", async ({
   page,
 }) => {
@@ -682,7 +680,8 @@ test("a new file: leaving the field writes it (the typed name, else untitled.do)
 });
 
 // Leaving the field writes the file and does not open it or move the focus or the view: what the visitor tapped stays
-// (docs/web-page-flows.md, rule 8). The tests wait for the list to hold the new file, which is when the commit's tail ran.
+// (docs/web-page-flows.md, rule 8). The tests wait for the list to hold the new file,
+// which is when the commit's tail ran.
 test("a new file left by a tap on a row: the tapped file is the active one, and untitled.do is written, not opened", async ({
   page,
 }) => {
@@ -810,12 +809,12 @@ test("New folder: a draft too; Enter writes the typed name and opens no tab; Esc
 const plus = (page: Page) => page.getByRole("button", { name: /^New file( in .+)?$/ });
 const levelOf = (field: ReturnType<Page["locator"]>) =>
   field.evaluate((el) => el.closest("li")?.getAttribute("aria-level"));
-const tree3 = { "a.do": "1\n", "data/c.do": "3\n", "data/deep/d.do": "4\n" };
+const NESTED_FILES = { "a.do": "1\n", "data/c.do": "3\n", "data/deep/d.do": "4\n" };
 
 test("a folder's menu: New file here and New folder unfold a folded folder, draw the field inside it, and write the name under it", async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   const data = row(page, /^data\//);
   const ask = async (item: string) => {
     await data.locator(".caret").click(); // folds it
@@ -849,7 +848,7 @@ test("a folder's menu: New file here and New folder unfold a folded folder, draw
 test('the "+": the current folder (a tap on a folder\'s name, or on a file in it), else the top; its label names the folder', async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   const field = nameField(page, "untitled.do");
   // nothing tapped yet: the top
   await expect(plus(page)).toHaveAccessibleName("New file");
@@ -885,12 +884,13 @@ test('the "+": the current folder (a tap on a folder\'s name, or on a file in it
   await expect.poll(() => storePaths(page)).toContain("data/deep/untitled.do");
 });
 
-// docs/web-page-flows.md, section 1: the folder row's caret folds and unfolds and selects nothing; a tap on the rest of the
-// row selects and unfolds, never folds; folding the current folder, or one above it, makes the folded folder's parent current.
+// docs/web-page-flows.md, section 1: the folder row's caret folds and unfolds and selects nothing; a tap on the rest of
+// the row selects and unfolds, never folds; folding the current folder, or one above it, makes
+// the folded folder's parent current.
 test("a folder's caret folds without selecting, a tap on its name selects and never folds; folding the current folder or one above it", async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   const data = row(page, /^data\//);
   const deep = row(page, /^deep\//);
   const current = tree(page).locator('[aria-current="true"]');
@@ -924,9 +924,10 @@ test("a folder's caret folds without selecting, a tap on its name selects and ne
   await expect(plus(page)).toHaveAccessibleName("New file");
 });
 
-// A second tap on the current folder's name makes the top current (the way back that VoiceOver's activation has); it never folds.
+// A second tap on the current folder's name makes the top current (the way back that
+// VoiceOver's activation has); it never folds.
 test("a tap on the name of the current folder makes the top current and does not fold it", async ({ page }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   const data = row(page, /^data\//);
   await data.click();
   await expect(data).toHaveAttribute("aria-current", "true");
@@ -941,7 +942,7 @@ test("a tap on the name of the current folder makes the top current and does not
 
 // A double-click on a folder (the desktop habit for "open it") leaves it current: its second click is not a second tap.
 test("a double-click on a folder makes it current and unfolds it", async ({ page }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   const data = row(page, /^data\//);
   await data.dblclick();
   await expect(data).toHaveAttribute("aria-current", "true");
@@ -949,9 +950,10 @@ test("a double-click on a folder makes it current and unfolds it", async ({ page
   await expect(plus(page)).toHaveAccessibleName("New file in data/");
 });
 
-// "Outline, no fill" (the maintainer): the current folder has a thin outline and no tint, so only the open file's row has the fill.
+// "Outline, no fill" (the maintainer): the current folder has a thin outline and no tint, so
+// only the open file's row has the fill.
 test("the current folder is outlined with no fill; only the open file's row is filled", async ({ page }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   await row(page, /^c\.do/).click(); // opens data/c.do: its folder is current too
   await showFiles(page);
   const style = (loc: ReturnType<typeof row>) =>
@@ -967,7 +969,7 @@ test("the current folder is outlined with no fill; only the open file's row is f
 test("Enter and Space on a folder select and unfold it, and never fold it; a tap on the empty space makes the top current", async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   const data = row(page, /^data\//);
   await data.focus();
   await page.keyboard.press("ArrowLeft");
@@ -992,12 +994,13 @@ test("Enter and Space on a folder select and unfold it, and never fold it; a tap
 test("a tap on a file makes its folder current; renaming the current folder keeps it current, deleting it makes the top", async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   const data = row(page, /^data\//);
   await row(page, /^c\.do/).click();
   await showFiles(page);
   await expect(data).toHaveAttribute("aria-current", "true");
-  await expect(row(page, /^c\.do/)).not.toHaveAttribute("aria-current", "true"); // a file's mark is aria-selected (the open one)
+  // a file's mark is aria-selected (the open one)
+  await expect(row(page, /^c\.do/)).not.toHaveAttribute("aria-current", "true");
   await row(page, /^a\.do/).click();
   await showFiles(page);
   await expect(tree(page).locator("[aria-current]")).toHaveCount(0);
@@ -1022,7 +1025,7 @@ test("a tap on a file makes its folder current; renaming the current folder keep
 test("deleting a nested current folder makes the folder above it current, in the highlight and in the label", async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   await row(page, /^deep\//).click();
   await expect(plus(page)).toHaveAccessibleName("New file in data/deep/");
   await row(page, /^deep\//).click({ button: "right" });
@@ -1038,7 +1041,7 @@ test("the current folder in forced colors: a Highlight outline and no fill (Chro
   browserName,
 }) => {
   test.skip(browserName !== "chromium", "Playwright's forced-colors emulation is Chromium's");
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   await page.emulateMedia({ forcedColors: "active" });
   await row(page, /^data\//).click();
   // the inset box-shadow is dropped in forced colors, so the outline is a real one; the fill stays the row's own
@@ -1059,30 +1062,33 @@ test("the current folder in forced colors: a Highlight outline and no fill (Chro
   expect((await style(row(page, /^data\//))).outlineWidth).toBe("2px");
 });
 
-// The row last focused may be a draft's path (the draft is not in the list), or a row that has gone: it counts as its folder.
+// The row last focused may be a draft's path (the draft is not in the list), or a row
+// that has gone: it counts as its folder.
 test('the "+" twice from a folder\'s file row: both drafts are in the folder (the first is a row that is not written yet)', async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   await row(page, /^c\.do/).click();
   await showFiles(page);
   await plus(page).click();
   const field = page.getByRole("textbox", { name: /^New name for / });
   await expect(field).toBeFocused();
   expect(await levelOf(field)).toBe("2");
-  // the store's write waits for the test, so the first draft is still not in the list at the second click, on every profile
+  // the store's write waits for the test, so the first draft is still not in the list
+  // at the second click, on every profile
   await page.evaluate(() => {
     const w = window as any;
     const s = w.__dofile.store;
     const write = s.write.bind(s);
-    const held = new Promise<void>((ok) => (w.__release = ok));
+    const held = new Promise<void>((resolve) => (w.__release = resolve));
     s.write = (...a: unknown[]) => held.then(() => write(...a));
   });
   await plus(page).click(); // the mousedown leaves the first field: it is written (when released)
   await expect(field).toBeFocused();
   expect(await levelOf(field)).toBe("2");
   await page.evaluate(() => (window as any).__release());
-  await expect.poll(() => storePaths(page)).toContain("data/untitled.do"); // Enter while the first is written does nothing
+  // Enter while the first is written does nothing
+  await expect.poll(() => storePaths(page)).toContain("data/untitled.do");
   await page.keyboard.press("Enter");
   await expect.poll(() => storePaths(page).then((p) => p.filter((f) => f.includes("untitled")))).toHaveLength(2);
   expect((await storePaths(page)).filter((f) => f.includes("untitled")).every((f) => f.startsWith("data/"))).toBe(true);
@@ -1091,7 +1097,7 @@ test('the "+" twice from a folder\'s file row: both drafts are in the folder (th
 test('the "+" after a typed name was written by leaving the field: the next draft is in the same folder', async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   await row(page, /^a\.do/).click(); // the open file
   await showFiles(page);
   await row(page, /^c\.do/).click();
@@ -1100,25 +1106,27 @@ test('the "+" after a typed name was written by leaving the field: the next draf
   await page.keyboard.type("x");
   await nameField(page, "untitled.do").blur(); // on a phone: a tap on the Log tab
   await expect.poll(() => storePaths(page)).toContain("data/x.do");
-  await expect(page.getByRole("textbox", { name: /^New name for / })).toBeHidden(); // the draft is gone: one row matches x.do
+  // the draft is gone: one row matches x.do
+  await expect(page.getByRole("textbox", { name: /^New name for / })).toBeHidden();
   await expect(row(page, /^x\.do/)).toBeVisible();
   await showFiles(page);
   await plus(page).click();
   const field = nameField(page, "untitled.do");
   await expect(field).toBeFocused();
   expect(await levelOf(field)).toBe("2");
-  await page.keyboard.press("Escape"); // the focus is back on c.do (not the open file's row), and the next "+" is in the folder
+  // the focus is back on c.do (not the open file's row), and the next "+" is in the folder
+  await page.keyboard.press("Escape");
   await expect(row(page, /^c\.do/)).toBeFocused();
   await plus(page).click();
   expect(await levelOf(nameField(page, "untitled.do"))).toBe("2");
 });
 
-// Esc in a draft started from a folder gives the focus back to the row the visitor came from (the open file's row is only
-// the row in the tab order when no row was focused).
+// Esc in a draft started from a folder gives the focus back to the row the visitor came from (the open file's row is
+// only the row in the tab order when no row was focused).
 test("a draft's Esc, from a folder's menu or the \"+\": the focus goes back to the row it came from, not the open file's", async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   await row(page, /^a\.do/).click(); // the open file
   await showFiles(page);
   const data = row(page, /^data\//);
@@ -1348,9 +1356,10 @@ test("a file that isn't UTF-8 opens no tab: the Files pane's banner offers Downl
   await expect(banner).toBeHidden();
 });
 
-// A picker's synthetic click on the hidden input must not reach the empty-space handler (it would make the top current).
-// Each hidden input is clicked once per test: on Firefox a second picker on an input whose first one Playwright took
-// (the chooser is never answered) often opens nothing under load, so the filechooser event never comes (CI, 2026-11-23).
+// A picker's synthetic click on the hidden input must not reach the empty-space handler (it would make the top
+// current). Each hidden input is clicked once per test: on Firefox a second picker on an input whose first one
+// Playwright took (the chooser is never answered) often opens nothing under load, so the filechooser
+// event never comes (CI, 2026-11-23).
 const keepsCurrent = async (page: Page) => {
   await expect(plus(page)).toHaveAccessibleName("New file in data/");
   await expect(row(page, /^data\//)).toHaveAttribute("aria-current", "true");
@@ -1359,7 +1368,7 @@ const keepsCurrent = async (page: Page) => {
 test('Upload, and Upload a folder, cancelled: the current folder stays, and the "+" still names it', async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   await row(page, /^data\//).click();
   await expect(plus(page)).toHaveAccessibleName("New file in data/");
   const upload = page.locator(".dropzone").getByRole("button", { name: "Upload" });
@@ -1378,7 +1387,7 @@ test('Upload, and Upload a folder, cancelled: the current folder stays, and the 
 test("the Files menu's Upload files, cancelled, opens the dropzone's picker (one file or several): the current folder stays", async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   await row(page, /^data\//).click();
   await expect(plus(page)).toHaveAccessibleName("New file in data/");
   const chooser = page.waitForEvent("filechooser");
@@ -1390,10 +1399,11 @@ test("the Files menu's Upload files, cancelled, opens the dropzone's picker (one
 test("the head menu's New .do file and New folder, and the dropzone's New .do file, make the entry in the current folder", async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   const data = row(page, /^data\//);
   const select = async () => {
-    if ((await data.getAttribute("aria-current")) !== "true") await data.click(); // a second tap would make the top current
+    // a second tap would make the top current
+    if ((await data.getAttribute("aria-current")) !== "true") await data.click();
     await expect(data).toHaveAttribute("aria-current", "true");
   };
   const ask = async (item: string) => {
@@ -1570,8 +1580,8 @@ test("the phone's strip is one height with or without the ⋯ button, and the bu
   const strip = page.locator(".phone-strip");
   const height = async () => (await strip.boundingBox())!.height;
   const withMore = await height();
-  // the 44 px is a hit area, not only a box: the button sticks out of the strip, so a tap 2 px inside its top and bottom
-  // edges must land on it and not on the bar above or the view below
+  // the 44 px is a hit area, not only a box: the button sticks out of the strip, so a tap 2 px inside its top and
+  // bottom edges must land on it and not on the bar above or the view below
   const tapTarget = async (name: string) => {
     const b = page.getByRole("button", { name });
     const box = (await b.boundingBox())!;
@@ -1611,7 +1621,8 @@ test("the phone's file dropdown: Save (on for a text file) at the top, Close and
   const first = menu.getByRole("menuitem", { name: /^file01\.do/ });
   await expect(save).toBeVisible();
   await expect(save).not.toHaveAttribute("aria-disabled", "true");
-  await expect(menu.getByRole("menuitem", { name: /^file14\.do/ })).toBeInViewport({ ratio: 1 }); // the open file, in view
+  // the open file, in view
+  await expect(menu.getByRole("menuitem", { name: /^file14\.do/ })).toBeInViewport({ ratio: 1 });
   await expect(first).not.toBeInViewport(); // ... so the top of the list is the part that is scrolled away
   const box = async (l: typeof save) => (await l.boundingBox())!;
   const view = page.viewportSize()!;
@@ -1623,7 +1634,8 @@ test("the phone's file dropdown: Save (on for a text file) at the top, Close and
   expect((await box(save)).y + (await box(save)).height).toBeLessThanOrEqual(list.y); // above the tabs
   expect((await box(close)).y).toBeGreaterThanOrEqual(list.y + list.height); // below them, not between
   expect((await box(close)).y + (await box(close)).height).toBeLessThanOrEqual(view.height);
-  // roving focus walks every item, the pinned ones too: Home is Save, End is the last item, a Down from Save is the first tab
+  // roving focus walks every item, the pinned ones too: Home is Save, End is the last
+  // item, a Down from Save is the first tab
   await expect(save).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(first).toBeFocused();
@@ -1686,8 +1698,8 @@ test("desktop is unchanged: the open files are tabs, the ⋯ menu has no Save an
   await expect(menu.locator(".menu-scroll")).toHaveCount(0);
 });
 
-// The row's ⋯ (a span in the row): the menu hangs from it, so on a phone it is at the right edge; a second tap closes it
-// and the focus goes back to the row, as a MenuButton does.
+// The row's ⋯ (a span in the row): the menu hangs from it, so on a phone it is at the right edge; a second tap closes
+// it and the focus goes back to the row, as a MenuButton does.
 test("the row's ⋯: the menu hangs from it (at the row's right edge on a phone), and a second tap closes it and focuses the row", async ({
   page,
 }) => {

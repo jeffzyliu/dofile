@@ -1,15 +1,18 @@
-// What Node cannot check (docs/design/SPEC.md, section 7, tests 9 and 10): the engine lock between two pages; the counted
-// download into the Cache, and a start that then uses those bytes; no request to another origin; the store's zip. The
-// tests reach the client, the store and the state through the page's test hook (app/dev/test-hook.ts; with ?test=manual the page
-// starts no engine until start() is called), and click the shell's own dialogs (the download prompt, the take-over).
+// What Node cannot check (docs/design/SPEC.md, section 7, tests 9 and 10): the engine lock between two pages; the
+// counted download into the Cache, and a start that then uses those bytes; no request to another origin; the store's
+// zip. The tests reach the client, the store and the state through the page's test hook (app/dev/test-hook.ts; with
+// ?test=manual the page starts no engine until start() is called), and click the shell's own dialogs
+// (the download prompt, the take-over).
 import type { BrowserContext, Page } from "@playwright/test";
 
 import { LOCAL_SITE_URL } from "../scripts/urls.ts";
 import {
   bannerOf,
+  engineState,
   expect,
   isPhone,
   putFiles,
+  ready,
   retryFirstGoto,
   SAMPLE,
   settle,
@@ -18,7 +21,8 @@ import {
   storedText,
   test,
   toolbarOf,
-} from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+  unblocked,
+} from "./fixtures.ts";
 import { activateTab, markDirty, showPhoneView } from "./seed.ts";
 
 type StartFiles = {
@@ -40,8 +44,6 @@ declare global {
   }
 }
 
-const state = (page: Page) => page.evaluate(() => document.documentElement.dataset.engine);
-const ready = (page: Page) => expect.poll(() => state(page), { timeout: 300_000 }).toBe("ready");
 const paths = (page: Page) => page.evaluate(() => window.__dofile.state.files.value.map((f) => f.path).sort());
 
 // every request the pages of this context make, their workers' included
@@ -52,7 +54,8 @@ function requests(context: BrowserContext) {
 }
 const elsewhere = (urls: string[], origin: string) =>
   urls.filter((u) => !u.startsWith(`${origin}/`) && !u.startsWith(`blob:${origin}/`) && !u.startsWith("data:"));
-const pathOf = (url: string) => new URL(url).pathname; // a start file by its path on the server: its URL can carry a ?v=
+// a start file by its path on the server: its URL can carry a ?v=
+const pathOf = (url: string) => new URL(url).pathname;
 
 // the sample through the page's run controller: a regression and a graph
 async function runSample(page: Page) {
@@ -155,7 +158,8 @@ test("without ?test the page has no hook, no tab seeds and no data-engine, and n
   await page.goto("./");
   const prompt = page.getByRole("dialog", { name: "Download the engine?" });
   await prompt.getByRole("button", { name: /^Download/ }).click();
-  // the engine starts without the hook: the prompt goes away, and the desktop's status bar says Ready (a phone has none)
+  // the engine starts without the hook: the prompt goes away, and the desktop's
+  // status bar says Ready (a phone has none)
   await expect(prompt).toHaveCount(0, { timeout: 300_000 });
   if (!isPhone(page)) await expect(statusBar(page)).toContainText("Ready", { timeout: 300_000 });
   expect(await page.evaluate(() => typeof window.__dofile)).toBe("undefined");
@@ -168,7 +172,7 @@ test("without ?test the page has no hook, no tab seeds and no data-engine, and n
   await page.goto("?test=manual");
   await expect.poll(() => page.evaluate(() => typeof window.__dofile)).toBe("object");
   expect(await page.evaluate(() => typeof window.__dofile.documents.showTabs)).toBe("function");
-  expect(await page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
+  expect(await engineState(page)).toBe("none");
   expect(loaded.filter((p) => p.includes("test-hook")).length).toBe(1);
 });
 
@@ -180,7 +184,8 @@ test("download: the counts reach the total, abort keeps the finished files, and 
 }) => {
   const origin = new URL(baseURL!).origin;
   const list: StartFiles = await (await request.get("start-files.json")).json();
-  const at = (path: string) => new URL(path, baseURL).pathname; // a path of the list, on the server (under the editor's base)
+  // a path of the list, on the server (under the editor's base)
+  const at = (path: string) => new URL(path, baseURL).pathname;
   const wanted = list.files.filter((f) => f.download).map((f) => at(f.path));
   expect(wanted.length).toBeGreaterThanOrEqual(8); // the snapshot's five, the runtime's three, the brotli decoder
   expect(
@@ -190,13 +195,13 @@ test("download: the counts reach the total, abort keeps the finished files, and 
   expect(list.snapshot.snapshot.name).toBe(
     list.files.find((f) => f.path.startsWith("snapshot/heap"))!.path.slice("snapshot/".length),
   );
-  // The start takes the build's time (`built`) and its two big files from the list: a request for the manifest would fail,
-  // and is looked for below.
+  // The start takes the build's time (`built`) and its two big files from the list: a request for the manifest would
+  // fail, and is looked for below.
   await context.route("**/snapshot/manifest.json", (route) => route.abort());
   const urls = requests(context);
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
   await page.goto("?test=manual");
-  await page.waitForFunction(() => window.__dofile && !window.__dofile.store.blocked); // the engine lock answered
+  await unblocked(page);
 
   // files work with no engine at all, and are in the folder the engine later runs in
   await page.evaluate(() =>
@@ -204,7 +209,7 @@ test("download: the counts reach the total, abort keeps the finished files, and 
   );
   await expect.poll(() => paths(page)).toContain("early.do");
   expect(await page.evaluate(() => window.__dofile.engine.worker)).toBeNull();
-  expect(await state(page)).toBe("none");
+  expect(await engineState(page)).toBe("none");
 
   // a first try, stopped a third of the way in
   const first = await page.evaluate(async () => {
@@ -254,7 +259,8 @@ test("download: the counts reach the total, abort keeps the finished files, and 
     build: { built: list.built, files: list.snapshot },
   });
   expect(second.last).toEqual({ received: list.download - part, total: list.download - part });
-  expect(second.first.received).toBe(0); // counts what the download has, from nothing: the page's own files are not in it
+  // counts what the download has, from nothing: the page's own files are not in it
+  expect(second.first.received).toBe(0);
   expect(second.rising).toBe(true);
   expect(second.steps).toBeGreaterThan(3); // WebKit hands a local file over in a few big pieces
   const again = urls.slice(asked).map(pathOf);
@@ -289,8 +295,8 @@ test("download: the counts reach the total, abort keeps the finished files, and 
   expect(await page.evaluate(async () => (await window.__dofile.run("do early.do"))?.log)).toContain("EARLY 42");
 });
 
-// A cached file that is not what the manifest says (damaged, or cut short) must not stay: the start says so and drops it,
-// the worker that could not start is ended, and the next start fetches the file again.
+// A cached file that is not what the manifest says (damaged, or cut short) must not stay: the start says so and drops
+// it, the worker that could not start is ended, and the next start fetches the file again.
 test("a damaged file in the cache fails the start once and is fetched again by the next one", async ({
   page,
   request,
@@ -299,7 +305,7 @@ test("a damaged file in the cache fails the start once and is fetched again by t
   const heap = list.files.find((f) => f.path.startsWith("snapshot/heap"))!.path;
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
   await page.goto("?test=manual");
-  await page.waitForFunction(() => window.__dofile && !window.__dofile.store.blocked); // the engine lock answered
+  await unblocked(page);
   const cached = () =>
     page.evaluate(
       async ([path, built]) =>
@@ -351,7 +357,8 @@ test("a damaged file in the cache fails the start once and is fetched again by t
   await runSample(page);
 });
 
-// Only a real worker shows whether the reason gets across (worker.ts, `self.onerror`): its script throws outside any op.
+// Only a real worker shows whether the reason gets across (worker.ts,
+// `self.onerror`): its script throws outside any op.
 test("a worker that crashes twice while it starts: out of memory is named and keeps the start files; another error drops them", async ({
   page,
 }) => {
@@ -362,7 +369,7 @@ test("a worker that crashes twice while it starts: out of memory is named and ke
     });
   const failedTwice = async () => {
     await startEngine(page);
-    await expect.poll(() => state(page), { timeout: 120_000 }).toBe("failed-twice");
+    await expect.poll(() => engineState(page), { timeout: 120_000 }).toBe("failed-twice");
     return page.evaluate(() => {
       const st = window.__dofile.state.engine.value;
       return "reason" in st ? st.reason : undefined;
@@ -386,12 +393,12 @@ test("a worker that crashes twice while it starts: out of memory is named and ke
 
 // download() is the one writer of the Cache: a worker that finds its files missing there fetches them itself, and keeps
 // nothing (a host's error page for a missing file, sent with status 200, could otherwise end up in the cache for good).
-// A restart is that start: it fetches the build's list fresh and downloads nothing first. Here the Cache is emptied after
-// a first start (as a browser may evict it), then Reset.
+// A restart is that start: it fetches the build's list fresh and downloads nothing first. Here the Cache is emptied
+// after a first start (as a browser may evict it), then Reset.
 test("a restart whose files are no longer in the Cache works and writes nothing to it", async ({ page }) => {
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
   await page.goto("?test=manual");
-  await page.waitForFunction(() => window.__dofile && !window.__dofile.store.blocked); // the engine lock answered
+  await unblocked(page);
   await page.evaluate(() => {
     window.__dofile.start();
   });
@@ -400,7 +407,7 @@ test("a restart whose files are no longer in the Cache works and writes nothing 
     for (const name of await caches.keys()) await caches.delete(name);
     window.__dofile.reset();
   });
-  expect(await state(page), "a reset goes to starting-list at once").toMatch(/^starting-(list|worker)$/);
+  expect(await engineState(page), "a reset goes to starting-list at once").toMatch(/^starting-(list|worker)$/);
   await ready(page);
   const kept = await page.evaluate(async () => {
     const urls: string[] = [];
@@ -428,13 +435,13 @@ test("engine lock: a second tab gets no engine and writes nothing; taking over e
   retryFirstGoto(second);
   second.on("pageerror", (e) => console.log(`second tab error: ${e.message}`));
   await second.goto("?test");
-  const otherTab = (p: Page) => p.getByRole("alertdialog", { name: "dofile is open in another tab" });
-  await expect(otherTab(second)).toBeVisible();
-  expect(await state(second)).toBe("other-tab-idle");
+  const otherTabDialog = (p: Page) => p.getByRole("alertdialog", { name: "dofile is open in another tab" });
+  await expect(otherTabDialog(second)).toBeVisible();
+  expect(await engineState(second)).toBe("other-tab-idle");
   // two buttons; "Close editor" has the first focus, so a stray Enter does not take over
-  await expect(otherTab(second).getByRole("button")).toHaveText(["Close editor", "Use dofile in this tab"]);
-  await expect(otherTab(second)).toContainText("The other tab keeps its data until you take over here.");
-  await expect(otherTab(second).getByRole("button", { name: "Close editor" })).toBeFocused();
+  await expect(otherTabDialog(second).getByRole("button")).toHaveText(["Close editor", "Use dofile in this tab"]);
+  await expect(otherTabDialog(second)).toContainText("The other tab keeps its data until you take over here.");
+  await expect(otherTabDialog(second).getByRole("button", { name: "Close editor" })).toBeFocused();
   expect(await second.evaluate(() => window.__dofile.engine.worker)).toBeNull(); // no engine
   await expect(toolbarOf(second).getByRole("button", { name: /^Run/ })).toHaveCount(0);
   const refused = await second.evaluate(() =>
@@ -446,20 +453,20 @@ test("engine lock: a second tab gets no engine and writes nothing; taking over e
   expect(refused).toContain("open in another tab");
   // Esc does not dismiss it
   await second.keyboard.press("Escape");
-  await expect(otherTab(second)).toBeVisible();
+  await expect(otherTabDialog(second)).toBeVisible();
   // the first tab is untouched: its engine runs, and its files are as they were
   await runSample(page);
   expect((await page.evaluate(() => window.__dofile.store.list())).map((f) => f.path).sort()).toEqual(["first-tab.do"]);
 
   // "Use dofile in this tab": the second tab takes the lock; the first one ends its worker and shows the same dialog
-  await otherTab(second).getByRole("button", { name: "Use dofile in this tab" }).click();
-  await expect(otherTab(page)).toBeVisible({ timeout: 30_000 });
-  expect(await state(page)).toBe("other-tab-idle");
+  await otherTabDialog(second).getByRole("button", { name: "Use dofile in this tab" }).click();
+  await expect(otherTabDialog(page)).toBeVisible({ timeout: 30_000 });
+  expect(await engineState(page)).toBe("other-tab-idle");
   expect(await page.evaluate(() => window.__dofile.engine.worker)).toBeNull();
-  await expect.poll(() => state(second)).not.toMatch(/^(other-tab|checking)/); // it has taken over and decided
+  await expect.poll(() => engineState(second)).not.toMatch(/^(other-tab|checking)/); // it has taken over and decided
   await startEngine(second); // the first tab filled the Cache, so it starts; a browser that kept nothing asks
   await ready(second);
-  await expect(otherTab(second)).toBeHidden();
+  await expect(otherTabDialog(second)).toBeHidden();
   await expect.poll(() => paths(second)).toEqual(["first-tab.do"]); // the same files
   await runSample(second);
   // the tab that lost the lock writes nothing now
@@ -475,8 +482,9 @@ test("engine lock: a second tab gets no engine and writes nothing; taking over e
   ]);
 
   // "Close editor" leaves for the landing page, and the landing page is what answers (e2e/landing.spec.ts too)
-  const leaving = page.waitForRequest((r) => r.isNavigationRequest() && r.url() === LOCAL_SITE_URL); // the site's origin: "/" is a path of the editor's too
-  await otherTab(page).getByRole("button", { name: "Close editor" }).click();
+  // the site's origin: "/" is a path of the editor's too
+  const leaving = page.waitForRequest((r) => r.isNavigationRequest() && r.url() === LOCAL_SITE_URL);
+  await otherTabDialog(page).getByRole("button", { name: "Close editor" }).click();
   await leaving;
   await expect(page.getByRole("heading", { level: 2, name: "Browsers that work" })).toBeVisible();
 });

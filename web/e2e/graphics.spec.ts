@@ -1,18 +1,17 @@
 // A lazy snapshot's graphics part (docs/lazy-matplotlib.md): matplotlib is in a file the page fetches after the start
-// files. Only a graph and a change to a workbook with pictures wait for it: a run at "ready" that draws nothing does not, a Break while a graph waits is an
-// ordinary Break (rc 1, data kept), and without the part (offline on a first visit) a graph fails with a clear error
-// and the part is fetched again for the next graph. A return visit reads it from the Cache while the engine starts, and
-// a run at "ready" does not wait for its unpack or import. Without a SharedArrayBuffer (no cross-origin isolation)
-// the part is a start file instead: downloaded with the others and written before "ready", so no graph waits for it. The part's
-// request is held or refused with page.route (it sees the page's requests and its worker's).
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+// files. Only a graph and a change to a workbook with pictures wait for it: a run at "ready" that draws nothing does
+// not, a Break while a graph waits is an ordinary Break (rc 1, data kept), and without the part (offline on a first
+// visit) a graph fails with a clear error and the part is fetched again for the next graph. A return visit reads it
+// from the Cache while the engine starts, and a run at "ready" does not wait for its unpack or import. Without a
+// SharedArrayBuffer (no cross-origin isolation) the part is a start file instead: downloaded with the others and
+// written before "ready", so no graph waits for it. The part's request is held or refused with page.route (it sees the
+// page's requests and its worker's).
+import { readFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
 
 import type { Page } from "@playwright/test";
 
-import { expect, keepFiles, putFiles, ready, retryFirstGoto, startEngine, test } from "./fixtures.ts";
+import { expect, putFiles, ready, retryFirstGoto, startEngine, test, unblocked, withProfile } from "./fixtures.ts";
 
 declare global {
   interface Window {
@@ -29,11 +28,15 @@ const run = async (page: Page, code: string) => {
   return result;
 };
 
+/** Wait until a run says in the log that it waits for the part: the worker is in the wait then. */
+const waiting = (page: Page) =>
+  expect(page.locator(".log-body")).toContainText("(waiting for the graphics files to download)", { timeout: 30_000 });
+
 /** Hold the part's request until release(); count its requests. */
 async function holdPart(page: Page) {
   let release!: () => void;
-  const held = new Promise<void>((ok) => {
-    release = ok;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
   });
   const seen = { hits: 0 };
   await page.route(PART, async (route) => {
@@ -69,7 +72,8 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
 }) => {
   const { release, seen } = await holdPart(page);
   const lines: string[] = [];
-  const stamped: [number, string][] = []; // Date.now(): stamped by the browser, a Firefox worker's line on arrival (later)
+  // Date.now(): stamped by the browser, a Firefox worker's line on arrival (later)
+  const stamped: [number, string][] = [];
   page.on("console", (m) => {
     if (!m.text().includes("[dofile] graphics part")) return;
     lines.push(m.text());
@@ -84,13 +88,14 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
   const r = await run(page, "clear\nset obs 5\ngen x = _n\ndisplay 1");
   expect(r.rc, r.log).toBe(0);
   expect(Date.now() - t0).toBeLessThan(20_000); // not held: the part is still held below
-  // "Graphs loading" and its ring show the part still coming (the status bar; the phone's strip), with its size as its name
+  // "Graphs loading" and its ring show the part still coming (the status bar; the
+  // phone's strip), with its size as its name
   await expect(page.locator("[data-graphics=fetching]")).toBeVisible();
   await expect(page.getByRole("progressbar", { name: /^Graphs loading, \d+\.\d of \d+\.\d MB$/ })).toBeVisible();
 
   const graph = run(page, "scatter x x");
   await expect.poll(() => page.evaluate(() => window.__dofile.state.engine.value.s)).toBe("running");
-  await page.waitForTimeout(1000); // inside the wait
+  await waiting(page); // inside the wait
   await page.evaluate(() => window.__dofile.breakRun());
   const broken = await graph;
   expect(broken.rc, broken.log).toBe(1);
@@ -102,7 +107,8 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
   expect(kept.log).toContain("5");
 
   release();
-  await expect(page.locator("[data-graphics]")).toHaveCount(0, { timeout: 120_000 }); // landed: the status bar says nothing more
+  // landed: the status bar says nothing more
+  await expect(page.locator("[data-graphics]")).toHaveCount(0, { timeout: 120_000 });
   // the engine was idle: written there (the browser's decoder), then imported in the background
   await expect
     .poll(() => lines.join("\n"), { timeout: 60_000 })
@@ -117,12 +123,12 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
   lines.length = stamped.length = 0;
   // sent from the page itself: a poll notices "ready" up to 1 s late, past the part's idle wait (IDLE_MS)
   await page.addInitScript(() => {
-    window.__runAtReady = new Promise((done) => {
+    window.__runAtReady = new Promise((resolve) => {
       new MutationObserver((_, observer) => {
         if (document.documentElement?.dataset.engine !== "ready") return;
         observer.disconnect();
         window.__runAtReadySent = Date.now();
-        done(window.__dofile.run("display 1"));
+        resolve(window.__dofile.run("display 1"));
       }).observe(document, { attributes: true, subtree: true, attributeFilter: ["data-engine"] });
     });
   });
@@ -149,25 +155,13 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
   expect(seen.hits, "read from the Cache, not fetched again").toBe(1);
 });
 
-// A persistent profile on disk, so that the reload is a real return visit on every project (WebKit's in-memory context
-// drops the Cache API). The order is read off the page's own clock (an init script), not the order console events
-// arrive in.
+// A profile on disk (withProfile), so that the reload is a real return visit on every project. The order is read off
+// the page's own clock (an init script), not the order console events arrive in.
 test("a return visit reads the part from the Cache before ready; a graph sent at ready draws", async ({
   playwright,
   browserName,
 }, testInfo) => {
-  const dir = mkdtempSync(join(tmpdir(), "dofile-e2e-"));
-  const u = testInfo.project.use;
-  const context = await playwright[browserName].launchPersistentContext(dir, {
-    baseURL: u.baseURL,
-    userAgent: u.userAgent,
-    viewport: u.viewport,
-    deviceScaleFactor: u.deviceScaleFactor,
-    isMobile: u.isMobile,
-    hasTouch: u.hasTouch,
-  });
-  try {
-    await keepFiles(context);
+  await withProfile(playwright[browserName], testInfo, async (context) => {
     await context.addInitScript(() => {
       const seen: Window["__partSeen"] = { ready: 0, lines: [] };
       window.__partSeen = seen;
@@ -226,10 +220,7 @@ test("a return visit reads the part from the Cache before ready; a graph sent at
     expect(seen.hits, "read from the Cache, not fetched again").toBe(1);
     await expect.poll(() => worker.length).toBe(1);
     expect(worker.length, "written once").toBe(1);
-  } finally {
-    await context.close();
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("a graph submitted while the part downloads waits for it and draws", async ({ page }) => {
@@ -239,7 +230,7 @@ test("a graph submitted while the part downloads waits for it and draws", async 
   await ready(page);
   const graph = run(page, "clear\nset obs 5\ngen x = _n\nscatter x x");
   await expect.poll(() => page.evaluate(() => window.__dofile.state.engine.value.s)).toBe("running");
-  await page.waitForTimeout(500);
+  await waiting(page);
   release(); // lands while the graph waits in Python: the worker unpacks it there
   const r = await graph;
   expect(r.rc, r.log).toBe(0);
@@ -249,7 +240,8 @@ test("a graph submitted while the part downloads waits for it and draws", async 
 // One cell and one picture, xl/media/image1.png.
 const LOGO = readFileSync(new URL("../test/data/logo.xlsx", import.meta.url));
 
-/** The bytes of one entry of a zip, or null without it. Read from the central directory: a local header may leave the size 0. */
+/** The bytes of one entry of a zip, or null without it. Read from the central directory: a
+ *  local header may leave the size 0. */
 function zipEntry(zip: Buffer, name: string): Buffer | null {
   for (let at = zip.indexOf("PK\x01\x02"); at >= 0; at = zip.indexOf("PK\x01\x02", at + 4)) {
     if (zip.toString("latin1", at + 46, at + 46 + zip.readUInt16LE(at + 28)) !== name) continue;
@@ -287,7 +279,7 @@ test("a workbook's picture survives putexcel and export excel: the command waits
 
   const edit = run(page, "putexcel set a.xlsx, modify\nputexcel B2 = 5");
   await expect.poll(() => page.evaluate(() => window.__dofile.state.engine.value.s)).toBe("running");
-  await page.waitForTimeout(500);
+  await waiting(page);
   release();
   const put = await edit;
   expect(put.rc, put.log).toBe(0);
@@ -452,7 +444,7 @@ test("without a SharedArrayBuffer, a damaged part fails the start as a damaged h
   });
   await page.goto("?test=manual");
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(false);
-  await page.waitForFunction(() => window.__dofile && !window.__dofile.store.blocked); // the engine lock answered
+  await unblocked(page);
   const partCached = () =>
     page.evaluate(
       async ([name, built]) =>

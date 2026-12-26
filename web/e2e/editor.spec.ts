@@ -1,13 +1,14 @@
-// The editor, Run, Break, the log, the run-head, the command line, the status bar and the phone's strip in real browsers
-// (docs/design/SPEC.md, sections 3.3 to 3.6 and 4; src/app/views/editor/, src/app/views/log/). Tests with no engine use `?test=manual`
-// (the log's formatting is measured as computed styles from log items written through state.runWriter); those with an
-// engine start one per test.
+// The editor, Run, Break, the log, the run-head, the command line, the status bar and the phone's strip in real
+// browsers (docs/design/SPEC.md, sections 3.3 to 3.6 and 4; src/app/views/editor/, src/app/views/log/). Tests with no
+// engine use `?test=manual` (the log's formatting is measured as computed styles from log items written through
+// state.runWriter); those with an engine start one per test.
 import { readFileSync } from "node:fs";
 
 import type { Page } from "@playwright/test";
 
 import {
   bannerOf,
+  engineState,
   expect,
   isPhone,
   putFiles,
@@ -19,7 +20,7 @@ import {
   test,
   toastOf,
   toolbarOf,
-} from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+} from "./fixtures.ts";
 import type { LastRun } from "./seed.ts";
 import {
   activateTab,
@@ -88,8 +89,8 @@ test("the editor: typing marks the tab unsaved, Ctrl/Cmd+S saves it with a toast
     await expect.poll(() => page.evaluate(() => window.__dofile.state.tabs.value[0].dirty)).toBe(false);
   }
   // a layout whose S types no Latin letter (Cyrillic: "ы", in S's place): Ctrl+S saves, and the browser's own Save page
-  // is kept away (the default prevented); a held key (repeats) saves once. Events made in the page: Playwright's keyboard
-  // has no such layout.
+  // is kept away (the default prevented); a held key (repeats) saves once. Events made in the page: Playwright's
+  // keyboard has no such layout.
   await page.keyboard.insertText("?");
   const held = await page.evaluate(async () => {
     const s = window.__dofile.store as any;
@@ -113,7 +114,8 @@ test("the editor: typing marks the tab unsaved, Ctrl/Cmd+S saves it with a toast
       return e.defaultPrevented;
     };
     const prevented = [fire(false), fire(true), fire(true)];
-    await new Promise((ok) => setTimeout(ok)); // a Save issues its write in its turn (controllers/file-turns.ts fileTurn)
+    // a Save issues its write in its turn (controllers/file-turns.ts fileTurn)
+    await new Promise((resolve) => setTimeout(resolve));
     s.write = real;
     return { writes, prevented };
   });
@@ -309,8 +311,8 @@ test("Save keeps a file's form: a \\r\\n file edited and saved has \\r\\n throug
   expect(await bytes("b.csv")).toBe("\uFEFFa,b\r\n1,2\r\n3,4");
   await expect.poll(() => dirty("b.csv")).toBe(false);
 
-  // a do-file with a BOM: not in the editor either; Save drops it (the engine would read it as part of the first command,
-  // ODT-34), the line break kept
+  // a do-file with a BOM: not in the editor either; Save drops it (the engine would read it as part of the first
+  // command, ODT-34), the line break kept
   const rename = async (from: string, to: string) => {
     if (isPhone(page)) await view(page, "Files");
     await page
@@ -409,7 +411,7 @@ test("a rename while Save writes: the save follows the tab to its new name (clea
       const s = window.__dofile.store as any;
       const real = s.write;
       let answer!: () => void;
-      const gate = new Promise<void>((ok) => (answer = ok));
+      const gate = new Promise<void>((resolve) => (answer = resolve));
       (window as any).__answer = answer;
       s.write = (...a: unknown[]) => {
         s.write = real;
@@ -528,7 +530,7 @@ const holdAnswer = (page: Page, method: "rename" | "remove") =>
     const s = window.__dofile.store as any;
     const real = s[method];
     let answer!: () => void;
-    const gate = new Promise<void>((ok) => (answer = ok));
+    const gate = new Promise<void>((resolve) => (answer = resolve));
     (window as any).__answer = answer;
     s[method] = (...a: unknown[]) => {
       s[method] = real;
@@ -594,7 +596,8 @@ test("a Save pressed while a delete is being written does not bring the file bac
   await page.keyboard.press("ControlOrMeta+s");
   await page.evaluate(() => (window as any).__answer());
   await expect.poll(() => page.evaluate(() => window.__dofile.state.tabs.value.length)).toBe(0);
-  await settle(page, { store: true }); // the write the save issued has landed (a read of the store comes after it) and the frames after it have run
+  // the write the save issued has landed (a read of the store comes after it) and the frames after it have run
+  await settle(page, { store: true });
   expect(await page.evaluate(async () => (await window.__dofile.store.list()).map((f: any) => f.path))).toEqual([
     "b.do",
   ]);
@@ -874,8 +877,8 @@ test("the Output tabs by keyboard: each key moves the focus to the tab it select
   await expect(tab("Results")).toBeFocused();
 });
 
-// "Clear log…" asks first (SPEC 3.5, 3.10; views/dialogs/ClearLogDialog.tsx): the head's "Clear…" button, and on a phone the strip's
-// "Log ⋯" menu item.
+// "Clear log…" asks first (SPEC 3.5, 3.10; views/dialogs/ClearLogDialog.tsx): the head's "Clear…" button, and on a
+// phone the strip's "Log ⋯" menu item.
 test("Clear log asks first: Cancel and Esc keep the log and the graphs, Clear log removes them and the head stays", async ({
   page,
 }) => {
@@ -1300,9 +1303,9 @@ test("the command line: no autocorrect, capitals or suggestions, one Run button 
   browserName,
 }) => {
   await page.goto("?test=manual");
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
-  // the field is off with no engine: the `engine` signal is set to show `ready` (the machine stays in `none`; nothing is
-  // run here)
+  await expect.poll(() => engineState(page)).toBe("none");
+  // the field is off with no engine: the `engine` signal is set to show `ready` (the machine
+  // stays in `none`; nothing is run here)
   await showEngine(page, { s: "ready" });
   if (isPhone(page)) await view(page, "Log");
   const field = page.getByRole("textbox", { name: "Command" });
@@ -1409,7 +1412,8 @@ test("a .dta tab: Save is off, and when the engine's dialog closes by itself the
   await expect(tab).toHaveAttribute("aria-selected", "true");
   await expect(save).toBeDisabled();
   // no engine: the command line is off, and Start engine opens the prompt; the engine starts, the prompt closes by
-  // itself and gives the focus to the editor's place, here the .dta tab (no editor is shown), and nothing runs by itself
+  // itself and gives the focus to the editor's place, here the .dta tab (no editor
+  // is shown), and nothing runs by itself
   await expect(page.getByRole("textbox", { name: "Command" })).toBeDisabled();
   await toolbarOf(page).getByRole("button", { name: "Start engine" }).click();
   await expect(page.getByRole("dialog", { name: "Download the engine?" })).toBeVisible();
@@ -1563,14 +1567,16 @@ test("Ctrl/Cmd+Enter runs from anywhere on the page, but not with a dialog open 
   await forget();
   await page.getByRole("textbox", { name: "Command" }).focus();
   await page.keyboard.press("ControlOrMeta+Enter");
-  await settle(page); // the key is handled in its own task: the frames after it have run, so has a run it would have started
+  // the key is handled in its own task: the frames after it have run, so has a run it would have started
+  await settle(page);
   expect(await lastKind()).toBeNull();
 
   // a dialog open: nothing runs
   await openDialog(page, { d: "close-tab", path: "a.do" });
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("ControlOrMeta+Enter");
-  await settle(page); // the key is handled in its own task: the frames after it have run, so has a run it would have started
+  // the key is handled in its own task: the frames after it have run, so has a run it would have started
+  await settle(page);
   expect(await lastKind()).toBeNull();
 });
 
@@ -1581,7 +1587,8 @@ test("Ctrl/Cmd+Enter with the focus on a toolbar button runs the file once and d
   await startEngine(page);
   await ready(page);
   await open(page, "a.do");
-  // Save (on while a text file is open); the phone's toolbar has no Save, so its ⋯ button, whose press would open a menu
+  // Save (on while a text file is open); the phone's toolbar has no Save, so its ⋯
+  // button, whose press would open a menu
   const button = toolbarOf(page).getByRole("button", isPhone(page) ? { name: "More actions" } : { name: /^Save/ });
   await expect(button).toBeEnabled();
   await button.evaluate((b) => {
@@ -1633,7 +1640,8 @@ test("Ctrl/Cmd+Enter: a checkbox, a button or a contenteditable=false area does 
       await expect.poll(lastKind, { message: id }).toBe("file");
       await ready(page);
     } else {
-      await settle(page); // the key is handled in its own task: the frames after it have run, so has a run it would have started
+      // the key is handled in its own task: the frames after it have run, so has a run it would have started
+      await settle(page);
       expect(await lastKind(), id).toBeNull();
     }
   }
@@ -1644,7 +1652,8 @@ test("Ctrl/Cmd+Enter: a checkbox, a button or a contenteditable=false area does 
   await page.getByRole("button", { name: "More actions" }).click();
   await expect(page.getByRole("menu")).toBeVisible();
   await page.keyboard.press("ControlOrMeta+Enter");
-  await settle(page); // the key is handled in its own task: the frames after it have run, so has a run it would have started
+  // the key is handled in its own task: the frames after it have run, so has a run it would have started
+  await settle(page);
   expect(await lastKind()).toBeNull();
 });
 
@@ -1667,7 +1676,7 @@ test("Break: the run stops before a line, with a note, Go to line and no error m
   await ready(page);
   await open(page, "loop.do");
   await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.engine)).toBe("running");
+  await expect.poll(() => engineState(page)).toBe("running");
   if (isPhone(page)) {
     const pill = page.locator(".btn.stop.pill .label:not([aria-hidden]) .pill-time");
     await expect(pill).toHaveText(/^\d+(\.\d)? s$/);
@@ -1736,11 +1745,13 @@ test("the log follows the end through runs that print wide lines (the running ba
   await expect.poll(fromEnd, { message: "at the end after run 5, scrolled sideways" }).toBeLessThanOrEqual(1);
   // the visitor scrolls up: the log keeps its place while a run adds lines
   await log.evaluate((pre) => {
-    // the visitor's input (a wheel event stands in for it, as the log only clears its following after one), then the move
+    // the visitor's input (a wheel event stands in for it, as the log only clears its
+    // following after one), then the move
     pre.parentElement!.dispatchEvent(new WheelEvent("wheel", { deltaY: -500, bubbles: true }));
     pre.parentElement!.scrollTop = 0;
   });
-  await settle(page); // a scroll event is delivered with the next frame: three frames have run, and the log has taken it
+  // a scroll event is delivered with the next frame: three frames have run, and the log has taken it
+  await settle(page);
   await run(6);
   expect(await log.evaluate((pre) => pre.parentElement!.scrollTop)).toBe(0);
   expect(await fromEnd()).toBeGreaterThan(100);
@@ -1748,7 +1759,8 @@ test("the log follows the end through runs that print wide lines (the running ba
   await log.evaluate((pre) => {
     pre.parentElement!.scrollTop = pre.parentElement!.scrollHeight;
   });
-  await settle(page); // a scroll event is delivered with the next frame: three frames have run, and the log has taken it
+  // a scroll event is delivered with the next frame: three frames have run, and the log has taken it
+  await settle(page);
   await run(7);
   await expect.poll(fromEnd, { message: "at the end after run 7, scrolled back down" }).toBeLessThanOrEqual(1);
 });
@@ -1792,7 +1804,8 @@ test("the log follows the end while pasted lines run one after another (the runn
     pre.parentElement!.dispatchEvent(new WheelEvent("wheel", { deltaY: -500, bubbles: true }));
     pre.parentElement!.scrollTop = 0;
   });
-  await settle(page); // a scroll event is delivered with the next frame: three frames have run, and the log has taken it
+  // a scroll event is delivered with the next frame: three frames have run, and the log has taken it
+  await settle(page);
   await paste(block(4));
   await stopped();
   await ready(page);
@@ -1842,7 +1855,8 @@ test("the command line: Enter runs and clears, ↑ recalls; a paste of lines run
     "nosuchcommand",
   ]);
   await expect(field).toHaveValue("");
-  // with no line break the browser pastes as usual; so too with line breaks only at the end (one copied line): nothing runs
+  // with no line break the browser pastes as usual; so too with line breaks only at the
+  // end (one copied line): nothing runs
   expect(await paste("display 5")).toBe(false);
   const runCount = await page.evaluate(() => window.__dofile.state.history.value.length);
   expect(await paste("display 6\n")).toBe(false);
@@ -1862,7 +1876,8 @@ test("the phone's command line: the Run button runs the text as Enter does, an e
   // empty: it looks off (aria-disabled, not disabled, so a tap still keeps the keyboard), and a tap runs nothing
   await field.focus();
   await expect(send).toHaveAttribute("aria-disabled", "true");
-  await expect(send).not.toHaveAttribute("disabled"); // Playwright counts aria-disabled as disabled, so no toBeEnabled()
+  // Playwright counts aria-disabled as disabled, so no toBeEnabled()
+  await expect(send).not.toHaveAttribute("disabled");
   await send.tap({ force: true }); // and it would wait for "enabled" before a tap
   await expect(field).toBeFocused();
   expect(await page.evaluate(() => window.__dofile.state.history.value.length)).toBe(0);
@@ -1907,7 +1922,7 @@ test("the command line with no engine: disabled, with the hint while it is empty
   page,
 }) => {
   await page.goto("?test=manual");
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
+  await expect.poll(() => engineState(page)).toBe("none");
   if (isPhone(page)) await view(page, "Log");
   const field = page.getByRole("textbox", { name: "Command" });
   const line = page.locator(".cmdline");
@@ -1957,7 +1972,7 @@ test("the command line with no engine: disabled, with the hint while it is empty
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(toastOf(page)).toHaveCount(0);
   await expect(field).toHaveValue("");
-  expect(await page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
+  expect(await engineState(page)).toBe("none");
   expect(await page.evaluate(() => window.__dofile.drops())).toEqual([]);
   expect(await page.evaluate(() => window.__dofile.state.history.value)).toEqual([]);
 
@@ -2005,7 +2020,7 @@ test("with no engine nothing offers to run: Run is Start engine and Ctrl/Cmd+Ent
   page,
 }) => {
   await setUp(page, { "a.do": "display 1\ndisplay 2\n" });
-  expect(await page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
+  expect(await engineState(page)).toBe("none");
   await open(page, "a.do");
   const bar = toolbarOf(page);
   const content = page.locator(".cm-content");
@@ -2035,12 +2050,12 @@ test("with no engine nothing offers to run: Run is Start engine and Ctrl/Cmd+Ent
   await page.keyboard.up("Enter");
   await page.keyboard.up(mod);
   await page.waitForTimeout(200);
-  expect(await page.evaluate(() => document.documentElement.dataset.engine)).toBe("asking");
+  expect(await engineState(page)).toBe("asking");
   await expect(prompt).toBeVisible();
   await expect(toastOf(page)).toHaveCount(0);
   await prompt.getByRole("button", { name: "Not now" }).click();
   await expect(prompt).toBeHidden();
-  expect(await page.evaluate(() => document.documentElement.dataset.engine)).toBe("declined");
+  expect(await engineState(page)).toBe("declined");
 
   // the button does the same; the engine starts, and nothing runs by itself
   await start.click();
@@ -2066,8 +2081,8 @@ test("while the engine starts, a command is refused with words and the draft sta
   let release = () => {};
   let requests = 0;
   const hold = () => {
-    const gate = new Promise<void>((ok) => {
-      release = ok;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
     });
     return gate;
   };
@@ -2079,7 +2094,6 @@ test("while the engine starts, a command is refused with words and the draft sta
   });
   await setUp(page, { "a.do": "display 1\n" });
   await open(page, "a.do");
-  const engineIs = () => page.evaluate(() => document.documentElement.dataset.engine);
   const toast = toastOf(page);
   const clear = () => clearToast(page);
   const focused = () =>
@@ -2089,6 +2103,7 @@ test("while the engine starts, a command is refused with words and the draft sta
         ? "the page"
         : `${a.tagName.toLowerCase()} ${a.getAttribute("aria-label") ?? a.textContent?.trim()}`;
     });
+  const engineIs = () => engineState(page);
   /** The download fails: the gate opens, and a new one is set for the next try. */
   const fail = async () => {
     const open = release;
@@ -2209,7 +2224,7 @@ test("with no engine Import and the log's help links are off: aria-disabled and 
   const toast = toastOf(page);
   const quiet = async () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    expect(await page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
+    expect(await engineState(page)).toBe("none");
     expect(await page.evaluate(() => window.__dofile.drops())).toEqual([]);
     expect(await page.evaluate(() => window.__dofile.state.history.value)).toEqual([]);
   };
@@ -2312,7 +2327,8 @@ test("a run that rewrites open files: a clean tab shows the run's version, keepi
   await expect(page.locator(".cm-content")).toHaveText(/^a\s*1\s*2\s*3\s*$/);
   expect(await dirty()).toBe(false);
 
-  // a version that is not text (a .dta saved under the name): the tab keeps its text, is unsaved, and the banner says so
+  // a version that is not text (a .dta saved under the name): the tab keeps its
+  // text, is unsaved, and the banner says so
   await run("save u.csv, replace");
   const binary = bannerOf(page, "The run changed u.csv, and it is no longer text.");
   await expect(binary.first()).toContainText(
@@ -2399,7 +2415,8 @@ test("a file's form follows the store's text the editor takes: a run's version (
     await page.keyboard.press("ControlOrMeta+s");
     await expect.poll(() => dirty(path)).toBe(false);
   };
-  // x.csv with an unsaved edit, w.csv clean; a run writes both with "\r\n" (file write: the engine's own writes are "\n")
+  // x.csv with an unsaved edit, w.csv clean; a run writes both with "\r\n" (file
+  // write: the engine's own writes are "\n")
   await open(page, "x.csv");
   await content.click();
   await page.keyboard.press("ControlOrMeta+End");
@@ -2425,9 +2442,9 @@ test("a file's form follows the store's text the editor takes: a run's version (
   expect(await storedText(page, "x.csv")).toBe("a\r\n9\r\nmine!");
   await expect(bannerOf(page, "The run changed x.csv.")).toHaveCount(0);
 
-  // Reload from the run takes the store's text in its form: a run gives x.csv the banner again with a "\n" version, then
-  // the store's version changes once more behind the editor (written here as another writer would: a BOM and "\r\n");
-  // Reload, edit and Save: the BOM and "\r\n"
+  // Reload from the run takes the store's text in its form: a run gives x.csv the banner again with a "\n" version,
+  // then the store's version changes once more behind the editor (written here as another writer would: a BOM and
+  // "\r\n"); Reload, edit and Save: the BOM and "\r\n"
   await page.keyboard.type("?");
   const r2 = await page.evaluate(
     (code) => window.__dofile.run(code),
@@ -2463,7 +2480,8 @@ test("a file's form follows the store's text the editor takes: a run's version (
   if (isPhone(page)) await view(page, "Editor");
   await page.keyboard.press("ControlOrMeta+s");
   await expect.poll(() => storedText(page, "b.do")).toBe("display 40+2\r\n");
-  expect((await page.evaluate(async () => [...(await window.__dofile.store.read("b.do"))]))[0]).toBe(0x64); // "d", no BOM
+  // "d", no BOM
+  expect((await page.evaluate(async () => [...(await window.__dofile.store.read("b.do"))]))[0]).toBe(0x64);
   const after = await nested();
   expect(after.rc, after.log).toBe(0);
   expect(after.log).toContain("42");
@@ -2543,15 +2561,15 @@ test("Ctrl/Cmd+Enter that the engine does not take says why in a toast and start
   // during a run (a loop with no end, through the hook): refused, with the toast, and no run started. The run's promise
   // is kept and awaited after Break (as engine.spec.ts does), so it settles before the test ends
   const loop = page.evaluate(() => window.__dofile.run("while 1 {\n  quietly display 1\n}"));
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.engine)).toBe("running");
+  await expect.poll(() => engineState(page)).toBe("running");
   await toEditor();
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(toast).toHaveText("Run is not available until the current run ends");
   expect(await runCount()).toBe(2);
-  expect(await page.evaluate(() => document.documentElement.dataset.engine)).toBe("running");
+  expect(await engineState(page)).toBe("running");
   await page.evaluate(() => window.__dofile.breakRun());
-  // Break stops it (rc 1), or resets the engine when the loop has not stopped within the grace (rc 9998: seen once in 20
-  // Firefox runs with six workers); either way the run has ended, and its promise has settled
+  // Break stops it (rc 1), or resets the engine when the loop has not stopped within the grace (rc 9998: seen once in
+  // 20 Firefox runs with six workers); either way the run has ended, and its promise has settled
   expect([1, 9998]).toContain((await loop)?.rc);
   await ready(page);
 });

@@ -6,6 +6,7 @@
 import {
   engineState,
   expect,
+  loadFonts,
   putFiles,
   SAMPLE,
   settle,
@@ -14,7 +15,7 @@ import {
   test,
   toolbarOf,
   twoFrames,
-} from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+} from "./fixtures.ts";
 import type { EngineSeed, Selection } from "./seed.ts";
 import { seedEditorBox, seedLog, seedStatusBar, showEngine, showPhoneView } from "./seed.ts";
 
@@ -154,8 +155,8 @@ test("the layout: desktop panes or the phone's views; the theme button cycles an
   expect(after).toEqual({ body: false, trigger: false, inPage: true });
 });
 
-// A list of another build (the site deployed again since the page loaded; in development, a stale snapshot) is refused with a
-// message, not run.
+// A list of another build (the site deployed again since the page loaded; in development, a stale snapshot)
+// is refused with a message, not run.
 test('a snapshot from a different build of the wheel is refused with reason "updated"; the message says reload in plain words, and the detail gives the cause', async ({
   page,
   request,
@@ -164,7 +165,8 @@ test('a snapshot from a different build of the wheel is refused with reason "upd
   expect(res.ok(), "no build: run npm run snapshot, then npm run build:local").toBe(true);
   const list = await res.json();
   expect(list.built, "no snapshot: run npm run snapshot, then npm run build:local").toBeTruthy();
-  // the build's list is the one statement of the build: a list of another build id is a site updated since the page loaded
+  // the build's list is the one statement of the build: a list of another build id is
+  // a site updated since the page loaded
   await page.route("**/start-files.json", (route) => route.fulfill({ json: { ...list, buildId: "0".repeat(64) } }));
   await page.goto("?test");
   await startEngine(page);
@@ -196,14 +198,14 @@ test("a file store of a newer version (another page upgraded it): the start fail
   await page.goto("?test");
   await page.evaluate(
     () =>
-      new Promise((ok, no) => {
+      new Promise((resolve, reject) => {
         const r = indexedDB.open("dofile", 2);
         r.onsuccess = () => {
           r.result.close();
-          ok(null);
+          resolve(null);
         };
-        r.onerror = () => no(r.error);
-        r.onblocked = () => no(new Error("blocked"));
+        r.onerror = () => reject(r.error);
+        r.onblocked = () => reject(new Error("blocked"));
       }),
   );
   await startEngine(page);
@@ -221,14 +223,15 @@ test("a file store of a newer version (another page upgraded it): the start fail
 
 // ?snapshot=0 is the normal boot (Pyodide's runtime and packages from the CDN).
 test("?snapshot=0: the normal boot still starts and runs the sample", async ({ page, browserName }) => {
-  // Not in the two WebKit projects (webkit, iphone): there, on Linux, the normal boot now and then never finishes loading
-  // its packages (2 of about 49 CI runs, none in Chromium or Firefox; every download had arrived, Pyodide printed
-  // "Loading ..." and never "Loaded"; a stall, not a slow start, so a longer wait does not help). The snapshot start, the
-  // page's default, has not shown it. What this skip leaves untested: WebKit's normal boot. The machine has no timeout
-  // for a start that stalls.
+  // Not in the two WebKit projects (webkit, iphone): there, on Linux, the normal boot now and then never finishes
+  // loading its packages (2 of about 49 CI runs, none in Chromium or Firefox; every download had arrived, Pyodide
+  // printed "Loading ..." and never "Loaded"; a stall, not a slow start, so a longer wait does not help). The snapshot
+  // start, the page's default, has not shown it. What this skip leaves untested: WebKit's normal boot. The machine has
+  // no timeout for a start that stalls.
   test.skip(browserName === "webkit", "WebKit on Linux: the normal boot's package load stalls now and then");
-  // This test has failed now and then in Firefox, cause unknown: a failed start must say why (the state's reason and detail,
-  // and what the page logged) instead of waiting out the poll and reporting only that the state was not "ready".
+  // This test has failed now and then in Firefox, cause unknown: a failed start must say why (the state's reason and
+  // detail, and what the page logged) instead of waiting out the poll and reporting
+  // only that the state was not "ready".
   const logged: string[] = [];
   page.on("console", (m) => logged.push(`${m.type()}: ${m.text()}`));
   page.on("pageerror", (e) => {
@@ -273,7 +276,7 @@ test("the toolbar does not move: its box and every button's box are the same in 
 }) => {
   await page.goto("?test=manual");
   await page.waitForFunction(() => "__dofile" in window);
-  await page.evaluate(() => document.fonts.ready); // measured in the page's fonts, not a fallback that is still showing
+  await loadFonts(page); // measured in the page's fonts, not in a fallback
   const head = { kind: "file", fresh_locals: true };
   // the sixteen states of the engine's state machine (src/app/types.ts, EngineState)
   const states: EngineSeed[] = [
@@ -376,7 +379,7 @@ test("the toolbar does not move: its box and every button's box are the same in 
 test("the desktop toolbar's buttons are all one height, and so are the pane heads' controls", async ({ page }) => {
   await page.goto("?test=manual");
   await page.waitForFunction(() => "__dofile" in window);
-  await page.evaluate(() => document.fonts.ready); // measured in the page's fonts, not a fallback that is still showing
+  await loadFonts(page); // measured in the page's fonts, not in a fallback
   for (const width of [1440, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     for (const sel of [null, [6, 7]] as Selection[]) {
@@ -404,14 +407,17 @@ test("the desktop toolbar's buttons are all one height, and so are the pane head
   }
 });
 
-// One tree for every width: the editor's slot and the log are the same nodes after a change of layout (not mounted twice).
+// One tree for every width: the editor's slot and the log are the same nodes after a
+// change of layout (not mounted twice).
 test("the editor and the log are never mounted again when the layout changes", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
   await page.goto("?test=manual");
-  await page.evaluate(() => {
-    for (const el of document.querySelectorAll(".editor-slot, .log-body"))
-      (el as HTMLElement & { tagged?: boolean }).tagged = true;
+  const panes = page.locator(".editor-slot, .log-body");
+  await expect(panes).toHaveCount(2); // the page renders after goto: main.tsx imports the test hook first
+  await panes.evaluateAll((els) => {
+    for (const el of els) (el as HTMLElement & { tagged?: boolean }).tagged = true;
   });
+
   for (const width of [1024, 390, 699, 700, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     await twoFrames(page);
@@ -476,13 +482,14 @@ test("the folded file list with no files: opened by keyboard, the focus goes to 
   await expect(pane.getByRole("button", { name: "File actions" })).toBeFocused();
 });
 
-// On a phone the page itself never scrolls: only panes do (an iPhone scrolled the page a few px). The emulated iPhone has
-// no real keyboard or toolbars, and Playwright cannot make a real touch scroll, so this guards the layout: the document is
-// no taller or wider than the window, and a scroll by script (and a wheel, where the browser takes one) leaves it at the
-// top. app/controllers/viewport.ts's keyboard handling is tested in test/app-viewport.test.ts.
+// On a phone the page itself never scrolls: only panes do (an iPhone scrolled the page a few px). The emulated iPhone
+// has no real keyboard or toolbars, and Playwright cannot make a real touch scroll, so this guards the layout: the
+// document is no taller or wider than the window, and a scroll by script (and a wheel, where the browser takes one)
+// leaves it at the top. app/controllers/viewport.ts's keyboard handling is tested in test/app-viewport.test.ts.
 test("phone: the page cannot scroll; only panes do", async ({ page, isMobile }) => {
   test.skip(!isMobile, "the iPhone profile");
   await page.goto("?test=manual");
+  await page.waitForFunction(() => "__dofile" in window);
   await twoFrames(page);
   for (const view of ["files", "editor", "log", "data", "results"] as const) {
     await showPhoneView(page, view);
@@ -517,9 +524,9 @@ test("phone: the page cannot scroll; only panes do", async ({ page, isMobile }) 
   expect(size).toBeGreaterThanOrEqual(16);
 });
 
-// A "Download all" that fails shows a banner above the editor (one, however often it fails), whose "Try again" downloads
-// again; a download that works removes it. On a phone it shows on every view (each view draws it; the hidden ones are
-// display: none). The store's zip is made to fail through the hook.
+// A "Download all" that fails shows a banner above the editor (one, however often it fails), whose "Try again"
+// downloads again; a download that works removes it. On a phone it shows on every view (each view draws it; the hidden
+// ones are display: none). The store's zip is made to fail through the hook.
 test("a failed Download all shows one banner with Try again, on every phone view; a download that works removes it", async ({
   page,
 }) => {
@@ -545,7 +552,8 @@ test("a failed Download all shows one banner with Try again, on every phone view
   // the shown view's banner (on a phone every view has a copy)
   const banner = page.locator(".pane:not([hidden]) .banner", { hasText: "Your files couldn't be downloaded" });
   await expect(banner).toBeVisible();
-  await expect(page.getByRole("status")).toHaveText("Your files couldn't be downloaded"); // said once, in the live region
+  // said once, in the live region
+  await expect(page.getByRole("status")).toHaveText("Your files couldn't be downloaded");
   expect(await failed()).toBe(1);
   // at 390 px, in every browser: the banner on each of the five views
   await page.setViewportSize({ width: 390, height: 800 });
@@ -569,10 +577,10 @@ test("a failed Download all shows one banner with Try again, on every phone view
   await expect(banner).toHaveCount(0);
 });
 
-// The phone's toast sits 8 px (--s2) above what is lowest on the view: the command line (Log) or the tab bar (the views with no
-// command line); with the keyboard open (viewport.ts's attributes, set by script: a real keyboard cannot be opened here) the
-// tab bar is hidden, and it sits above the command line, or on the keyboard's edge where the view has none. The four cases
-// the maintainer tries on a real phone (docs/web-audit-log.md, C5).
+// The phone's toast sits 8 px (--s2) above what is lowest on the view: the command line (Log) or the tab bar (the views
+// with no command line); with the keyboard open (viewport.ts's attributes, set by script: a real keyboard cannot be
+// opened here) the tab bar is hidden, and it sits above the command line, or on the keyboard's edge where the view has
+// none. The four cases the maintainer tries on a real phone (docs/web-audit-log.md, C5).
 for (const [view, keyboard] of [
   ["log", false],
   ["log", true],
@@ -607,7 +615,8 @@ for (const [view, keyboard] of [
     expect(rects.views === null).toBe(keyboard); // the tab bar is hidden with the keyboard open
     if (rects.views) expect(rects.views.bottom - rects.views.top).toBeCloseTo(61, 0); // --tabbar-h with no safe area
     const lowest = view === "log" ? rects.cmdline!.top : keyboard ? VISIBLE : rects.views!.top;
-    if (view === "log" && keyboard) expect(rects.cmdline!.bottom).toBeCloseTo(VISIBLE, 0); // the line sits on the keyboard
+    // the line sits on the keyboard
+    if (view === "log" && keyboard) expect(rects.cmdline!.bottom).toBeCloseTo(VISIBLE, 0);
     expect(rects.toast!.bottom).toBeCloseTo(lowest - 8, 0);
     expect(rects.toast!.top).toBeGreaterThanOrEqual(0);
   });

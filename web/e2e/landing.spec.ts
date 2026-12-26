@@ -1,17 +1,17 @@
-// The landing page and its links in real browsers. The landing page is static HTML at the root of the site's origin (SITE:
-// LOCAL_SITE_URL), the commands page at SITE/commands/, the editor a single-page app at the root of its own origin
-// (EDITOR: LOCAL_EDITOR_URL, Playwright's baseURL, so a relative URL is the editor's). The tests assert the landing
-// page's own content after each link, not only the URL: a host that answers a missing page with the editor would pass a
-// URL check. And they compare the whole address, origin included: "/" is a path of both origins. Also: the build's
-// numbers in the text, the theme button, the Copy buttons, and axe on the real page in both themes (`npm run axe` reads
-// the mockups from file: URLs; the built pages need a server).
+// The landing page and its links in real browsers. The landing page is static HTML at the root of the site's origin
+// (SITE: LOCAL_SITE_URL), the commands page at SITE/commands/, the editor a single-page app at the root of its own
+// origin (EDITOR: LOCAL_EDITOR_URL, Playwright's baseURL, so a relative URL is the editor's). The tests assert the
+// landing page's own content after each link, not only the URL: a host that answers a missing page with the editor
+// would pass a URL check. And they compare the whole address, origin included: "/" is a path of both origins. Also: the
+// build's numbers in the text, the theme button, the Copy buttons, and axe on the real page in both themes (`npm run
+// axe` reads the mockups from file: URLs; the built pages need a server).
 import { readFileSync } from "node:fs";
 
 import { AxeBuilder } from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
 import { LOCAL_EDITOR_URL, LOCAL_SITE_URL as SITE } from "../scripts/urls.ts";
-import { expect, isPhone, test } from "./fixtures.ts";
+import { engineState, expect, isPhone, test } from "./fixtures.ts";
 import { showEngine } from "./seed.ts";
 
 const PACKAGE_VERSION = /^version = "(.+)"$/m.exec(
@@ -86,7 +86,7 @@ test("Open the editor leads to the editor; its wordmark (or, on a phone, About d
 
 test("the other-tab dialog's Close editor leaves for the landing page", async ({ page }) => {
   await page.goto("?test=manual");
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
+  await expect.poll(() => engineState(page)).toBe("none");
   await showEngine(page, { s: "other-tab-idle" }, { d: "other-tab" });
   await page
     .getByRole("alertdialog", { name: "dofile is open in another tab" })
@@ -101,7 +101,7 @@ test("the failed-start banner's Browsers that work opens the landing page's sect
   context,
 }) => {
   await page.goto("?test=manual");
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
+  await expect.poll(() => engineState(page)).toBe("none");
   await showEngine(page, {
     s: "failed",
     reason: "no-wasm",
@@ -110,12 +110,12 @@ test("the failed-start banner's Browsers that work opens the landing page's sect
   });
   const popup = context.waitForEvent("page");
   await page.getByRole("link", { name: "Browsers that work" }).click();
-  const tab = await popup;
-  await tab.waitForLoadState();
-  expect(where(tab.url())).toBe(SITE);
-  expect(new URL(tab.url()).hash).toBe("#browsers");
-  await expect(tab.getByRole("heading", { level: 2, name: "Browsers that work" })).toBeVisible();
-  await expect(tab.locator("#browsers")).toBeInViewport();
+  const browserTab = await popup;
+  await browserTab.waitForLoadState();
+  expect(where(browserTab.url())).toBe(SITE);
+  expect(new URL(browserTab.url()).hash).toBe("#browsers");
+  await expect(browserTab.getByRole("heading", { level: 2, name: "Browsers that work" })).toBeVisible();
+  await expect(browserTab.locator("#browsers")).toBeInViewport();
 });
 
 test("the commands page is one link away, and back", async ({ page }) => {
@@ -175,8 +175,9 @@ test("the theme button cycles System, Light, Dark; the choice is kept under the 
   expect(await theme()).toBe("dark");
   await expect(button).toBeHidden(); // with no script, no theme button
   await page.unroute("**/*.js");
-  // the key is the editor's button's (test/site.test.ts compares them), but the editor is another origin, and the browser keeps
-  // the choice per origin: the editor starts from the system's (SPEC section 8, "URLs": what does not follow the editor)
+  // the key is the editor's button's (test/site.test.ts compares them), but the editor is another origin, and the
+  // browser keeps the choice per origin: the editor starts from the system's (SPEC section 8,
+  // "URLs": what does not follow the editor)
   expect(await page.evaluate(() => localStorage.getItem("dofile.theme"))).toBe("dark");
   await page.goto("?test=manual");
   expect(await theme()).toBeNull();
@@ -323,7 +324,8 @@ test("welcome.do and the run's log scroll sideways where they are too wide, by k
 for (const scheme of ["light", "dark"] as const) {
   test(`axe finds nothing on the landing and commands pages, ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    // the project's own width, then 980 px, where welcome.do and the run's log scroll sideways (their regions checked too)
+    // the project's own width, then 980 px, where welcome.do and the run's log scroll
+    // sideways (their regions checked too)
     for (const url of [SITE, `${SITE}commands/`, `${SITE}#980`]) {
       if (url === `${SITE}#980`) await page.setViewportSize({ width: 980, height: 900 });
       await page.goto(url);
@@ -420,7 +422,8 @@ test("the landing and commands pages load none of the editor's files: only their
     const requested: string[] = [];
     page.on("request", (r) => {
       const u = new URL(r.url());
-      if (u.pathname !== "/favicon.ico") requested.push(u.origin + u.pathname); // a browser's own guess, not something the page asks for
+      // a browser's own guess, not something the page asks for
+      if (u.pathname !== "/favicon.ico") requested.push(u.origin + u.pathname);
     });
     await page.goto(url);
     await page.evaluate(() => document.fonts.ready);

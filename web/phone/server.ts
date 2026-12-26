@@ -1,5 +1,5 @@
-// The phone check's server: passes every request on to the build's own `vite preview` (so the page has the headers it is
-// served with), puts the agent (agent.ts) first in the page, and carries check.ts's questions to it.
+// The phone check's server: passes every request on to the build's own `vite preview` (so the page has the headers it
+// is served with), puts the agent (agent.ts) first in the page, and carries check.ts's questions to it.
 import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -9,7 +9,7 @@ import { agent } from "./agent.ts";
 export const BLANK = "/__phone/blank";
 
 /** How long the page may take to answer one question. */
-const ANSWER = 30_000;
+const ANSWER_MS = 30_000;
 
 export async function serve(upstream: number) {
   let asked = 0;
@@ -69,7 +69,7 @@ export async function serve(upstream: number) {
     up.on("error", (e) => res.writeHead(502).end(String(e)));
     req.pipe(up);
   });
-  await new Promise<void>((done) => server.listen(0, "localhost", done));
+  await new Promise<void>((resolve) => server.listen(0, "localhost", resolve));
 
   return {
     port: (server.address() as AddressInfo).port,
@@ -82,7 +82,7 @@ export async function serve(upstream: number) {
           const at = queue.findIndex((q) => q.id === id);
           if (at >= 0) queue.splice(at, 1);
           reject(new Error("the page did not answer"));
-        }, ANSWER);
+        }, ANSWER_MS);
         waiting.set(id, ({ value, error }) => {
           clearTimeout(timer);
           waiting.delete(id);

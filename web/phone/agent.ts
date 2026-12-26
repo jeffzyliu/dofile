@@ -84,7 +84,7 @@ export function agent() {
         }
         await fetch("/__phone/answer", { method: "POST", body: JSON.stringify({ id, ...answer }) });
       } catch {
-        await new Promise((done) => setTimeout(done, 200)); // the server is gone, or the page is leaving
+        await new Promise((resolve) => setTimeout(resolve, 200)); // the server is gone, or the page is leaving
       }
     }
   };

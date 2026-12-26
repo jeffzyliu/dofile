@@ -40,7 +40,8 @@ const ENGINE_BYTES = 48_000_000;
 async function open(page: Page, url = "?test=manual&sample") {
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
   // The download size ("about 49 MB") is the snapshot's size, written into the page by the build and different in every
-  // build (38 KB between two builds of one commit moved 49.6 to 50.0 MB): a fixed value, so the text cannot depend on the build.
+  // build (38 KB between two builds of one commit moved 49.6 to 50.0 MB): a fixed value, so
+  // the text cannot depend on the build.
   await page.route(
     (u) => u.pathname.endsWith("/") || u.pathname.endsWith(".html"),
     async (route) => {
@@ -67,16 +68,17 @@ async function open(page: Page, url = "?test=manual&sample") {
 }
 
 /** A phone shows one view at a time; on a desktop every pane is in sight and this does nothing. */
-const view = (page: Page, tab: PhoneView) => (isPhone(page) ? showPhoneView(page, tab) : Promise.resolve());
+const view = (page: Page, phoneView: PhoneView) => (isPhone(page) ? showPhoneView(page, phoneView) : Promise.resolve());
 
 /** The pixels a state may differ by, for a state that cannot be made to hold still (a state that will not hold still
- *  is dropped, not loosened: an entry here needs its measured maximum over 10 or more compares, plus a stated margin, and
- *  must stay under 12 pixels, which hide a punctuation change). Empty: with the flags of screenshots.config.ts and the
- *  scrollbar rule in FREEZE, 81 shots over 11 compares of one build differed by 0 pixels (docs/test-map.md). */
+ *  is dropped, not loosened: an entry here needs its measured maximum over 10 or more compares, plus a stated margin,
+ *  and must stay under 12 pixels, which hide a punctuation change). Empty: with the flags of screenshots.config.ts and
+ *  the scrollbar rule in FREEZE, 81 shots over 11 compares of one build differed by 0 pixels (docs/test-map.md). */
 const ALLOW: Record<string, number> = {};
 
-/** SHOTS_DIFFS: one JSON line for each shot (project, state, pixels that differ, allowance), which `npm run shots` reads
- *  for its report of near-misses (a diff of 1 to the allowance passes, and a small real change must still be seen). */
+/** SHOTS_DIFFS: one JSON line for each shot (project, state, pixels that differ, allowance), which `npm run shots`
+ *  reads for its report of near-misses (a diff of 1 to the allowance passes, and a small
+ *  real change must still be seen). */
 const diffsFile = process.env.SHOTS_DIFFS;
 function record(name: string, diff: number, allow: number) {
   if (!diffsFile) return;
@@ -311,17 +313,19 @@ for (const [name, banner] of BANNERS)
   test(name, async ({ page }) => {
     await open(page);
     await addBanner(page, banner);
-    // a phone's banner is in the views that show its kind (the reset banner is not in the Editor view): the first that has it
+    // a phone's banner is in the views that show its kind (the reset banner is not in the
+    // Editor view): the first that has it
     const seen = page.locator(".banner:visible");
-    for (const tab of ["editor", "log", "files", "data", "results"] as const) {
-      await view(page, tab);
+    for (const phoneView of ["editor", "log", "files", "data", "results"] as const) {
+      await view(page, phoneView);
       if (await seen.count()) break;
     }
     await expect(seen.first()).toBeVisible();
     await shot(page, name);
   });
 
-// the engine's states that put a banner above the editor (failed with each kind of first action, failed twice, declined)
+// the engine's states that put a banner above the editor (failed with each kind of
+// first action, failed twice, declined)
 const FAILED_STATES: [string, Parameters<typeof showEngine>[1]][] = [
   ["engine-failed-unknown", { s: "failed", reason: "unknown", detail: "cause", message: FAILED.unknown }],
   ["engine-failed-updated", { s: "failed", reason: "updated", detail: "cause", message: FAILED.updated }],
@@ -338,10 +342,10 @@ for (const [name, state] of FAILED_STATES)
   });
 
 // the phone's three views (the desktop's panes are in "ready-sample" and the states above)
-for (const tab of ["files", "editor", "log"] as const)
-  test(`phone view: ${tab}`, async ({ page }) => {
+for (const phoneView of ["files", "editor", "log"] as const)
+  test(`phone view: ${phoneView}`, async ({ page }) => {
     test.skip(!isPhone(page), "the phone's views");
     await open(page);
-    await showPhoneView(page, tab);
-    await shot(page, `phone-view-${tab}`);
+    await showPhoneView(page, phoneView);
+    await shot(page, `phone-view-${phoneView}`);
   });
