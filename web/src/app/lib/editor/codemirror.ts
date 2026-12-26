@@ -100,6 +100,7 @@ function logDecorations(state: EditorState): DecorationSet {
  *  take), and a change that replaces text with a curly quote in it is left alone. */
 const straightTyping: Extension = (() => {
   let kind = "";
+
   return [
     EditorView.domEventHandlers({
       beforeinput: (e) => {
@@ -113,6 +114,7 @@ const straightTyping: Extension = (() => {
       const fixed = straighten(text);
       const old = view.state.sliceDoc(from, to);
       if (!typed || fixed === text || straighten(old) !== old) return false;
+
       view.dispatch({
         changes: { from, to, insert: fixed },
         selection: { anchor: from + fixed.length },
@@ -145,6 +147,7 @@ function lineMarks(state: EditorState, lines: [number, number], m: typeof RUN) {
   const deco = new RangeSetBuilder<Decoration>();
   const gut = new RangeSetBuilder<GutterMarker>();
   const last = Math.min(lines[1], state.doc.lines);
+
   for (let n = Math.max(1, lines[0]); n <= last; n++) {
     const at = state.doc.line(n).from;
     deco.add(at, at, m.line);
@@ -154,6 +157,7 @@ function lineMarks(state: EditorState, lines: [number, number], m: typeof RUN) {
 }
 const gutterOf = (run: DecorationSet, err: DecorationSet, state: EditorState) => {
   const b: { from: number; m: GutterMarker }[] = [];
+
   for (const [set, m] of [
     [run, RUN.n],
     [err, ERR.n],
@@ -161,6 +165,7 @@ const gutterOf = (run: DecorationSet, err: DecorationSet, state: EditorState) =>
     const it = set.iter();
     for (; it.value; it.next()) b.push({ from: state.doc.lineAt(it.from).from, m });
   }
+
   return RangeSet.of(
     b.map((x) => x.m.range(x.from)),
     true,
@@ -200,10 +205,12 @@ export const lineMarksField = StateField.define<Marks>({
       at !== null && tr.docChanged && lineDeleted(tr.changes, tr.startState.doc, at)
         ? Decoration.none
         : err.map(tr.changes);
+
     for (const e of tr.effects) {
       if (e.is(setRunLines)) run = e.value ? lineMarks(tr.state, e.value, RUN).deco : Decoration.none;
       if (e.is(setErrorLine)) err = e.value ? lineMarks(tr.state, [e.value, e.value], ERR).deco : Decoration.none;
     }
+
     if (run === marks.run && err === marks.err && !tr.docChanged) return marks;
     return { run, err, gutter: gutterOf(run, err, tr.state) };
   },

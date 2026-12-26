@@ -43,18 +43,22 @@ function keepOpen(field: Renaming, problem: string) {
 async function endDraft(field: Renaming, name: string | null, leaving: boolean) {
   const kind = field.draft!;
   const what = kind === "file" ? "file" : "folder";
+
   if (name === null) {
     renaming.value = null;
     rovingPath.value = field.from; // the row the visitor came from, not the draft's path or the open file's row
     focusTree();
     return;
   }
+
   const dir = parentOf(field.path);
   const askedName = name.trim() === "" || name === baseName(field.path) ? undefined : name;
+
   // a draft's name may be a path: "sub/x.do" makes sub
   let problem = askedName === undefined ? null : newPathProblem(askedName, dir, files.value);
   if (problem && !leaving) return keepOpen(field, problem);
   if (leaving && rovingPath.value === field.path) rovingPath.value = field.from; // the draft's path is not a row
+
   progress.isEnding = true;
   let newPath: string;
   try {
@@ -77,11 +81,14 @@ async function endDraft(field: Renaming, name: string | null, leaving: boolean) 
   } finally {
     progress.isEnding = false;
   }
+
   if (problem)
     showToast(`${problem} Made ${baseName(newPath)} instead.`); // the reason line is gone with the field
   else if (askedName?.includes("/")) unfold(parentOf(newPath)); // a folder the name went through may be folded
+
   // leaving: the visitor's tap decides what is open and where the focus is
   if (kind === "file" && !leaving) void openFile(newPath); // a store failure is openFile's to report
+
   if (renaming.value?.id !== field.id) return; // another field was started meanwhile
   renaming.value = null;
   if (!leaving) focusRow(newPath);
@@ -109,6 +116,7 @@ export function startDraft(kind: keyof typeof NEW_NAMES, dir: string) {
   const what = kind === "file" ? "file" : "folder";
   if (store.blocked)
     return fail(`New ${what}`, `Couldn't create the ${what}`)(new Error("the files are another tab's"));
+
   unfold(dir);
   currentDir.value = dir;
   startRename(
@@ -127,6 +135,7 @@ export async function endRename(name: string | null, leaving = false) {
   const field = renaming.value;
   if (!field || progress.isEnding) return;
   if (field.draft) return endDraft(field, name, leaving);
+
   const dir = parentOf(field.path);
   const newPath = name === null ? field.path : joinPath(dir, name);
   if (newPath !== field.path) {
@@ -137,6 +146,7 @@ export async function endRename(name: string | null, leaving = false) {
       field.path,
     );
     if (problem) return keepOpen(field, problem);
+
     progress.isEnding = true;
     try {
       await renameEntry(field.path, newPath);
@@ -146,8 +156,10 @@ export async function endRename(name: string | null, leaving = false) {
     } finally {
       progress.isEnding = false;
     }
+
     currentDir.value = movedPath(currentDir.value, field.path, newPath); // the current folder, or one above it, was renamed
   }
+
   if (renaming.value?.id !== field.id) return; // another field was started meanwhile
   renaming.value = null;
   focusRow(newPath);
@@ -163,6 +175,7 @@ export function clearProblem(field: Renaming) {
 export async function leaveField(field: Renaming, name: string): Promise<void> {
   if (renaming.value?.id !== field.id) return;
   if (field.draft) return endRename(name, true); // a draft is written when the field is left
+
   // leaving the field: rename when the name can be used, else cancel
   const usable =
     name === baseName(field.path) ||

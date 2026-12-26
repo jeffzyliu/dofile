@@ -103,9 +103,11 @@ export function watchViewport({
   onSelection?: (target: Element) => boolean;
 } = {}): { update: () => void; stop: () => void } {
   if (!vv || !root) return { update: () => {}, stop: () => {} };
+
   let width = 0;
   let tallest = 0; // the tallest layout viewport seen at this width
   let quiet = 0; // counts the updates, so only the last one's timer reveals
+
   // The drag guard. While the keyboard is open, iOS lets a drag scroll the window by the keyboard's height from
   // anything that cannot scroll, even with overflow: hidden; scrolling back would only snap it each frame, and CSS
   // touch-action was not enough on an iPhone. So a touchmove that nothing under the finger can follow is cancelled. Its
@@ -113,12 +115,15 @@ export function watchViewport({
   let x = 0;
   let y = 0;
   let guarding = false;
+
   const start = (e: Event) => {
     ({ clientX: x, clientY: y } = (e as TouchEvent).touches[0]);
   };
+
   const drag = (e: Event) => {
     const { touches } = e as TouchEvent;
     if (touches.length !== 1) return; // a pinch
+
     const [dx, dy] = [x - touches[0].clientX, y - touches[0].clientY];
     ({ clientX: x, clientY: y } = touches[0]);
     const target = e.target as Element;
@@ -126,6 +131,7 @@ export function watchViewport({
     for (let el: Element | null = target; el; el = el.parentElement) if (canScroll(el, dx, dy)) return;
     e.preventDefault();
   };
+
   const guard = (on: boolean) => {
     if (on === guarding) return;
     guarding = on;
@@ -133,32 +139,42 @@ export function watchViewport({
     touch?.[listen]("touchstart", start, { passive: true, capture: true });
     touch?.[listen]("touchmove", drag, { passive: false, capture: true });
   };
+
   const update = () => {
     const h = layoutHeight();
     const w = layoutWidth();
+
     if (w !== width) {
       width = w;
       tallest = 0;
     }
+
     tallest = Math.max(tallest, h);
+
     // zoomed in (a pinch), the visual viewport is small because of the zoom, not a keyboard
     const unzoomed = Math.abs(vv.scale - 1) < 0.01;
+
     // iOS Safari, Chrome 108+ and Firefox 132+ on Android shrink only the visual viewport for the keyboard, which then
     // covers the page's bottom (index.html sets no `interactive-widget`, so Android keeps that default)
     const covered = h - vv.height > KEYBOARD_MIN_PX;
+
     // an older browser shrinks the layout viewport too, so the two match: compare with the tallest at this width
     const shrunk = typing() && tallest - h > KEYBOARD_MIN_PX;
     const open = enabled() && unzoomed && (covered || shrunk);
+
     if (open) {
       const opening = !("keyboard" in root.dataset);
       root.style.setProperty("--vv-height", `${vv.height}px`);
       root.dataset.keyboard = "";
+
       // Safari pans the page up to the focused field before the page hears of it: scroll straight back, so the pan
       // shows for one frame and .app stays at the top
       if (vv.offsetTop > 0 || panned()) scrollTop();
       guard(true);
+
       // scrolling back hides the editor's caret again: reveal it now, and again once the viewport has settled
       if (opening) reveal();
+
       const n = ++quiet;
       later(() => {
         if (n === quiet && "keyboard" in root.dataset) reveal();
@@ -167,11 +183,13 @@ export function watchViewport({
       root.style.removeProperty("--vv-height");
       delete root.dataset.keyboard;
       guard(false);
+
       // a scroll after the last update (reveal on a field that then lost the focus) would keep the page panned, and
       // .app, fixed to the layout viewport, short
       if (panned()) scrollTop();
     }
   };
+
   // resize: the keyboard opens or closes; scroll: the browser pans the visible area (to the focused field); focus: a
   // text field takes or loses it (after the event, when activeElement has moved)
   const soon = () => later(update);
@@ -180,6 +198,7 @@ export function watchViewport({
   root.addEventListener?.("focusin", soon);
   root.addEventListener?.("focusout", soon);
   update();
+
   return {
     update,
     stop: () => {

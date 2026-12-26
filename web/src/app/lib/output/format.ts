@@ -22,6 +22,7 @@ export function shortValue(v: Value): string {
   if (typeof v === "string") return v;
   if (!Number.isFinite(v)) return ".";
   if (v === 0) return "0";
+
   const abs = Math.abs(v);
   const plain = abs >= BIG || abs < SMALL ? "e" : v.toPrecision(8); // 99999999.6 rounds up to exponent form
   if (plain.includes("e")) {
@@ -144,7 +145,9 @@ export function sections(results: Results | null, macros: Macros | null): Result
   for (const id of ["e", "r"] as const) {
     const set = results?.[id];
     if (!results || !set) continue;
+
     const groups: ResultGroup[] = [];
+
     const add = (kind: "scalars" | "macros" | "matrices", title: string, open: boolean) => {
       const names = Object.keys(set[kind]);
       if (!names.length) return;
@@ -155,10 +158,12 @@ export function sections(results: Results | null, macros: Macros | null): Result
       });
       groups.push({ id: `${id}.${kind}`, title, note: String(rows.length), open, rows });
     };
+
     add("scalars", "Scalars", id === "e" || eScalars === 0);
     add("macros", "Macros", false);
     add("matrices", "Matrices", false);
     if (!groups.length) continue;
+
     const cmd = id === "e" ? set.macros.cmd : undefined;
     out.push({
       id,
@@ -167,14 +172,17 @@ export function sections(results: Results | null, macros: Macros | null): Result
       groups,
     });
   }
+
   if (macros) {
     const locals = Object.entries(macros.locals);
     const system = new Set(macros.system_globals);
     const globals = Object.entries(macros.globals)
       .filter(([n]) => !system.has(n))
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+
     if (out.length || locals.length || globals.length) {
       const groups: ResultGroup[] = [];
+
       if (locals.length)
         groups.push({
           id: "m.locals",
@@ -183,6 +191,7 @@ export function sections(results: Results | null, macros: Macros | null): Result
           open: true,
           rows: locals.map(([n, v]) => ({ key: `local ${n}`, name: `\`${n}'`, value: v })),
         });
+
       if (globals.length)
         groups.push({
           id: "m.globals",
@@ -191,6 +200,7 @@ export function sections(results: Results | null, macros: Macros | null): Result
           open: false,
           rows: globals.map(([n, v]) => ({ key: `global ${n}`, name: `$${n}`, value: v })),
         });
+
       if (groups.length) out.push({ id: "m", title: "Locals and globals", changed: false, groups });
     }
   }

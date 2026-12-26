@@ -52,6 +52,7 @@ export function Dialog({ title, children, actions, role = "dialog", onCancel, de
     e.preventDefault();
     cancel.current?.();
   };
+
   const onClose = () => {
     if (closing.current) return;
     const d = ref.current;

@@ -44,15 +44,19 @@ function MenuEntry({
   onPick: (item: Leaf, el: HTMLElement) => void;
 }) {
   const el = useRef<HTMLElement | null>(null);
+
   const grab = (node: HTMLElement | null) => {
     el.current = node;
   };
+
   useLayoutEffect(() => {
     if (placed && item.current) el.current?.scrollIntoView({ block: "nearest" });
   }, [placed]);
+
   useLayoutEffect(() => {
     if (placed && active) el.current?.focus();
   }, [placed, active]);
+
   return item.href ? (
     <a
       ref={grab}
@@ -158,6 +162,7 @@ export function MenuButton({
   const ref = given ?? own;
   const open = openMenuState.value?.anchor != null && openMenuState.value.anchor === ref.current;
   const show = (focus: "first" | "last") => openMenu({ label, items, anchor: ref.current, focus });
+
   return (
     <button
       ref={ref}
@@ -186,8 +191,10 @@ export function MenuButton({
 export function MenuHost() {
   const m = openMenuState.value;
   const ref = useRef<HTMLDivElement>(null);
+
   // the menu that is shown and in its place: its items may take the focus
   const [placed, setPlaced] = useState<Open | null>(null);
+
   // the active item of a menu; none yet: its `focus`
   const [nav, setNav] = useState<{ of: Open; at: number } | null>(null);
 
@@ -195,6 +202,7 @@ export function MenuHost() {
     const el = ref.current;
     if (!m || !el) return;
     if (hasPopover && !el.matches(":popover-open")) el.showPopover();
+
     // place it under the trigger (or at the point), inside the window
     const w = el.offsetWidth;
     const h = el.offsetHeight;
@@ -211,9 +219,11 @@ export function MenuHost() {
       if (!el.contains(e.target as Node) && !m.anchor?.contains(e.target as Node)) closeMenu({ restoreFocus: false });
     };
     const away = () => closeMenu({ restoreFocus: false });
+
     document.addEventListener("pointerdown", outside, true);
     addEventListener("resize", away);
     addEventListener("blur", away);
+
     return () => {
       document.removeEventListener("pointerdown", outside, true);
       removeEventListener("resize", away);
@@ -225,21 +235,26 @@ export function MenuHost() {
   if (!m) return null;
   const items = typeof m.items === "function" ? m.items() : m.items;
   const order = new Map<Leaf, number>(); // every item, the disabled ones too, in the order they are drawn
+
   const number = (list: MenuItem[]) => {
     for (const item of list)
       if (typeof item === "object" && "scroll" in item) number(item.scroll);
       else if (item !== "rule") order.set(item, order.size);
   };
+
   number(items);
   const on = [...order].flatMap(([item, n]) => (item.disabled ? [] : [n])); // the ones the arrow keys stop at
+
   // The active item is a position among all the items: another item turning enabled or disabled leaves it where it is
   const at = nav?.of === m ? nav.at : ((m.focus === "last" ? on.at(-1) : on[0]) ?? -1);
+
   const onKeyDown = (e: KeyboardEvent) => {
     // The active item may be a disabled one a click focused: Down goes to the first enabled item after it, Up to the
     // last before it
     const before = on.filter((n) => n < at).length;
     const place = on.includes(at) || e.key !== "ArrowDown" ? before : before - 1;
     const next = roveKey(e, place, on.length, { axis: "y", wrap: true });
+
     if (next !== null) {
       e.preventDefault();
       setNav({ of: m, at: on[next] });
@@ -249,16 +264,20 @@ export function MenuHost() {
       closeMenu();
     } else if (e.key === "Tab") closeMenu(); // focus back on the trigger first, then the browser's Tab moves on from it
   };
+
   const pick = (item: Leaf, el: HTMLElement) => {
     if (item.disabled) return;
+
     if (item.keepOpen) {
       el.focus(); // a tap does not focus a button in Safari (docs/web-page-flows.md, section 1): keep it on the item
       item.onSelect?.();
       return;
     }
+
     closeMenu();
     item.onSelect?.();
   };
+
   const renderItem = (item: MenuItem, i: number): ComponentChildren =>
     typeof item === "object" && "scroll" in item ? (
       <div key={i} class="menu-scroll">
@@ -279,6 +298,7 @@ export function MenuHost() {
         onPick={pick}
       />
     );
+
   return (
     <div
       ref={ref}

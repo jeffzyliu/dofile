@@ -26,6 +26,7 @@ export function VarTable({ variables, pick }: { variables: Variable[]; pick?: Pi
     e.preventDefault();
     buttons[next]?.focus();
   };
+
   return (
     <div class="scroll-x">
       <table class="t" onKeyDown={pick ? onKeyDown : undefined}>

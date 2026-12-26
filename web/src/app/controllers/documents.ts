@@ -109,6 +109,7 @@ function textPart(path: string, file: string, state?: EditorState): TextPart {
   const text = editorText(file); // the saved text as the editor holds it, so it compares with the document
   const st = signal(state ?? stateFor(path, text));
   const saved = signal<string | null>(text);
+
   // a selection or a mark changes the state, not the text: compare again only when the text or `saved` changed
   let doc: unknown = null;
   let was: string | null = null;
@@ -156,6 +157,7 @@ function followRuns() {
     const run = runOn(st) ? st.run : null;
     clearRunLines(run);
     if (!run || records.peek().some((d) => d.marked)) return;
+
     markErrors(onRunStart(run));
     const d = run.kind === "selection" && run.path && run.lines ? find(run.path) : undefined;
     const part = textOfDoc(d);
@@ -266,6 +268,7 @@ export function setAside(paths: string[]): { close(): void; putBack(): void } {
   const activeBefore = active.peek();
   const shown = attached?.doc;
   if (attached && shown && docs.includes(shown)) shown.scroll = attached.surface.scrollSnapshot(); // for putBack
+
   batch(() => {
     for (const d of docs) {
       const list = records.peek();
@@ -275,6 +278,7 @@ export function setAside(paths: string[]): { close(): void; putBack(): void } {
       if (active.peek() === d) active.value = rest[i] ?? rest[i - 1] ?? null;
     }
   });
+
   const standIn = active.peek();
   return {
     close() {
@@ -293,6 +297,7 @@ export function setAside(paths: string[]): { close(): void; putBack(): void } {
         ];
         if (active.peek() === standIn) active.value = activeBefore;
       });
+
       const st = engine.peek();
       clearRunLines(runOn(st) ? st.run : null); // its run may have ended meanwhile
     },
@@ -323,6 +328,7 @@ export function closeUnder(top: string): void {
 export function moved(from: string, to: string): string[] {
   const docs = records.peek().filter((d) => within(d.path.peek(), from));
   const paths: string[] = [];
+
   batch(() => {
     for (const d of docs) {
       const was = d.path.peek();
@@ -331,6 +337,7 @@ export function moved(from: string, to: string): string[] {
       paths.push(now);
       const part = textOfDoc(d);
       if (part) updatePart(part, { effects: language.reconfigure(languageExtensions(now)) });
+
       // its banners follow it
       for (const b of banners.peek())
         if ((b.b === "run-changed" || b.b === "save-failed") && b.path === was) {
@@ -400,8 +407,10 @@ export function ranOver(
   const d = find(path);
   const part = textOfDoc(d);
   if (!d || !part) return "same";
+
   const r = followRun(part.state.peek().doc.toString(), part.saved.peek(), text);
   if (r.t === "same") return "same"; // rewritten with the same text: nothing changes
+
   const saved = text === null ? null : editorText(text);
   if (r.t === "shown") {
     // change only where the texts differ, so the caret, the selection and the undo history are kept; then a new part
@@ -412,12 +421,15 @@ export function ranOver(
     });
   } else {
     part.saved.value = saved;
+
     // the run's rows are now the saved ones, and their form with them (not when the run wrote the editor's own rows,
     // or something that is not text)
     if (text !== null && r.dirty) part.form = formOf(text);
   }
+
   const dirty = r.t === "kept" && r.dirty;
   if (dirty && cancelsSave) cancelSave(path);
+
   // an earlier run's banner (one that was not text, say) no longer applies
   if (!dirty) for (const b of banners.peek()) if (b.b === "run-changed" && b.path === path) dismiss(b);
   return r.t === "shown" ? "shown" : dirty ? "kept" : "same";
@@ -462,9 +474,11 @@ export async function save(path: string | undefined = activeTab.peek() ?? undefi
   const d = path ? find(path) : undefined;
   const part = textOfDoc(d);
   if (!d || !part) return false;
+
   const text = part.state.peek().doc.toString(); // taken now: a keystroke while it waits is not saved
   const ours = () => isOpen(d) && d.content.peek() === part; // the document it took is still the tab's
   let written = d.path.peek(); // the name the text is written under: the tab's when its turn comes
+
   try {
     const issued = await fileTurn(function* (io) {
       if (!ours()) return null;
@@ -479,6 +493,7 @@ export async function save(path: string | undefined = activeTab.peek() ?? undefi
     say(`${baseName(ours() ? d.path.peek() : written)} couldn't be saved`);
     return false;
   }
+
   const now = ours() ? d.path.peek() : null;
   if (now !== null) {
     // the store has `text`: it is the saved text, in the form as written (the name decided whether the BOM was dropped)
@@ -486,6 +501,7 @@ export async function save(path: string | undefined = activeTab.peek() ?? undefi
     part.form = savedForm(part.form, written);
     for (const b of banners.peek()) if ((b.b === "save-failed" || b.b === "run-changed") && b.path === now) dismiss(b);
   }
+
   showToast(`Saved ${baseName(now ?? written)}`);
   return true;
 }
@@ -497,26 +513,31 @@ export async function save(path: string | undefined = activeTab.peek() ?? undefi
 export function attachView(view: EditorSurface): () => void {
   const mine: Attached = { surface: view, part: null, doc: null };
   attached = mine;
+
   for (const d of records.peek()) {
     const part = textOfDoc(d);
     if (part) part.state.value = part.state.peek().update({ effects: viewing.reconfigure(view.extensions) }).state;
   }
+
   const stop = effect(() => {
     const d = shownDoc.value;
     const part = d ? (d.content.value as TextPart) : null;
     untracked(() => {
       if (part === mine.part) return;
+
       // the place in the text the view leaves, when its tab is open and still text: a tab hidden keeps it, and a part
       // swapped in the shown tab (a reload, a run's text) takes it
       const left = mine.doc && isOpen(mine.doc) && textOfDoc(mine.doc) ? mine.doc : null;
       const place = left ? view.scrollSnapshot() : null;
       if (left && left !== d) left.scroll = place;
       const scroll = d && d === left ? place : (d?.scroll ?? null);
+
       mine.part = part;
       mine.doc = d;
       view.show(part?.state.peek() ?? null, scroll);
     });
   });
+
   return () => {
     stop();
     if (attached === mine) attached = null;

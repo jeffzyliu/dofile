@@ -88,6 +88,7 @@ async function callWithTimeout(request: StoreRequest): Promise<unknown> {
       );
     }, OP_TIMEOUT_MS);
   });
+
   const answer = (async () => request.run())(); // a store method that throws at once rejects here too, so the timer is still cleared
   return Promise.race([answer, late]).finally(() => clearTimeout(timer));
 }
@@ -95,6 +96,7 @@ async function callWithTimeout(request: StoreRequest): Promise<unknown> {
 async function perform<T>(body: (io: Io) => Turn<T>): Promise<T> {
   const self = { nested: false };
   const it = body(io);
+
   /** Resume the body; while its code runs, fileTurn refuses to start a turn. */
   const resume = (move: () => IteratorResult<Op, T>) => {
     turns.inBody = self;
@@ -104,17 +106,21 @@ async function perform<T>(body: (io: Io) => Turn<T>): Promise<T> {
       turns.inBody = null;
     }
   };
+
   const end = (e: Error) => {
     resume(() => it.return(undefined as T));
     return e;
   };
+
   let next = resume(() => it.next());
   for (;;) {
     if (self.nested) throw end(new Error("a turn cannot start inside another turn"));
     if (next.done) return next.value;
+
     const request = next.value as unknown as StoreRequest;
     if (!requests.has(request))
       throw end(new Error("a turn yielded something that is not a store operation: yield* io.<op>(...)"));
+
     let value: unknown;
     try {
       value = await callWithTimeout(request);

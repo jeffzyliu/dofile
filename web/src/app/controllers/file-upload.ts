@@ -40,8 +40,10 @@ const MAX_TRIES_SINCE_ANSWER = 3;
 
 async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
   if (!items.length) return [];
+
   const writtenPaths: string[] = [];
   let failedCount = 0;
+
   /** Write `item` (in a turn's body), expecting `expected` at its path (none: whatever is there); its open tab follows,
    *  or is reloaded by a replace. True once written, false when refused (counted), or the file found when the expectation
    *  fails. */
@@ -63,14 +65,17 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
       console.warn(`[dofile] upload ${item.path}: ${(e as Error)?.message ?? e}`);
       return false;
     }
+
     writtenPaths.push(item.path);
     if (isReplace) replaceStored(item.path, item.data, seen, { by: words, notText: "close" });
     else followStored(item.path, item.data, words);
     return true;
   }
+
   const itemByPath = new Map(items.map((item) => [item.path, item])); // the same path twice in one upload: the last one
   const clashes: Incoming[] = [];
   let alreadyStoredCount = 0; // the clashes that hold the uploaded bytes already: not asked, not written
+
   // the list, and the writes of the files that clash with none, in one turn: no page change comes between them
   await fileTurn(function* (io) {
     const storedByPath = new Map((yield* io.list()).map((f) => [f.path, f]));
@@ -84,12 +89,15 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
         clashes.push(item); // a run wrote it meanwhile
     }
   });
+
   const unaskedCount = writtenPaths.length + alreadyStoredCount; // "N other files uploaded" in the clash dialog
   let answerForRest: boolean | null = null; // "Do the same": replace (true) or keep (false) every clash left
   let storedWhenRestDecided = new Map<string, FileInfo | null>(); // the clashes left, as they were when "Do the same" with Replace came
   let lastClashDialog: Dialog = null;
+
   for (const [index, clash] of clashes.entries()) {
     let willReplace: boolean | null = answerForRest;
+
     // what a Replace writes over: the file as its dialog showed it, or as it was when "Do the same" decided it
     let expectedStored: Expectation | undefined = answerForRest
       ? (storedWhenRestDecided.get(clash.path) ?? "absent")
@@ -98,6 +106,7 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
     let askedAboutUnsaved = false; // asked with the unsaved words
     let seen: Seen | undefined; // the tab's text when that was answered
     let triesSinceAnswer = 0; // writes tried since the last question: every retry asks first, so more than this is a bug
+
     for (;;) {
       // an open file with unsaved edits is asked before "Do the same" replaces it; keeping it (Esc, Keep mine for the
       // rest) needs no question
@@ -110,6 +119,7 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
         while (dialog.value !== null) await noDialog(); // never over another dialog
         const storedNow = await fileTurn((io) => io.info(clash.path)); // not as the upload first listed it
         if (dialog.value !== null) continue; // another dialog opened while the file was read: wait for it too
+
         if (storedNow === null && !hasUnsavedEdits) {
           willReplace = true; // deleted meanwhile: written without asking, as a free path
           expectedStored = "absent";
@@ -128,6 +138,7 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
             changedWhileAsked,
             words: WORDS[words],
           });
+
           lastClashDialog = reply.shown;
           seen = seenText(clash.path);
           if (reply.answer === "stop") answerForRest = willReplace = false;
@@ -145,17 +156,21 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
           }
         }
       }
+
       if (!willReplace) break;
+
       if (++triesSinceAnswer > MAX_TRIES_SINCE_ANSWER) {
         failedCount++;
         console.warn(`[dofile] upload ${clash.path}: tried again without an answer`);
         break;
       }
+
       const outcome = await fileTurn(function* (io) {
         // edited since: asked in the unsaved words
         if (isOpenUnsaved(clash.path) && !(askedAboutUnsaved && isUnchanged(clash.path, seen))) return "unsaved";
         return yield* writeItem(io, clash, expectedStored, true);
       });
+
       if (outcome === "unsaved") {
         askedAboutUnsaved = changedWhileAsked = false;
         continue;
@@ -164,7 +179,9 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
       changedWhileAsked = true; // the file found instead of the one expected: asked again
     }
   }
+
   if (lastClashDialog !== null) closeDialog(lastClashDialog);
+
   if (words === "sample") {
     if (failedCount) showToast("Couldn't restore the sample", "error");
     else if (writtenPaths.length) showToast("Sample restored");
@@ -187,9 +204,11 @@ async function askClash(
   facts: ClashFacts,
 ): Promise<{ answer: ClashAnswer; shown: Dialog }> {
   const shown: Dialog = { d: "clash", path: clash.path, index: index + 1, total: clashCount };
+
   const answer = await new Promise<ClashAnswer>((resolve) => {
     asked = { facts, answer: resolve };
     openDialog(shown);
+
     // another dialog put in its place (another tab took the engine), with no answer: Esc's meaning. Here, not only
     // in the view, so an upload never waits for an answer that cannot come (the uploads after it would wait too).
     const stop = effect(() => {
@@ -200,6 +219,7 @@ async function askClash(
       });
     });
   });
+
   asked = null;
   return { answer, shown };
 }

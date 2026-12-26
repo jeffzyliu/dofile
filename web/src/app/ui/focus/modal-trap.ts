@@ -54,16 +54,20 @@ export function useModalTrap<T extends HTMLElement = HTMLElement>(options: Modal
   const { ref, el: read } = useElement(options.get);
   const latest = useRef(options);
   latest.current = options;
+
   useLayoutEffect(() => {
     const el = read()!;
     const isNative = el instanceof HTMLDialogElement;
     const active = document.activeElement;
     const opener = active instanceof HTMLElement && active !== document.body ? active : leaving.opener;
+
     if (isNative) {
       opener?.blur();
       if (!el.open) el.showModal();
     }
+
     latest.current.first(el)?.focus();
+
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
@@ -76,16 +80,20 @@ export function useModalTrap<T extends HTMLElement = HTMLElement>(options: Modal
         latest.current.onKey?.(e);
       }
     };
+
     if (!isNative) document.addEventListener("keydown", onKey);
+
     return () => {
       if (!isNative) document.removeEventListener("keydown", onKey);
       if (el.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
       if (isNative && el.open) el.close();
+
       leaving.opener = opener;
       queueMicrotask(() => {
         if (leaving.opener === opener) leaving.opener = null;
         if (document.activeElement && document.activeElement !== document.body) return;
         if (opener?.isConnected) opener.focus();
+
         // an opener that cannot take it (the head's "Clear…", disabled by the answer) leaves the focus on nothing
         if (!document.activeElement || document.activeElement === document.body) focusStable();
       });

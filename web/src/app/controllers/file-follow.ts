@@ -33,14 +33,17 @@ export function replaceStored(
   { by, notText }: { by: Writer; notText: "close" | "keep" },
 ): boolean {
   if (!seenText(path)) return true; // no text tab: nothing to replace
+
   const text = decodeText(bytes, true);
   if (isUnchanged(path, seen) && (text !== null || notText === "close")) {
     if (text === null) close(path);
     else reload(path, text);
     return true;
   }
+
   ranOver(path, text);
   cancelSave(path);
+
   // also when the store has the text it had before: the replacement the visitor asked for did not happen
   if (tabs.value.some((t) => t.path === path && t.dirty)) sayChanged(path, by);
   return false;
