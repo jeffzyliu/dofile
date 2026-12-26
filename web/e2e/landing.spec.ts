@@ -272,6 +272,30 @@ test("Copy: the text is copied, the button says Copied without changing size, an
   await expect(pip.locator(".copy-idle")).toBeVisible();
 });
 
+test("Copy where the browser gives no clipboard access: the text is copied the old way, and the keyboard stays on the button", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: () => Promise.reject(new Error("refused")) },
+      configurable: true,
+    });
+    document.execCommand = () => {
+      (window as any).copied = (document.activeElement as HTMLTextAreaElement).value;
+      return true;
+    };
+  });
+
+  await page.goto(SITE);
+  const pip = page.getByRole("button", { name: "Copy pip install dofile" });
+  await pip.focus();
+  await page.keyboard.press("Enter");
+
+  await expect(page.locator("#copy-status")).toHaveText("Copied to the clipboard");
+  expect(await page.evaluate(() => (window as any).copied)).toBe("pip install dofile");
+  await expect(pip).toBeFocused();
+});
+
 test("each Copy button fits inside its code box, and the one-line box is as high as its line", async ({ page }) => {
   await page.goto(SITE);
 

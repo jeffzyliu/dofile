@@ -55,11 +55,16 @@ async function copyText(text: string) {
   } catch {
     const field = Object.assign(document.createElement("textarea"), { value: text });
     field.style.cssText = "position:fixed;opacity:0";
+
+    // only a keyboard's focus is given back: after a click, focus() could draw a focus ring
+    const active = document.activeElement;
+    const keep = active instanceof HTMLElement && active.matches(":focus-visible") ? active : null;
+
     document.body.append(field);
     field.select();
-
     const ok = document.execCommand("copy");
     field.remove();
+    keep?.focus();
     return ok;
   }
 }

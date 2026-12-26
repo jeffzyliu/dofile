@@ -71,7 +71,7 @@ export function commandsHtml(data: CommandData, denied: string[]): { list: strin
 
 export function fillCommands(html: string, data: CommandData, denied: string[]): string {
   const { list, prefixes, count } = commandsHtml(data, denied);
-  const off = denied.map((d) => `<code>${esc(d)}</code>`).join(" and ");
+  const off = new Intl.ListFormat("en").format(denied.map((d) => `<code>${esc(d)}</code>`));
   return html
     .replace("<!--COMMANDS-->", list)
     .replace("<!--PREFIXES-->", prefixes)
