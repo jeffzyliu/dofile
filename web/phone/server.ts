@@ -9,7 +9,7 @@ export const BLANK = "/__phone/blank";
 
 const ANSWER_MS = 30_000;
 
-/** `rewrite` changes the page's HTML, before the agent is put in it. */
+/** `rewrite` runs before the agent is put in. */
 export async function serve(upstream: number, rewrite = (html: string) => html) {
   let asked = 0;
   const queue: { id: number; code: string }[] = [];

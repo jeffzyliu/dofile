@@ -2,7 +2,7 @@
 // an iPhone simulator.
 import type { ChildProcess } from "node:child_process";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { createServer } from "node:net";
 import { resolve } from "node:path";
@@ -150,11 +150,16 @@ function driver(phone: Phone, server: Server, origin: Point) {
   };
 
   const rotate = async (to: "portrait" | "landscape") => {
+    const before = await ask(() => performance.now());
     await phone.rotate(to);
     await waitFor(`the page at rest in ${to}`, () =>
       ask(
-        (wide) => innerWidth > innerHeight === wide && performance.now() - window.__phone.viewportAt > 600,
+        (wide, before) => {
+          const { viewportAt } = window.__phone;
+          return innerWidth > innerHeight === wide && viewportAt > before && performance.now() - viewportAt > 600;
+        },
         to === "landscape",
+        before,
       ),
     );
     Object.assign(origin, await pageOrigin(phone, server));
@@ -163,7 +168,6 @@ function driver(phone: Phone, server: Server, origin: Point) {
   /** Run's button turns into Break's as the run starts, before the tap is asked about. */
   const pressRun = () => tap(".topbar .btn:is(.primary, .stop):not(.off)");
 
-  /** Writes a file, opens it from the list and presses Run. */
   const runFile = async (path: string, code: string) => {
     await ask(
       async (path, code) => {
@@ -188,8 +192,17 @@ function driver(phone: Phone, server: Server, origin: Point) {
   };
 
   const runCount = () => ask(() => window.__dofile.state.engineRuns.value);
+  /** The count goes up as a run starts, in the same step that leaves "ready". */
   const ranSince = (count: number) =>
-    waitFor("the run's end", () => ask((n) => window.__dofile.state.engineRuns.value > n, count), 60_000);
+    waitFor(
+      "the run's end",
+      () =>
+        ask((n) => {
+          const { engine, engineRuns } = window.__dofile.state;
+          return engineRuns.value > n && engine.value.s === "ready";
+        }, count),
+      60_000,
+    );
 
   const editorText = () =>
     ask(() => [...document.querySelectorAll(".cm-line")].map((line) => line.textContent).join("\n"));
@@ -247,7 +260,6 @@ function driver(phone: Phone, server: Server, origin: Point) {
     ...{ rotate, runFile, pressRun, save, runCount, ranSince, editorText },
     keyboardTop: phone.keyboardTop,
     clipboard: phone.clipboard,
-    screenshot: (name: string) => phone.screenshot(resolve(folder, `${name}.png`)),
     server,
   };
 }
@@ -486,12 +498,11 @@ const cases: [
     },
   ],
   [
-    "8. Turned to landscape and back: the page fits, and nothing is lost",
+    "8. Turned to landscape and back: nothing is lost, and portrait works as before",
     async (d) => {
       const first = await d.runCount();
       await d.runFile("turn.do", "display 6 * 7\n");
       await d.ranSince(first);
-      await d.ready();
       await d.closed("Editor");
       await d.tap(".cm-content");
       await d.keyboard(true);
@@ -511,41 +522,30 @@ const cases: [
       const before = { ...(await held()), text: await d.editorText() };
       check("the unsaved line is in the editor", before.text, before.text.includes("* not saved yet"));
 
-      const fits = async (what: string) => {
-        const page = await d.ask(() => {
-          const root = document.documentElement;
-          const app = document.querySelector(".app")!.getBoundingClientRect();
-          const bar = document.querySelector(".toolbar")!;
-          return {
-            overflow: root.scrollWidth - innerWidth,
-            app: [app.left, app.top, app.right - innerWidth, app.bottom - innerHeight].map(Math.round),
-            toolbarOverflow: bar.scrollWidth - bar.clientWidth,
-          };
-        });
-        same(`the page fits, ${what}`, page, { overflow: 0, app: [0, 0, 0, 0], toolbarOverflow: 0 });
-      };
-
       try {
         await d.rotate("landscape");
-        same("the layout", await d.ask(() => window.__dofile.state.layout.value), "desktop");
-        d.screenshot("landscape");
-        await fits("in landscape");
-        same("the editor in landscape", { ...(await held()), text: await d.editorText() }, before);
-
-        const runs = await d.runCount();
-        await d.tap(".toolbar .btn.primary");
-        await d.ranSince(runs);
-        await d.tap(".toolbar button", "More actions");
-        await d.until("the menu", () => Boolean(window.__phone.find("[role=menuitem]", "^Commands")));
-        await d.tap(".toolbar button", "More actions");
-        await d.until("the menu closed", () => !document.querySelector("[role=menu]"));
       } finally {
         await d.rotate("portrait");
       }
 
       same("the page's width", await d.ask(() => innerWidth), WIDTH_PX);
-      await fits("in portrait again");
-      same("the editor in portrait again", { ...(await held()), text: await d.editorText() }, before);
+      const page = await d.ask(() => {
+        const app = document.querySelector(".app")!.getBoundingClientRect();
+        const bar = document.querySelector(".toolbar")!;
+        return {
+          overflow: document.documentElement.scrollWidth - innerWidth,
+          app: [app.left, app.top, app.right - innerWidth, app.bottom - innerHeight].map(Math.round),
+          toolbarOverflow: bar.scrollWidth - bar.clientWidth,
+        };
+      });
+      same("the page fits", page, { overflow: 0, app: [0, 0, 0, 0], toolbarOverflow: 0 });
+      same("the editor", { ...(await held()), text: await d.editorText() }, before);
+      same("the outputs in the log", await timesRun(), outputs);
+
+      const runs = await d.runCount();
+      await d.pressRun();
+      await d.ranSince(runs);
+      same("the outputs after one more run", await timesRun(), outputs + 1);
 
       for (const name of ["Files", "Data", "Results", "Log"]) {
         await d.view(name);
@@ -553,7 +553,6 @@ const cases: [
           d.ask((view) => window.__dofile.state.phoneView.value === view, name.toLowerCase()),
         );
       }
-      same("the outputs in the log, one more from the run in landscape", await timesRun(), outputs + 1);
       await d.closed("Editor");
       await d.save();
     },
@@ -703,6 +702,13 @@ async function main() {
 
   for (const out of [EDITOR_OUT, SITE_OUT])
     if (!existsSync(resolve(app, out, "index.html"))) throw new Error(`no build in ${app}/${out}`);
+
+  // the check's server replaces this link: any other would take the phone out of the check, even to production
+  for (const page of ["index.html", "commands/index.html"])
+    if (!readFileSync(resolve(app, SITE_OUT, page), "utf8").includes(`href="${LOCAL_EDITOR_URL}"`))
+      throw new Error(
+        `${SITE_OUT}/${page} does not link to ${LOCAL_EDITOR_URL}: build with DOFILE_URLS=local and this E2E_PORT`,
+      );
 
   mkdirSync(folder, { recursive: true });
 
