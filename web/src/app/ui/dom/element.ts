@@ -1,5 +1,5 @@
 // The element a hook acts on: drawn by the consumer with the ref a hook returns, or any other element the consumer's `get`
-// names. STYLE.md, "UI helpers".
+// names. CONVENTIONS.md, "UI helpers".
 import { useCallback, useRef } from "preact/hooks";
 
 /** The element a hook acts on, from the hook's own element (null before it is mounted); null for none. */

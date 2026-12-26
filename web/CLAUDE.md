@@ -44,8 +44,8 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   types; one `tsconfig.json` covers them all); Node strips the types, so imports spell the `.ts` extension and only erasable syntax is allowed (no `enum`,
   `namespace` or constructor parameter properties; `npm run check` enforces it). The engine's types are
   `src/engine/types.ts`; keep them and SPEC section 6 in step.
-- **Code style: `web/STYLE.md`** (comments, functions, where exports go, the contract of the shared UI helpers in `src/app/ui/`). Read it before
-  writing or reviewing code here.
+- **Code style: `web/STYLE.md`** (general: it names nothing of this project) **and `web/CONVENTIONS.md`** (imports, the shared UI
+  helpers, the glossary, what a check enforces, the exceptions). Read both before writing or reviewing code here.
 - **State.** One module of signals per owner, in `src/app/state/` (`engine.ts`, `files.ts`, `run.ts`, `layout.ts`,
   `notices.ts`, `saved.ts`, `theme.ts`, `clock.ts`; `output.ts`: the Output tabs; `focus-targets.ts`: who takes the focus), except the open tabs:
   `src/app/controllers/documents.ts` keeps one record per tab, its `tabs`, `activeTab` and `selection` are computeds over them,
@@ -90,7 +90,7 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
 - **Architecture rules are Biome rules, a type check and tests**: `biome.json` (imports by folder),
   `biome/architecture.grit` (a Biome plugin: each rule's files are a regex on `$filename`), `test/signals.types.ts`,
   `test/imports.test.ts` and `test/cycles.test.ts`. `biome.json` matches the path as written, so another folder's code is
-  imported by its root (`#app/`, `#views/`, `#engine/`, ...: `STYLE.md`, Imports), which a test checks. Each rule says itself in its
+  imported by its root (`#app/`, `#views/`, `#engine/`, ...: `CONVENTIONS.md`, Imports), which a test checks. Each rule says itself in its
   message or test name. A violation
   fails `npm run check`, `npm run lint:strict` or `npm test`: fix the code, not the rule, unless the rule has changed.
   A type a view needs lives in `src/app/types.ts`, not in a registry (type imports count as cycles). Tests that read
