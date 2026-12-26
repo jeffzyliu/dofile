@@ -9,6 +9,7 @@ const D = await import("#app/controllers/documents.ts");
 D.startDocuments();
 const { focusAfterClose } = await import("#app/controllers/close-focus.ts");
 const TS = await import("#app/controllers/file-tree.ts");
+const { focusWanted } = await import("#app/dev/focus-wanted.ts");
 const { findOpen, openFind } = await import("#app/controllers/log-find.ts");
 const { cancel, focusRequest, register, takeRequest } = await import("#app/state/focus-targets.ts");
 
@@ -46,15 +47,15 @@ test("focusRow makes the row the roving one and asks for it by path; focusTree a
   TS.focusRow("a.do");
 
   assert.equal(TS.rovingPath.value, "a.do");
-  assert.deepEqual(TS.focusWanted.value, { path: "a.do" });
+  assert.deepEqual(focusWanted.value, { path: "a.do" });
 
   TS.focusTree();
 
-  assert.deepEqual(TS.focusWanted.value, { path: null, anywhere: false });
+  assert.deepEqual(focusWanted.value, { path: null, anywhere: false });
 
   TS.focusTree(true);
 
-  assert.deepEqual(TS.focusWanted.value, { path: null, anywhere: true });
+  assert.deepEqual(focusWanted.value, { path: null, anywhere: true });
 });
 
 test("the row in the tab order takes a request with no path, though other rows come first", () => {
@@ -77,14 +78,14 @@ test("a request for a row waits until that row is registered, and the other rows
   TS.focusRow("b.do");
 
   assert.equal(takeRequest("tree", "a.do"), false);
-  assert.deepEqual(TS.focusWanted.value, { path: "b.do" });
+  assert.deepEqual(focusWanted.value, { path: "b.do" });
 
   const b = fake({ inside: [TREE] });
   reg("tree", () => b, "b.do");
 
   assert.equal(takeRequest("tree", "b.do"), true);
   assert.equal(doc.activeElement, b);
-  assert.equal(TS.focusWanted.value, null);
+  assert.equal(focusWanted.value, null);
 });
 
 test("a tree request takes the focus from nothing or from inside the tree, not from the editor; from anywhere it takes it from the editor too", () => {
@@ -117,17 +118,17 @@ test("rove ends a request for another row and for the row in the tab order, and 
   TS.focusRow("b.do");
   TS.rove("b.do");
 
-  assert.deepEqual(TS.focusWanted.value, { path: "b.do" });
+  assert.deepEqual(focusWanted.value, { path: "b.do" });
 
   TS.rove("c.do");
 
-  assert.equal(TS.focusWanted.value, null);
+  assert.equal(focusWanted.value, null);
   assert.equal(TS.rovingPath.value, "c.do");
 
   TS.focusTree();
   TS.rove("c.do");
 
-  assert.equal(TS.focusWanted.value, null);
+  assert.equal(focusWanted.value, null);
 });
 
 test("rove leaves another target's request alone", () => {
@@ -206,7 +207,7 @@ test("after the last tab closed the tree's row in the tab order is asked when th
 
   focusAfterClose();
 
-  assert.deepEqual(TS.focusWanted.value, { path: null, anywhere: false });
+  assert.deepEqual(focusWanted.value, { path: null, anywhere: false });
 
   cancel("tree");
   undo.splice(0).forEach((u) => {
@@ -230,7 +231,7 @@ test("with no tab left selected, the closed tab's element still in the page is n
 
   focusAfterClose();
 
-  assert.deepEqual(TS.focusWanted.value, { path: null, anywhere: false });
+  assert.deepEqual(focusWanted.value, { path: null, anywhere: false });
 });
 
 test("with the tab strip not drawn (a phone) the focus goes to the tree or the editor, not a tab", () => {

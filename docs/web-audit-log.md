@@ -692,10 +692,6 @@ Node's modules are reached through `process.getBuiltinModule` (`client.ts`, `wor
 glossary moved to `web/CLAUDE.md`, and a Biome rule bans the names it replaced. Later `web/STYLE.md` and the glossary became
 `.claude/rules/web/`, which Claude Code loads with the files they cover.
 
-Found while reading, and left:
-- `file-tree.ts` exports `focusWanted` only for the tests. `lock.ts`: `keepFiles` is not about the lock.
-- `editor.spec.ts`: a sleep that must match a limit in `RunControls.tsx`.
-
 ### The spacing pass, the docs and the last review
 
 | PR | Item | Merge commit | Review and verdict |

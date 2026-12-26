@@ -10,6 +10,7 @@ const D = await import("#app/controllers/documents.ts");
 D.startDocuments();
 const R = await import("#app/controllers/file-rename.ts");
 const TS = await import("#app/controllers/file-tree.ts");
+const { focusWanted } = await import("#app/dev/focus-wanted.ts");
 const { cancel } = await import("#app/state/focus-targets.ts");
 
 const paths = async () => (await store.list()).map((f) => f.path).sort();
@@ -74,7 +75,7 @@ test("startRename: the field takes the row in the tab order, remembers the row i
     { path: "a.do", problem: null, draft: undefined, from: "b.do" },
   );
   assert.equal(TS.rovingPath.value, "a.do");
-  assert.equal(TS.focusWanted.value, null);
+  assert.equal(focusWanted.value, null);
 
   R.startRename("b.do");
   assert.ok(R.renaming.value!.id !== first.id, "each field has its own id");
@@ -127,7 +128,7 @@ test("Enter with a usable name renames, closes the field, and asks the focus for
 
   assert.deepEqual(await paths(), ["b.do", "data", "data/x.do"]);
   assert.equal(R.renaming.value, null);
-  assert.deepEqual(TS.focusWanted.value, { path: "b.do" });
+  assert.deepEqual(focusWanted.value, { path: "b.do" });
   assert.equal(TS.rovingPath.value, "b.do");
 });
 
@@ -139,7 +140,7 @@ test("Enter on a folder that holds the current folder: the current folder follow
   await R.endRename("input");
 
   assert.equal(TS.currentDir.value, "input/sub");
-  assert.deepEqual(TS.focusWanted.value, { path: "input" });
+  assert.deepEqual(focusWanted.value, { path: "input" });
 });
 
 test("Enter with the name unchanged writes nothing and still gives the focus back to the row", async () => {
@@ -150,7 +151,7 @@ test("Enter with the name unchanged writes nothing and still gives the focus bac
 
   assert.deepEqual(calls, []);
   assert.equal(R.renaming.value, null);
-  assert.deepEqual(TS.focusWanted.value, { path: "a.do" });
+  assert.deepEqual(focusWanted.value, { path: "a.do" });
 });
 
 test("Esc cancels: nothing is written, the focus goes back to the row", async () => {
@@ -161,7 +162,7 @@ test("Esc cancels: nothing is written, the focus goes back to the row", async ()
 
   assert.deepEqual(calls, []);
   assert.equal(R.renaming.value, null);
-  assert.deepEqual(TS.focusWanted.value, { path: "a.do" });
+  assert.deepEqual(focusWanted.value, { path: "a.do" });
 });
 
 test("a name that cannot be used keeps the field open with the reason under it, and says it; typing clears the reason", async () => {
@@ -172,7 +173,7 @@ test("a name that cannot be used keeps the field open with the reason under it, 
   await R.endRename("b.do");
   assert.equal(R.renaming.value!.problem, "b.do already exists here.");
   assert.equal(R.renaming.value!.id, field.id, "the same field");
-  assert.equal(TS.focusWanted.value, null);
+  assert.equal(focusWanted.value, null);
   assert.equal(await announcement(), "b.do already exists here.");
 
   R.clearProblem(R.renaming.value!);
@@ -215,7 +216,7 @@ test("a rename whose file is gone says so in a toast and closes the field, a fol
   assert.equal(S.toast.value, "Couldn't rename a.do: it was moved or deleted.");
   assert.equal(S.toastError.value, true);
   assert.equal(R.renaming.value, null);
-  assert.deepEqual(TS.focusWanted.value, { path: null, anywhere: false });
+  assert.deepEqual(focusWanted.value, { path: null, anywhere: false });
 
   await reset({ "data/x.do": "x" });
   R.startRename("data");
@@ -292,7 +293,7 @@ test("a rename while another tab has the files, and one the store does not answe
   }
   assert.deepEqual(await paths(), ["b.do"]);
   assert.equal(R.renaming.value, null, "the field closes when the rename lands");
-  assert.deepEqual(TS.focusWanted.value, { path: "b.do" });
+  assert.deepEqual(focusWanted.value, { path: "b.do" });
   assert.equal(S.toast.value, "", "the second Enter asked for what is done");
 });
 
@@ -306,7 +307,7 @@ test("Enter in a field while another file's rename is still being written: both 
 
   assert.deepEqual(await paths(), ["b.do", "d.do"]);
   assert.equal(R.renaming.value, null);
-  assert.deepEqual(TS.focusWanted.value, { path: "d.do" });
+  assert.deepEqual(focusWanted.value, { path: "d.do" });
 });
 
 test("Enter, then the blur as the field goes: one rename", async () => {
@@ -331,13 +332,13 @@ test("leaving a rename's field: a usable name renames, the same name or a name t
   await R.leaveField(R.renaming.value!, "c.do");
   assert.deepEqual(await paths(), ["b.do", "c.do"]);
   assert.equal(R.renaming.value, null);
-  assert.deepEqual(TS.focusWanted.value, { path: "c.do" });
+  assert.deepEqual(focusWanted.value, { path: "c.do" });
 
   R.startRename("b.do");
   await R.leaveField(R.renaming.value!, "c.do");
   assert.deepEqual(await paths(), ["b.do", "c.do"]);
   assert.equal(R.renaming.value, null, "cancelled, not kept open");
-  assert.deepEqual(TS.focusWanted.value, { path: "b.do" });
+  assert.deepEqual(focusWanted.value, { path: "b.do" });
 
   R.startRename("b.do");
   await R.leaveField(R.renaming.value!, "b.do");
@@ -366,7 +367,7 @@ test("a field that another field has replaced is left alone: its blur does nothi
 
   assert.deepEqual(await paths(), ["b.do", "c.do"]);
   assert.equal(R.renaming.value!.path, "c.do", "the new field stays");
-  assert.equal(TS.focusWanted.value, null, "and no row is asked to take the focus");
+  assert.equal(focusWanted.value, null, "and no row is asked to take the focus");
 });
 
 test("a draft's Esc writes nothing and gives the focus back to the row the field came from", async () => {
@@ -379,7 +380,7 @@ test("a draft's Esc writes nothing and gives the focus back to the row the field
   assert.deepEqual(calls, []);
   assert.equal(R.renaming.value, null);
   assert.equal(TS.rovingPath.value, "a.do");
-  assert.deepEqual(TS.focusWanted.value, { path: null, anywhere: false }, "the row in the tab order");
+  assert.deepEqual(focusWanted.value, { path: null, anywhere: false }, "the row in the tab order");
   assert.deepEqual(await paths(), ["a.do"]);
 });
 
@@ -390,7 +391,7 @@ test("Enter in a file draft writes the typed name, opens it, lists it, and asks 
 
   assert.deepEqual(await paths(), ["a.do", "clean.do"]);
   assert.equal(R.renaming.value, null);
-  assert.deepEqual(TS.focusWanted.value, { path: "clean.do" });
+  assert.deepEqual(focusWanted.value, { path: "clean.do" });
   await sleep(50); // the file opens without the draft waiting for it
   assert.equal(D.activeTab.value, "clean.do");
 });
@@ -405,7 +406,7 @@ test("Enter in a folder draft writes the folder and opens no tab", async () => {
     [["data", true]],
   );
   assert.deepEqual(D.tabs.value, []);
-  assert.deepEqual(TS.focusWanted.value, { path: "data" });
+  assert.deepEqual(focusWanted.value, { path: "data" });
 });
 
 test("Enter in a draft with an empty or unchanged name writes the free default", async () => {
@@ -429,7 +430,7 @@ test("a draft's name may be a path: the folders it goes through are made and unf
 
   assert.deepEqual(await paths(), ["sub", "sub/deep", "sub/deep/x.do"]);
   assert.deepEqual([...TS.folded.value], []);
-  assert.deepEqual(TS.focusWanted.value, { path: "sub/deep/x.do" });
+  assert.deepEqual(focusWanted.value, { path: "sub/deep/x.do" });
 });
 
 test("Enter in a draft with a name in use keeps the field open with the reason; a name the list lacks but the store has says so too", async () => {
@@ -460,7 +461,7 @@ test("leaving a draft's field writes the typed name, opens nothing, and leaves t
 
   assert.deepEqual(await paths(), ["a.do", "clean.do"]);
   assert.equal(R.renaming.value, null);
-  assert.equal(TS.focusWanted.value, null);
+  assert.equal(focusWanted.value, null);
   assert.deepEqual(D.tabs.value, []);
   assert.equal(TS.rovingPath.value, "a.do", "the draft's path is not a row");
 });
@@ -474,7 +475,7 @@ test("leaving a draft's field with a name that cannot be used writes the free de
   assert.deepEqual(await paths(), ["a.do", "untitled.do"]);
   assert.equal(S.toast.value, "a.do already exists here. Made untitled.do instead.");
   assert.equal(R.renaming.value, null);
-  assert.equal(TS.focusWanted.value, null);
+  assert.equal(focusWanted.value, null);
 
   R.startDraft("folder", "");
   await R.leaveField(R.renaming.value!, "../x");
@@ -504,7 +505,7 @@ test("a draft whose write fails closes the field, says so, and asks the focus fo
   }
 
   assert.equal(R.renaming.value, null);
-  assert.deepEqual(TS.focusWanted.value, { path: null, anywhere: false });
+  assert.deepEqual(focusWanted.value, { path: null, anywhere: false });
   assert.equal(S.toast.value, "Couldn't create the file");
   assert.equal(S.toastError.value, true);
   assert.equal(await announcement(), "Couldn't create the file");
@@ -522,5 +523,5 @@ test("a draft's end while another field was started: that field stays and no row
   assert.deepEqual(await paths(), ["a.do", "x.do"]);
   assert.equal(R.renaming.value!.path, "a.do");
   assert.equal(R.renaming.value!.draft, undefined);
-  assert.equal(TS.focusWanted.value, null);
+  assert.equal(focusWanted.value, null);
 });

@@ -4,7 +4,8 @@ import { afterEach, beforeEach, test } from "node:test";
 import { cancel, register } from "#app/state/focus-targets.ts";
 
 import { filesOpen, foldFiles, onFilesKey } from "#app/controllers/file-fold.ts";
-import { focusWanted } from "#app/controllers/file-tree.ts";
+
+import { focusWanted } from "#app/dev/focus-wanted.ts";
 
 const toggle = (rects = 1) => {
   const doc = { activeElement: null as unknown };

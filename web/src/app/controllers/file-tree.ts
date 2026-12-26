@@ -1,4 +1,4 @@
-import { computed, signal } from "@preact/signals-core";
+import { signal } from "@preact/signals-core";
 
 import { within } from "#app/lib/files/paths.ts";
 import { folderOrAbove, parentOf } from "#app/lib/files/tree.ts";
@@ -13,12 +13,6 @@ const fromTree: From = (at) => fromNothing(at) || !!at?.closest('[role="tree"]')
 export const folded = signal<ReadonlySet<string>>(new Set());
 export const rovingPath = signal<string | null>(null);
 export const currentDir = signal(""); // where a new file goes; "" is the top
-// for the tests
-export const focusWanted = computed<{ path: string | null; anywhere?: boolean } | null>(() => {
-  const request = focusRequest.value;
-  if (request?.name !== "tree") return null;
-  return request.key !== undefined ? { path: request.key } : { path: null, anywhere: request.from === fromAnywhere };
-});
 
 export const treeShown = () => !!shownElement("tree")?.closest('[role="tree"]');
 

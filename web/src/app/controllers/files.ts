@@ -6,7 +6,7 @@ import { baseName } from "#app/lib/files/tree.ts";
 import { persisted, filesWriter as W } from "#app/state/files.ts";
 import * as Notices from "#app/state/notices.ts";
 
-import { keepFiles } from "#engine/lock.ts";
+import { keepFiles } from "#engine/keep-files.ts";
 
 import { gotUnreadFile, mayGetFile, seenText, tabs } from "./documents.ts";
 import type { Writer } from "./file-follow.ts";

@@ -7,7 +7,8 @@ import { loadPyodide } from "pyodide";
 
 import type { PendingRow } from "#engine/types.ts";
 
-import { engineLock, keepFiles } from "#engine/lock.ts";
+import { keepFiles } from "#engine/keep-files.ts";
+import { engineLock } from "#engine/lock.ts";
 import type { FileStore, RunChange } from "#engine/store.ts";
 import { CONFLICT, isConflict, openStore } from "#engine/store.ts";
 import { crc32 } from "#engine/zip.ts";

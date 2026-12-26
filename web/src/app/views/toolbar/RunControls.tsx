@@ -1,6 +1,7 @@
 // Each button holds every label it can have, so nothing moves when the engine's state changes.
 
 import { engineStarting, otherTab, runOn, takesRun } from "#app/lib/engine/predicates.ts";
+import { BREAK_GUARD_MS } from "#app/lib/input/break-guard.ts";
 import { PILL_WIDEST, pillTime, refusedRunWords } from "#app/lib/run/words.ts";
 
 import { secondsSince } from "#app/state/clock.ts";
@@ -28,8 +29,6 @@ const NAME: Partial<Record<string, string>> = {
   "Not started": "Not started: the engine didn't start, so Run is not available",
   "Break (reset)": "Break (reset): Break resets the engine on this page",
 };
-
-const BREAK_GUARD_MS = 600;
 
 function runState(): {
   label: (typeof RUN)[number];
@@ -189,10 +188,7 @@ export function RunControls() {
   );
 }
 
-/**
- * Break takes Run's place while a run is on. It ignores a tap in its first BREAK_GUARD_MS, so a double tap on Run does
- * not break the run.
- */
+/** Break takes Run's place while a run is on. */
 export function PhoneRun() {
   const st = engine.value;
   const running = runOn(st);

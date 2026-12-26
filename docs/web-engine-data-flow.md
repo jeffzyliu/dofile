@@ -132,7 +132,8 @@ What each file owns and talks to: section 2.2.
 | `/work` mirror | `engine/work-mirror.ts`: copies the store into `/work` at `mount`, takes the journal on `sync`, writes a run's changes back; given Pyodide's file system by the worker | `/work`, `unsaved` | store (its own connection) |
 | Python | `src/dofile/browser.py`: the functions the worker calls; each returns JSON text | one `Engine` | `engine.py`, OpenDTA |
 | Store | `engine/store.ts` | IndexedDB database `dofile`: `info`, `data`, `pending` | used by page and worker |
-| Engine lock | `engine/lock.ts`: the one-engine lock and the "keep my files" request | the Web Lock | engine controller |
+| Engine lock | `engine/lock.ts`: the one-engine lock | the Web Lock | engine controller |
+| Keep files | `engine/keep-files.ts`: the "keep my files" request | what the browser was asked | file service |
 | Snapshot | `engine/snapshot.ts`: snapshot restore and download cache helpers (`engine/snapshot-build.ts`, the build half, is not in the page) | nothing durable | Cache |
 | Types | `engine/types.ts`: shared types, among them the worker protocol's op map | nothing | nobody |
 
