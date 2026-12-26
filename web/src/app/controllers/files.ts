@@ -55,6 +55,8 @@ async function followOpen(path: string, by: Writer) {
 
     if (!textTab()) return;
     followStored(path, bytes, by);
+  }).catch((e) => {
+    console.warn(`[dofile] follow ${path}: ${(e as Error)?.message ?? e}`);
   });
 }
 
