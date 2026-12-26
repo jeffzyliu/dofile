@@ -4,7 +4,7 @@ The plan for the audit named in `docs/phase2-plan.md` ("The audit"): what is wro
 sizes of doing it, and how to run it. It is a proposal, not an execution plan: the items are not yet briefs.
 
 **Status (2026-11-16).** The maintainer chose proposal B, then moved four of C's redesigns into it (R7 through S0, R5,
-the focus-target registry of R3, R1) with screenshots as a net. The execution plan is `docs/web-audit-plan.md`. What is
+the focus-target registry of R3, R1) with screenshots as a net. The execution plan is `docs/archive/web-audit-plan.md`. What is
 left of C is in `docs/icebox.md` ("Web audit: the redesigns"). Section 8 lists what is decided and what is still open.
 
 **How it was made.** A planning session (Fable 5.2) wrote it from ten read-only survey reports, then revised it after a
@@ -300,7 +300,7 @@ own that finds the cause.
   `check-snapshot`, `check-pytest`, `check-numeric` and `uv run poe test tests`.
 - Stop rule: two failed fix rounds on an item, or an item at twice its size, goes back to you.
 
-**Independent cross-check.** After the audit, fresh agents read `web/` with no part in this plan (`docs/web-audit-plan.md`,
+**Independent cross-check.** After the audit, fresh agents read `web/` with no part in this plan (`docs/archive/web-audit-plan.md`,
 section 4, "After phase 3").
 
 ## 6. Cost
@@ -353,7 +353,7 @@ All decided, 2026-11-16. Item 8 is a list.
    rule; it only guards the rule's spelling. C1 has the run controls take a class from the engine-state predicate, the
    sheet hides that class, and the test becomes "no CSS reads `data-engine`".
 5. **Pull request grouping.** Decided 2026-11-16: "I approve one branch per session with true merges. I plan to freeze
-   main for the duration anyway". `docs/web-audit-plan.md`, section 5.
+   main for the duration anyway". `docs/archive/web-audit-plan.md`, section 5.
 6. **Fable for S0.** Decided 2026-11-16: "yes, authorized. in general, look for opportunities to use Fable when it is
    appropriate, but of course ask permission and justify." The session that spawns it still asks. The next candidate to ask for is the R1 note.
 7. **The engine gaps inside the audit** (B2, B3). Decided 2026-11-16: inside. Wrong behaviour is fixed and the SPEC
@@ -369,7 +369,7 @@ All decided, 2026-11-16. Item 8 is a list.
 9. **Which redesigns move into B** (section 4, "What doing B first would waste"). Decided 2026-11-16: all four that
    the section recommends (R7 through S0, R5 in S9, the focus-target registry in S6, R1 last in the engine lane once the
    lazy graphics part has settled), and the screenshots as a net for phase 2. R2, the DOM harness, R4 and the rest of
-   R6 stay in the icebox; `docs/web-audit-plan.md`, section 8, lists how each is planned after the audit.
+   R6 stay in the icebox; `docs/archive/web-audit-plan.md`, section 8, lists how each is planned after the audit.
 
 ## 9. Not verified
 

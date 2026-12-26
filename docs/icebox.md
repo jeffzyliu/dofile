@@ -239,16 +239,8 @@ estimated splits) are the study's, not checked again here.
 
 ## Web audit: the redesigns (added 2026-11-16)
 
-- **What is left of proposal C of `docs/web-audit-proposal.md`** (its section 3, "Redesigns", and section 4). The audit
-  runs as proposal B with four redesigns moved in (R7, R5, the focus-target registry of R3, R1): the plan is
-  `docs/web-audit-plan.md`. The maintainer wants the rest done after it:
-  - R2: a ticket per run in the engine machine.
-  - R3, its other half: a DOM test harness for views (a new dev dependency).
-  - R4: CSS by component, at the start of the later UI work.
-  - R6, what the audit leaves of it: the e2e hook as a small named surface.
-  - R1, only if the lazy graphics part was still changing when the audit reached it.
-
-  Each gets a planning task first: `docs/web-audit-plan.md`, section 8. 2026-11-16.
+- **R4, CSS by component,** waits for the later UI work. Its items, and why R2, R6 and a DOM library for tests are not
+  recommended: `docs/web-audit-redesigns.md`. 2026-12-26.
 
 ## Web audit phase 1: left by the bug fixes (added 2026-11-17)
 

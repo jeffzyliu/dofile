@@ -44,7 +44,7 @@ the maintainer's post-merge review (a table in the history).
 
 | Remaining work | Old numbers | Status |
 |---|---|---|
-| **Audit**: the full-web-code audit, the design checks on the real pages, the first real deploy's checks | phase 2 step 6 (its last part); prototype 1 step 6, with 6r folded in | **the code audit is done** (2026-12-25: the sessions of `web-audit-plan.md`, phases 0 to 3; the record is `web-audit-log.md`). Still open: its two follow-ups (that plan's independent audit and section 8), and below, the design checks, the accessibility items, the split of the main chunk, the contrast check, the first deploy's checks |
+| **Audit**: the full-web-code audit, the design checks on the real pages, the first real deploy's checks | phase 2 step 6 (its last part); prototype 1 step 6, with 6r folded in | **the code audit is done** (2026-12-25: the sessions of `archive/web-audit-plan.md`; the record is `web-audit-log.md`; what is left of it, `web-audit-redesigns.md`). Still open, below: the design checks, the accessibility items, the split of the main chunk, the contrast check, the first deploy's checks |
 | **Two origins**: `dofile.dev` and `app.dofile.dev` | prototype 1 step 6 (deployment) | built, first deploy still to run |
 | **Verification and phone pass**: the verification list below, a real-phone pass, the Safari storage re-check | prototype 1 step 7 | not started |
 | **PyPI release**: a non-pre-release, so `pip install dofile` works; it comes before the launch, since the landing page tells people to run `pip install dofile`. Trusted Publishing, no stored token ([releasing.md](releasing.md)) | phase 2 step 7 | pre-release only |
@@ -67,10 +67,6 @@ maintainer decides on the ones that are unsure.
 - **The two origins are split before the site is announced.** The browser keeps the visitors' files, the downloaded engine,
   the tab lock, the sample's mark and the theme per origin, so a split after visitors used `dofile.dev/app/` would leave their
   files behind. Built, not yet deployed.
-- **Step 3.5's three engine gaps** (`web-engine-data-flow.md`, Part 3): a Break pressed between sending a run and the worker
-  starting it is lost and ends as a 9998 reset; when another page upgrades the database, the new worker mounts with a store
-  error and an empty `/work`; if only the worker fails to open the store, an upload shows in the file list but `use` on it gives
-  rc 601 with no banner. In the audit's list.
 - **The rest of the audit** (below): the code audit is done; the design checks and the cheap items are not.
 
 ## The audit (prototype 1 step 6)
@@ -78,8 +74,8 @@ maintainer decides on the ones that are unsure.
 Width decided 2026-11-13 (review decision 22): the work below plus three cheap checks. Security headers and the `?test` gate
 wait until later. The maintainer's name for it is "the full-web-code audit"; it replaces a `/code-review` of the merged whole.
 
-How it is run: `docs/web-audit-plan.md` (the execution plan; scope decided 2026-11-16), with its reasons in
-`docs/web-audit-proposal.md`.
+How the code part was run: `docs/archive/web-audit-plan.md`, with its reasons in `docs/archive/web-audit-proposal.md`. What it
+left for later: `docs/web-audit-redesigns.md`.
 
 - **Code** (done, 2026-12-25), in the maintainer's words:
   - Preact lifecycle and raw DOM: "rely on render cycle as much as possible", "avoid raw dom operations wherever possible"
@@ -94,7 +90,7 @@ How it is run: `docs/web-audit-plan.md` (the execution plan; scope decided 2026-
 - **Design checks on the real pages:** `npm run axe`, `tabwalk`, `contrast` and `fonts` read the mockups from `file:` URLs;
   only axe runs on the built landing and commands pages (`e2e/landing.spec.ts`; step 5 C 5). Also e2e per user flow, and the
   accessibility items of `docs/icebox.md`, "Accessibility".
-- **Engine code:** step 3.5's three gaps (above).
+- **Engine code** (done: #86, #87): step 3.5's three gaps, a lost Break and two store failures that were not shown.
 - **Build:** code splitting of the main chunk (step 4 C 20; 562 kB raw, 191 kB gzip on 2026-11-13, over Vite's 500 kB warning).
 - **To verify or check:** the off controls' contrast (#26: Load, Import and help links at 0.45 opacity measure 2.2 to 3.8 to 1);
   a held Enter on a banner button that hands the focus to the editor ("Try again", "Run the file again"), whose repeats may type
@@ -177,7 +173,7 @@ run first", was dropped: the queued run is gone, #26).
 8. **Remember the open tabs across reloads.** A tab without the engine's lock neither reads nor writes storage, so the tab that
    holds the lock would keep them. Open: how the maintainer saw Home open `analysis.do` (the code opens it on a first visit only).
    Scheduled first after the audit (the maintainer, 2026-11-16): the active tab too, in localStorage or the store. The
-   audit's workspace design note leaves room for it (`docs/web-audit-plan.md`, section 6).
+   audit's workspace design note leaves room for it (`docs/design/workspace.md`).
 
 Deferred to prototype 2 (decided 2026-11-10): the Help tab; highlighters for .py, .R, .tex, .sql and .yaml; the
 unknown-command underline and per-file list; the selection-run warning about an unset local; unpacking a .zip on upload. Also P2:
