@@ -1009,7 +1009,8 @@ test("the page renames, then deletes, the folder a do-file has cd'd into: the en
 
   await store.rename("proj", "new");
   assert.deepEqual(await same(store, eng), ["new", "new/in.txt"]);
-  assert.match((await runOn(eng, 'cd new\ndisplay "obs " _N')).log, /^obs 3$/m);
+  assert.equal((await runOn(eng, "confirm file in.txt")).rc, 0, "the current folder went with its folder");
+  assert.match((await runOn(eng, 'display "obs " _N')).log, /^obs 3$/m);
 
   await store.remove("new");
   assert.deepEqual(await same(store, eng), []);
@@ -1022,6 +1023,28 @@ test("the page renames, then deletes, the folder a do-file has cd'd into: the en
   );
 
   assert.ok(!said.some((a) => a.type === "crashed"));
+  eng.end(live(eng), { reason: "done", kind: "reset" } as Parameters<EngineClient["end"]>[1]);
+});
+
+test("a log and a `file open` handle left open write on after the page renames the file, or its folder", {
+  timeout: 120_000,
+}, async () => {
+  const store = openStore({ indexedDB: new IDBFactory() });
+  await store.mkdir("out");
+  const eng = new EngineClient({ createWorker: () => nodeWorker({ store }), wheel, extraWheels, store });
+  await startWorker(eng);
+
+  const open = 'log using out/a.log, replace text\nfile open h using n.txt, write replace\nfile write h "first "';
+  assert.equal((await runOn(eng, open)).rc, 0);
+  await store.rename("out", "results");
+  await store.rename("results/a.log", "results/b.log");
+  await store.rename("n.txt", "notes.txt");
+  const r = await runOn(eng, 'display "after"\nfile write h "second"\nfile close h\nlog close');
+
+  assert.equal(r.rc, 0);
+  assert.deepEqual(await same(store, eng), ["notes.txt", "results", "results/b.log"]);
+  assert.match(text(await store.read("results/b.log")), /^after$[\s\S]*closed on/m);
+  assert.equal(text(await store.read("notes.txt")), "first second");
   eng.end(live(eng), { reason: "done", kind: "reset" } as Parameters<EngineClient["end"]>[1]);
 });
 

@@ -143,7 +143,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - No engine: a run or command is refused.
 - `app-run.test.ts`: the run controller (`app/controllers/run.ts`): the kept files of a failed run, log, history, graphs, rows, toasts, banners; the shown graph (`graphIndex`, a computed of the picked graph's number: `selectGraph` keeps it when the oldest drop off, a number no longer kept falls back to the last, a cleared log's restarted numbers meet no old pick, `selectGraphAt` stops at both ends) and `showFullSize`/`closeFullSize`; `openDialog`/`closeDialog` (closes any, or only its own kind or object: a dialog that another replaced stays) and `showPhone`.
   - "Clear log" and `canClearLog`; no engine: a command is refused and stays out of `history`; a run's promise settles when
-    the after-run work throws.
+    the after-run work throws; a rename during a run, with the log cleared or before a crash.
 - `app-files.test.ts`: the files controller (`app/controllers/files.ts`): the storage banner, a run that rewrites an open file
   (`ranOver`, the run-changed banner), a take-over's reread of the open tabs (one the store never answers too), Download all, `persisted`.
 - `app-theme.test.ts`: the theme follows the system's until `startTheme()`'s stop, and a chosen one does not.
@@ -171,8 +171,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   deleted and renamed files, a same-size rewrite (time only; the wait before the run covers a time just ahead of the clock, and ends when the clock is set back)
   and an emptied file (size only), an untouched file not
   read; a refused write tried again until the page replaces it; a file over the quota that keeps no other file out, and
-  the run's deletions waiting for it, and the same for a file that cannot be read; the current folder renamed or removed; a
-  `/work` that cannot take the page's version (said once). Over the real store with a quota on all it holds: a file
+  the run's deletions waiting for it, and the same for a file that cannot be read; the current folder renamed or removed; a renamed
+  file staying the same file, or copied when it cannot be renamed; a `/work` that cannot take the page's version (said once). Over the real store with a quota on all it holds: a file
   refused twice still counts its stored bytes; a folder deleted and made again holds no file back;
   a folder the page writes in between the separate saves stays; a refused file in the place of a stored folder the page
   writes in goes, and `/work` has the whole folder again; a folder whose only file the page removed at once;
@@ -208,6 +208,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
     a clash's answer and its write, and during a banner's Reload (one the store never answers too); a Save pressed before that typing. An upload or a new
     file over an open tab whose file is gone, and a rename onto one (set aside while it is written, put back when it fails).
   - A rename to a text name whose read the store never answers: the rename stands.
+  - An open tab after a run: its file renamed while the worker stores it, and a run that was cut. An upload slow to read.
 - `rename.test.ts`: the inline rename and the draft rows (`app/controllers/file-rename.ts`, with the tree's state in
   `file-tree.ts`) over fake-indexeddb, as the focus request and the tree's state show them.
   - A field starting (the row in the tab order, the draft's free default, a blocked store), Enter, Esc and leaving a
@@ -368,7 +369,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - The generated `sample-files.ts` is current.
   - A first visit writes the sample and opens `analysis.do`, once; never over a visitor's files; not after a delete-all.
   - Restore: writes what is missing, says "already here", asks in the clash dialog about a changed file.
-  - A failed seed write is tried again; where storage is not kept, the seed brings no storage banner.
+  - A failed seed write is tried again, and a seed cut short is finished; where storage is not kept, the seed brings no storage banner.
 - `sample-run.test.ts`: the sample's do-files in the page's engine: rc 0, one graph, every output line of the landing
   page's "What a run looks like" in the log.
 - `imports.test.ts`: the architecture rules that Biome (`biome.json`, `biome/architecture.grit`) and the compiler cannot hold,

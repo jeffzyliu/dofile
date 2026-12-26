@@ -7,6 +7,7 @@ import { persisted, filesWriter as W } from "#app/state/files.ts";
 import * as Notices from "#app/state/notices.ts";
 
 import { keepFiles } from "#engine/keep-files.ts";
+import { isNoSuchFile } from "#engine/store.ts";
 
 import { gotUnreadFile, mayGetFile, seenText, tabs } from "./documents.ts";
 import type { Writer } from "./file-follow.ts";
@@ -58,6 +59,24 @@ async function followOpen(path: string, by: Writer) {
     followStored(path, bytes, by);
   }).catch((e) => {
     console.warn(`[dofile] follow ${path}: ${(e as Error)?.message ?? e}`);
+  });
+}
+
+/** Every open text tab, by the name it has when the turn comes: a rename may have moved the run's file meanwhile. */
+async function followRun() {
+  await fileTurn(function* (io) {
+    for (const path of tabs.value.filter((t) => t.kind === "text").map((t) => t.path)) {
+      let bytes: Uint8Array;
+      try {
+        bytes = yield* io.read(path);
+      } catch (e) {
+        if (!isNoSuchFile(e)) console.warn(`[dofile] follow ${path}: ${(e as Error)?.message ?? e}`);
+        continue;
+      }
+      followStored(path, bytes, undefined);
+    }
+  }).catch((e) => {
+    console.warn(`[dofile] follow the run: ${(e as Error)?.message ?? e}`);
   });
 }
 
@@ -136,11 +155,14 @@ export function keep(manager: KeptStorage = globalThis.navigator?.storage) {
   });
 }
 
+/** `changes` is undefined for a run that was cut: its files may be stored, and nobody was told which. */
 export function afterRun(changes: FileChange[] | undefined) {
   const rewritten = (changes ?? []).filter((c) => c.status !== "removed");
   W.fresh.value = new Set(rewritten.map((c) => c.name));
   if (changes?.length) changed();
-  return Promise.all([refresh(), ...rewritten.map((c) => followOpen(c.name, undefined))]);
+
+  const mayHaveWritten = changes === undefined ? !connection?.store.blocked : rewritten.length > 0;
+  return Promise.all([refresh(), mayHaveWritten ? followRun() : undefined]);
 }
 
 /** False when the tab kept its text, so that the banner stays. */

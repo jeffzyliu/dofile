@@ -10,7 +10,6 @@ import { runheadWords } from "#app/lib/run/words.ts";
 import { isPhone, wrap } from "#app/state/layout.ts";
 import { graphs, log } from "#app/state/run.ts";
 
-import { codeOf } from "#app/controllers/editor-commands.ts";
 import { findAt, findOpen, findReturn, findText } from "#app/controllers/log-find.ts";
 
 import { isMac } from "#app/ui/controls/Icon.tsx";
@@ -133,7 +132,6 @@ export function LogView() {
           phone: isPhone.value,
           graphs: graphs.value,
           mac: isMac,
-          sentCode: (run) => codeOf.get(run),
         });
         return <Fragment key={k}>{drawRunParts(parts, m)}</Fragment>;
       }

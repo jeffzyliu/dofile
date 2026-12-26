@@ -172,6 +172,25 @@ test("a rename during a run: the run's end and the last run carry the new path",
   assert.equal(logItems().find((i) => i.t === "text")!.end!.path, "b.do");
 });
 
+test("a rename during a run whose log was cleared, and one before a crash: Go to line and Run the file again open the new name; the code sent stays with the run", async () => {
+  await readyEngine();
+  const done = runCode("sent", FILE);
+  clearLog();
+  S.runMoved("a.do", "b.do");
+  client.latestRun.done.resolve(result({ rc: 111, error_line: 1 }));
+  await done;
+
+  const item = logItems().find((i) => i.t === "text")!;
+  assert.deepEqual([item.end!.path, item.code], ["b.do", "sent"]);
+
+  const cut = runCode("x", FILE);
+  S.runMoved("a.do", "c.do");
+  client.worker.reply({ type: "crashed", cause: "error", reason: "unknown", detail: "x" });
+  await cut;
+  const banner = S.banners.value.find((b) => b.b === "reset");
+  assert.equal(banner?.b === "reset" && banner.run?.path, "c.do");
+});
+
 test("each run's text item keeps how it ended (rc, line, skipped, store_error) and the files unsaved when it started", async () => {
   await readyEngine();
   D.addText("a.do", "");

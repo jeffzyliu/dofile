@@ -261,7 +261,7 @@ sequenceDiagram
   R->>E: run(code, head)
   E->>T: run event
   T-->>E: running (effect send-run)
-  E->>R: handlers.began(head, theme): run-head and an empty text item go into the log
+  E->>R: handlers.began(head, theme, code): run-head and an empty text item go into the log
   E->>C: run(ticket, args, onLog)
   C->>W: id, op run
   W->>W: wait for the clock, walk /work (before)
@@ -335,7 +335,8 @@ reaches `/work`**.
 
 With no worker, no row is written and nothing is posted; the next start copies the whole store. A `sync` that finds the
 journal empty does nothing, so the order of syncs does not matter and nothing is applied twice. The accepted cost: the
-worker reads an upload back from the store, and a renamed folder is copied again, not renamed in place.
+worker reads an upload, and a renamed folder's files, back from the store. In `/work` the files are renamed in place, so a
+log or a `file open` handle a do-file left open stays theirs.
 
 **The worker's other copies.** At `mount` (`takeAll`) it reads every record and clears the journal in one transaction.
 After every run (`applyRun(changes)`) it writes the run's changes and takes the journal in the same transaction.

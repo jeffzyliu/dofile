@@ -1,4 +1,5 @@
 import { fromBase64 } from "#app/lib/files/bytes.ts";
+import { within } from "#app/lib/files/paths.ts";
 
 import { showToast } from "#app/state/notices.ts";
 import { saved } from "#app/state/saved.ts";
@@ -11,10 +12,12 @@ import { store } from "./store.ts";
 
 const MARK = "dofile.sample";
 
+/** False when the store holds anything but the sample's own files, which a seed cut short leaves. */
 async function put(): Promise<boolean> {
   return fileTurn(function* (io) {
-    if ((yield* io.list()).length) return false;
-    for (const f of sampleFiles()) yield* io.write(f.path, f.bytes, "absent");
+    const stored = (yield* io.list()).map((f) => f.path);
+    if (stored.some((path) => !SAMPLE_PATHS.some((p) => within(p, path)))) return false;
+    for (const f of sampleFiles()) if (!stored.includes(f.path)) yield* io.write(f.path, f.bytes, "absent");
     return true;
   });
 }

@@ -15,7 +15,7 @@ import { shownElement } from "#app/state/focus-targets.ts";
 import { dialog, showToast } from "#app/state/notices.ts";
 
 import { activeTab, attachView, edited, save, selection, stateOf, tabs } from "#app/controllers/documents.ts";
-import { codeOf, editorAsked, editorCommands } from "#app/controllers/editor-commands.ts";
+import { editorAsked, editorCommands } from "#app/controllers/editor-commands.ts";
 import { openFile } from "#app/controllers/file-open.ts";
 import { requestRun } from "#app/controllers/run.ts";
 import { activeRunRefusal } from "#app/controllers/runnable.ts";
@@ -57,7 +57,6 @@ const activeTextPath = (): string | null => openTextPath(activeTab.value);
 
 /** A `keyed` run has no disabled button to show that Run is off, so a toast says why. */
 function start(code: string, head: RunHead, keyed: boolean) {
-  codeOf.set(head, code);
   if (requestRun(code, head).how !== "refused" || !keyed) return;
   const words = refusedRunWords(engine.value.s);
   if (words) showToast(words, "error");

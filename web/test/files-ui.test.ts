@@ -10,7 +10,8 @@ import { bytes, emptyStore, sleep, text, until as waitUntil } from "./helpers.ts
 
 const { S } = await import("./state-all.ts");
 const { store } = await import("#app/controllers/store.ts");
-const { connectFiles, refresh, reloadFromStore } = await import("#app/controllers/files.ts");
+const { afterRun, connectFiles, refresh, reloadFromStore } = await import("#app/controllers/files.ts");
+const { openStore } = await import("#engine/store.ts");
 const D = await import("#app/controllers/documents.ts");
 D.startDocuments();
 const { openFile, toBase64 } = await import("#app/controllers/file-open.ts");
@@ -1001,6 +1002,70 @@ test("a banner's Reload that the store does not answer in time says so, and the 
 
   assert.match(S.toast.value ?? "", /Couldn't reload a\.do/);
   assert.equal(D.textOf("a.do"), "edited theirs");
+});
+
+test("openFile says the file is gone only when it is", async (t) => {
+  await reset({ "a.do": "a" });
+  t.mock.method(console, "warn", () => {});
+  await openFile("gone.do");
+  assert.equal(S.toast.value, "Couldn't open gone.do: the file is gone.");
+
+  t.mock.method(store, "read", async () => {
+    throw new Error("the database failed");
+  });
+  await openFile("a.do");
+  assert.equal(S.toast.value, "Couldn't open a.do. Try again.");
+});
+
+test("a run's file renamed while the worker stores it: the tab follows under the new name, or keeps its edits with the banner", async () => {
+  const worker = openStore();
+  await worker.list(); // open by now, so that its write is ahead of the rename
+
+  for (const edited of [false, true]) {
+    await reset({ "out/t.csv": "old" });
+    await openFile("out/t.csv");
+    if (edited) D.update("out/t.csv", { changes: { from: 0, insert: "mine " } });
+
+    const data = bytes("from the run");
+    const mtime = Date.now() + 5;
+    const kept = worker.applyRun([
+      { path: "out/t.csv", dir: false, size: data.length, mtime, status: "modified", data },
+    ]);
+    const renamed = Ops.renameEntry("out", "res");
+    await afterRun((await kept).files);
+    await renamed;
+
+    assert.equal(D.textOf("res/t.csv"), edited ? "mine old" : "from the run");
+    assert.deepEqual(
+      S.banners.value.filter((b) => b.b === "run-changed"),
+      edited ? [{ b: "run-changed", path: "res/t.csv" }] : [],
+    );
+  }
+});
+
+test("a cut run may have stored its files: the open tabs are read again", async () => {
+  await reset({ "t.csv": "old" });
+  await openFile("t.csv");
+  await store.write("t.csv", bytes("from the run"));
+  await afterRun(undefined);
+  assert.equal(D.textOf("t.csv"), "from the run");
+});
+
+test("an upload whose files are slow to read says so", async (t) => {
+  await reset({});
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let give!: (items: { path: string; data: Uint8Array }[]) => void;
+  const done = Up.upload(
+    new Promise((resolve) => {
+      give = resolve;
+    }),
+  );
+  for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve));
+  t.mock.timers.tick(10_000);
+  assert.equal(S.toast.value, "Still reading the files to upload");
+  t.mock.timers.reset();
+  give([{ path: "late.do", data: bytes("1") }]);
+  assert.deepEqual(await done, ["late.do"]);
 });
 
 test("openFile that the store does not answer in time says so in a toast, not that the file is gone, and opens nothing", async (t) => {

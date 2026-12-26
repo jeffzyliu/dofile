@@ -75,6 +75,14 @@ test("a first visit with an empty store writes the sample and opens analysis.do"
   assert.equal(await sample.seedSample(), false, "only once: the mark is kept");
 });
 
+test("a first visit cut short: the next one writes the files that are missing", async () => {
+  const [first] = sample.sampleFiles();
+  await store.write(first.path, first.bytes);
+  await store.mkdir("data");
+  assert.equal(await sample.seedSample(), true);
+  assert.deepEqual(await names(), ALL);
+});
+
 test("never over a visitor's own files, and a visitor who deleted everything is not given it again", async () => {
   await store.write("mine.do", bytes("display 1"));
   assert.equal(await sample.seedSample(), false);

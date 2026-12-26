@@ -32,6 +32,7 @@ export type AnyLogItem = { t: LogItem["t"] } & Partial<{
   text: string;
   streaming: boolean;
   unsaved: string[];
+  code: string;
   end: LastRun;
   n: number;
 }>;

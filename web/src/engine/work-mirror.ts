@@ -41,6 +41,7 @@ export interface MirrorFS {
   stat(path: string): { mode: number; size: number; mtime: Date };
   isDir(mode: number): boolean;
   analyzePath(path: string): { exists: boolean };
+  rename(from: string, to: string): void;
   unlink(path: string): void;
   rmdir(path: string): void;
   mkdirTree(path: string): void;
@@ -293,16 +294,37 @@ export class WorkMirror {
     return this.#fs.analyzePath(full).exists;
   }
 
-  #removeTree(full: string): void {
+  /** Leaves the `kept` files and the folders above them. */
+  #removeTree(full: string, kept: ReadonlySet<string>): void {
     if (!this.#fs.isDir(this.#fs.stat(full).mode)) {
-      this.#fs.unlink(full);
+      if (!kept.has(full)) this.#fs.unlink(full);
       return;
     }
-    for (const name of this.#fs.readdir(full)) if (name !== "." && name !== "..") this.#removeTree(`${full}/${name}`);
-    this.#fs.rmdir(full);
+
+    const names = () => this.#fs.readdir(full).filter((name) => name !== "." && name !== "..");
+    for (const name of names()) this.#removeTree(`${full}/${name}`, kept);
+    if (!names().length) this.#fs.rmdir(full);
   }
 
-  #putRecords({ infos, data }: Pick<StoreCopy, "infos" | "data">): void {
+  #renameInPlace(from: string, to: string): void {
+    if (!this.#exists(from) || this.#exists(to)) return;
+    try {
+      this.#fs.mkdirTree(this.#path.dirname(to));
+      this.#fs.rename(from, to);
+    } catch {
+      // the copy that follows makes /work right all the same
+    }
+  }
+
+  #holds(full: string, bytes: Uint8Array): boolean {
+    if (!this.#exists(full)) return false;
+    const { mode, size } = this.#fs.stat(full);
+    if (this.#fs.isDir(mode) || size !== bytes.length) return false;
+    const here = this.#fs.readFile(full);
+    return bytes.every((b, i) => b === here[i]);
+  }
+
+  #putRecords({ infos, data }: Pick<StoreCopy, "infos" | "data">, kept: ReadonlySet<string> = new Set()): void {
     const mtimes = new Map(infos.map((i) => [i.path, i.mtime]));
     for (const i of infos) if (i.dir) this.#fs.mkdirTree(`${ROOT}/${i.path}`);
     for (const [path, bytes] of data) {
@@ -310,7 +332,7 @@ export class WorkMirror {
       const mtime = mtimes.get(path as string) ?? Date.now();
       this.#fs.mkdirTree(this.#path.dirname(full));
       // no second copy of the bytes
-      this.#fs.writeFile(full, new Uint8Array(bytes), { canOwn: true });
+      if (!kept.has(full)) this.#fs.writeFile(full, new Uint8Array(bytes), { canOwn: true });
       this.#fs.utime(full, mtime, mtime);
     }
   }
@@ -320,8 +342,21 @@ export class WorkMirror {
     const cwd = this.#fs.cwd();
     if (within(cwd, ROOT)) this.#fs.chdir(ROOT);
 
+    let folder = cwd;
+    for (const { from, to } of resync.renames) {
+      const [fullFrom, fullTo] = [`${ROOT}/${from}`, `${ROOT}/${to}`];
+      this.#renameInPlace(fullFrom, fullTo);
+      if (within(folder, fullFrom)) folder = fullTo + folder.slice(fullFrom.length);
+    }
+
+    // The same file, not an equal copy: a log or a `file open` handle the do-file left open writes to it still.
+    const kept = new Set<string>();
+    for (const [path, bytes] of resync.data) {
+      if (this.#holds(`${ROOT}/${path}`, new Uint8Array(bytes))) kept.add(`${ROOT}/${path}`);
+    }
+
     for (const path of resync.paths) {
-      if (this.#exists(`${ROOT}/${path}`)) this.#removeTree(`${ROOT}/${path}`);
+      if (this.#exists(`${ROOT}/${path}`)) this.#removeTree(`${ROOT}/${path}`, kept);
 
       this.#forget(path);
     }
@@ -330,9 +365,9 @@ export class WorkMirror {
     for (const path of [...resync.infos.map((i) => i.path), ...resync.dirs])
       for (let p = path; p !== "."; p = this.#path.dirname(p)) this.#unsaved.delete(p);
 
-    this.#putRecords(resync);
+    this.#putRecords(resync, kept);
     for (const path of resync.dirs) this.#fs.mkdirTree(`${ROOT}/${path}`);
-    if (within(cwd, ROOT)) this.#fs.chdir(this.#nearestFolder(cwd));
+    if (within(cwd, ROOT)) this.#fs.chdir(this.#nearestFolder(folder));
   }
 
   #nearestFolder(full: string): string {
