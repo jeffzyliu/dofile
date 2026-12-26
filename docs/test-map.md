@@ -577,10 +577,19 @@ start; seeding the kind alone needs an app change); Firefox and desktop WebKit a
   above the command line or the visible area's end, which is above the keyboard's top on the screen.
 - The strip's words and fit after an error, after a good run and in a run; Go to line after the file was renamed.
 - Copy of a closed matrix refused when a run lands meanwhile, then working.
+- A graph drawn by a run: in the log, where a phone shows its graphs, and at full size after a tap.
+- Break pressed in an endless loop: rc 1, the data as it was, and the same engine.
+- Landscape and back: the unsaved text, the open tabs and the log stay; in portrait again the page fits, and Run and the
+  bottom bar's tabs answer a tap.
+- A file made, written and saved by typing: there after a reload, and the engine runs it.
+- The landing and commands pages: no wider than the phone, the theme button and its choice on the next page, Copy (read back
+  from the phone's own clipboard), and Open the editor, followed to the editor.
 
 It waits for conditions, not for times, and fails a tap that did not land on its target. The toast of the placement cases
-is shown through the test hook, and so are the runs of the matrix case; the other steps are taps and typing. Limits: one
-iPhone model, on the newest iOS runtime installed; a simulator is not a phone (its speed, memory and network are the Mac's).
+is shown through the test hook, and so are the runs of the matrix case; some cases write their do-file through the hook too. The
+other steps are taps and typing. Limits: the check's server points the build's link to the editor at itself, so the address in a
+production build is not checked here; the layout in landscape is not checked (`docs/icebox.md`, Phone); one iPhone model, on the
+newest iOS runtime installed; a simulator is not a phone (its speed, memory and network are the Mac's).
 
 ## Conformance corpus: value and limits
 

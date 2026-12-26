@@ -108,6 +108,11 @@ estimated splits) are the study's, not checked again here.
   position (fixing it needs a `touchend` listener, more raw DOM handling than was approved); a horizontal drag on the
   command line's text when it overflows is cancelled; a long-press drag of the caret where no scroller can follow is
   cancelled by design. Revisit if the iPhone shows a problem. 2026-11-13.
+- **Rethink the editor in landscape on a phone, as a whole (low priority).** The maintainer: "landscape mode on a phone is a
+  complete mess and unusable anyway. we should rethink that later, but not high priority." At 852 px (an iPhone 16) it gets
+  the desktop layout, which leaves the editor a line or two of height. It ignores the side safe areas (59 px each, for the
+  camera), and the home indicator covers part of the status line. `npm run phone` checks only that turning the phone and
+  back loses nothing. 2026-12-26.
 
 ## Command line, log and files (decided in the post-merge review, 2026-11-13)
 

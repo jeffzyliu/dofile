@@ -9,7 +9,8 @@ export const BLANK = "/__phone/blank";
 
 const ANSWER_MS = 30_000;
 
-export async function serve(upstream: number) {
+/** `rewrite` runs before the agent is put in. */
+export async function serve(upstream: number, rewrite = (html: string) => html) {
   let asked = 0;
   const queue: { id: number; code: string }[] = [];
   const waiting = new Map<number, (answer: { value?: unknown; error?: string }) => void>();
@@ -69,7 +70,7 @@ export async function serve(upstream: number) {
         for await (const part of from.setEncoding("utf8")) html += part;
         const { "content-length": _, etag: __, ...kept } = from.headers;
         res.writeHead(from.statusCode!, kept);
-        res.end(html.replace("<head>", () => `<head>${script}`));
+        res.end(rewrite(html).replace("<head>", () => `<head>${script}`));
       },
     );
 
@@ -80,7 +81,7 @@ export async function serve(upstream: number) {
   await new Promise<void>((resolve) => server.listen(0, "localhost", resolve));
 
   return {
-    port: (server.address() as AddressInfo).port,
+    url: `http://localhost:${(server.address() as AddressInfo).port}/`,
     /** The source of `fn` is sent, so it may use nothing but its arguments and the page. */
     async ask<A extends unknown[], R>(fn: (...args: A) => R | Promise<R>, ...args: A): Promise<R> {
       const id = ++asked;

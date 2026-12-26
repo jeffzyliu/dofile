@@ -104,7 +104,8 @@ export async function startPhone(folder: string) {
 
       // the driver may read it at any moment, so it appears whole
       renameSync(`${commandFile}.new`, commandFile);
-      return answered(id, 60_000);
+      // on a busy Mac the UI test itself waits 60 s for Safari's animations to end, then goes on
+      return answered(id, 120_000);
     };
 
     await answered(0, 300_000); // the driver is built first
@@ -117,6 +118,8 @@ export async function startPhone(folder: string) {
       activate: () => send({ do: "activate" }),
       tap: (x: number, y: number) => send({ do: "tap", x, y }),
       type: (text: string) => send({ do: "type", text }),
+      rotate: (to: "portrait" | "landscape") => send({ do: "rotate", text: to }),
+      clipboard: () => simctl("pbpaste", udid),
       async keyboardTop() {
         const top = await send({ do: "keyboard" });
         return top === "none" ? null : Number(top);

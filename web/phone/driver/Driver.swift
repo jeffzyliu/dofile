@@ -32,6 +32,9 @@ final class Driver: XCTestCase {
       case "type":  // check.ts has seen a field with the focus: with none, typeText ends the whole test
         safari.typeText(command["text"] as! String)
         try answer(id, "ok")
+      case "rotate":
+        XCUIDevice.shared.orientation = command["text"] as! String == "landscape" ? .landscapeLeft : .portrait
+        try answer(id, "ok")
       case "keyboard":  // its top edge on the screen, or "none"
         let keyboard = safari.keyboards.firstMatch
         try answer(id, keyboard.exists ? "\(keyboard.frame.minY)" : "none")
