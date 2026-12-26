@@ -1,6 +1,6 @@
 import { baseName, extOf } from "#app/lib/files/tree.ts";
 
-import { isPhone, outputTab, showPhone } from "#app/state/layout.ts";
+import { isPhone, showOutputTab, showPhone } from "#app/state/layout.ts";
 import { addBanner, banners, dismiss, say, showToast } from "#app/state/notices.ts";
 import { showFullSize } from "#app/state/run.ts";
 
@@ -55,7 +55,7 @@ export async function openFile(path: string): Promise<void> {
       if (isPhone.value) {
         showFullSize();
       } else {
-        outputTab.value = "graph";
+        showOutputTab("graph");
       }
       return;
     }

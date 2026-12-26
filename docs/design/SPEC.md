@@ -1013,8 +1013,8 @@ export const memory: ReadonlySignal<Memory | null>;      // run controller, afte
 export const files: ReadonlySignal<FileInfo[]>;          // file service, after every store change and every run
 export const fresh: ReadonlySignal<Set<string>>;         // file service: paths the last run created or changed (the "new" badge)
 export const persisted: ReadonlySignal<boolean | null>;  // file service, from storage.persist() and persisted()
-export const split: Signal<boolean>;             // the Log head's Split and Unsplit; kept in localStorage
-export const outputTab: Signal<"log" | "graph" | "data" | "results" | "help">;   // the Output tablist; "log" only unsplit; Unsplit always shows it
+export const split: ReadonlySignal<boolean>;     // the Log head's Split and Unsplit, through setSplit(on); kept in localStorage
+export const outputTab: ReadonlySignal<"log" | "graph" | "data" | "results" | "help">;   // the Output tablist, through showOutputTab(tab); "log" only unsplit; Unsplit always shows it
 export const phoneView: ReadonlySignal<"files" | "editor" | "log" | "data" | "results">;  // the phone's tab bar, through showPhone(view); Run sets "log";
                                                  // 4a's openFile sets "editor" (a text or .dta tab)
 export const log: ReadonlySignal<LogItem[]>;             // run controller; "Clear log" empties it but the head
@@ -1051,11 +1051,10 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
 - **Who writes a signal.** A signal with one owner is a `ReadonlySignal`, so a view that assigns one fails `npm run check`:
   `engine`; `memory`, `log`, `lastRun`, `history`, `results`, `macros`, `data`, `rows`, `graphs`; `files`, `fresh`,
   `persisted`, `graphicsPart`; `now` (the clock, `state/clock.ts`); `banners`, `toast`, `announce` (these three through `addBanner`/`dismiss`, `showToast` and `say`); `dialog`
-  (`openDialog`, `closeDialog`); `phoneView` (`showPhone`); `layout` (`setLayout`); `theme` (`setTheme`, `cycleTheme`); `pickedVar`
+  (`openDialog`, `closeDialog`); `phoneView` (`showPhone`); `layout` (`setLayout`); `split` (`setSplit`); `outputTab` (`showOutputTab`); `wrap` (`toggleWrap`); `theme` (`setTheme`, `cycleTheme`); `pickedVar`
   (`pickVar`). A controller that owns one
   writes through a writer object (`engineWriter`, `runWriter`, `filesWriter` in `state/engine.ts`, `state/run.ts`, `state/files.ts`), which only its owner imports (a
-  Biome rule checks it); a state module that owns one writes it in its own functions. The others stay writable by views: `split`,
-  `outputTab`, `wrap`, the Output tabs' own in `state/output.ts`, and those a view and a controller share, exported by the controller (Find's, the file tree's, the rename
+  Biome rule checks it); a state module that owns one writes it in its own functions. The others stay writable by views: the Output tabs' own in `state/output.ts`, and those a view and a controller share, exported by the controller (Find's, the file tree's, the rename
   field's, `filesOpen`, `editorAsked`) (`web/test/signals.types.ts` lists them all). (`isolated` is set once at load.)
 - **The open tabs** are not in `state/`: `controllers/documents.ts` keeps one record per tab (its path and its document,
   or nothing for a .dta tab) and exports `tabs: ReadonlySignal<EditorTab[]>`, `activeTab: ReadonlySignal<string | null>`
