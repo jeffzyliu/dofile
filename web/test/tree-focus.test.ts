@@ -218,10 +218,12 @@ test("after the last tab closed the tree's row in the tab order is asked when th
   focusAfterClose();
 
   assert.deepEqual(TS.focusWanted.value, { path: null, anywhere: false });
+
   cancel("tree");
   undo.splice(0).forEach((u) => {
     u();
   });
+
   const editor = fake();
   reg("editor", () => editor);
   doc.activeElement = fake();

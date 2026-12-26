@@ -40,7 +40,9 @@ const timeout = () => new errors.TimeoutError("page.goto: Timeout 60000ms exceed
 
 test("goto: a timeout on about:blank is retried once, with the same arguments, and logs it", async () => {
   const { page, calls } = fakePage("about:blank", [timeout()]);
+
   const lines = await logged(() => page.goto("?test", { timeout: 5 }));
+
   expect(calls).toEqual([
     ["?test", { timeout: 5 }],
     ["?test", { timeout: 5 }],

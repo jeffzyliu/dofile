@@ -52,17 +52,23 @@ export function errorForPage(e: any, errnoCodes?: Record<string, number>): PageE
 /** The worker's onmessage over `table`. An op with no entry is answered in the queue with an error. */
 export function dispatcher(table: OpTable, { post, errorOf, afterResult, afterError }: DispatchHooks) {
   let queue = Promise.resolve();
+
   const answer = async ({ id, op, args }: ToWorker, entry: Loose | undefined) => {
     let failed = false;
     let error: unknown;
+
     try {
       if (!entry) throw new Error(`unknown op ${op}`);
       const result = await entry.handle(args ?? {}, id);
-      post({ id, result } as FromWorker, result instanceof Uint8Array ? [result.buffer] : []); // a file: moved, not copied
+
+      // a file: moved, not copied
+      post({ id, result } as FromWorker, result instanceof Uint8Array ? [result.buffer] : []);
     } catch (e) {
       failed = true;
       error = e;
-      const saved = (e as { saved?: SavedRun } | null)?.saved; // on what `run` throws (worker.ts, saveFailedRun)
+
+      // on what `run` throws (worker.ts, saveFailedRun)
+      const saved = (e as { saved?: SavedRun } | null)?.saved;
       const say = ({ message, name, type }: PageError) =>
         post({ id, error: message, name, type, ...(saved && { saved }) }, []);
       try {
@@ -71,6 +77,7 @@ export function dispatcher(table: OpTable, { post, errorOf, afterResult, afterEr
         say(errorForPage(e)); // without errorOf's own reading
       }
     }
+
     // A hook that throws never reaches the catch above (one answer per id) and never rejects the queue: it is reported.
     for (const hook of [failed ? () => afterError?.(error) : afterResult, () => entry?.answered?.(failed, error)]) {
       try {
@@ -80,6 +87,7 @@ export function dispatcher(table: OpTable, { post, errorOf, afterResult, afterEr
       }
     }
   };
+
   return (data: ToWorker) => {
     const entry = Object.hasOwn(table, data.op) ? (table[data.op] as Loose) : undefined;
     entry?.arrived?.();

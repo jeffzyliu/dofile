@@ -29,6 +29,7 @@ const kindOf = (path: string) => {
 
 function* renameNow(io: Io, from: string, to: string): Turn<void> {
   if (from === to) return;
+
   // a tab left open at the new name after a run deleted its file (files.ts afterRun): with unsaved edits the name is
   // taken, as if the file were there; with none it gives its name to the renamed file
   const leftTabs = tabs.value.filter((t) => within(t.path, to) && !within(t.path, from));
@@ -36,12 +37,17 @@ function* renameNow(io: Io, from: string, to: string): Turn<void> {
   if (leftTabs.length) {
     const listed = yield* io.list();
     const there = listed.find((f) => f.path === to);
-    if (there) throw new StoreConflict(`${to} already exists`, there); // its tabs are not left open: they stay
+
+    // its tabs are not left open: they stay
+    if (there) throw new StoreConflict(`${to} already exists`, there);
+
     // a tab whose own file is gone moves too
     for (const { path } of [...listed, ...tabs.value]) if (within(path, from)) newPaths.add(movedPath(path, from, to));
   }
+
   // after the listing: what was typed meanwhile counts
   if (leftTabs.some((t) => isOpenUnsaved(t.path))) throw new StoreConflict(`${to} already exists`, null);
+
   const tabsAside = setAside(leftTabs.map((t) => t.path).filter((p) => newPaths.has(p)));
   let isRenamed = false;
   try {
@@ -52,12 +58,15 @@ function* renameNow(io: Io, from: string, to: string): Turn<void> {
     if (isRenamed) tabsAside.close();
     else tabsAside.putBack();
   }
+
   const before = new Set(tabs.value.map((t) => t.path));
   runMoved(from, to); // the last run and the log's run heads: Go to line follows the rename
+
   // the reset banner's cut file follows too, open in a tab or not (one banner: addBanner replaces it)
   for (const b of banners.value)
     if (b.b === "reset" && b.run?.path !== undefined && within(b.run.path, from))
       addBanner({ ...b, run: { ...b.run, path: movedPath(b.run.path, from, to) } });
+
   // the tabs that become text tabs are read first, so no tab shows its new name as the wrong kind meanwhile
   // new path: the tab's old path, and the text (null when not text, or why it was not read)
   const reads = new Map<string, { was: string; text: string | null | Error }>();
@@ -65,11 +74,13 @@ function* renameNow(io: Io, from: string, to: string): Turn<void> {
     const p = movedPath(t.path, from, to);
     if (kindOf(p) === "text" && willRetype(t.path, "text")) reads.set(p, { was: t.path, text: yield* readText(io, p) });
   }
+
   // one batch: the tabs are seen moved and retyped together
   batch(() => {
     // the new name opened meanwhile (openFile, from the list or Go to line) has a tab of the store's text already: the
     // old name's tab goes, so no two tabs share a path
     for (const [p, { was }] of reads) if (!before.has(p) && tabs.value.some((t) => t.path === p)) close(was);
+
     for (const p of moved(from, to)) {
       const kind = kindOf(p);
       if (!willRetype(p, kind)) continue; // closed, or edited, meanwhile
@@ -127,7 +138,8 @@ export const fail = (what: string, said: string) => (e: unknown) => {
  *  unsaved edits is still open at or under `to` (its file deleted by a run); one with no edits closes when the rename
  *  puts a file at its name. */
 export async function renameEntry(from: string, to: string): Promise<void> {
-  return fileTurn((io) => renameNow(io, from, to)); // a Save pressed meanwhile waits for the tabs to have the new name
+  // a Save pressed meanwhile waits for the tabs to have the new name
+  return fileTurn((io) => renameNow(io, from, to));
 }
 
 /** What a new file or folder is called when the name field is left empty or unchanged. */
@@ -147,6 +159,7 @@ export async function createEntry(kind: keyof typeof NEW_NAMES, dir = "", name?:
     const there = listed.find((f) => f.path === path) ?? null;
     if (there || isOpenUnsaved(path) || (kind === "folder" && tabs.value.some((t) => t.path === path)))
       throw new StoreConflict(`${path} already exists`, there);
+
     if (kind === "file") {
       yield* io.write(path, new Uint8Array(0), "absent");
       followEmptied(path);

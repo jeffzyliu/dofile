@@ -35,9 +35,11 @@ export function installTestHook(client: EngineClient) {
     drops,
     focusWanted,
   };
+
   effect(() => {
     document.documentElement.dataset.engine = Engine.engine.value.s;
   });
+
   Object.assign(window, { __dofile: hook });
   return hook;
 }

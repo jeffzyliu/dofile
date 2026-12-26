@@ -6,6 +6,7 @@ import { opensEndBlock, withoutStrings } from "./align.ts";
 function opensComment(line: string): boolean {
   const text = withoutStrings(line);
   let depth = 0;
+
   for (let i = 0; i < text.length; i++) {
     if (text.startsWith("/*", i)) {
       depth++;
@@ -74,5 +75,7 @@ export function inTurnWords(r: InTurn): string | null {
   if (r.stop.why === "error") return `${lines} not run: line ${r.stop.line} ended with r(${r.stop.rc})`;
   if (r.stop.why === "refused") return `${lines} not run: the engine can't take a command now`;
   if (r.stop.why === "taken") return `${lines} not run: another tab took over the engine during line ${r.stop.line}`;
-  return `${lines} not run: line ${r.stop.line} can't be run from the command line; run it from the editor`; // block
+
+  // block
+  return `${lines} not run: line ${r.stop.line} can't be run from the command line; run it from the editor`;
 }

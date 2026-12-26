@@ -146,7 +146,8 @@ function DeclinedBanner() {
 // ---- above the log ----
 
 function RunningBanner({ t0, run }: { t0: number; run: Parameters<typeof runningWhat>[0] }) {
-  const time = ticking(secondsSince(t0)); // the clock and the formatter of the status bar and the Break pill
+  // the clock and the formatter of the status bar and the Break pill
+  const time = ticking(secondsSince(t0));
   return (
     <Banner kind={isolated.value ? "info" : "warn"}>
       {isolated.value ? (

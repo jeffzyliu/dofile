@@ -19,10 +19,12 @@ const toastTimer: { id?: ReturnType<typeof setTimeout> } = {};
 const sameBanner = (a: Banner, b: Banner) =>
   a.b === b.b && ("path" in a ? a.path : null) === ("path" in b ? b.path : null);
 
-export const toast: ReadonlySignal<string | null> = toastText; // set through showToast(); it clears itself (toastMs)
+// set through showToast(); it clears itself (toastMs)
+export const toast: ReadonlySignal<string | null> = toastText;
 // the toast reports an error (the warning icon), not a confirmation
 export const toastError: ReadonlySignal<boolean> = toastIsError;
-export const dialog: ReadonlySignal<Dialog> = openedDialog; // the one open dialog, through openDialog() and closeDialog()
+// the one open dialog, through openDialog() and closeDialog()
+export const dialog: ReadonlySignal<Dialog> = openedDialog;
 /** Open `d`, in the place of any dialog open. */
 export function openDialog(d: NonNullable<Dialog>) {
   openedDialog.value = d;

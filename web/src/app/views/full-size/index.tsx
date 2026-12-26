@@ -21,10 +21,12 @@ function Viewer() {
   const [said, say] = useState("");
   const saidTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(saidTimer.current), []);
+
   const list = graphs.value;
   const at = graphIndex.value;
   const g = list[at];
   const move = (by: number) => selectGraphAt(at + by);
+
   // the focus goes to the view itself, so a Space that opened it cannot press Close, the first button
   const root = useModalTrap<HTMLDivElement>({
     first: (view) => view,
@@ -94,6 +96,7 @@ function Viewer() {
 export function FullSize() {
   const open = graphFull.value;
   const none = graphs.value.length === 0;
+
   // with no graph left (Clear log) there is nothing to show: close it, from an effect, not while drawing
   useEffect(() => {
     if (open && none) closeFullSize();

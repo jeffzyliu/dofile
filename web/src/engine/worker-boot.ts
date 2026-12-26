@@ -71,9 +71,12 @@ async function loadFromSnapshot(
   const t0 = performance.now();
   let last = t0;
   const laps: string[] = [];
-  const secs: [string, number][] = []; // laps: text for the console; secs: [name, seconds] for the page's summary
+
+  // laps: text for the console; secs: [name, seconds] for the page's summary
+  const secs: [string, number][] = [];
   const notCached: string[] = []; // why there is no Cache to read, if there is none
   const isFile = base.startsWith("file:"); // Node, the tests: no Cache API by design
+
   const refused = (e: any, url?: string) => {
     if (!isStorageRefusal(e)) throw e; // a bug, not the browser saying no
     const why = `${e.name}: ${e.message}${url ? ` (${url.split("/").pop()})` : ""}`;
@@ -82,6 +85,7 @@ async function loadFromSnapshot(
       console.warn(`[dofile] snapshot not cached: ${why}`);
     }
   };
+
   const lap = (what: string) => {
     const t = performance.now();
     const s = (t - last) / 1000;
@@ -89,11 +93,13 @@ async function loadFromSnapshot(
     secs.push([what, s]);
     last = t;
   };
+
   stage("download"); // also names reading from the cache
   const { snapshot: heapFile, bundle: bundleFile } = files;
   const cache = isFile ? undefined : await snapshotCache(built, refused);
   const hadCache = Boolean(cache) && Boolean(await cache!.match(`${base}${heapFile.name}`));
   const fetches = isFile ? { failed: new Promise(() => {}), restore() {} } : watchFetch({ cache });
+
   try {
     // The two big files are cached compressed (about 42 MB, not 229) and unpacked here.
     const [heapPacked, dso, index, bundlePacked, create, brotli] = await Promise.all([
@@ -104,11 +110,14 @@ async function loadFromSnapshot(
       importLoader(`${base}pyodide.asm.patched.mjs`, cache, isFile, built),
       loadBrotli(),
     ]);
+
     lap(hadCache ? "read from cache" : "download");
     stage("unpack");
+
     // The browser's own brotli decoder when it has one (brotli-wasm took 25 s for the 229 MB on an iPhone);
     // `?brotli=wasm` forces brotli-wasm. Node keeps the wasm decoder, so the tests run what the build checks.
     const native = !isFile && brotliMode !== "wasm" && hasNativeBrotli();
+
     const timed = async (
       file: SnapshotFile,
       packed: Uint8Array<ArrayBuffer>,
@@ -124,6 +133,7 @@ async function loadFromSnapshot(
         throw e;
       }
     };
+
     const [heap, heapS, decoder] = await timed(heapFile, heapPacked);
     const [blob, sitePackagesS] = await timed(bundleFile, bundlePacked);
     lap("decompress");
@@ -132,6 +142,7 @@ async function loadFromSnapshot(
         `site-packages ${sitePackagesS.toFixed(2)}s (${(bundleFile.raw / 1e6 / sitePackagesS).toFixed(0)} MB/s out), ` +
         `native brotli available ${hasNativeBrotli()}, hardwareConcurrency ${navigator.hardwareConcurrency}, deviceMemory ${(navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? "n/a"}`,
     );
+
     stage("python");
     const options = restoreOptions(capBytes ? withHeapCap(create, capBytes) : create, { heap, dso, index, blob }, lap);
     const loaded = (await Promise.race([loadPyodide({ indexURL, ...options, ...io }), fetches.failed])) as SnapshotPy;
@@ -140,6 +151,7 @@ async function loadFromSnapshot(
       `[dofile] snapshot start: ${laps.join(", ")}, total ${((performance.now() - t0) / 1000).toFixed(2)}s` +
         (notCached.length ? `, NOT CACHED: ${[...new Set(notCached)].join("; ")}` : ""),
     );
+
     // The first lap is the download (or cache read), "decompress" is the unpack, every lap after it is the restore.
     const [[fetched, fetchS], [, unpackS], ...rest] = secs;
     const summary = {
@@ -177,13 +189,18 @@ async function writePartAtStart(
     : await snapshotCache(built, (e) => {
         if (!isStorageRefusal(e)) throw e;
       });
+
   const packed = await fetchBytes(url, cache);
   const readS = secondsSince(t0);
+
   try {
     const tUnpack = performance.now();
     const native = !isFile && brotliMode !== "wasm" && hasNativeBrotli();
-    const [raw, decoder] = await unpackAsync(brotliWasm!, packed, file, native); // a snapshot start has brotli-wasm
+
+    // a snapshot start has brotli-wasm
+    const [raw, decoder] = await unpackAsync(brotliWasm!, packed, file, native);
     const unpackS = secondsSince(tUnpack);
+
     const tWrite = performance.now();
     const n = writeGraphics(py, raw);
     console.info(
@@ -220,7 +237,8 @@ async function importCapped(indexURL: string | undefined, bytes: number): Promis
 export interface Browser {
   start(root: string): string;
   keep_breaks(putBack: () => void): void;
-  lazy_graphics(wait: (ms: number) => string): void; // a lazy snapshot (waitGraphics, or a part boot wrote)
+  // a lazy snapshot (waitGraphics, or a part boot wrote)
+  lazy_graphics(wait: (ms: number) => string): void;
   graphics_written(): void;
   warm_graphics(start: number, count: number): number;
   run(
@@ -257,12 +275,15 @@ export async function fetchBytes(url: string, cache?: Cache, init?: RequestInit)
     const fsName = "node:fs/promises"; // a variable so the bundler leaves it alone
     return new Uint8Array(await (await import(/* @vite-ignore */ fsName)).readFile(new URL(url)));
   }
+
   const hit = await cache?.match(url);
   if (hit) return new Uint8Array(await hit.arrayBuffer());
+
   // watchFetch's error names the URL already
   const res = await fetch(url, init).catch((e) => {
     throw e?.name === "DownloadError" ? e : failedDownload(`${url}: ${e?.message ?? e}`);
   });
+
   if (!res.ok) throw failedDownload(`${url}: ${res.status}`);
   return new Uint8Array(await res.arrayBuffer());
 }
@@ -289,16 +310,20 @@ export async function snapshotCache(built: number, refused: (e: any) => void): P
 export function watchFetch({ cache }: { cache?: Cache } = {}): { failed: Promise<never>; restore: () => void } {
   const real = globalThis.fetch;
   const realInstantiate = WebAssembly.instantiateStreaming;
+
   let fail!: (error: Error) => void;
   const failed = new Promise<never>((_, reject) => {
     fail = reject;
   });
   failed.catch(() => {});
+
   globalThis.fetch = async (input: any, init?: RequestInit) => {
     const url = String(input?.url ?? input);
     if ((init?.method ?? input?.method ?? "GET") !== "GET") return real(input, init);
+
     const hit = await cache?.match(url).catch(() => undefined);
     if (hit) return asWasm(hit, url);
+
     let res: Response;
     try {
       res = await real(input, init);
@@ -307,9 +332,11 @@ export function watchFetch({ cache }: { cache?: Cache } = {}): { failed: Promise
       fail(error);
       throw error;
     }
+
     if (!res.ok) fail(failedDownload(`${url}: ${res.status}`));
     return asWasm(res, url);
   };
+
   // missing in an old browser, where Pyodide's own call fails the same way
   if (realInstantiate)
     WebAssembly.instantiateStreaming = async (source, imports) => {
@@ -322,6 +349,7 @@ export function watchFetch({ cache }: { cache?: Cache } = {}): { failed: Promise
         throw e;
       }
     };
+
   return {
     failed,
     restore: () => {
@@ -343,6 +371,7 @@ export async function startPython(
   const io: Io = { stdout: (l) => console.log(l), stderr: (l) => console.warn(l) };
   const tRuntime = performance.now();
   const capBytes = (memcap ?? 0) * MIB;
+
   if (snapshotURL) {
     const {
       loaded,
@@ -352,6 +381,7 @@ export async function startPython(
     Object.assign(startup, { mode: "snapshot", ...summary });
     return { py: loaded, brotli: wasm };
   }
+
   const fetches = watchFetch(); // a failed fetch ends the start with its error
   let py: SnapshotPy;
   try {
@@ -363,6 +393,7 @@ export async function startPython(
   } finally {
     fetches.restore();
   }
+
   Object.assign(startup, { mode: "normal", runtimeS: secondsSince(tRuntime) });
   return { py, brotli: null };
 }
@@ -399,6 +430,7 @@ export async function startEngine(
     // No pandas: only export sasxport needs it (about 5 MB more to download and 2 s on a cold start,
     // docs/pyodide-snapshot.md, "Packages added"), so that command is not available here.
     await py.loadPackage("micropip", { messageCallback: () => {} });
+
     const names = await Promise.all(
       [wheel, ...extraWheels].map(async (w) => {
         const name = typeof w === "string" ? w.split("/").at(-1) : w.name;
@@ -407,24 +439,32 @@ export async function startEngine(
         return `emfs:/tmp/${name}`;
       }),
     );
+
     py.globals.set("wheel_urls", py.toPy(names));
     await py.runPythonAsync(`import micropip; await micropip.install(list(wheel_urls))`);
   }
+
   if (!snapshotStart) startup.packagesS = secondsSince(tPackages);
+
   stage("engine");
   const tEngine = performance.now();
   const browser: Browser = py.pyimport("dofile.browser");
   const about = JSON.parse(browser.start(ROOT));
+
   const buffer = interruptBuffer ?? null;
   if (buffer) browser.keep_breaks(() => Atomics.store(buffer, 0, SIGINT));
+
   if (graphics?.sab) {
     lazyGraphics(browser, graphics, graphics.sab); // a lazy part: nothing else of it before `startup`
   } else if (graphics) {
     await writePartAtStart(py, graphics.file, part);
-    browser.lazy_graphics(() => ""); // for openpyxl, which was imported without Pillow (_keep_pictures); nothing waits
+
+    // for openpyxl, which was imported without Pillow (_keep_pictures); nothing waits
+    browser.lazy_graphics(() => "");
     browser.graphics_written(); // importlib's caches
     partWritten(graphics);
   }
+
   startup.engineS = secondsSince(tEngine);
   return { browser, about };
 }

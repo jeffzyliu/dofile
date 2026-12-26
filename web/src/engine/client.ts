@@ -123,7 +123,8 @@ export interface Lifecycle {
 export interface Builds {
   cached(): Promise<boolean>;
   download(o: { onProgress?: (p: Progress) => void; signal?: AbortSignal }): Promise<Downloaded>;
-  build(): Promise<Build | null>; // the list, fetched fresh and checked (checkBuild); null for the normal start
+  // the list, fetched fresh and checked (checkBuild); null for the normal start
+  build(): Promise<Build | null>;
   forgetDownload(): Promise<void>;
   onGraphics?(listener: (p: GraphicsProgress) => void): () => void; // the tests' fakes have none
 }
@@ -144,7 +145,8 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   declare wasm: object | null | undefined;
   declare lastId: number;
   #live: Live | null = null;
-  #startFailed = false; // a start failed in this page: the worker may have deleted a damaged file from the Cache
+  // a start failed in this page: the worker may have deleted a damaged file from the Cache
+  #startFailed = false;
   #graphics: GraphicsPart | null = null;
   #graphicsListeners = new Set<(p: GraphicsProgress) => void>();
 
@@ -278,9 +280,12 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       if (!this.snapshotURL || !this.caches) return false;
       const list = await this.fetchStartFiles();
       const name = `dofile-snapshot-${list.built}`;
-      if (!list.built || !(await this.caches.has(name))) return false; // has() first: open() would make an empty one
+
+      // has() first: open() would make an empty one
+      if (!list.built || !(await this.caches.has(name))) return false;
       const cache = await this.caches.open(name);
       for (const f of list.files) if (f.download && !(await cache.match(new URL(f.path, list.base).href))) return false;
+
       // without a shared buffer the graphics part is a start file too (download())
       const part = list.snapshot && this.#graphicsOf({ built: list.built, files: list.snapshot });
       return !part || Boolean(part.region) || Boolean(await cache.match(part.url));
@@ -318,9 +323,11 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   } = {}): Promise<Downloaded> {
     if (!this.snapshotURL) return { cached: false, why: "the normal start loads from the CDN", build: null };
     if (signal?.aborted) throw aborted(signal);
+
     const list = await this.fetchStartFiles(signal);
     const build = this.#buildOf(list);
     if (!this.caches) return { cached: false, why: "there is no Cache API here (not a secure context?)", build };
+
     let cache: Cache;
     try {
       cache = await openCache(this.caches, build.built);
@@ -328,15 +335,18 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       if (isStorageRefusal(e)) return { cached: false, why: `${e.name}: ${e.message}`, build };
       throw fail(String(e?.message ?? e), "failed", { reason: "unknown" });
     }
+
     // Entries the list does not name are the same build's files at another address (the editor moved, the snapshot
     // did not): nothing reads them again, and they keep tens of MB. Skipped while a worker is live, which may be
     // reading this Cache.
     if (!this.#live) await dropUnlisted(cache, list);
+
     // the files below, not the page's own (here already). With a shared buffer the graphics part follows the start: its
     // progress is said here first so that the dialog can show its size. Without one it is a start file, which the
     // worker writes at boot.
     const part = this.#graphicsOf(build);
     if (part?.region) this.#showGraphics(part);
+
     const files = list.files.filter((f) => f.download);
     if (part && !part.region)
       files.push({ path: part.url, size: part.file.size, compressed: part.file.size, download: true });
@@ -344,6 +354,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     const got = new Map<StartFile, number>();
     let received = 0;
     let last = -1;
+
     const count = (f: StartFile, bytes: number) => {
       // `bytes` of this file are here, decoded
       const scaled = Math.round(Math.min(bytes / (f.size || 1), 1) * f.compressed);
@@ -354,44 +365,55 @@ export class EngineClient implements Reader, Lifecycle, Builds {
         onProgress({ received, total });
       }
     };
+
     onProgress({ received, total });
+
     const stop = new AbortController();
     const abort = () => stop.abort(signal!.reason);
     if (signal?.aborted) abort();
     signal?.addEventListener("abort", abort);
+
     const one = async (f: StartFile) => {
       const url = new URL(f.path, list.base).href;
       if (await cache.match(url)) return count(f, f.size); // kept from an earlier try
+
       // not an older build's file from the HTTP cache; after a failed start not a revalidated one either
       // (#downloadGraphics says why)
       const res = await this.fetch(url, { signal: stop.signal, cache: this.#startFailed ? "reload" : "no-cache" });
       if (!res.ok) throw fail(`${url}: ${res.status}`, "failed", { reason: "download" });
+
       const chunks: Uint8Array<ArrayBuffer>[] = [];
       const reader = res.body!.getReader();
       let n = 0;
       for (;;) {
         const { done, value } = await reader.read();
-        stop.signal.throwIfAborted(); // a browser may still hand over what it had buffered: an aborted file is not kept
+
+        // a browser may still hand over what it had buffered: an aborted file is not kept
+        stop.signal.throwIfAborted();
         if (done) break;
         chunks.push(value);
         n += value.length;
         count(f, n);
       }
+
       // a short answer, an error page sent with status 200, a file of another build: not what the list names
       if (n !== f.size)
         throw fail(`${url}: ${n} bytes arrived, the build's list says ${f.size}`, "failed", { reason: "download" });
+
       // the type matters for the .wasm: the engine compiles it from this answer as it reads it
       const type = f.path.endsWith(".wasm")
         ? "application/wasm"
         : (res.headers.get("Content-Type") ?? "application/octet-stream");
       await cache.put(url, new Response(new Blob(chunks), { headers: { "Content-Type": type } }));
     };
+
     const failed = (e: any): never => {
       // one file's error ends the others; a failure of the network is a failed download
       if (signal?.aborted) throw aborted(signal); // the caller's reason may be anything, a string too
       stop.abort(e);
       throw e?.kind || isStorageRefusal(e) ? e : fail(String(e?.message ?? e), "failed", { reason: "download" });
     };
+
     try {
       await Promise.all(files.map((f) => one(f).catch(failed)));
     } catch (e: any) {
@@ -401,6 +423,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     } finally {
       signal?.removeEventListener("abort", abort);
     }
+
     this.#wantGraphics(build); // after the start files: "ready" does not wait for it
     return { cached: true, received, total, build };
   }
@@ -422,6 +445,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   #graphicsOf(build: Build | null): GraphicsPart | null {
     const file = build?.files.graphics;
     if (!build || !file || !this.snapshotURL) return null;
+
     if (this.#graphics?.built !== build.built) {
       const at = (name: string) => new URL(`${this.snapshotURL}${name}`, globalThis.location?.href).href;
       const sab = typeof SharedArrayBuffer === "undefined" ? null : new SharedArrayBuffer(PART_HEADER + file.size);
@@ -474,6 +498,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     const listening = part.listening;
     const step = partStep(readOwnPart(region), part, event);
     Object.assign(part, step.facts);
+
     if (step.effect === "retry") this.#writePart(part, () => retryPart(region));
     if (step.effect === "land" && event.type === "fetched") this.#writePart(part, () => landPart(region, event.bytes));
     if (step.effect === "fail" && event.type === "fetch-failed")
@@ -484,6 +509,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       console.warn(`[dofile] graphics part: ${why}`);
       this.#writePart(part, () => failPart(region, partReason(why)));
     }
+
     if ((step.effect === "fetch" || step.effect === "retry") && part.fetch) void this.#fetchGraphics(part, part.fetch);
     if (part.listening && !listening)
       globalThis.addEventListener?.("online", () => this.#partEvent(part, { type: "online" }), { once: true });
@@ -501,17 +527,20 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   async #fetchGraphics(part: GraphicsPart, fetch: PartFetch): Promise<void> {
     const fresh = part.fresh;
     const t0 = performance.now();
+
     let cache: Cache | null = null;
     try {
       if (this.caches && !part.url.startsWith("file:")) cache = await openCache(this.caches, part.built);
     } catch (e: any) {
       if (!isStorageRefusal(e)) console.warn(`[dofile] graphics part: no Cache (${e?.message ?? e})`);
     }
+
     let hit: Response | undefined;
     let bytes: Uint8Array<ArrayBuffer> | null = null;
     let why = "";
     try {
-      if (fresh) await cache?.delete(part.url).catch(() => {}); // damaged: not read again, now or after a reload
+      // damaged: not read again, now or after a reload
+      if (fresh) await cache?.delete(part.url).catch(() => {});
       hit = await cache?.match(part.url);
       if (hit) bytes = new Uint8Array(await hit.arrayBuffer());
       else {
@@ -528,6 +557,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     } catch (e: any) {
       why = `the graphics files could not be downloaded (${e?.message ?? e}); they are fetched again when next needed`;
     }
+
     if (!why && bytes) {
       console.info(
         `[dofile] graphics part: landed (${hit ? "cache" : "network"}) ${((performance.now() - t0) / 1000).toFixed(2)}s, ${bytes.length} bytes`,
@@ -535,19 +565,23 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       this.#partEvent(part, { type: "fetched", copy: fetch.copy, bytes });
       return;
     }
+
     console.warn(`[dofile] graphics part: ${why}`);
     this.#partEvent(part, { type: "fetch-failed", copy: fetch.copy, why });
   }
 
   async #downloadGraphics(part: GraphicsPart, fetch: PartFetch, fresh: boolean): Promise<Uint8Array<ArrayBuffer>> {
     if (part.url.startsWith("file:")) {
-      const fsName = "node:fs/promises"; // Node only (the tests); a variable so the bundler leaves it alone
+      // Node only (the tests); a variable so the bundler leaves it alone
+      const fsName = "node:fs/promises";
       return new Uint8Array(await (await import(/* @vite-ignore */ fsName)).readFile(new URL(part.url)));
     }
+
     // not an older build's part from the HTTP cache; after damage not even a revalidated one (a 304 would hand back the
     // same bytes)
     const res = await this.fetch(part.url, { cache: fresh ? "reload" : "no-cache" });
     if (!res.ok) throw new Error(`${part.url}: ${res.status}`);
+
     const out = new Uint8Array(part.file.size);
     const reader = res.body!.getReader();
     let n = 0;
@@ -584,6 +618,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       reply({ type: "start-failed", reason: "no-wasm", detail: "this browser has no WebAssembly support" });
       return;
     }
+
     let worker: Worker;
     try {
       worker = this.createWorker();
@@ -591,6 +626,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       reply({ type: "start-failed", reason: "unknown", detail: String(e?.message ?? e) });
       return;
     }
+
     const live: Live = {
       ticket,
       worker,
@@ -601,25 +637,32 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       run: null,
     };
     this.#live = live;
+
     // A stage or an error of an ended worker is still said: its reply carries that worker's ticket, and the machine
     // drops what is out of date.
     worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
       if ("stage" in data) return reply({ type: "stage", stage: data.stage });
       if ("folderError" in data)
         return reply({ type: "crashed", cause: "folder", reason: "unknown", detail: data.folderError });
+
       if ("uncaught" in data) {
         const { message, ...error } = data.uncaught;
         const detail = message ? `${error.name}: ${message}` : error.name;
         return reply({ type: "crashed", cause: "error", reason: reasonOf(error), detail });
       }
+
       if ("graphics" in data) {
         // an ended worker's `again` or `damaged` was about its own graphs: dropped
         if (this.#live === live && this.#graphics) this.#workerSaysGraphics(this.#graphics, data);
         return;
       }
+
       const p = live.pending.get(data.id);
       if (!p) return;
-      if ("log" in data) return p.onLog?.(data.log); // a chunk of a running run's log: the call stays pending
+
+      // a chunk of a running run's log: the call stays pending
+      if ("log" in data) return p.onLog?.(data.log);
+
       live.pending.delete(data.id);
       if ("error" in data)
         p.reject(
@@ -631,11 +674,13 @@ export class EngineClient implements Reader, Lifecycle, Builds {
         );
       else p.resolve(data.result);
     };
+
     worker.onerror = (e: any) => {
       // what the worker could not say itself (worker.ts, `self.onerror`); a script that did not load gives no message
       const detail = e.message || "the engine's worker did not load";
       reply({ type: "crashed", cause: "error", reason: "unknown", detail });
     };
+
     // A sync that end() cuts loses nothing: its journal row stays, and the next worker copies the whole store. A
     // database the browser closes under the page ("Clear site data") may leave /work with files no row explains: that
     // is `crashed`, cause "storage", so that a new worker copies the store as it is. A sync the worker fails leaves
@@ -645,9 +690,11 @@ export class EngineClient implements Reader, Lifecycle, Builds {
         if (e.kind === "op") reply({ type: "crashed", cause: "folder", reason: "unknown", detail: e.message });
       });
     };
+
     const onClosed = () =>
       reply({ type: "crashed", cause: "storage", reason: "unknown", detail: "the browser closed the file storage" });
     this.store?.attach(sync, { onClosed });
+
     const mount: MountArgs =
       build && this.snapshotURL
         ? {
@@ -659,8 +706,10 @@ export class EngineClient implements Reader, Lifecycle, Builds {
             files: build.files,
           }
         : { indexURL: this.indexURL, brotli: this.brotli, memcap: this.memcap };
+
     // Each step goes through this worker's own record, so one that resumes after end() rejects and reaches no other.
     const part = this.#graphicsOf(build);
+
     const steps = async () => {
       await this.#send(live, "mount", mount);
       const about = await this.#send(live, "boot", {
@@ -672,15 +721,19 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       const startup = await this.#send(live, "startup", undefined);
       return { about, startup };
     };
+
     steps().then(
       ({ about, startup }) => {
         if (live.ended) return; // ended just as its last step was answered: it says nothing more
         const storeError = startup?.storeError ?? null;
+
         // A worker with no store cannot read the journal: detach the store, so it writes no row no worker would clear.
         if (storeError) this.store?.attach(null);
+
         // a store of a newer version: another page of a newer build upgraded it, and only a reload helps
         if (storeError?.name === "VersionError")
           return reply({ type: "start-failed", reason: "updated", detail: storeError.message });
+
         live.facts = { about, startup, storeError };
         reply(storeError ? { type: "started", storeFailure: storeError.cause } : { type: "started" });
         this.#wantGraphics(build);
@@ -717,9 +770,11 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   async run(ticket: number, args: Ops["run"]["args"], onLog: (text: string) => void): Promise<RunResult> {
     const live = this.#live;
     if (live?.ticket !== ticket) return Promise.reject(fail("the engine is not running", "no-engine"));
+
     // a Break from before this run was the run before's; one from now on is this run's, however long it waits in the
     // worker's queue (the worker lets Python read the buffer only during a run)
     if (live.interrupt) Atomics.store(live.interrupt, 0, 0);
+
     const run = {};
     live.run = run;
     const sent = this.#send(live, "run", args, onLog);
@@ -735,10 +790,12 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   interrupt(ticket: number): void {
     const live = this.#live;
     if (live?.ticket !== ticket || !live.interrupt) return;
+
     const buffer = live.interrupt;
     const run = live.run;
     Atomics.store(buffer, 0, SIGINT);
     if (!run) return;
+
     // Pyodide reads the buffer, then writes 0, in two steps: a store between them is lost (in Node, 8 of 2350; WebKit's
     // Break test lost about 1 in 100). So it is written again until the run answers; then run()'s clear decides for the
     // next run. A repeat after Python took the Break only sets the engine's flag again (cleared when a run starts), or

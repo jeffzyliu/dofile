@@ -41,6 +41,7 @@ test("numpy.linalg raises LinAlgError after the browser host starts, and the eng
     py.FS.mkdirTree("/work");
     py.runPython("from dofile import browser; browser.start('/work')");
     assert.deepEqual(JSON.parse(py.runPython(PROBE)), { inv: "raises", solve: "raises", cholesky: "raises" });
+
     assert.equal(
       py.runPython(`
 import numpy as np
@@ -52,6 +53,7 @@ nan_outcome`),
       "raises",
       "cholesky of a NaN matrix raises, as on CPython",
     );
+
     assert.equal(
       py.runPython(`
 import numpy as np, scipy.linalg as sl
@@ -79,11 +81,13 @@ gen x = runiform()
 gen y = 10 + u0 + (1 + u1)*week + 2*x + invnormal(runiform())*1.5
 mixed y week x || id: week
 mixed y week x || id: week, covariance(unstructured)`;
+
       const t0 = performance.now();
       const r = JSON.parse(
         py.runPython(`from dofile import browser; browser.run(${JSON.stringify(prog)}, images=False)`),
       );
       const s = (performance.now() - t0) / 1000;
+
       assert.equal(r.rc, 0, r.log.slice(-400));
       assert.match(r.log, /Log likelihood =\s+-503\.69/);
       assert.ok(s < 30, `took ${s.toFixed(1)} s: without the shim this ran until it was killed`);

@@ -56,7 +56,9 @@ function FindBar({ total, pre }: { total: number; pre: RefObject<HTMLPreElement 
   // once per openFind: a LogView drawn again with Find open (another Output tab and back) takes no focus
   const field = useFocusTarget<HTMLInputElement>("find-field");
   if (!findOpen.value) return null;
+
   const at = total ? (findAt.value % total) + 1 : 0;
+
   const close = () => {
     findOpen.value = false;
     findText.value = "";
@@ -64,6 +66,7 @@ function FindBar({ total, pre }: { total: number; pre: RefObject<HTMLPreElement 
     // back to what opened Find (the Log head's button, or the phone's ⋯); else the log itself, never the page
     (back?.isConnected && back.getClientRects().length ? back : pre.current)?.focus();
   };
+
   return (
     <div class="findbar">
       <input
@@ -100,13 +103,16 @@ function FindBar({ total, pre }: { total: number; pre: RefObject<HTMLPreElement 
     </div>
   );
 }
+
 export function LogView() {
   const pre = useRef<HTMLPreElement>(null);
   const items = log.value;
   const m: Marker = { n: 0, query: findOpen.value ? findText.value : "", at: findAt.value };
   let head: RunHead | null = null;
+
   const placed = new Set<number>(); // the graphs drawn inside their run's text
   for (const i of items) if (i.t === "text") for (const g of graphs.value) if (g.runId === i.runId) placed.add(g.n);
+
   // every part is drawn here, in the log's order, so Find numbers and counts its matches as they are shown
   const body = items.map((item, k) => {
     switch (item.t) {
@@ -154,13 +160,16 @@ export function LogView() {
     }
     return null;
   });
+
   const total = m.n;
 
   useFollowEnd({ get: () => pre.current?.parentElement ?? null });
+
   // Find scrolls to its match
   useLayoutEffect(() => {
     if (findOpen.value && findText.value) pre.current?.querySelector("mark.on")?.scrollIntoView({ block: "nearest" });
   }, [findAt.value, findText.value]);
+
   // fewer matches than before (Clear log): the current one is the first again
   useLayoutEffect(() => {
     if (findAt.value >= total && findAt.value > 0) findAt.value = 0;

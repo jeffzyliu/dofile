@@ -31,12 +31,14 @@ function useAnswer(cancel: () => void) {
   const done = useRef(false);
   const later = useRef(cancel);
   later.current = cancel;
+
   useLayoutEffect(
     () => () => {
       if (!done.current) later.current();
     },
     [],
   );
+
   return () => {
     done.current = true;
   };
@@ -48,11 +50,13 @@ export function ClashDialog({ dialog: d }: { dialog: DialogOf<"clash"> }) {
   const facts = clashNow();
   const [isForRest, setForRest] = useState(false);
   const answered = useAnswer(() => answerClash("stop"));
+
   const give = (a: ClashAnswer) => {
     answered();
     close();
     answerClash(a);
   };
+
   const remainingCount = facts?.remainingCount ?? d.total - d.index;
   const unaskedCount = facts?.unaskedCount ?? 0;
   const words = facts?.words ?? WORDS.upload;
@@ -95,6 +99,7 @@ export function DeleteDialog({ dialog: d }: { dialog: DialogOf<"delete"> }) {
   const dirs = new Set(files.value.filter((f) => f.dir).map((f) => f.path));
   const names = d.paths.map((p) => (dirs.has(p) ? `${p}/` : p));
   const hasFolder = d.paths.some((p) => dirs.has(p));
+
   const remove = () => {
     close();
     // the row that opened the dialog goes, and the focus with it: the tree's row in the tab order takes it once the
@@ -106,6 +111,7 @@ export function DeleteDialog({ dialog: d }: { dialog: DialogOf<"delete"> }) {
         (e) => console.warn(`[dofile] delete: ${e?.message ?? e}`),
       );
   };
+
   return (
     <Dialog
       role="alertdialog"
@@ -136,6 +142,7 @@ export function DeleteAllDialog({ dialog: d }: { dialog: DialogOf<"delete-all"> 
     close();
     deleteAll().catch((e) => console.warn(`[dofile] delete all: ${e?.message ?? e}`));
   };
+
   return (
     <Dialog
       role="alertdialog"
@@ -159,22 +166,27 @@ export function DeleteAllDialog({ dialog: d }: { dialog: DialogOf<"delete-all"> 
 
 export function CloseTabDialog({ dialog: d }: { dialog: DialogOf<"close-tab"> }) {
   const saving = useRef(false);
+
   // the dialog stays open while the file is written, so the focus moves once: to the tab now selected when the save
   // closes the tab, back to the opener when it fails (and a second press saves nothing twice)
   const save = async () => {
     if (saving.current) return;
     saving.current = true;
     const saved = await saveTab(d.path);
-    const isStillAsked = closeDialog(d); // false: cancelled while it was written, or another dialog replaced it
+
+    // false: cancelled while it was written, or another dialog replaced it
+    const isStillAsked = closeDialog(d);
     if (!isStillAsked || !saved || hasEdits(d.path)) return;
     closeTab(d.path);
     focusAfterClose();
   };
+
   const discard = () => {
     close();
     closeTab(d.path);
     focusAfterClose();
   };
+
   return (
     <Dialog
       title={`Save changes to ${baseName(d.path)}?`}

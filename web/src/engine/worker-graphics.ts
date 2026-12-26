@@ -18,17 +18,20 @@ class ReadFailed extends Error {}
 // the warm-up imports the three heavy modules one a step (browser.py, warm_graphics), then WARM_BATCH a step
 const HEAVY_WARM_MODULES = 3;
 const WARM_BATCH = 20;
-const UNPACK_STEP_BYTES = 256 << 10; // input bytes: ~1.1 MB out, ~0.12 s at the 9 MB/s brotli-wasm did on an iPhone
+// input bytes: ~1.1 MB out, ~0.12 s at the 9 MB/s brotli-wasm did on an iPhone
+const UNPACK_STEP_BYTES = 256 << 10;
 
 /** The unpack, one state. Each phase but none and warmed names the copy whose bytes it came from (boot's write, without
  *  a shared buffer: copy 0, the first fetch). */
 type Unpack =
   | { phase: "none" }
-  | { phase: "native"; copy: number } // the browser's decoder unpacks it; a graph's unpack takes over (unpacking)
+  // the browser's decoder unpacks it; a graph's unpack takes over (unpacking)
+  | { phase: "native"; copy: number }
   | { phase: "unpacking"; copy: number; steps: Generator<number, Uint8Array, void>; t0: number; longest: number }
   | { phase: "unpacked"; copy: number; raw: Uint8Array; secs: number; decoder: "wasm" | "native"; longest: number }
   | { phase: "written"; copy: number }
-  | { phase: "warming"; copy: number; at: number; t0: number; longest: number } // at: warm_graphics's next step
+  // at: warm_graphics's next step
+  | { phase: "warming"; copy: number; at: number; t0: number; longest: number }
   | { phase: "warmed" };
 
 /** What the part's work reads but does not own: the worker's, as they are when it is called. */
@@ -45,7 +48,8 @@ export function graphicsWorker(env: GraphicsEnv) {
   const rec = {
     // given at start: mount's, then boot's (null: the build has no lazy part)
     source: { snapshotURL: "", built: 0, brotliWasm: null, brotliMode: undefined } as PartSource,
-    part: null as { file: SnapshotFile; region: SeqRegion | null } | null, // region null: boot wrote it
+    // region null: boot wrote it
+    part: null as { file: SnapshotFile; region: SeqRegion | null } | null,
     started: false, // `startup` was answered
     // the idle clock
     runsInFlight: 0, // runs sent and not ended (counted before the queue)
@@ -53,13 +57,15 @@ export function graphicsWorker(env: GraphicsEnv) {
     timer: 0 as ReturnType<typeof setTimeout> | 0,
     // the unpack
     unpack: { phase: "none" } as Unpack,
-    nativeRunning: false, // the browser's decoder is unpacking a copy, which the unpack may have left since
+    // the browser's decoder is unpacking a copy, which the unpack may have left since
+    nativeRunning: false,
     // copies and damage
     nativeFailedOn: null as number | null, // the copy the browser's decoder failed on
     // the copy it was found on; said once, by a graph
     damage: null as { copy: number; why: string; said: boolean } | null,
     // this run
-    run: { askedOn: null as number | null, writtenAt: 0 }, // askedOn: the copy when it asked for a fetch again
+    // askedOn: the copy when it asked for a fetch again
+    run: { askedOn: null as number | null, writtenAt: 0 },
   };
 
   const work = (): PartWork => ({
@@ -117,10 +123,12 @@ export function graphicsWorker(env: GraphicsEnv) {
         longest: 0,
       };
     }
+
     const u = rec.unpack;
     const t = performance.now();
     const r = u.steps.next();
     u.longest = Math.max(u.longest, secondsSince(t));
+
     if (r.done) {
       rec.unpack = {
         phase: "unpacked",
@@ -151,6 +159,7 @@ export function graphicsWorker(env: GraphicsEnv) {
    */
   function waitGraphics(ms: number): string {
     if (written()) return "";
+
     const interrupt = env.interrupt();
     for (;;) {
       let read = { seq: 0, busy: true } as SeqRead<PartRead>; // set by waitStep's read
@@ -227,12 +236,15 @@ export function graphicsWorker(env: GraphicsEnv) {
       if (e instanceof ReadFailed) return void readFailed(e);
       throw e;
     }
+
     if (!landed) return;
+
     const { copy } = landed;
     rec.unpack = { phase: "native", copy };
     rec.nativeRunning = true;
     const still = () => rec.unpack.phase === "native" && rec.unpack.copy === copy;
     const t0 = performance.now();
+
     unpackNative(landed.bytes!, rec.part!.file.raw)
       .then(
         (raw) => {
@@ -244,7 +256,9 @@ export function graphicsWorker(env: GraphicsEnv) {
         },
         (e) => {
           console.warn(`[dofile] graphics part: native brotli failed (${e?.message ?? e}); using brotli-wasm`);
-          rec.nativeFailedOn = copy; // the next step starts the brotli-wasm unpack, which says if it is damaged
+
+          // the next step starts the brotli-wasm unpack, which says if it is damaged
+          rec.nativeFailedOn = copy;
           if (still()) rec.unpack = { phase: "none" };
         },
       )
@@ -265,6 +279,7 @@ export function graphicsWorker(env: GraphicsEnv) {
     rec.timer = 0;
     const t = performance.now();
     let read = { seq: 0, busy: true } as SeqRead<PartRead>; // set by idleStep's read
+
     try {
       const step = idleStep(
         { ...work(), runsInFlight: rec.runsInFlight, idleFor: t - rec.idleSince },
@@ -298,6 +313,7 @@ export function graphicsWorker(env: GraphicsEnv) {
       else dropDamaged(e);
       return;
     }
+
     idleSoon(0);
   }
 
@@ -307,6 +323,7 @@ export function graphicsWorker(env: GraphicsEnv) {
     const w =
       u.phase === "warming" ? u : { phase: "warming" as const, copy: u.copy, at: 0, t0: performance.now(), longest: 0 };
     rec.unpack = w;
+
     try {
       w.at = env.browser().warm_graphics(w.at, w.at < HEAVY_WARM_MODULES ? 1 : WARM_BATCH);
     } catch (e) {
@@ -315,6 +332,7 @@ export function graphicsWorker(env: GraphicsEnv) {
       rec.unpack = { phase: "warmed" };
       return;
     }
+
     w.longest = Math.max(w.longest, secondsSince(t));
     if (w.at < 0) {
       console.info(
@@ -368,6 +386,7 @@ export function graphicsWorker(env: GraphicsEnv) {
         );
         rec.run.writtenAt = 0;
       }
+
       rec.runsInFlight--; // counted as it arrived
       rec.idleSince = performance.now();
       nativeSoon();

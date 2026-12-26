@@ -30,6 +30,7 @@ export const PILL_WIDEST = "88 min";
 /** The run-head (SPEC section 4): the bold word, then the rest. On a phone a selection's head leaves out the file. */
 export function runheadWords(head: RunHead, first: boolean, phone: boolean): [string, string] {
   if (head.kind === "file") return ["Run", `: ${head.path ?? "the file"}, whole file · starts with no locals`];
+
   const where = head.lines ? linesWords(head.lines) : "the selection";
   const of = phone || !head.path ? "" : ` of ${head.path}`;
   return [
@@ -57,6 +58,7 @@ export function lastRunWords(r: LastRun): {
             ? linesWords(r.lines)
             : "the selection"
           : "a command";
+
   const rc = r.rc === 0 ? null : `r(${r.rc})`;
   const line = r.rc !== 0 && r.kind !== "command" ? r.line : null;
   const where = line !== null && r.rc !== 1 ? `at line ${line}` : null;

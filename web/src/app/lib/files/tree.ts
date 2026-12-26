@@ -48,12 +48,15 @@ export function treeRows(files: FileInfo[], folded: ReadonlySet<string> = new Se
     for (let p = parentOf(f.path); p && !infos.has(p); p = parentOf(p))
       infos.set(p, { path: p, dir: true, size: 0, mtime: 0 });
   }
+
   const children = new Map<string, FileInfo[]>();
   for (const f of infos.values()) {
     const parent = parentOf(f.path);
     children.set(parent, [...(children.get(parent) ?? []), f]);
   }
+
   const rows: Row[] = [];
+
   const walk = (dir: string, depth: number) => {
     const here = (children.get(dir) ?? []).sort(
       (a, b) => Number(b.dir) - Number(a.dir) || byName(baseName(a.path), baseName(b.path)),
@@ -65,6 +68,7 @@ export function treeRows(files: FileInfo[], folded: ReadonlySet<string> = new Se
       if (f.dir && row.expanded) walk(f.path, depth + 1);
     }
   };
+
   walk("", 0);
   return rows;
 }

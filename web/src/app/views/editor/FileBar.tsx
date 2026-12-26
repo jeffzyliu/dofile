@@ -22,9 +22,11 @@ const TABLE = new Set([".csv", ".tsv"]);
 function useRows(path: string | null) {
   const info = files.value.find((f) => f.path === path);
   const [rows, setRows] = useState<string | null>(null);
+
   useEffect(() => {
     setRows(null);
     if (!path || !info) return;
+
     let live = true;
     store.read(path).then(
       (bytes) => {
@@ -33,6 +35,7 @@ function useRows(path: string | null) {
       },
       () => {},
     );
+
     return () => {
       live = false;
     };
@@ -46,7 +49,9 @@ export function FileBar() {
   const isTable = TABLE.has(ext);
   const rows = useRows(isTable && tab ? tab.path : null);
   if (!tab || !(isTable || ext === ".log")) return null;
+
   const path = tab.path;
+
   if (!isTable)
     return (
       <div class="filebar">
@@ -66,6 +71,7 @@ export function FileBar() {
         </button>
       </div>
     );
+
   const made = fileCommand("import delimited", path);
   return (
     <>

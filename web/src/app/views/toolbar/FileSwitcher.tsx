@@ -23,6 +23,7 @@ const switcherItems = (): MenuItem[] => {
       },
     },
     "rule",
+
     // the tab list scrolls (many open files); Save above and Close below stay in reach
     {
       scroll: list.map(

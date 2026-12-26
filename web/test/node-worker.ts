@@ -69,6 +69,7 @@ if (workerData.storePort) {
 
 async function databases() {
   const out: Record<string, { version: number | undefined; stores: Record<string, [IDBValidKey, unknown][]> }> = {};
+
   for (const { name, version } of await indexedDB.databases()) {
     const db = await request(indexedDB.open(name!));
     const stores: Record<string, [IDBValidKey, unknown][]> = {};

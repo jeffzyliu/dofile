@@ -34,6 +34,7 @@ function Tab<T extends string>({
     },
     from: (focused) => !!focused && !!list()?.contains(focused),
   });
+
   return (
     <button
       ref={el}
@@ -78,7 +79,10 @@ export function Tablist<T extends string>({
   tabClass?: string;
 }) {
   const list = useRef<HTMLDivElement>(null);
-  const asked = useSignal<T | null>(null); // the tab a key moved to: it takes the focus when it is drawn
+
+  // the tab a key moved to: it takes the focus when it is drawn
+  const asked = useSignal<T | null>(null);
+
   const onKeyDown = (e: KeyboardEvent) => {
     const next = roveKey(
       e,
@@ -88,10 +92,12 @@ export function Tablist<T extends string>({
     );
     if (next === null) return;
     e.preventDefault();
+
     const t = tabs[next];
     asked.value = t.id;
     onChange(t.id);
   };
+
   return (
     <div ref={list} role="tablist" aria-label={label} class={cls} onKeyDown={onKeyDown}>
       {tabs.map((t) => (

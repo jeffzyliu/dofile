@@ -22,6 +22,7 @@ const countUnit = async (): Promise<void> => {
   const files = readdirSync("test")
     .filter((f) => f.endsWith(".test.ts"))
     .sort();
+
   const rows = await Promise.all(
     files.map(
       (file) =>
@@ -31,6 +32,7 @@ const countUnit = async (): Promise<void> => {
           child.stdout.on("data", (chunk) => {
             out += chunk;
           });
+
           child.on("close", () => {
             const n = /^# tests (\d+)$/m.exec(out)?.[1];
             const failed = Number(/^# fail (\d+)$/m.exec(out)?.[1] ?? 1);
@@ -45,6 +47,7 @@ const countUnit = async (): Promise<void> => {
         }),
     ),
   );
+
   console.log("Unit tests (web/test/, as the runner counts them; a skipped test counts):");
   printTable(rows, "tests");
 };
@@ -58,8 +61,10 @@ const countE2e = (): void => {
     maxBuffer: 1 << 28,
   });
   if (run.status !== 0) throw new Error(`playwright --list failed:\n${run.stderr}`);
+
   const perFile = new Map<string, number>();
   const perProject = new Map<string, number>();
+
   const walk = (suite: Suite): void => {
     for (const spec of suite.specs ?? []) {
       perFile.set(spec.file, (perFile.get(spec.file) ?? 0) + 1);
@@ -67,7 +72,9 @@ const countE2e = (): void => {
     }
     for (const child of suite.suites ?? []) walk(child);
   };
+
   for (const suite of (JSON.parse(run.stdout) as { suites: Suite[] }).suites) walk(suite);
+
   console.log("E2E tests (web/e2e/, each runs in every project):");
   printTable([...perFile].sort(), "tests");
   console.log("E2E cases per project (skipped ones included; see the header for how to count those):");

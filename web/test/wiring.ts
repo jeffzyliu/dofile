@@ -100,6 +100,7 @@ export type Later<T = unknown> = Promise<T> & {
 export const later = <T = unknown>(): Later<T> => {
   let resolveIt!: (value: T | PromiseLike<T>) => void;
   let rejectIt!: (error: unknown) => void;
+
   const p = new Promise<T>((resolve, reject) => {
     resolveIt = resolve;
     rejectIt = reject;
@@ -296,10 +297,12 @@ export function wire({
   store = fakeStore(files);
   lock = fakeLock(free);
   client.isCached = cached;
+
   connectFiles(store as unknown as Parameters<typeof connectFiles>[0], {
     persist: async () => true,
     persisted: async () => true,
   });
+
   engine.connectRun(handlers);
   engine.connectEngine({ client: transport ?? client, lock, snapshotStart, manual, graceMs, canInterrupt });
 }
@@ -325,7 +328,9 @@ export function resetState() {
   stored.clear();
   dropsWanted = [];
   wire(); // not opened: nothing of the last test's can act, and the drop record is empty
-  handlers.engineGone(); // the controllers' own state: the count of the session's runs, what the old engine left
+
+  // the controllers' own state: the count of the session's runs, what the old engine left
+  handlers.engineGone();
   for (const [name, signal] of writables) signal.value = structuredClone(initial.get(name));
   S.setLayout("desktop"); // read-only for the views: set through its function
   S.holdToast(true); // no toast timer left over

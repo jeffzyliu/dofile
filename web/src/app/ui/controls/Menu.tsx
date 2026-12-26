@@ -44,15 +44,19 @@ function MenuEntry({
   onPick: (item: Leaf, el: HTMLElement) => void;
 }) {
   const el = useRef<HTMLElement | null>(null);
+
   const grab = (node: HTMLElement | null) => {
     el.current = node;
   };
+
   useLayoutEffect(() => {
     if (placed && item.current) el.current?.scrollIntoView({ block: "nearest" });
   }, [placed]);
+
   useLayoutEffect(() => {
     if (placed && active) el.current?.focus();
   }, [placed, active]);
+
   return item.href ? (
     <a
       ref={grab}
@@ -97,15 +101,18 @@ export type MenuItem =
   | {
       label: ComponentChildren;
       onSelect?: () => void;
-      href?: string; // a link instead of an action (opens in a new tab: leaving the editor would end the engine)
+      // a link instead of an action (opens in a new tab: leaving the editor would end the engine)
+      href?: string;
       hint?: ComponentChildren; // at the right: a key ("F2") or a value (the version)
       // the hint names a key: hidden from sight on a phone (class key-hint), kept in the item's name
       hintIsKey?: boolean;
       danger?: boolean;
       disabled?: boolean;
       keepOpen?: boolean; // picking it leaves the menu open
-      checked?: boolean; // a switch: role="menuitemcheckbox", aria-checked, a track and knob at the right
-      current?: boolean; // the open file in a list of files: the menu scrolls it into view when it opens
+      // a switch: role="menuitemcheckbox", aria-checked, a track and knob at the right
+      checked?: boolean;
+      // the open file in a list of files: the menu scrolls it into view when it opens
+      current?: boolean;
     };
 
 export const openMenuState = signal<Open | null>(null);
@@ -152,12 +159,14 @@ export function MenuButton({
   items: Items;
   class?: string;
   children: ComponentChildren;
-  ref?: { current: HTMLButtonElement | null }; // the owner's, for a focus request of its own (Preact passes `ref` on)
+  // the owner's, for a focus request of its own (Preact passes `ref` on)
+  ref?: { current: HTMLButtonElement | null };
 }) {
   const own = useRef<HTMLButtonElement>(null);
   const ref = given ?? own;
   const open = openMenuState.value?.anchor != null && openMenuState.value.anchor === ref.current;
   const show = (focus: "first" | "last") => openMenu({ label, items, anchor: ref.current, focus });
+
   return (
     <button
       ref={ref}
@@ -186,8 +195,10 @@ export function MenuButton({
 export function MenuHost() {
   const m = openMenuState.value;
   const ref = useRef<HTMLDivElement>(null);
+
   // the menu that is shown and in its place: its items may take the focus
   const [placed, setPlaced] = useState<Open | null>(null);
+
   // the active item of a menu; none yet: its `focus`
   const [nav, setNav] = useState<{ of: Open; at: number } | null>(null);
 
@@ -195,6 +206,7 @@ export function MenuHost() {
     const el = ref.current;
     if (!m || !el) return;
     if (hasPopover && !el.matches(":popover-open")) el.showPopover();
+
     // place it under the trigger (or at the point), inside the window
     const w = el.offsetWidth;
     const h = el.offsetHeight;
@@ -205,15 +217,19 @@ export function MenuHost() {
     if (x + w > innerWidth - pad) x = Math.max(pad, (r ? r.right : x) - w);
     if (y + h > innerHeight - pad) y = Math.max(pad, (r ? r.top - 4 : y) - h);
     Object.assign(el.style, { left: `${x}px`, top: `${y}px` });
-    setPlaced(m); // the active item takes the focus (and a current one is scrolled into view) when it is drawn again
+
+    // the active item takes the focus (and a current one is scrolled into view) when it is drawn again
+    setPlaced(m);
 
     const outside = (e: PointerEvent) => {
       if (!el.contains(e.target as Node) && !m.anchor?.contains(e.target as Node)) closeMenu({ restoreFocus: false });
     };
     const away = () => closeMenu({ restoreFocus: false });
+
     document.addEventListener("pointerdown", outside, true);
     addEventListener("resize", away);
     addEventListener("blur", away);
+
     return () => {
       document.removeEventListener("pointerdown", outside, true);
       removeEventListener("resize", away);
@@ -224,22 +240,31 @@ export function MenuHost() {
 
   if (!m) return null;
   const items = typeof m.items === "function" ? m.items() : m.items;
-  const order = new Map<Leaf, number>(); // every item, the disabled ones too, in the order they are drawn
+
+  // every item, the disabled ones too, in the order they are drawn
+  const order = new Map<Leaf, number>();
+
   const number = (list: MenuItem[]) => {
     for (const item of list)
       if (typeof item === "object" && "scroll" in item) number(item.scroll);
       else if (item !== "rule") order.set(item, order.size);
   };
+
   number(items);
-  const on = [...order].flatMap(([item, n]) => (item.disabled ? [] : [n])); // the ones the arrow keys stop at
+
+  // the ones the arrow keys stop at
+  const on = [...order].flatMap(([item, n]) => (item.disabled ? [] : [n]));
+
   // The active item is a position among all the items: another item turning enabled or disabled leaves it where it is
   const at = nav?.of === m ? nav.at : ((m.focus === "last" ? on.at(-1) : on[0]) ?? -1);
+
   const onKeyDown = (e: KeyboardEvent) => {
     // The active item may be a disabled one a click focused: Down goes to the first enabled item after it, Up to the
     // last before it
     const before = on.filter((n) => n < at).length;
     const place = on.includes(at) || e.key !== "ArrowDown" ? before : before - 1;
     const next = roveKey(e, place, on.length, { axis: "y", wrap: true });
+
     if (next !== null) {
       e.preventDefault();
       setNav({ of: m, at: on[next] });
@@ -247,18 +272,26 @@ export function MenuHost() {
       e.preventDefault();
       e.stopPropagation();
       closeMenu();
-    } else if (e.key === "Tab") closeMenu(); // focus back on the trigger first, then the browser's Tab moves on from it
+    } else if (e.key === "Tab") {
+      // focus back on the trigger first, then the browser's Tab moves on from it
+      closeMenu();
+    }
   };
+
   const pick = (item: Leaf, el: HTMLElement) => {
     if (item.disabled) return;
+
     if (item.keepOpen) {
-      el.focus(); // a tap does not focus a button in Safari (docs/web-page-flows.md, section 1): keep it on the item
+      // a tap does not focus a button in Safari (docs/web-page-flows.md, section 1): keep it on the item
+      el.focus();
       item.onSelect?.();
       return;
     }
+
     closeMenu();
     item.onSelect?.();
   };
+
   const renderItem = (item: MenuItem, i: number): ComponentChildren =>
     typeof item === "object" && "scroll" in item ? (
       <div key={i} class="menu-scroll">
@@ -274,11 +307,13 @@ export function MenuHost() {
         placed={placed === m}
         onFocus={() => {
           const n = order.get(item);
-          if (n !== undefined && n !== at) setNav({ of: m, at: n }); // any item, a disabled one a click focused too
+          // any item, a disabled one a click focused too
+          if (n !== undefined && n !== at) setNav({ of: m, at: n });
         }}
         onPick={pick}
       />
     );
+
   return (
     <div
       ref={ref}

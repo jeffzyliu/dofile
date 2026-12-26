@@ -11,6 +11,7 @@ test("tasks run one at a time in the order enqueued; each call resolves with its
   const queue = new SequentialPromiseQueue();
   const seen: string[] = [];
   let release = () => {};
+
   const first = queue.enqueue(
     () =>
       new Promise<string>((resolve) => {
@@ -22,6 +23,7 @@ test("tasks run one at a time in the order enqueued; each call resolves with its
     seen.push("second starts");
     return "b";
   });
+
   await sleep(10);
   assert.deepEqual(seen, ["first starts"], "the second waits while the first is on");
   release();

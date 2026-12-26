@@ -15,13 +15,15 @@ import { dispatcher, errorForPage as pageError } from "./worker-dispatch.ts";
 import { graphicsWorker } from "./worker-graphics.ts";
 
 declare global {
-  var dofileStore: MirrorStore | undefined; // in the Node tests, a stand-in for the store (test/node-worker.ts)
+  // in the Node tests, a stand-in for the store (test/node-worker.ts)
+  var dofileStore: MirrorStore | undefined;
 }
 // The DOM types make `self` a Window, which has no postMessage(message, transfer).
 declare const self: Window & typeof globalThis & { postMessage(message: unknown, transfer: Transferable[]): void };
 
 let py: SnapshotPy;
-let errnoCodes: Record<string, number> | undefined; // py's, read once: reading a name of a dead `py` throws
+// py's, read once: reading a name of a dead `py` throws
+let errnoCodes: Record<string, number> | undefined;
 let browser: Browser;
 let interrupt: Int32Array | null = null;
 let snapshotStart = false;
@@ -94,6 +96,7 @@ const table: OpTable = {
       const python = await startPython(args, stage, startup);
       py = python.py;
       errnoCodes = py.ERRNO_CODES;
+
       // mount's `brotli`: "wasm" forces brotli-wasm
       graphics.mounted({
         snapshotURL: args.snapshot ?? "",
@@ -101,7 +104,9 @@ const table: OpTable = {
         brotliWasm: python.brotli,
         brotliMode: args.brotli,
       });
+
       mirror = new WorkMirror(py.FS, py.PATH, errorForPage);
+
       const tFiles = performance.now();
       stage("files");
       await mirror.copyStore(() => self.dofileStore ?? openStore());
@@ -147,6 +152,7 @@ const table: OpTable = {
       try {
         await booted;
         graphics.runStarts();
+
         // counted before the engine runs: a run whose op fails after it ran changed e() and r() too
         const resultsId = ++resultsRunId;
         const result = await runNow({ code, fresh_locals, plot_theme }, id);
@@ -186,7 +192,8 @@ const table: OpTable = {
     queued: true,
     async handle({ name, runId }) {
       await booted;
-      if (runId !== resultsRunId) return { changed: true }; // the ops run in order: a run ahead of this one made newer results
+      // the ops run in order: a run ahead of this one made newer results
+      if (runId !== resultsRunId) return { changed: true };
       return JSON.parse(browser.matrix(name));
     },
   },
@@ -243,10 +250,12 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
   {
     const before = mirror!.beforeRun();
     const t0 = performance.now();
+
     // Positional: a plain Pyodide call passes no keyword arguments; undefined (not null) is Python's None.
     // Python reads the buffer only during a run: a Break pressed while an op ahead of the run was answered waits there
     // for it (Python would take it as no run's and drop it), and the page clears it when it sends a run
     setInterruptBuffer(interrupt);
+
     let result: RunResult;
     try {
       let text: string;
@@ -255,14 +264,18 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
           self.postMessage({ id, log }),
         );
       } finally {
-        if (!pythonDied()) setInterruptBuffer(null); // it would throw, in place of the error that ended Python
+        // it would throw, in place of the error that ended Python
+        if (!pythonDied()) setInterruptBuffer(null);
       }
+
       result = JSON.parse(text);
     } catch (e) {
       throw await saveFailedRun(before, e);
     }
+
     const t1 = performance.now();
     Object.assign(result, await mirror!.saveRun(before));
+
     // The Python side gave engine and encode; save is writing the run's files to the store.
     const k = result.timing;
     if (k)

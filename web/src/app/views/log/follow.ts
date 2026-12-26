@@ -22,7 +22,9 @@ export function useFollowEnd({ get }: { get: () => HTMLElement | null }) {
     // end in view.
     let lastTop = box.scrollTop;
     let inputAt = -1e9;
-    let held = false; // a pointer is down on the box (dragging the scrollbar can last longer than any window)
+
+    // a pointer is down on the box (dragging the scrollbar can last longer than any window)
+    let held = false;
     const touched = () => {
       inputAt = performance.now();
     };

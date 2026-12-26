@@ -52,12 +52,15 @@ async function tree(t: IDBTransaction, path: string): Promise<[FileInfo[], [stri
 function open(factory: IDBFactory | null | undefined, closed: () => void) {
   return new Promise<IDBDatabase>((resolve, reject) => {
     if (!factory) return reject(new Error("this browser has no storage for files (IndexedDB)"));
+
     const r = factory.open(DB_NAME, 1);
+
     r.onupgradeneeded = () => {
       r.result.createObjectStore("info", { keyPath: "path" });
       r.result.createObjectStore("data");
       r.result.createObjectStore("pending", { autoIncrement: true });
     };
+
     r.onsuccess = () => {
       r.result.onversionchange = () => {
         r.result.close();
@@ -66,6 +69,7 @@ function open(factory: IDBFactory | null | undefined, closed: () => void) {
       r.result.onclose = closed;
       resolve(r.result);
     };
+
     r.onerror = () => reject(r.error);
     r.onblocked = () => reject(new Error("the file storage is in use by an older page; close the other dofile tabs"));
   });
@@ -136,8 +140,10 @@ export class FileStore {
     this.factory = factory;
     this.opened = undefined; // the open database, once asked for
     this.sync = null; // tells the live worker to take the journal; null while there is none
-    this.blocked = false; // true in a tab that does not own the files (the engine lock): it writes nothing
-    this.onChange = () => {}; // called after every change this page made, with its journal row (what it changed)
+    // true in a tab that does not own the files (the engine lock): it writes nothing
+    this.blocked = false;
+    // called after every change this page made, with its journal row (what it changed)
+    this.onChange = () => {};
     this.onClosed = null; // the engine client's: called when the browser closed the database under us
   }
 
@@ -167,12 +173,14 @@ export class FileStore {
       throw e;
     });
     const mine: Promise<IDBDatabase> = this.opened;
+
     const t = (await mine).transaction(stores, mode);
     const done = new Promise<void>((resolve, reject) => {
       t.oncomplete = () => resolve();
       t.onabort = () => reject(t.error ?? new Error("the transaction was aborted"));
     });
     done.catch(() => {});
+
     try {
       const out = await fn(t);
       await done;
@@ -194,12 +202,14 @@ export class FileStore {
    *  moved by it; the page's Save relies on that: app/controllers/file-turns.ts fileTurn). */
   async change<T>(row: PendingRow, fn: (t: IDBTransaction) => T | Promise<T>): Promise<T> {
     if (this.blocked) throw new Error("dofile is open in another tab");
+
     const sync = this.sync;
     const out = await this.tx(ALL, "readwrite", async (t) => {
       const out = await fn(t);
       if (sync) await req(t.objectStore("pending").add(row));
       return out;
     });
+
     sync?.();
     try {
       this.onChange?.(row);
@@ -232,6 +242,7 @@ export class FileStore {
     return this.change({ op: "write", path }, async (t) => {
       await makeParents(t, path);
       const old: FileInfo | undefined = await req(t.objectStore("info").get(path));
+
       if (expect === "absent" && old) throw new StoreConflict(`${path} already exists`, old);
       if (
         expect !== undefined &&
@@ -240,12 +251,14 @@ export class FileStore {
       )
         throw new StoreConflict(`${path} changed since it was read`, old ?? null);
       if (old?.dir) throw new Error(`${path} is a folder`);
+
       const info: FileInfo = {
         path,
         dir: false,
         size: bytes.byteLength,
         mtime: Math.max(Date.now(), (old?.mtime ?? 0) + 1),
       };
+
       t.objectStore("info").put(info);
       t.objectStore("data").put(bytes, path);
       return info;
@@ -271,13 +284,16 @@ export class FileStore {
     checkPath(to);
     if (to === from) return;
     if (to.startsWith(`${from}/`)) throw new Error(`cannot move ${from} into itself`);
+
     await this.change({ op: "rename", path: from, to }, async (t) => {
       const info = t.objectStore("info");
       const data = t.objectStore("data");
+
       const old: FileInfo | undefined = await req(info.get(from));
       if (!old) throw new Error(`no such file: ${from}`);
       const there: FileInfo | undefined = await req(info.get(to));
       if (there) throw new StoreConflict(`${to} already exists`, there);
+
       await makeParents(t, to);
       for (const i of [old, ...(old.dir ? await req<FileInfo[]>(info.getAll(under(from))) : [])]) {
         const dest = to + i.path.slice(from.length);
@@ -310,6 +326,7 @@ export class FileStore {
         req(t.objectStore("data").getAll()),
       ]),
     );
+
     const bytes = new Map(keys.map((k, i) => [k, new Uint8Array(values[i])]));
     const parts = zipParts(
       infos.map((i) => ({
@@ -318,6 +335,7 @@ export class FileStore {
         data: bytes.get(i.path) ?? new Uint8Array(0),
       })),
     );
+
     const d = new Date();
     const two = (n: number) => String(n).padStart(2, "0");
     return new File(parts, `dofile-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}.zip`, {
@@ -363,28 +381,34 @@ export class FileStore {
       const data = t.objectStore("data");
       const pending = t.objectStore("pending");
       const rows: PendingRow[] = await req(pending.getAll());
+
       const deep: string[] = [];
       const made: string[] = [];
       const gone: string[] = []; // what the page renamed (the old name) or removed
       const put: string[] = []; // what it wrote, made or renamed something to
+
       for (const r of rows) {
         if (r.op === "mkdir") made.push(r.path);
         else deep.push(r.path, ...(r.to ? [r.to] : []));
         if (r.op === "rename" || r.op === "remove") gone.push(r.path);
         if (r.op !== "remove") put.push(r.to ?? r.path);
       }
+
       const pageHas = (p: string) => deep.some((h) => within(p, h));
       const above = (p: string) => made.includes(p) || [...deep, ...made].some((h) => h.startsWith(`${p}/`));
+
       const written: FileChange[] = [];
       const skipped: string[] = [];
       const emptied: string[] = [];
       const replace = [...deep, ...refused.filter((p) => !pageHas(p) && above(p))];
+
       for (const c of changes) {
         if (pageHas(c.path)) {
           // listed only when lost with a folder the page renamed or removed
           if (!c.dir && c.status !== "removed" && gone.some((g) => c.path.startsWith(`${g}/`))) skipped.push(c.path);
           continue;
         }
+
         if (above(c.path)) {
           if (c.dir && c.status === "removed") emptied.push(c.path);
           else if (c.dir) {
@@ -392,6 +416,7 @@ export class FileStore {
           } else replace.push(c.path);
           continue;
         }
+
         if (c.status === "removed") {
           info.delete(c.path);
           data.delete(c.path);
@@ -400,13 +425,17 @@ export class FileStore {
           if (c.dir) data.delete(c.path);
           else data.put(exact(c.data!), c.path);
         }
+
         if (!c.dir) written.push({ name: c.path, status: c.status, bytes: c.status === "removed" ? 0 : c.size });
       }
+
       for (const p of emptied.sort((a, b) => b.length - a.length)) {
         // deepest first
         if ((await req(info.count(under(p)))) === 0) info.delete(p);
       }
+
       pending.clear();
+
       // the page's version of what it changed, as the store has it now
       const paths = [...new Set(replace)].filter((p, _, all) => !all.some((q) => q !== p && within(p, q)));
       const resync: AppliedRun["resync"] = { paths, infos: [], data: [], dirs: [] };
@@ -415,6 +444,7 @@ export class FileStore {
         resync.infos.push(...infos);
         resync.data.push(...files);
       }
+
       // each makes the folders above it, and they stay when it has gone since
       const kept = put.flatMap(parents).filter((p) => !resync.infos.some((i) => within(i.path, p)));
       for (const p of new Set([...made, ...kept])) if ((await req(info.get(p)))?.dir) resync.dirs.push(p);

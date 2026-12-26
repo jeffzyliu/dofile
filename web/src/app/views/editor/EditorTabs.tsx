@@ -48,6 +48,7 @@ function FileTab({
     from: (focused) => fromNothing(focused) || !!list()?.contains(focused),
     get: () => el.current,
   });
+
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the keys are the tablist's (arrows, Home, End, Delete); a tab holds the × (a click target of its own), so it is not a button
     <div
@@ -89,15 +90,19 @@ export function EditorTabs() {
   const strip = useRef<HTMLDivElement>(null);
   const list = tabs.value;
   if (!list.length) return null;
+
   const labels = tabLabels(list.map((t) => t.path));
   const at = list.findIndex((t) => t.path === activeTab.value);
+
   const select = (i: number) => {
     tabAsked.value = list[i].path;
     activate(list[i].path);
   };
+
   const close = (path: string, keyboard: boolean) => {
     if (askClose(path) && keyboard) focusAfterClose();
   };
+
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return; // Alt+Left is the browser's Back
     const next = roveKey(e, at, list.length, { axis: "x", wrap: true });
@@ -109,6 +114,7 @@ export function EditorTabs() {
       close(list[at].path, true);
     }
   };
+
   return (
     <div ref={strip} role="tablist" aria-label="Open files" class="tabstrip file-tabs" onKeyDown={onKeyDown}>
       {list.map((t, i) => (

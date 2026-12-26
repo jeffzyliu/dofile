@@ -99,6 +99,7 @@ function drawBlock(parts: readonly RunPart[], key: number, isLast: boolean, m: M
   }
 
   const marker = { ...m, query };
+
   // The browser lays out a run of inline content as one: 100,000 lines took 100 ms a chunk. A box for each block (app.css)
   // keeps the others' layout; the last has none, so what follows a text with no final line break stays on its line.
   const vnode = (
@@ -106,6 +107,7 @@ function drawBlock(parts: readonly RunPart[], key: number, isLast: boolean, m: M
       <span class={isLast ? undefined : "lines"}>{parts.map((p) => drawPart(p, marker))}</span>
     </Fragment>
   );
+
   m.n = marker.n;
   const count = m.n - first;
   drawnBlocks.set(parts, { vnode, isLast, query, first, count, on: onIn(count) });
@@ -188,8 +190,10 @@ export type Marker = { n: number; query: string; at: number };
 export function markMatches(text: string, m: Marker): ComponentChildren {
   const found = matches(text, m.query);
   if (!found.length) return text;
+
   const out: ComponentChildren[] = [];
   let last = 0;
+
   for (const [from, to] of found) {
     out.push(text.slice(last, from));
     const k = m.n++;
@@ -200,12 +204,14 @@ export function markMatches(text: string, m: Marker): ComponentChildren {
     );
     last = to;
   }
+
   out.push(text.slice(last));
   return out;
 }
 
 export function GraphLink({ g }: { g: Graph }) {
   const all = graphs.value;
+
   if (isPhone.value)
     return (
       <button
@@ -221,6 +227,7 @@ export function GraphLink({ g }: { g: Graph }) {
         <img src={graphSrc(g)} alt="" />
       </button>
     );
+
   return (
     <button
       type="button"

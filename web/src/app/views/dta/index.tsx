@@ -32,6 +32,7 @@ export function DtaView({ path }: { path: string }) {
   const root = useFocusTarget<HTMLDivElement>("dta-load", {
     get: (own) => own?.querySelector<HTMLElement>("button:not([disabled])") ?? null,
   });
+
   useEffect(() => {
     if (!up || dtaInfo.value[path]?.key === key) return;
     readDta(path, key);
@@ -41,12 +42,14 @@ export function DtaView({ path }: { path: string }) {
   const summary = info && !("error" in info) ? info : null;
   const made = fileCommand("use", path);
   const name = baseName(path);
+
   const load = async (command: string) => {
     const requested = runCommand(command);
     if (requested.how !== "started") return; // it did not run: refused
     const r = await requested.done;
     showToast(r.rc === 0 ? `Loaded ${name}` : `Couldn't load ${name}: r(${r.rc})`, r.rc === 0 ? undefined : "error");
   };
+
   return (
     <div class="dta-view" ref={root}>
       <div class="bar">

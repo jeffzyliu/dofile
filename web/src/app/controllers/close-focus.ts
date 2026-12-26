@@ -12,7 +12,8 @@ import { focusTree, treeShown } from "./file-tree.ts";
  *  is made now, from the tabs as they stand and the strip as it is drawn. */
 export function focusAfterClose() {
   if (activeTab.value !== null && shownElement("open-file-tab")) {
-    ask("open-file-tab", { from: (at) => fromNothing(at) || !!at?.closest(".file-tabs") }); // a closed tab leaves it on nothing
+    // a closed tab leaves it on nothing
+    ask("open-file-tab", { from: (at) => fromNothing(at) || !!at?.closest(".file-tabs") });
   } else if (treeShown()) focusTree();
   else ask("editor", { from: fromAnywhere });
 }

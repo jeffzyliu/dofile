@@ -78,6 +78,7 @@ test("Esc does nothing for another key, a handler that used it, a closed list, a
     ["button not drawn (a wide screen, a phone)", key("Escape"), true, toggle(0)],
     ["no button", key("Escape"), true, null],
   ];
+
   for (const [why, e, open, t] of cases) {
     filesOpen.value = open;
     hold(t);

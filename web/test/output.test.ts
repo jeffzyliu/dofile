@@ -93,11 +93,13 @@ test("sizes and counts read as a person writes them", () => {
 test("a long Browse cell is cut to one line; a line break shows as an arrow; the title holds the value", () => {
   const short = cutCell("Hourly wage");
   assert.deepEqual(short, { text: "Hourly wage", cut: false, title: "Hourly wage" });
+
   const long = cutCell("x".repeat(5000));
   assert.equal(long.text.length, CELL_MAX);
   assert.ok(long.text.endsWith("…") && long.cut);
   assert.equal(long.title.length, 1001);
   assert.ok(long.title.endsWith("…"));
+
   const lines = cutCell("first\nsecond\r\nthird");
   assert.equal(lines.text, "first↵ second↵ third");
   assert.ok(lines.cut, "a value with line breaks is one click from its whole form");
@@ -117,12 +119,15 @@ const graph = (n: number, command?: string, extra: Partial<Graph> = {}): Graph =
 test("a graph's alt text is its command; graphs from one command say their number", () => {
   const one = [graph(1, "scatter wage educ")];
   assert.equal(graphAlt(one[0], one), "Graph: scatter wage educ");
+
   const loop = [graph(1, "scatter y x"), graph(2, "scatter y x"), graph(3, "scatter y x"), graph(4, "histogram z")];
   assert.equal(graphAlt(loop[0], loop), "Graph 1: scatter y x");
   assert.equal(graphAlt(loop[2], loop), "Graph 3: scatter y x");
   assert.equal(graphAlt(loop[3], loop), "Graph: histogram z");
+
   const named = [graph(1, undefined)];
   assert.equal(graphAlt(named[0], named), "Graph 1", "no command: the number");
+
   const file = [graph(1, undefined, { from: "file", path: "output/scatter.png" })];
   assert.equal(graphAlt(file[0], file), "Graph: output/scatter.png");
 });
@@ -169,7 +174,9 @@ test("e() is titled with its command, groups only when they hold something, and 
     { scalars: { mean: 3 } },
     { e: true, r: false },
   );
+
   const out = sections(rs, macros());
+
   assert.deepEqual(
     out.map((s) => [s.id, s.title, s.changed, s.groups.map((g) => [g.id, g.note, g.open])]),
     [
@@ -186,6 +193,7 @@ test("e() is titled with its command, groups only when they hold something, and 
       ["r", "r()", false, [["r.scalars", "1", false]]],
     ],
   );
+
   const [scalars, , matrices] = out[0].groups;
   assert.deepEqual(scalars.rows[0], { key: "e(N)", name: "e(N)", value: 500 });
   assert.deepEqual(matrices.rows[1], { key: "e(V)", name: "e(V)", value: "3x3", matrix: "e(V)" });
@@ -208,8 +216,10 @@ test("locals and globals: names as written in the code, globals sorted, the engi
     results(),
     macros({ controls: "age educ", v: "educ" }, { zeta: "1", F1: "help advice;", S_ADO: "mine", alpha: "2" }, ["F1"]),
   );
+
   assert.equal(out.length, 1);
   assert.equal(out[0].title, "Locals and globals");
+
   const [locals, globals] = out[0].groups;
   assert.deepEqual([locals.title, locals.note, locals.open], ["Locals", "2", true]);
   assert.deepEqual(
@@ -221,6 +231,7 @@ test("locals and globals: names as written in the code, globals sorted, the engi
     globals.rows.map((r) => r.name),
     ["$S_ADO", "$alpha", "$zeta"],
   );
+
   const next = sections(results({ scalars: { N: 1 } }), macros({ v: "1" }, { S_ADO: "a" }, ["S_ADO"]));
   assert.deepEqual(
     next[1].groups.map((g) => g.title),
@@ -234,6 +245,7 @@ test("the toast after a copy names the row as it shows it", () => {
     results({ scalars: { r2: 0.409 }, matrices: { b: "1x3" } }),
     macros({ controls: "age" }, { mygl: "5" }),
   );
+
   const names = [...e.groups, ...m.groups].flatMap((g) => g.rows.map(copiedNote));
   assert.deepEqual(names, ["Copied e(r2)", "Copied e(b)", "Copied `controls'", "Copied $mygl"]);
 });

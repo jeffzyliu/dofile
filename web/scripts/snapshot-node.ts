@@ -15,9 +15,11 @@ export async function bootFromSnapshot(dir = defaultDir) {
   dir = resolve(dir);
   const read = (n: string) => readFileSync(`${dir}/${n}`);
   const manifest = JSON.parse(read("manifest.json").toString());
+
   const brotli = createRequire(import.meta.url)("brotli-wasm");
   const heap = unpack(brotli, new Uint8Array(read(manifest.files.snapshot.name)), manifest.files.snapshot);
   const blob = unpack(brotli, new Uint8Array(read(manifest.files.bundle.name)), manifest.files.bundle);
+
   const create = (await import(`${pathToFileURL(`${dir}/pyodide.asm.patched.mjs`).href}?v=${manifest.built}`)).default;
   const options = restoreOptions(create, {
     heap,
@@ -26,6 +28,7 @@ export async function bootFromSnapshot(dir = defaultDir) {
     blob,
   });
   const py = await loadPyodide({ ...options, stdout: () => {}, stderr: () => {} });
+
   // a lazy snapshot: the graphics part written as the page's worker does after "ready"
   const graphics = manifest.files.graphics;
   if (graphics) writeGraphics(py, unpack(brotli, new Uint8Array(read(graphics.name)), graphics));

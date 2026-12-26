@@ -22,6 +22,7 @@ test("hookState() has every name the e2e specs use as state.<name>", () => {
       if (!NOT_THE_HOOK.has(m[1]!)) used.add(m[1]!);
     }
   }
+
   assert.ok(used.size > 20, "the scan found the specs' names");
   const has = Object.keys(hookState());
   assert.deepEqual(
@@ -33,8 +34,11 @@ test("hookState() has every name the e2e specs use as state.<name>", () => {
 test("hookState() has every signal a state module exports, so resetState() resets it", async () => {
   const S: Record<string, unknown> = hookState();
   const missing: string[] = [];
-  const from = new Map<string, string>(); // each exported name's module: the join keeps one of two with a name
+
+  // each exported name's module: the join keeps one of two with a name
+  const from = new Map<string, string>();
   let found = 0;
+
   for (const f of readdirSync(state)) {
     const exported: Record<string, unknown> = await import(`#app/state/${f}`);
     for (const [name, value] of Object.entries(exported)) {
@@ -45,6 +49,7 @@ test("hookState() has every signal a state module exports, so resetState() reset
       if (S[name] !== value) missing.push(`${f}: ${name}`);
     }
   }
+
   assert.ok(found > 40, "the scan found the state modules' signals");
   assert.deepEqual(missing, []);
 });
@@ -53,12 +58,14 @@ test("hookState() has every signal a state module exports, so resetState() reset
 test("hookState() has every writable signal a controller exports", () => {
   const has = Object.keys(hookState());
   const found: string[] = [];
+
   for (const f of readdirSync(controllers).filter((n) => n.endsWith(".ts"))) {
     const text = readFileSync(join(controllers, f), "utf8");
     const listed = [...text.matchAll(/^export \{([^}]*)\};/gm)].flatMap((m) => m[1]!.split(",").map((n) => n.trim()));
     for (const [, exported, name] of text.matchAll(/^(export )?const (\w+)\b.*?=\s*signal\b/gm))
       if (exported || listed.includes(name!)) found.push(name!);
   }
+
   assert.ok(found.length > 5, "the scan found the controllers' signals");
   assert.deepEqual(
     found.filter((n) => !has.includes(n)),

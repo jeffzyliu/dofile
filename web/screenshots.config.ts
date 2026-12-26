@@ -32,7 +32,8 @@ export default defineConfig({
   workers: 1, // one browser at a time: the engine's memory and the pixels do not depend on a neighbour
   retries: 0, // a state that differs once is a finding, not a flake to retry away
   reporter: "list",
-  outputDir: resolve(baseline, "..", "results"), // the actual, expected and diff images of a failed comparison
+  // the actual, expected and diff images of a failed comparison
+  outputDir: resolve(baseline, "..", "results"),
   snapshotPathTemplate: `${baseline}/{projectName}/{arg}{ext}`,
   // Threshold 0 (a move changes no pixel; the default 0.2 let a 2-3 level change of --accent pass all 50 shots).
   // No pixel count here: each shot's allowance is in shots.spec.ts (ALLOW), and the spec counts the pixels of a pass.

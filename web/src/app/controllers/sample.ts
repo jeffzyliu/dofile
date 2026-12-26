@@ -44,10 +44,12 @@ export async function seedSample(): Promise<boolean> {
     const q = new URLSearchParams(globalThis.location.search);
     if (q.has("test") && !q.has("sample")) return false;
     if (saved.get(MARK) || store.blocked) return false;
+
     if (!(await put())) {
       saved.set(MARK, "1"); // the visitor has files of their own: never the sample
       return false;
     }
+
     // only once it is all there: a seed cut short is tried again on a later visit to an empty store
     saved.set(MARK, "1");
     await openFile(SAMPLE_MAIN);
@@ -67,6 +69,7 @@ export async function restoreSample(): Promise<void> {
       sampleFiles().map((f) => ({ path: f.path, data: f.bytes })),
       "sample",
     );
+
     // the store, not the list: it may be a moment old
     if (
       await store.read(SAMPLE_MAIN).then(

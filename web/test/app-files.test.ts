@@ -30,6 +30,7 @@ test("a false persisted() reaches the `persisted` signal, and persist()'s answer
   const storage = { persisted: async () => false, persist: () => asked };
   await keep(storage);
   assert.equal(S.persisted.value, false);
+
   storage.persisted = async () => true;
   asked.resolve(true);
   await sleep(5);
@@ -40,15 +41,19 @@ test("the storage banner: once per visit, when persisted() is false and the file
   setUp();
   store.blocked = false;
   writable(S.persisted).value = true;
+
   store.onChange!();
   assert.deepEqual(banners(), []);
+
   writable(S.persisted).value = false;
   store.onChange!();
   assert.deepEqual(banners(), [{ b: "storage" }]);
+
   S.dismiss({ b: "storage" });
   store.onChange!();
   await afterRun([{ name: "out.csv", status: "created", bytes: 1 }]);
   assert.deepEqual(banners(), [], "once per visit");
+
   setUp(); // a new visit
   await afterRun([{ name: "out.csv", status: "created", bytes: 1 }]);
   assert.deepEqual(banners(), [{ b: "storage" }], "a run's files count too");
@@ -70,6 +75,7 @@ test("a run that rewrites an open file: the editor follows it (ranOver); the ban
     D.addText("bin.csv", "old bin.csv");
     D.addDta("d.dta");
     for (const p of ["t.csv", "out.log", "same.log", "d.dta", "other.csv"]) store.texts.set(p, `new ${p}`);
+
     await afterRun([
       { name: "t.csv", status: "modified", bytes: 9 },
       { name: "out.log", status: "modified", bytes: 9 },
@@ -79,6 +85,7 @@ test("a run that rewrites an open file: the editor follows it (ranOver); the ban
       { name: "other.csv", status: "created", bytes: 9 },
       { name: "gone.do", status: "removed", bytes: 0 },
     ]);
+
     assert.deepEqual(
       ["t.csv", "out.log", "same.log", "bin.csv"].map((p) => D.textOf(p)),
       ["new t.csv", "mine old out.log", "new same.log", "old bin.csv"],
@@ -101,6 +108,7 @@ test("a run that rewrites an open file: the editor follows it (ranOver); the ban
       ["bin.csv", "out.log"],
       "a banner where the editor kept its text; none for the same text or a clean tab shown",
     );
+
     // a store that cannot be read: nothing is known of the run's version, so nothing is done
     const t = D.stateOf("t.csv");
     store.texts.set("t.csv", "newer");
@@ -145,6 +153,7 @@ test("a take-over reads the open text tabs again: a clean one shows the other ta
   engine.takeOver();
   await tick();
   assert.equal(store.blocked, false);
+
   const early = D.save("edited.do");
   mayRead.resolve();
   await sleep(5);
@@ -177,7 +186,9 @@ test("Download all with nothing to download (no files, or folders only) makes no
     zipCount++;
     return new Blob([]);
   };
+
   assert.equal(await downloadAll(), false);
+
   store.list = async () => [{ path: "data", dir: true, size: 0, mtime: 1 }];
   await afterRun([]); // lists the store again
   assert.equal(S.hasFiles.value, false, "a folder is not a file");
@@ -185,6 +196,7 @@ test("Download all with nothing to download (no files, or folders only) makes no
   assert.equal(zipCount, 0, "no empty zip");
   assert.equal(await heard(), "", "nothing said");
   assert.deepEqual(banners(), [], "nothing shown");
+
   store.list = async () => [
     { path: "data", dir: true, size: 0, mtime: 1 },
     { path: "data/a.dta", dir: false, size: 1, mtime: 1 },
@@ -201,6 +213,7 @@ test("Download all: a store that cannot make the zip adds one banner (a second f
   store.zip = async () => {
     throw new Error("the database is closed");
   };
+
   const doc = globalThis.document;
   try {
     assert.equal(await downloadAll(), false);
@@ -208,8 +221,10 @@ test("Download all: a store that cannot make the zip adds one banner (a second f
     assert.equal(S.toast.value, null, "no toast: the failure offers Try again, so it is a banner (SPEC 3.10)");
     assert.equal(await heard(), "Your files couldn't be downloaded");
     assert.match(String(warn.mock.calls[0].arguments[0]), /the database is closed/);
+
     assert.equal(await downloadAll(), false); // "Try again", failing again
     assert.deepEqual(banners(), [{ b: "download-failed" }], "replaced, not stacked");
+
     // a download that works: the zip goes to the browser and the banner goes
     let clickCount = 0;
     globalThis.document = {
@@ -222,6 +237,7 @@ test("Download all: a store that cannot make the zip adds one banner (a second f
       body: { append() {} },
     } as unknown as Document;
     store.zip = async () => new File(["zip"], "dofile.zip");
+
     assert.equal(await downloadAll(), true);
     assert.equal(clickCount, 1);
     assert.deepEqual(banners(), []);

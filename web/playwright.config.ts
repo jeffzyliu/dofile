@@ -12,7 +12,8 @@ const editorPort = Number(new URL(LOCAL_EDITOR_URL).port);
 export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/global-setup.ts", // the server on the port must serve this folder's build
-  timeout: 600_000, // a whole test; the engine-ready waits inside it are 300 s each, and some tests start the engine twice
+  // a whole test; the engine-ready waits inside it are 300 s each, and some tests start the engine twice
+  timeout: 600_000,
   reporter: "list",
   // The editor is the baseURL, so a relative URL is the editor's ("?test", "start-files.json"). The landing and commands
   // pages are another origin: the tests spell it (LOCAL_SITE_URL, `${LOCAL_SITE_URL}commands/`).
