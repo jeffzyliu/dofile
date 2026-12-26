@@ -1,7 +1,6 @@
 // The page's state model: docs/design/SPEC.md, section 8. The signals that hold these are in state/ (one module per owner).
 
 import type {
-  About,
   BrowseRows,
   CrashCause,
   DataSummary,
@@ -20,7 +19,6 @@ import type { FailedState, RestingState, TicketedState } from "#engine/machine.t
 
 // Defined in engine/types.ts: the state machine uses them, and engine/ never imports app/.
 export type {
-  About,
   BrowseRows,
   CrashCause,
   DataSummary,

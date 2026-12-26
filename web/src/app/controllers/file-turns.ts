@@ -142,7 +142,7 @@ interface Issued {
 }
 
 /** A store operation a body asks for; only `Io` makes one. */
-export interface Op {
+interface Op {
   readonly [opBrand]: true;
 }
 /** A turn's body, or a helper it calls with `yield*`: yields operations, returns `T`. */

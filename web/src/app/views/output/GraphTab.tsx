@@ -46,7 +46,7 @@ export function GraphTab() {
         >
           Open full size
         </button>
-        <button type="button" class="head-link" onClick={() => exportPng(g)}>
+        <button type="button" class="head-link" onClick={() => void exportPng(g)}>
           Export PNG
         </button>
       </div>

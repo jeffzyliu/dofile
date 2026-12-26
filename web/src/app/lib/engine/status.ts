@@ -93,7 +93,7 @@ function graphsPart(i: StatusInput): StatusPart | null {
 }
 
 /** LICENSE-POLICY.md's sentence; the status bar shows it short. */
-export const AFFILIATION = "Stata is a registered trademark of StataCorp LLC; dofile is not affiliated with StataCorp.";
+const AFFILIATION = "Stata is a registered trademark of StataCorp LLC; dofile is not affiliated with StataCorp.";
 
 /** The desktop's bar (`full`) or the phone's strip (`short`). */
 export type StatusForm = "full" | "short";

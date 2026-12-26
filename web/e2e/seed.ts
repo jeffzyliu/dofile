@@ -8,7 +8,7 @@ import type { DofileHook } from "./hook.ts";
 type State = DofileHook["state"];
 type Writable<K extends keyof State> = State[K] extends { value: infer T } ? Signal<T> : never;
 
-export type EngineState = State["engine"]["value"];
+type EngineState = State["engine"]["value"];
 /** A state's name with any fields: a test may show a state with some left out (a failure with no reason). */
 export type EngineSeed = { s: EngineState["s"] } & Record<string, unknown>;
 export type Banner = Parameters<State["addBanner"]>[0];
@@ -65,8 +65,6 @@ export const closeDialog = (page: Page) =>
   page.evaluate(() => {
     window.__dofile.state.closeDialog();
   });
-
-export const showToast = (page: Page, text: string) => page.evaluate((t) => window.__dofile.state.showToast(t), text);
 
 export const clearToast = (page: Page) =>
   page.evaluate(() => {

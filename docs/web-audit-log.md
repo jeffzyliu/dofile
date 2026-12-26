@@ -654,7 +654,9 @@ All fixed in #211.
 - Enter in a name field, or leaving it, does nothing while another rename is still being written.
 - The Enter that confirms a word in an input method (Japanese, Chinese, ...) also commits a rename; in Find it also acts as
   Enter.
-- A rename that times out says that the name is not allowed.
+- A rename that times out, or that the store fails for another reason (a full disk), says that the name is not allowed.
+- A rename that the store has done, followed by a read it does not answer within 30 s: the tab keeps the old name and the name
+  field stays open. No bytes are lost. (Run in Node by the whole-diff review; it needs storage that hangs between two calls.)
 - A new file or folder that cannot be created shows no message; only a screen reader hears one.
 - On the landing and commands pages, Copy's fallback for browsers with no clipboard access loses the keyboard's place on
   the page.
@@ -675,15 +677,61 @@ them:
   those three and lets it pass.
 - `FileSwitcher.tsx` tells that its menu is open by the label "Open files".
 - `tests/test_engine_web.py` is in neither list of `check-pytest.ts`.
+- `check-pytest` cannot collect OpenDTA's `test_graphics.py`: run as a file of its own, it meets a circular import in the vendored
+  engine (CPython too). In the whole suite (`poe ci`) it runs and passes. The script still ends with exit 0.
 - `check-snapshot --timeout 0` means no limit, and a limit of 0 in `scripts/lib/shards.ts` ends a case at once.
 - The denied commands on the commands page are joined with " and ", which is wrong from three names on (two today).
-- The reset of the echoes kept in `run-parts.ts` has no test.
+- The reset of the echoes kept in `run-parts.ts` has no test, and neither has the removal of the download's `abort` listener
+  (`client.ts`).
+- SPEC section 6 says that the graphics part goes into the Cache only once whole. That is what it should do; the code checks
+  the size after (the first bug above).
+- After a take-over, a tab's file that is not read in time ends as an unhandled rejection on the console (`files.ts`), not as a
+  `[dofile]` line.
+- **Braces.** `STYLE.md` asks for them on a conditional with an `else` or over several lines; about 200 places lack them (a line
+  search, not a parser). Adding them changes code, so the spacing pass left them.
+- Labels of the drawings ("S 9", "P/.csv") are gone from the CSS and remain in TypeScript comments; `STYLE.md` does not say
+  whether they may stay.
+- Three exported lists declare several names in one statement (`state/notices.ts`, `engine/lazy-part.ts`); Biome lets them pass.
+- Long functions: 12 over 100 lines (9 at the start of the audit), `CommandLine`, `uploadNow` and `TreeRow` the longest after the
+  graphics worker's factory.
 - The long ordered tests in `files.test.ts` and `engine.test.ts` are not split: their parts share one store or one worker.
 
-### Still to come in this phase
+### The spacing pass, the docs and the last review
 
-<!-- To fill in: one entry each when it is merged. -->
-- 3.7, the spacing pass: (to be written)
-- 3.5, the doc sync: (to be written)
-- 3.6, the whole-diff review and the census: (to be written)
-- The end gate: (to be written)
+| PR | Item | Merge commit | Review and verdict |
+|---|---|---|---|
+| #212 | 3.5: the docs in step with the code | 3a380d5 | accept after fixes (0 must-fix; should-fix: a verdict in this log, a sentence on what imports Preact) |
+| #213 | 3.7: blank lines, and long trailing comments above their lines | 5b4b1da | accept after fixes (0 must-fix; should-fix: braces on ifs whose comment moved inside, long comments that were left) |
+
+- **#213.** Six commits of blank lines (in `.git-blame-ignore-revs`) and six of moved comments. A script checked each one: only
+  blank lines, or the same words; and the same minified code.
+- **3.6, the whole-diff review.** Two Opus reviewers in place of the plan's one, for its size: the engine
+  (`archive/web-audit-surveys/13-whole-diff-review-engine.md`) and the page (`14-whole-diff-review-page.md`). Neither had read
+  the items. No must-fix, and one should-fix: SPEC named a field by its old name. One change a visitor can see since
+  6b1c85f, the toast of #208.
+- **3.6, the census** (`15-census-after.md`). Import cycles 10 to 0; unused exports 20 to 10; no new licence kind that the
+  rules forbid. `src` grew by 30% in lines, the spacing pass included.
+- **Fixed after them**, in the pull request that adds this entry: SPEC's store and `MountArgs` lines and what it says of a failed
+  sync; unused exports (but `unpackWasmSteps`: made private, it breaks the rule that exports come last); `@codemirror/commands`, which a test imports, is declared; one constant in place of two for 50 rows.
+
+### The end gate (2026-12-25, macOS)
+
+The engine and Python checks ran at 5b4b1da, the others on the pull request that adds this entry, which changes no Python and no
+engine behaviour.
+
+| Check | Result |
+|---|---|
+| `npm run check`, `npm run lint:strict` | pass |
+| `npm test`, with a snapshot (quality 5) | 707 passed, 0 skipped |
+| `npm run e2e`, four projects | 828 passed, 64 skipped, 0 failed |
+| `npm run shots` against 6b1c85f (live) | 81 shots, no pixel changed |
+| `npm run phone` (iPhone 16 simulator, iOS 27.0) | every check passed |
+| `npm run check-snapshot` | 125 Stata 14 cases, 0 differ; 1701 and 1911 differ as expected |
+| `npm run check-pytest`, compared with CPython | 87 files, 0 timed out; 11 tests skipped for want of pandas, and one that needs a shell |
+| `npm run check-numeric`, compared with CPython | 125 cases, 0 timed out; 1,340 of 1,346 fits agree in `e(b)` to 1e-3 or better, the other six are fits that end elsewhere (`gnbreg`, `streg`, `tnbreg`, `zinb`, `asmprobit`, `xtfrontier`) |
+| `uv run poe ci` | 2,077 passed, 17 skipped, 4 xfailed |
+| `uv run poe lint` | pass |
+
+Not run here: Linux (CI runs it), and a real phone (the maintainer's look at the preview, before the merge to `main`).
+
+Next: the independent audit (`web-audit-plan.md`, session 6), then the plan for what is left (its section 8).
