@@ -134,7 +134,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
 - `wiring.ts`: not a test file: the stand-in transport, store and engine lock, the wiring of the controllers, and
   `resetState()`, which every `app-*.test.ts` runs before each test (through `useWiring()`): every writable signal of
   the state modules (`state-all.ts` joins them as `S`) back to its value at load (found by shape, so a new signal is reset too), the controllers' own state, a new
-  wiring, and the drop record checked at the end of each test. It makes the localStorage stand-in before it imports the
+  wiring, and, at the end of each test, the drop record checked and no ticket seen on the `engine` signal. It makes the localStorage stand-in before it imports the
   controllers.
 - `app-engine.test.ts`: the engine controller (`app/controllers/engine.ts`).
   - Start, Break, reset, crash; the download dialog; the cross-engine lock; stale replies; the race scenarios; a second
@@ -222,6 +222,9 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   pending Save; a run that keeps the edits does not), a Save pressed while a reload's or a run's read waits (cancelled: the
   read's turn comes first, 03-F5) or before it (it writes, and the read takes its text), and an upload's Replace answered
   while a Save waits (the Save writes first; the upload asks again, and Replace leaves the upload, clean).
+  It pins what a Save writes (the text when pressed, under the tab's name and in the form that name takes) and where its
+  outcome lands (dot, noted form, banners, toast and spoken failure on the tab it took, by the name it has then; nothing
+  on a tab closed or reopened since).
 - `turns.test.ts`: the order of the page's file changes (`app/controllers/file-turns.ts`) over fake-indexeddb: a turn body's store
   calls and errors (one thrown at once too), a yield that is not a store operation and a turn started inside a body refused, the time limit
   (`TurnTimeout`; the late write still applied, before the next turn's calls), the store's own order (02-F10), Delete
