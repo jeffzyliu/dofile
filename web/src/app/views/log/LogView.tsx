@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 
 import type { RunHead } from "#app/types.ts";
 
+import { isComposingKey } from "#app/lib/input/composing.ts";
 import { runheadWords } from "#app/lib/run/words.ts";
 
 import { isPhone, wrap } from "#app/state/layout.ts";
@@ -14,7 +15,6 @@ import { findAt, findOpen, findReturn, findText } from "#app/controllers/log-fin
 
 import { isMac } from "#app/ui/controls/Icon.tsx";
 import { useFocusTarget } from "#app/ui/focus/hooks.ts";
-import { isComposingKey } from "#app/ui/focus/keys.ts";
 
 import { ABOUT } from "#app/env.ts";
 

@@ -3,6 +3,7 @@ import { useLayoutEffect } from "preact/hooks";
 import { formatSize } from "#app/lib/files/bytes.ts";
 import type { Row } from "#app/lib/files/tree.ts";
 import { parentOf } from "#app/lib/files/tree.ts";
+import { isComposingKey } from "#app/lib/input/composing.ts";
 
 import { fresh } from "#app/state/files.ts";
 import { openDialog } from "#app/state/notices.ts";
@@ -26,7 +27,7 @@ import type { MenuItem } from "#app/ui/controls/Menu.tsx";
 import { closeMenu, openMenu, openMenuState } from "#app/ui/controls/Menu.tsx";
 import { UnsavedDot } from "#app/ui/controls/UnsavedDot.tsx";
 import { useFocusOnMount, useFocusTarget } from "#app/ui/focus/hooks.ts";
-import { isComposingKey, roveKey } from "#app/ui/focus/keys.ts";
+import { roveKey } from "#app/ui/focus/keys.ts";
 
 const askDelete = (path: string) => {
   openDialog({ d: "delete", paths: [path] });

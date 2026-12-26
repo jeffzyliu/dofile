@@ -654,6 +654,12 @@ test("the folded file list: Esc in an inline rename cancels the rename and leave
   await page.keyboard.press("F2");
   const field = page.getByRole("textbox", { name: "New name for a.do" });
   await expect(field).toBeFocused();
+
+  await composingKey(field, "Escape");
+  await settle(page, { store: true });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(field).toBeFocused();
+
   await page.keyboard.press("Escape");
   await expect(field).toBeHidden();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
