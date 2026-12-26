@@ -855,7 +855,10 @@ type CellName = keyof typeof CELLS | "·" | "STALE";
 const _ = "·";
 const X = "STALE";
 
-const A: Record<RowName, Record<"start" | "ask" | "decline" | "stop-download" | "reset" | "take-over", CellName>> = {
+const VISITOR_CELLS: Record<
+  RowName,
+  Record<"start" | "ask" | "decline" | "stop-download" | "reset" | "take-over", CellName>
+> = {
   "checking-lock": { start: _, ask: _, decline: _, "stop-download": _, reset: _, "take-over": _ },
   "checking-cache": { start: _, ask: _, decline: _, "stop-download": _, reset: _, "take-over": _ },
   none: { start: "DOWNLOAD", ask: "ASK", decline: _, "stop-download": _, reset: _, "take-over": _ },
@@ -880,7 +883,7 @@ const A: Record<RowName, Record<"start" | "ask" | "decline" | "stop-download" | 
   },
   "other-tab-taking": { start: _, ask: _, decline: _, "stop-download": _, reset: _, "take-over": _ },
 };
-const B: Record<RowName, Record<"lock-answered" | "lock-lost" | "cache-checked", CellName>> = {
+const LOCK_CELLS: Record<RowName, Record<"lock-answered" | "lock-lost" | "cache-checked", CellName>> = {
   "checking-lock": { "lock-answered": "OWN", "lock-lost": "LOST", "cache-checked": _ },
   "checking-cache": { "lock-answered": _, "lock-lost": "LOST", "cache-checked": "CACHE" },
   none: { "lock-answered": X, "lock-lost": "LOST", "cache-checked": X },
@@ -898,7 +901,7 @@ const B: Record<RowName, Record<"lock-answered" | "lock-lost" | "cache-checked",
   "other-tab-idle": { "lock-answered": X, "lock-lost": _, "cache-checked": X },
   "other-tab-taking": { "lock-answered": "TAKEN", "lock-lost": "UNTAKEN", "cache-checked": _ },
 };
-const C: Record<
+const DOWNLOAD_CELLS: Record<
   RowName,
   Record<"download-progress" | "download-done" | "download-failed" | "list-checked" | "list-failed", CellName>
 > = {
@@ -967,7 +970,7 @@ const C: Record<
     "list-failed": _,
   },
 };
-const D: Record<RowName, Record<"stage" | "started" | "start-failed" | "crashed", CellName>> = {
+const WORKER_CELLS: Record<RowName, Record<"stage" | "started" | "start-failed" | "crashed", CellName>> = {
   "checking-lock": { stage: _, started: _, "start-failed": _, crashed: _ },
   "checking-cache": { stage: _, started: _, "start-failed": _, crashed: _ },
   none: { stage: X, started: X, "start-failed": X, crashed: X },
@@ -990,7 +993,7 @@ const D: Record<RowName, Record<"stage" | "started" | "start-failed" | "crashed"
   "other-tab-idle": { stage: X, started: X, "start-failed": X, crashed: X },
   "other-tab-taking": { stage: _, started: _, "start-failed": _, crashed: _ },
 };
-const E: Record<
+const RUN_CELLS: Record<
   RowName,
   Record<"run" | "break" | "keep-waiting" | "run-ended" | "run-failed" | "break-timeout", CellName>
 > = {
@@ -1032,7 +1035,13 @@ const E: Record<
   "other-tab-idle": { run: _, break: _, "keep-waiting": _, "run-ended": X, "run-failed": X, "break-timeout": X },
   "other-tab-taking": { run: _, break: _, "keep-waiting": _, "run-ended": _, "run-failed": _, "break-timeout": _ },
 };
-const gridRow = (r: RowName): Record<EventType, CellName> => ({ ...A[r], ...B[r], ...C[r], ...D[r], ...E[r] });
+const gridRow = (r: RowName): Record<EventType, CellName> => ({
+  ...VISITOR_CELLS[r],
+  ...LOCK_CELLS[r],
+  ...DOWNLOAD_CELLS[r],
+  ...WORKER_CELLS[r],
+  ...RUN_CELLS[r],
+});
 const TYPES = Object.keys(gridRow("none")) as EventType[];
 
 const SAMPLE: { [T in EventType]: Extract<Feed, { type: T }> } = {
@@ -1244,11 +1253,11 @@ test("the matrix built from transition() has the grid's cells: not valid, stale,
 
 // when SPEC differs, paste what `PRINT_SPEC_MATRIX=1 node --test test/machine.test.ts` prints into its section 5
 const SPEC_GROUPS: [string, EventType[]][] = [
-  ["A. The visitor's engine actions", Object.keys(A.none) as EventType[]],
-  ["B. Engine lock and cache check", Object.keys(B.none) as EventType[]],
-  ["C. Download and the build's list", Object.keys(C.none) as EventType[]],
-  ["D. Worker start and crash", Object.keys(D.none) as EventType[]],
-  ["E. Runs", Object.keys(E.none) as EventType[]],
+  ["A. The visitor's engine actions", Object.keys(VISITOR_CELLS.none) as EventType[]],
+  ["B. Engine lock and cache check", Object.keys(LOCK_CELLS.none) as EventType[]],
+  ["C. Download and the build's list", Object.keys(DOWNLOAD_CELLS.none) as EventType[]],
+  ["D. Worker start and crash", Object.keys(WORKER_CELLS.none) as EventType[]],
+  ["E. Runs", Object.keys(RUN_CELLS.none) as EventType[]],
 ];
 function specTables(): string {
   const fromCode = matrix();

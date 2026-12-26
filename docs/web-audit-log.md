@@ -693,12 +693,9 @@ glossary moved to `web/CLAUDE.md`, and a Biome rule bans the names it replaced. 
 `.claude/rules/web/`, which Claude Code loads with the files they cover.
 
 Found while reading, and left:
-- `store.ts`, `applyRun`: `deep`, `made`, `gone`, `put`, `above` need a comment to be read.
-- `ran-over.ts`: `followRun` and `runText` also handle uploads and take-overs.
 - `status-words.ts` and `run/words.ts` return "the bold word, then the rest" as a pair; an object would name the two.
-- `ui/controls/Menu.tsx`: `on`, `at`, `nav`, `order`, `number` are vague. `RunControls.tsx`: so is `ctl()`.
 - `file-tree.ts` exports `focusWanted` only for the tests. `lock.ts`: `keepFiles` is not about the lock.
-- `machine.test.ts`: event tables named `A` to `E`. `editor.spec.ts`: a sleep that must match a limit in `RunControls.tsx`.
+- `editor.spec.ts`: a sleep that must match a limit in `RunControls.tsx`.
 
 ### The spacing pass, the docs and the last review
 

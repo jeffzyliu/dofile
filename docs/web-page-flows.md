@@ -707,11 +707,11 @@ What "the run changed" means: the worker compares `/work` before and after the r
 writes the changes in `store.applyRun` (`engine/store.ts`), leaving out any path the page changed during the run (the
 page's version wins). `RunResult.files` lists only what it wrote. `files.ts` `afterRun` calls `followOpen` for each
 listed path open in a text tab; `followOpen` reads it, decodes it strictly (BOM kept, null when not UTF-8), and calls
-`ranOver` (`controllers/documents.ts`), which applies `ran-over.ts` `followRun`.
+`ranOver` (`controllers/documents.ts`), which applies `ran-over.ts` `followVersion`.
 
 ### Rules a change must keep
 
-- **Compare in the editor's form.** The dot (document against `saved`) and a run's version (`followRun` passes the
+- **Compare in the editor's form.** The dot (document against `saved`) and a run's version (`followVersion` passes the
   run's text through `editorText`) are compared with `\n` breaks and no BOM. Otherwise a clean `\r\n` tab is never
   clean.
 - **Save is the editor's only write to the store.** Run sends the text and writes nothing. The Download in save-failed
