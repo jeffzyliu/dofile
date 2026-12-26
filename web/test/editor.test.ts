@@ -625,7 +625,9 @@ test("a paste with no line break is an ordinary paste; with breaks, each non-emp
   assert.equal(pastedLines("", "\n\n", ""), null); // only trailing breaks: an ordinary paste
   assert.equal(pastedLines("", "summarize x\n", ""), null); // one copied line with its line break
   assert.equal(pastedLines("", "summarize x\r\n\r\n", ""), null);
-  assert.deepEqual(pastedLines("", "\nsummarize x", ""), ["summarize x"]); // a break before it still counts
+
+  // a break before it still counts
+  assert.deepEqual(pastedLines("", "\nsummarize x", ""), ["summarize x"]);
 });
 
 /** A runner that answers from a script: per line, how it was taken (started unless named) and the rc. */
@@ -659,7 +661,8 @@ test("pasted lines run in turn and stop at the first refused or failed one", asy
   assert.deepEqual(refused, { total: 3, ran: 1, stop: { line: 2, why: "refused" } });
   assert.equal(inTurnWords(refused), "2 of 3 pasted lines not run: the engine can't take a command now");
 
-  s = script({ a: { how: "refused" } }); // the first line refused: nothing runs, and the toast counts every line
+  // the first line refused: nothing runs, and the toast counts every line
+  s = script({ a: { how: "refused" } });
   const none = await runInTurn(["a", "b"], s.runOne);
   assert.deepEqual(none, { total: 2, ran: 0, stop: { line: 1, why: "refused" } });
   assert.deepEqual(s.ran, []);

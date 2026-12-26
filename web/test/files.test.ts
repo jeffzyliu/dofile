@@ -69,7 +69,8 @@ function untilGo(eng: EngineClient, code: string) {
     },
   });
 
-  running.then(go, go); // a run that ends first (or is cut): the assertions after it say what went wrong
+  // a run that ends first (or is cut): the assertions after it say what went wrong
+  running.then(go, go);
   return { running, going };
 }
 // a record's time in the store, set directly (the page's own writes always take the time now)
@@ -292,7 +293,9 @@ test("the store and the engine: the start copy, the after-run difference, page c
     "after-run difference: created, changed and deleted files; an untouched big file is not read; a file the page adds during the run stays",
     async () => {
       await store.write("keep.txt", bytes("keep"));
-      await store.write("change.txt", bytes("KEEP")); // same size as what the run copies over it: only the time tells
+
+      // same size as what the run copies over it: only the time tells
+      await store.write("change.txt", bytes("KEEP"));
       await store.write("gone.txt", bytes("to be erased"));
       const big = await store.write("big.bin", new Uint8Array(3 << 20).fill(7));
 
@@ -607,7 +610,8 @@ copy src.txt other.txt, replace`,
 
       assert.deepEqual((await runOn(eng, "display 1")).files, [], "nothing is owed for the run's folder or its file");
 
-      const again = await runOn(eng, writes("clash", "run")); // and a run's change to it is saved again
+      // and a run's change to it is saved again
+      const again = await runOn(eng, writes("clash", "run"));
       assert.deepEqual(again.files, [{ name: "clash", status: "modified", bytes: 3 }]);
       await store.remove("clash");
       await store.remove("after.txt");
@@ -778,7 +782,9 @@ test("after a start that failed, every store call works and nothing is journalle
   // the start fails 10 ms after it is asked for: its rejection is awaited from here on, so a write that takes longer
   // than that (a slow machine) does not leave it unhandled, which the test runner counts as a failure
   const failed = assert.rejects(startWorker(eng), { type: "crashed", cause: "error", detail: "blocked" });
-  await store.write("while-failing.do", bytes("display 1")); // a worker exists for a moment: journalled, and harmless
+
+  // a worker exists for a moment: journalled, and harmless
+  await store.write("while-failing.do", bytes("display 1"));
   await failed;
 
   // the machine's TWICE
@@ -900,7 +906,8 @@ test("a run's files are kept but /work cannot take the page's version afterwards
     nodeWorker({
       store: {
         takeAll: async () => ({ infos: [], data: [] }),
-        applyRun: async () => ({ files: kept, skipped: [], resync: null }), // takePageVersion throws on it
+        // takePageVersion throws on it
+        applyRun: async () => ({ files: kept, skipped: [], resync: null }),
       } as unknown as FileStore,
     });
 
@@ -1058,7 +1065,8 @@ test("the browser deletes the database under a live worker: the transport says `
   for (let i = 0; i < 5; i++) await store.write(`m${i}.txt`, bytes("x")); // while it mounts
   await starting;
 
-  await deleteDatabase(factory); // "Clear site data": the store is empty now, and /work still has the five files
+  // "Clear site data": the store is empty now, and /work still has the five files
+  await deleteDatabase(factory);
 
   assert.deepEqual(said.at(-1), {
     type: "crashed",

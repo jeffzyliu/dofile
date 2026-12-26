@@ -81,7 +81,8 @@ test("with nothing cached the page asks; Download counts bytes, the stages come 
     "the worker gets the list download() has just checked: no second fetch",
   );
 
-  client.worker.reply({ type: "stage", stage: "download" }); // the cache read after download(): the same stage
+  // the cache read after download(): the same stage
+  client.worker.reply({ type: "stage", stage: "download" });
   client.worker.reply({ type: "stage", stage: "unpack" });
   client.worker.reply({ type: "stage", stage: "python" });
   assert.equal(state("starting-worker").stage, "python");
@@ -106,7 +107,9 @@ test("the machine's close-dialog closes its own dialog only: a dialog that repla
 
   S.openDialog({ d: "other-tab" }); // took the place of the download dialog
   const before = focusRequest.value;
-  client.worker.reply({ type: "started" }); // the machine closes the download dialog and asks for the editor's focus
+
+  // the machine closes the download dialog and asks for the editor's focus
+  client.worker.reply({ type: "started" });
 
   assert.deepEqual(S.engine.value, { s: "ready" });
   assert.deepEqual(S.dialog.value, { d: "other-tab" });
@@ -226,7 +229,8 @@ test("the controller on the real transport, with a scripted worker: ready, a run
       const worker = fakeWorker((m, post) => {
         if (quiet || starts(m, post)) return;
         if (m.op === "run") answerRun.push((r) => post({ id: m.id, result: r }));
-        else if (m.op !== "describe_file") post({ id: m.id, result: { op: m.op } }); // describe_file waits for ever
+        // describe_file waits for ever
+        else if (m.op !== "describe_file") post({ id: m.id, result: { op: m.op } });
       });
       workers.push(worker);
       return worker;
@@ -341,7 +345,8 @@ test("open() is once for each wiring, and an action before it throws", () => {
 });
 
 test("Stop download declines; a run then is refused and opens no prompt; Start engine opens the prompt and runs nothing, not when the engine is ready either; Run then runs", async () => {
-  writable(S.log).value = []; // this test counts the log's items: it starts with none, not with the head
+  // this test counts the log's items: it starts with none, not with the head
+  writable(S.log).value = [];
   await load();
 
   engine.start();
@@ -468,7 +473,8 @@ test("failed twice for reason unknown or download deletes the cached start files
 });
 
 test("an empty or partial cache asks; the lock lost while the cache check is pending starts nothing", async () => {
-  await load({ cached: false }); // cached() is false for an empty cache and for a partly filled one alike
+  // cached() is false for an empty cache and for a partly filled one alike
+  await load({ cached: false });
   assert.deepEqual(S.engine.value, { s: "asking" });
   assert.equal(client.downloads.length, 0, "nothing downloads before the visitor says so");
 
@@ -998,7 +1004,9 @@ test("runCode while a run is on does nothing; with no engine a run is refused, s
   const refused = runCode("not kept", FILE);
   let settled = false;
   refused.then(() => (settled = true));
-  for (let i = 0; i < 10; i++) await Promise.resolve(); // runCode is async: a few microtasks, and no timer or engine event
+
+  // runCode is async: a few microtasks, and no timer or engine event
+  for (let i = 0; i < 10; i++) await Promise.resolve();
   assert.equal(settled, true, "it settles without waiting for the engine");
   assert.equal(await refused, null);
   assert.equal(S.dialog.value, null, "a run opens no prompt");

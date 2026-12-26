@@ -64,7 +64,8 @@ const content = (n: number, seed: number) => new Uint8Array(n).map((_, i) => (i 
 const FILES: Record<string, [Uint8Array<ArrayBuffer>, string]> = {
   // path -> [bytes, type]
   "snapshot/heap.bin": [content(10_000, 1), "application/octet-stream"],
-  "pyodide/pyodide.asm.wasm": [content(8_000, 2), "application/octet-stream"], // a host that does not know the type
+  // a host that does not know the type
+  "pyodide/pyodide.asm.wasm": [content(8_000, 2), "application/octet-stream"],
   "snapshot/dso.json": [content(600, 3), "application/json"],
 };
 const LIST = {
@@ -215,7 +216,9 @@ test("download: an entry of the build's Cache that the list does not name (the s
   const cache = await caches.open("dofile-snapshot-777");
   const old = ["https://dofile.test/snapshot/heap.bin", "https://dofile.test/pyodide/pyodide.asm.wasm"];
   for (const url of old) await cache.put(url, new Response("the same build, at the old address"));
-  await cache.put(`${BASE}snapshot/dso.json`, new Response(FILES["snapshot/dso.json"][0])); // from an earlier try
+
+  // from an earlier try
+  await cache.put(`${BASE}snapshot/dso.json`, new Response(FILES["snapshot/dso.json"][0]));
 
   const done = await client(fetch, caches).download();
 
@@ -268,7 +271,8 @@ test("download: abort stops the fetches and rejects; a second try keeps the fini
     },
   });
 
-  while ((await cached(caches)).length < 2) await sleep(5); // the two small files are in; the big one waits
+  // the two small files are in; the big one waits
+  while ((await cached(caches)).length < 2) await sleep(5);
   stop.abort();
   await assert.rejects(downloading, { name: "AbortError" });
 
@@ -315,7 +319,9 @@ test("download: after a start that failed, a file missing from the Cache is fetc
 
   await assert.rejects(startWorker(eng, done.build), { type: "start-failed" });
   eng.end(live(eng), { kind: "failed", reason: "brotli: corrupt input" });
-  await (await caches.open("dofile-snapshot-777")).delete(`${BASE}snapshot/heap.bin`); // as the worker does
+
+  // as the worker does
+  await (await caches.open("dofile-snapshot-777")).delete(`${BASE}snapshot/heap.bin`);
   calls.length = modes.length = 0;
   await eng.download();
 
@@ -547,7 +553,8 @@ test("a {id, log} message goes to the run's onLog and never settles the call; th
 
           if (m.args.code === "quick") finish();
         } else if (m.op === "describe") {
-          post({ id: m.id, log: "not a run" }); // a chunk for a call with no onLog is dropped, and settles nothing
+          // a chunk for a call with no onLog is dropped, and settles nothing
+          post({ id: m.id, log: "not a run" });
           setTimeout(() => post({ id: m.id, result: { nobs: 3 } }), 5);
         }
       }),
@@ -927,7 +934,9 @@ test("Break: a SIGINT the worker's Pyodide wrote 0 over (its read and its clear 
   const running = eng.run(1, { code: "while 1 {\n}" }, () => {});
   await sleep(10);
   eng.interrupt(1);
-  Atomics.store(buffer, 0, 0); // lost: Pyodide read 0 just before the store and cleared just after it
+
+  // lost: Pyodide read 0 just before the store and cleared just after it
+  Atomics.store(buffer, 0, 0);
   await sleep(250);
   assert.equal(Atomics.load(buffer, 0), 2, "written again");
 

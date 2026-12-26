@@ -1240,7 +1240,8 @@ test("each group of states is what the table does with them", () => {
     engineStarting: taking("download-failed", "list-failed", "start-failed"),
     engineLoading: taking("list-failed", "start-failed"),
     workerReachable: taking("crashed"),
-    otherTab: ROWS.filter((r) => !blocksStore(r)), // losing the lock blocks nothing: the store is blocked already
+    // losing the lock blocks nothing: the store is blocked already
+    otherTab: ROWS.filter((r) => !blocksStore(r)),
   };
 
   for (const [group, rows] of Object.entries(want) as [GroupName, RowName[]][])
@@ -1284,7 +1285,9 @@ test("the matrix built from transition() has the grid's cells: not valid, stale,
   assert.equal(fromCode.running.break, "breaking | starting-list");
   assert.equal(fromCode.breaking["run-ended"], "ready");
   assert.equal(fromCode["starting-worker"].started, "ready");
-  assert.equal(fromCode.declined.run, "·"); // with no engine a run is not valid: "Start engine" is the event `ask`
+
+  // with no engine a run is not valid: "Start engine" is the event `ask`
+  assert.equal(fromCode.declined.run, "·");
   assert.equal(fromCode.declined.ask, "asking");
   assert.equal(fromCode["other-tab-idle"].ask, "other-tab-idle");
 });
@@ -1756,9 +1759,11 @@ const SCENARIOS: Record<string, () => Path[]> = {
     () => {
       const p = play(row("declined"))
         .drop(RUN, "not-valid") // no engine: a run does nothing, and opens no prompt
-        .go({ type: "ask" }, { s: "asking" }, [{ do: "show-dialog", dialog: "download" }]) // "Start engine"
+        // "Start engine"
+        .go({ type: "ask" }, { s: "asking" }, [{ do: "show-dialog", dialog: "download" }])
         .drop(RUN, "not-valid") // nor while the prompt asks
-        .go({ type: "ask" }, { s: "asking" }, [{ do: "show-dialog", dialog: "download" }]) // again: the prompt again
+        // again: the prompt again
+        .go({ type: "ask" }, { s: "asking" }, [{ do: "show-dialog", dialog: "download" }])
         .go({ type: "start" }, { s: "downloading", ticket: 3 }, [{ do: "start-download", ticket: 3 }])
         .drop(RUN, "not-valid") // Run during the download is refused, as before
         .go({ type: "download-done", build: BUILD }, { s: "starting-worker", ticket: 4 }, [
@@ -1771,7 +1776,8 @@ const SCENARIOS: Record<string, () => Path[]> = {
         .go({ type: "list-checked", build: BUILD }, { s: "starting-worker", ticket: 5 }, [
           { do: "start-worker", ticket: 5, build: BUILD },
         ])
-        .go({ type: "started" }, { s: "ready", ticket: 5 }, up, { crashes: 0 }); // ready, and nothing was sent
+        // ready, and nothing was sent
+        .go({ type: "started" }, { s: "ready", ticket: 5 }, up, { crashes: 0 });
 
       assert.ok(
         p.at.trail.every((t) => !t.step.effects.some((f) => f.do === "send-run")),

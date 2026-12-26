@@ -894,7 +894,9 @@ test("rename onto the name of a tab whose file is gone: nothing can be typed the
   await store.remove("left.do"); // as a run's erase does: the tab stays
   D.activate("left.do");
   D.update("left.do", { changes: { from: 0, insert: "x" } });
-  undo({ state: D.stateOf("left.do")!, dispatch: (tr) => D.update("left.do", tr) }); // no edits, but a history
+
+  // no edits, but a history
+  undo({ state: D.stateOf("left.do")!, dispatch: (tr) => D.update("left.do", tr) });
 
   const state = D.stateOf("left.do");
   const { rename } = store;
@@ -1009,7 +1011,9 @@ test("a banner's Reload that the store does not answer in time says so, and the 
 
   try {
     const done = reloadFromStore("a.do", undefined);
-    for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve)); // the turn reaches its read
+
+    // the turn reaches its read
+    for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve));
     t.mock.timers.tick(10 * 60_000);
     assert.equal(await done, false);
   } finally {
@@ -1031,7 +1035,9 @@ test("openFile that the store does not answer in time says so in a toast, not th
   try {
     const done = openFile("a.do");
     done.catch(() => {}); // awaited below
-    for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve)); // the turn reaches its read
+
+    // the turn reaches its read
+    for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve));
     t.mock.timers.tick(10 * 60_000);
     await done;
   } finally {
@@ -1164,7 +1170,9 @@ test("another dialog put in the clash's place with no answer keeps yours for eve
   await reset({ "a.do": "old a", "b.do": "old b" });
   const done = Up.upload(["a", "b", "y"].map((n) => ({ path: `${n}.do`, data: bytes(`new ${n}`) })));
   await until(() => clashOf() === "a.do", "the clash is asked");
-  S.openDialog({ d: "other-tab" }); // as the engine controller does when another tab takes the engine
+
+  // as the engine controller does when another tab takes the engine
+  S.openDialog({ d: "other-tab" });
   assert.deepEqual(await done, ["y.do"]);
   assert.deepEqual(S.dialog.value, { d: "other-tab" }, "the upload's end leaves the other dialog open");
   assert.deepEqual(await Promise.all(["a", "b"].map((n) => textOf(`${n}.do`))), ["old a", "old b"]);
@@ -1416,7 +1424,8 @@ test("after Do the same with Replace, a clash whose file is saved again before i
     if (args[0] === "a.do" && !once) {
       once = true;
       fileTurn(function* (io) {
-        yield* io.write("b.do", bytes("saved again b")); // a Save of b.do, after the answer and before b.do's turn
+        // a Save of b.do, after the answer and before b.do's turn
+        yield* io.write("b.do", bytes("saved again b"));
       });
     }
     return w;
