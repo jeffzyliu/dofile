@@ -9,7 +9,7 @@ import { effect } from "@preact/signals-core";
 
 import type { ClashAnswer } from "#app/controllers/file-upload.ts";
 
-import { bytes, sleep, text, until } from "./helpers.ts";
+import { bytes, emptyStore, sleep, text, until } from "./helpers.ts";
 
 const { S } = await import("./state-all.ts");
 const { store } = await import("#app/controllers/store.ts");
@@ -30,7 +30,7 @@ connectFiles(store, { persisted: async () => true, persist: async () => true } a
 store.blocked = false;
 
 beforeEach(async () => {
-  for (const f of await store.list()) if (!f.path.includes("/")) await store.remove(f.path);
+  await emptyStore(store);
   await refresh();
   for (const t of D.tabs.value) D.close(t.path);
   for (const b of S.banners.value) S.dismiss(b);
@@ -73,8 +73,7 @@ async function hold() {
 
 /** Resolves once the clash dialog is open. */
 async function asked() {
-  for (let i = 0; i < 200 && S.dialog.value?.d !== "clash"; i++) await sleep(5);
-  assert.equal(S.dialog.value?.d, "clash");
+  await until(() => S.dialog.value?.d === "clash", "the clash dialog", { tries: 200 });
 }
 
 /** Answer each clash dialog as it opens with `a`. */

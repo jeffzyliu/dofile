@@ -24,7 +24,7 @@ import { openStore } from "#engine/store.ts";
 
 import { about, buildId, inputs, readManifest, staleness } from "../scripts/build-id.ts";
 import { endWorkers, extraWheels, live, runOn, startWorker, nodeWorker as storeWorker, wheel } from "./harness.ts";
-import { sleep } from "./helpers.ts";
+import { bytes, sleep, text } from "./helpers.ts";
 
 /** An op's answer that is not `{ error }` (the tests read the fields of one they expect to succeed). */
 type Ok<T> = Exclude<T, { error: string }>;
@@ -162,10 +162,10 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
 
   await t.test("files: write, list, read, rename, remove, and nothing outside /work", async () => {
     await store.write("data/cps.dta", readFileSync(`${root}/tests/conformance/data/cps.dta`));
-    await store.write("notes.txt", new TextEncoder().encode("hi"));
+    await store.write("notes.txt", bytes("hi"));
     const files = await eng.query("files");
     assert.deepEqual(files.map((f) => f.path).sort(), ["data", "data/cps.dta", "notes.txt"]);
-    assert.equal(new TextDecoder().decode(await eng.query("read", { path: "notes.txt" })), "hi");
+    assert.equal(text(await eng.query("read", { path: "notes.txt" })), "hi");
     await store.rename("notes.txt", "old/notes.txt");
     await store.remove("old");
     assert.deepEqual((await eng.query("files")).map((f) => f.path).sort(), ["data", "data/cps.dta"]);
@@ -421,12 +421,12 @@ test("files can be listed, written and read while the engine is still loading, a
   });
   // written straight after start(): mount's copy has it, or its sync (queued behind mount) brings it, so the ops asked
   // after it see it either way
-  await store.write("early.do", new TextEncoder().encode("display 6*7"));
+  await store.write("early.do", bytes("display 6*7"));
   assert.deepEqual(
     (await eng.query("files")).map((f) => f.path),
     ["early.do"],
   );
-  assert.equal(new TextDecoder().decode(await eng.query("read", { path: "early.do" })), "display 6*7");
+  assert.equal(text(await eng.query("read", { path: "early.do" })), "display 6*7");
   assert.equal(booted, false, "the files were answered before the engine finished loading");
   // a run asked for before the engine is up waits for it (it does not fail)
   const r = await runOn(eng, "do early.do");
@@ -493,8 +493,8 @@ test("engine from a memory snapshot: native code, graphs, files, Break; the work
     assert.match(r.log, /B=\s+2\.00000000|B=\s+1\.99\d+|B=\s+2\.0\d+/);
     assert.match(r.log, /\.97500\d+/);
     assert.equal(r.images.length, 1);
-    await store.write("notes.txt", new TextEncoder().encode("hi"));
-    assert.equal(new TextDecoder().decode(await eng.query("read", { path: "notes.txt" })), "hi");
+    await store.write("notes.txt", bytes("hi"));
+    assert.equal(text(await eng.query("read", { path: "notes.txt" })), "hi");
   });
 
   await t.test("Break stops at a safe point and keeps the data", async () => {

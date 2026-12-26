@@ -27,7 +27,7 @@ import {
   startWorker,
   wheel,
 } from "./harness.ts";
-import { bytes, sleep, text } from "./helpers.ts";
+import { bytes, sleep, text, until } from "./helpers.ts";
 
 /** An op's answer that is not `{ error }` (the tests read the fields of one they expect to succeed). */
 type Ok<T> = Exclude<T, { error: string }>;
@@ -818,7 +818,7 @@ test("a run's files are kept but /work cannot take the page's version afterwards
   assert.notEqual(said.at(-1)!.type, "crashed", "the run's answer comes before folderError");
   assert.equal(r.rc, 0, r.log);
   assert.deepEqual([r.files, r.store_error], [kept, undefined], "the files were kept: the run does not say otherwise");
-  for (let i = 0; i < 100 && said.at(-1)!.type !== "crashed"; i++) await sleep(5);
+  await until(() => said.at(-1)!.type === "crashed", "crashed", { tries: 100 });
   const last = said.at(-1)!;
   assert.equal(last.type === "crashed" && last.cause, "folder");
   eng.worker!.terminate();
@@ -894,7 +894,7 @@ display "DIES"`,
     "what the run had done to /work",
   );
   await synced;
-  for (let i = 0; i < 100 && said.at(-1)!.type !== "crashed"; i++) await sleep(5);
+  await until(() => said.at(-1)!.type === "crashed", "crashed", { tries: 100 });
   assert.deepEqual(said.at(-1), {
     type: "crashed",
     cause: "error",

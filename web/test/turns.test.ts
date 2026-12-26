@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "fake-indexeddb/auto";
-import { bytes, text } from "./helpers.ts";
+import { bytes, emptyStore, text } from "./helpers.ts";
 
 const { store } = await import("#app/controllers/store.ts");
 const { connectFiles, refresh } = await import("#app/controllers/files.ts");
@@ -17,7 +17,7 @@ connectFiles(store, { persisted: async () => true, persist: async () => true } a
 store.blocked = false;
 
 beforeEach(async () => {
-  for (const f of await store.list()) if (!f.path.includes("/")) await store.remove(f.path);
+  await emptyStore(store);
   await refresh();
 });
 

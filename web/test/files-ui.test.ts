@@ -10,7 +10,7 @@ import { effect } from "@preact/signals-core";
 
 import type { ClashAnswer, ClashFacts, Incoming } from "#app/controllers/file-upload.ts";
 
-import { bytes, sleep, text, until as waitUntil } from "./helpers.ts";
+import { bytes, emptyStore, sleep, text, until as waitUntil } from "./helpers.ts";
 
 const { S } = await import("./state-all.ts");
 const { store } = await import("#app/controllers/store.ts");
@@ -35,7 +35,7 @@ connectFiles(store, { persisted: async () => true, persist: async () => true } a
 store.blocked = false;
 
 async function reset(files: Record<string, string | Uint8Array> = {}) {
-  for (const f of await store.list()) if (!f.path.includes("/")) await store.remove(f.path);
+  await emptyStore(store);
   for (const [path, data] of Object.entries(files))
     await store.write(path, typeof data === "string" ? bytes(data) : data);
   await refresh();
@@ -334,11 +334,7 @@ test("a new .do file and a new folder take the name asked for or the first free 
   assert.equal(await Ops.createEntry("file", "data", "b.do"), "data/b.do");
   await assert.rejects(Ops.createEntry("file", "", "a.do"), /already exists/);
   await assert.rejects(Ops.createEntry("folder", "", "a.do"), /already exists/);
-  assert.equal(
-    new TextDecoder().decode(await store.read("a.do")),
-    "mine",
-    "a name in use is refused, not written over",
-  );
+  assert.equal(await textOf("a.do"), "mine", "a name in use is refused, not written over");
   const both = await Promise.all([Ops.createEntry("file"), Ops.createEntry("file")]);
   assert.deepEqual(
     both,

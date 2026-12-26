@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "fake-indexeddb/auto";
-import { bytes, sleep } from "./helpers.ts";
+import { bytes, emptyStore, sleep } from "./helpers.ts";
 
 const { S } = await import("./state-all.ts");
 const { store } = await import("#app/controllers/store.ts");
@@ -28,7 +28,7 @@ connectFiles(store, { persisted: async () => true, persist: async () => true } a
 
 async function reset(files: Record<string, string> = {}) {
   store.blocked = false;
-  for (const f of await store.list()) if (!f.path.includes("/")) await store.remove(f.path);
+  await emptyStore(store);
   for (const [path, data] of Object.entries(files)) await store.write(path, bytes(data));
   await refresh();
   for (const t of D.tabs.value) D.close(t.path);

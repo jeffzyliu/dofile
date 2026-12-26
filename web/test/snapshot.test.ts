@@ -20,6 +20,8 @@ import {
 } from "#engine/snapshot.ts";
 import { isDeadWeight, packGraphics, zeroFreeMemory, zeroLibraryCopies } from "#engine/snapshot-build.ts";
 
+import { bytes, text } from "./helpers.ts";
+
 const brotli = createRequire(import.meta.url)("brotli-wasm");
 const compress = (data: Uint8Array, quality = 5) =>
   new Uint8Array(zlib.brotliCompressSync(data, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: quality } }));
@@ -135,7 +137,7 @@ test("zeroLibraryCopies zeroes every handle's copy that equals its file, the unl
   const handle = (at: number, path: string, ptr: number, size: number) => {
     u32[(at + 28) >> 2] = ptr;
     u32[(at + 32) >> 2] = size;
-    heap.set(new TextEncoder().encode(`${path}\0`), at + 36);
+    heap.set(bytes(`${path}\0`), at + 36);
   };
   handle(256, "/a.so", 1024, 100); // identical to its file
   handle(512, "/b.so", 2048, 100); // differs from its file
@@ -145,7 +147,7 @@ test("zeroLibraryCopies zeroes every handle's copy that equals its file, the unl
     HEAPU32: u32,
     LDSO: { loadedLibsByHandle: { 0: {}, 256: {}, 512: {}, 768: {} } },
     FS: { readFile: (path: string) => files[path] },
-    UTF8ToString: (at: number) => new TextDecoder().decode(heap.subarray(at, heap.indexOf(0, at))),
+    UTF8ToString: (at: number) => text(heap.subarray(at, heap.indexOf(0, at))),
   });
   assert.deepEqual(zeroLibraryCopies(py), { zeroed: 1, bytes: 100, kept: 1 });
   assert.ok(heap.subarray(1024, 1124).every((b) => b === 0));

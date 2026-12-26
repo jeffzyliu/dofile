@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
-import { sleep } from "./helpers.ts";
+import { sleep, text } from "./helpers.ts";
 import {
   afterRun,
   banners,
@@ -127,7 +127,7 @@ test("a take-over reads the open text tabs again: a clean one shows the other ta
   const written: string[] = [];
   Object.assign(store, {
     async write(path: string, data: Uint8Array) {
-      written.push(`${path}: ${new TextDecoder().decode(data)}`);
+      written.push(`${path}: ${text(data)}`);
       return { path, dir: false, size: data.length, mtime: 2 };
     },
   });

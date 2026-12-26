@@ -14,7 +14,7 @@ import { focusRequest } from "#app/state/focus-targets.ts";
 import { EngineClient } from "#engine/client.ts";
 
 import { fakeWorker, starts } from "./harness.ts";
-import { sleep } from "./helpers.ts";
+import { sleep, until } from "./helpers.ts";
 import {
   BUILD,
   banners,
@@ -214,15 +214,18 @@ test("the controller on the real transport, with a scripted worker: ready, a run
       return worker;
     },
   });
-  const until = async (name: EngineStateName) => {
-    for (let i = 0; i < 500 && S.engine.value.s !== name; i++) await sleep(2);
-    state(name);
-  };
+  const untilState = (name: EngineStateName) =>
+    until(
+      () => S.engine.value.s === name,
+      () => `${name}, not ${S.engine.value.s}`,
+      { tries: 500 },
+      2,
+    );
   setUp({ transport, snapshotStart: false });
   engine.open();
-  await until("asking"); // the real cached(): no snapshot start, so it cannot tell
+  await untilState("asking"); // the real cached(): no snapshot start, so it cannot tell
   engine.start(); // the real download(): nothing to fill, and no list
-  await until("ready");
+  await untilState("ready");
   assert.deepEqual([workers.length, transport.worker === workers[0], transport.about], [1, true, { dofile: "test" }]);
   await sleep(10);
   assert.deepEqual(S.memory.value, { op: "memory" }, "engine-ready asked through the real query()");
@@ -245,7 +248,7 @@ test("the controller on the real transport, with a scripted worker: ready, a run
   const cut = (await cutRun)!;
   assert.deepEqual([cut.rc, cut.kind, cut.error], [9998, "crash", SENTENCE("the engine crashed (boom)")]);
   // the real build() (no list: null), then start(): it would throw if the old worker were still live
-  await until("ready");
+  await untilState("ready");
   assert.deepEqual([workers.length, workers[0].terminated, transport.worker === workers[1]], [2, true, true]);
   assert.deepEqual(banners(), [
     { b: "reset", reason: "the engine crashed (boom)", kind: "crash", cause: "error", run: FILE },
@@ -258,7 +261,7 @@ test("the controller on the real transport, with a scripted worker: ready, a run
   silent = true;
   const uncaught = { message: "out of memory", name: "RangeError" };
   workers[1].onmessage!({ data: { uncaught } });
-  await until("starting-worker");
+  await untilState("starting-worker");
   assert.equal(workers.length, 3);
   workers[2].onmessage!({ data: { uncaught } });
   assert.deepEqual(S.engine.value, {
@@ -294,9 +297,9 @@ test("the controller on the real transport, with a scripted worker: ready, a run
   });
   setUp({ transport: none, snapshotStart: false });
   engine.open();
-  await until("asking");
+  await untilState("asking");
   engine.start();
-  await until("failed");
+  await untilState("failed");
   assert.deepEqual([state("failed").reason, made, none.worker], ["no-wasm", 0, null]);
 });
 

@@ -16,7 +16,7 @@ import type { FileStore } from "#engine/store.ts";
 import { buildId } from "../scripts/build-id.ts";
 import type { FakePort, Message, Post } from "./harness.ts";
 import { fakeWorker, live, runOn, starts, startWorker } from "./harness.ts";
-import { sleep, until as waitUntil } from "./helpers.ts";
+import { sleep, text, until as waitUntil } from "./helpers.ts";
 
 type ClientOptions = ConstructorParameters<typeof EngineClient>[0];
 /** What the stand-in fetch is called with. */
@@ -1436,7 +1436,7 @@ test("graphics part: a failed fetch writes the reason with state failed; the wor
   const reason = () => {
     const [state, n] = page.header();
     assert.equal(state, 2);
-    return new TextDecoder().decode(new Uint8Array(page.got.sab!, PART_HEADER, n).slice());
+    return text(new Uint8Array(page.got.sab!, PART_HEADER, n).slice());
   };
   assert.match(reason(), /^the graphics files could not be downloaded \(fetch failed\)/);
   assert.equal(online.length, 1, "a retry waits for the browser to be back online");
