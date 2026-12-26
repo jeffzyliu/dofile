@@ -39,6 +39,7 @@ async function holdPart(page: Page) {
     release = resolve;
   });
   const seen = { hits: 0 };
+
   await page.route(PART, async (route) => {
     seen.hits++;
     await held;
@@ -72,13 +73,16 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
 }) => {
   const { release, seen } = await holdPart(page);
   const lines: string[] = [];
+
   // Date.now(): stamped by the browser, a Firefox worker's line on arrival (later)
   const stamped: [number, string][] = [];
+
   page.on("console", (m) => {
     if (!m.text().includes("[dofile] graphics part")) return;
     lines.push(m.text());
     stamped.push([m.timestamp(), m.text()]);
   });
+
   await page.goto("?test");
   await startEngine(page);
   await ready(page);
@@ -88,6 +92,7 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
   const r = await run(page, "clear\nset obs 5\ngen x = _n\ndisplay 1");
   expect(r.rc, r.log).toBe(0);
   expect(Date.now() - t0).toBeLessThan(20_000); // not held: the part is still held below
+
   // "Graphs loading" and its ring show the part still coming (the status bar; the
   // phone's strip), with its size as its name
   await expect(page.locator("[data-graphics=fetching]")).toBeVisible();
@@ -98,21 +103,26 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
   await waiting(page); // inside the wait
   await page.evaluate(() => window.__dofile.breakRun());
   const broken = await graph;
+
   expect(broken.rc, broken.log).toBe(1);
   expect(broken.log).toContain("(waiting for the graphics files to download)");
   expect(broken.log).toContain("--Break--");
   await ready(page); // no reset: the same engine
+
   const kept = await run(page, "count");
   expect(kept.rc).toBe(0);
   expect(kept.log).toContain("5");
 
   release();
+
   // landed: the status bar says nothing more
   await expect(page.locator("[data-graphics]")).toHaveCount(0, { timeout: 120_000 });
+
   // the engine was idle: written there (the browser's decoder), then imported in the background
   await expect
     .poll(() => lines.join("\n"), { timeout: 60_000 })
     .toMatch(/landed \(network\)[\s\S]*written[\s\S]*warmed/);
+
   const drawn = await run(page, "scatter x x, title(t)");
   expect(drawn.rc, drawn.log).toBe(0);
   expect(drawn.images).toHaveLength(1);
@@ -121,6 +131,7 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
   // WebKit drops the Cache API of Playwright's in-memory context on a reload
   if (browserName === "webkit") return;
   lines.length = stamped.length = 0;
+
   // sent from the page itself: a poll notices "ready" up to 1 s late, past the part's idle wait (IDLE_MS)
   await page.addInitScript(() => {
     window.__runAtReady = new Promise((resolve) => {
@@ -132,8 +143,10 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
       }).observe(document, { attributes: true, subtree: true, attributeFilter: ["data-engine"] });
     });
   });
+
   await page.reload();
   await startEngine(page);
+
   // a run at "ready" ends before the part is unpacked: nothing of it happens before the engine has been idle a while
   const first = await page.evaluate(() => window.__runAtReady);
   expect(first.rc, first.log).toBe(0);
@@ -141,6 +154,7 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
   await expect
     .poll(() => lines.join("\n"), { timeout: 60_000 })
     .toMatch(/landed \(cache\)[\s\S]*written while idle[\s\S]*warmed/);
+
   // The wait itself: no step before the run's end + IDLE_MS, so not before it was sent + IDLE_MS (from the part's
   // landing instead, a part landing inside the wait would fail it). After the wait, on the worker's thread: the write
   // and a brotli-wasm unpack's steps; a native unpack runs during it. Timers do not fire early: a lower bound.
@@ -150,6 +164,7 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
   const idle = (writtenAt - sent) / 1000 - Number(writeS) - (decoder === "wasm" ? Number(unpackS) : 0);
   const timeline = stamped.map(([t, l]) => `${((t - sent) / 1000).toFixed(3)}s ${l}`).join("\n");
   expect(idle, `idle before the written line's work, after the run was sent:\n${timeline}`).toBeGreaterThan(0.15);
+
   const again = await run(page, "clear\nset obs 5\ngen x = _n\nscatter x x");
   expect(again.images).toHaveLength(1);
   expect(seen.hits, "read from the Cache, not fetched again").toBe(1);
@@ -165,28 +180,34 @@ test("a return visit reads the part from the Cache before ready; a graph sent at
     await context.addInitScript(() => {
       const seen: Window["__partSeen"] = { ready: 0, lines: [] };
       window.__partSeen = seen;
+
       const info = console.info.bind(console);
       console.info = (...args: unknown[]) => {
         const text = args.map(String).join(" ");
         if (text.includes("[dofile] graphics part")) seen.lines.push([performance.now(), text]);
         info(...args);
       };
+
       // the document, not its <html>: an init script may run before the parser has made that element
       new MutationObserver(() => {
         if (!seen.ready && document.documentElement?.dataset.engine === "ready") seen.ready = performance.now();
       }).observe(document, { attributes: true, subtree: true, attributeFilter: ["data-engine"] });
     });
+
     const page = await context.newPage();
     retryFirstGoto(page);
+
     const seen = { hits: 0 };
     await page.route(PART, async (route) => {
       seen.hits++;
       await route.continue();
     });
+
     const worker: string[] = []; // the worker's lines ("written"), as console events
     page.on("console", (m) => {
       if (m.text().includes("[dofile] graphics part: written")) worker.push(m.text());
     });
+
     const partSeen = () => page.evaluate(() => window.__partSeen);
 
     // a first visit: the part is fetched after the start files and kept in the Cache
@@ -206,9 +227,11 @@ test("a return visit reads the part from the Cache before ready; a graph sent at
     await page.reload();
     await startEngine(page);
     await ready(page);
+
     const drawn = await run(page, "clear\nset obs 5\ngen x = _n\nscatter x x");
     expect(drawn.rc, drawn.log).toBe(0);
     expect(drawn.images).toHaveLength(1);
+
     const after = await partSeen();
     const lines = after.lines.map(([, l]) => l).join("\n");
     const landed = after.lines.find(([, l]) => l.includes("landed (cache)"));
@@ -228,11 +251,13 @@ test("a graph submitted while the part downloads waits for it and draws", async 
   await page.goto("?test");
   await startEngine(page);
   await ready(page);
+
   const graph = run(page, "clear\nset obs 5\ngen x = _n\nscatter x x");
   await expect.poll(() => page.evaluate(() => window.__dofile.state.engine.value.s)).toBe("running");
   await waiting(page);
   release(); // lands while the graph waits in Python: the worker unpacks it there
   const r = await graph;
+
   expect(r.rc, r.log).toBe(0);
   expect(r.images).toHaveLength(1);
 });
@@ -245,6 +270,7 @@ const LOGO = readFileSync(new URL("../test/data/logo.xlsx", import.meta.url));
 function zipEntry(zip: Buffer, name: string): Buffer | null {
   for (let at = zip.indexOf("PK\x01\x02"); at >= 0; at = zip.indexOf("PK\x01\x02", at + 4)) {
     if (zip.toString("latin1", at + 46, at + 46 + zip.readUInt16LE(at + 28)) !== name) continue;
+
     const local = zip.readUInt32LE(at + 42);
     const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
     const packed = zip.subarray(start, start + zip.readUInt32LE(at + 20));
@@ -264,6 +290,7 @@ test("a workbook's picture survives putexcel and export excel: the command waits
 }) => {
   const logo = zipEntry(LOGO, "xl/media/image1.png");
   expect(logo?.length).toBeGreaterThan(0);
+
   const { release } = await holdPart(page);
   await page.goto("?test");
   await putFiles(page, { "a.xlsx": [...LOGO], "b.xlsx": [...LOGO], "c.xlsx": [...LOGO] });
@@ -275,6 +302,7 @@ test("a workbook's picture survives putexcel and export excel: the command waits
     page,
     "putexcel set new.xlsx\nputexcel A1 = 1\nputexcel set new.xlsx, modify\nputexcel B2 = 5",
   );
+
   expect(plain.rc, plain.log).toBe(0);
 
   const edit = run(page, "putexcel set a.xlsx, modify\nputexcel B2 = 5");
@@ -282,6 +310,7 @@ test("a workbook's picture survives putexcel and export excel: the command waits
   await waiting(page);
   release();
   const put = await edit;
+
   expect(put.rc, put.log).toBe(0);
   expect(await pictureOf(page, "a.xlsx"), "putexcel, modify").toEqual(logo);
 
@@ -306,6 +335,7 @@ test("offline on a first visit: a workbook with a picture is not changed, and th
 
   const code = "putexcel set a.xlsx, modify\nputexcel B2 = 5";
   const failed = await run(page, code);
+
   expect(failed.rc, failed.log).toBe(199);
   expect(failed.log).toContain("the workbook has pictures, which cannot be kept without the graphics files");
   const left = await page.evaluate(async () => Array.from(await window.__dofile.store.read("a.xlsx")));
@@ -325,21 +355,28 @@ test("offline on a first visit: the part never arrives, a graph fails with a cle
   page.on("console", (m) => {
     if (m.text().includes("graphics part: the graphics files could not be downloaded")) failed.push(m.text());
   });
+
   await page.goto("?test");
   await startEngine(page);
   await ready(page);
+
   await expect.poll(() => failed.length, { timeout: 60_000 }).toBeGreaterThan(0);
+
   // no lasting "unavailable" label: the graph's own error says why
   await expect(page.locator("[data-graphics]")).toHaveCount(0);
   await expect(page.getByText(/unavailable/i)).toHaveCount(0);
+
   const ok = await run(page, "clear\nset obs 5\ngen x = _n\nsummarize x");
   expect(ok.rc, ok.log).toBe(0);
+
   const r = await run(page, "scatter x x");
   expect(r.rc, r.log).toBe(199);
   expect(r.log).toContain("graphs are not available: the graphics files could not be downloaded");
   expect(r.log).toContain("r(199);");
+
   const again = await run(page, "count");
   expect(again.rc).toBe(0); // the engine goes on
+
   await page.unroute(PART); // online again: the failed graph asked for the part, the next one waits for it
   const drawn = await run(page, "scatter x x");
   expect(drawn.rc, drawn.log).toBe(0);
@@ -359,21 +396,25 @@ test("without a SharedArrayBuffer (no cross-origin isolation): the part is a sta
   page.on("console", (m) => {
     if (m.text().includes("graphics part")) lines.push(m.text());
   });
+
   await page.goto("?test");
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(false);
   await startEngine(page);
   await ready(page);
   await expect.poll(() => lines.join("\n"), { message: "the worker wrote it in boot" }).toMatch(/written at the start/);
   await expect(page.locator("[data-graphics]"), "no ring: nothing downloads after the start").toHaveCount(0);
+
   const r = await run(page, "clear\nset obs 5\ngen x = _n\nscatter x x");
   expect(r.rc, r.log).toBe(0);
   expect(r.images).toHaveLength(1);
   expect(r.log, "the graph did not wait for the part").not.toContain("(waiting for the graphics files to download)");
   await expect(page.locator("[data-graphics]")).toHaveCount(0);
+
   const said = lines.join("\n");
   expect(said, "not written by a graph or while idle").not.toMatch(/written (in a run|while idle)/);
   expect(said, "the page did not fetch it after the start").not.toMatch(/landed \(/);
   expect(types, "one request for the part: the start's download, whose Cache entry the worker read").toHaveLength(1);
+
   const ok = await run(page, "summarize x");
   expect(ok.rc, ok.log).toBe(0);
 });
@@ -405,6 +446,7 @@ test("a damaged part found while idle: the Cache entry is dropped and the part f
 }) => {
   const list = await (await page.request.get("start-files.json")).json();
   let hits = 0;
+
   await page.route(PART, async (route) => {
     // the first request answers a part of the right size that is not brotli; later ones are the real file
     if (++hits === 1)
@@ -414,13 +456,17 @@ test("a damaged part found while idle: the Cache entry is dropped and the part f
       });
     else await route.continue();
   });
+
   await page.goto("?test");
   await startEngine(page);
   await ready(page);
+
   // no run: the idle steps find the damage, and the page fetches the part again
   await expect.poll(() => hits, { timeout: 30_000 }).toBe(2);
+
   await run(page, "clear\nset obs 5\ngen x = _n");
   const drawn = await run(page, "scatter x x"); // the fresh copy, or a wait for it
+
   expect(drawn.rc, drawn.log).toBe(0);
   expect(drawn.log).not.toContain("arrived damaged");
   expect(drawn.images).toHaveLength(1);
@@ -433,6 +479,7 @@ test("without a SharedArrayBuffer, a damaged part fails the start as a damaged h
   const list = await (await page.request.get("start-files.json")).json();
   await withoutIsolation(page);
   let hits = 0;
+
   await page.route(PART, async (route) => {
     // the first request answers a part of the right size that is not brotli; later ones are the real file
     if (++hits === 1)
@@ -442,15 +489,18 @@ test("without a SharedArrayBuffer, a damaged part fails the start as a damaged h
       });
     else await route.continue();
   });
+
   await page.goto("?test=manual");
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(false);
   await unblocked(page);
+
   const partCached = () =>
     page.evaluate(
       async ([name, built]) =>
         (await (await caches.open(`dofile-snapshot-${built}`)).keys()).some((r) => r.url.endsWith(`/snapshot/${name}`)),
       [list.snapshot.graphics.name, list.built] as const,
     );
+
   await page.evaluate(() => {
     window.__dofile.start();
   });
@@ -458,12 +508,15 @@ test("without a SharedArrayBuffer, a damaged part fails the start as a damaged h
     .poll(() => page.evaluate(() => window.__dofile.state.engine.value.s), { timeout: 120_000 })
     .toBe("failed");
   expect(await partCached(), "the damaged part is not read again").toBe(false);
+
   await page.evaluate(() => {
     window.__dofile.start();
   });
   await ready(page);
+
   expect(await partCached()).toBe(true);
   expect(hits, "the next start's download fetched it again").toBe(2);
+
   const r = await run(page, "clear\nset obs 5\ngen x = _n\nscatter x x");
   expect(r.rc, r.log).toBe(0);
   expect(r.images).toHaveLength(1);

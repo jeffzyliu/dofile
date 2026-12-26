@@ -16,6 +16,7 @@ export async function serve(upstream: number) {
   const queue: { id: number; code: string }[] = [];
   const waiting = new Map<number, (answer: { value?: unknown; error?: string }) => void>();
   let poll: ((next: object) => void) | null = null;
+
   const next = () => {
     if (poll && queue.length) poll(queue.shift()!);
   };
@@ -23,20 +24,24 @@ export async function serve(upstream: number) {
   const server = createServer(async (req, res) => {
     if (req.url === "/__phone/next") {
       poll?.({}); // an earlier page's
+
       const mine = (body: object) => {
         if (poll === mine) poll = null;
         clearTimeout(idle);
         res.setHeader("cache-control", "no-store");
         res.end(JSON.stringify(body));
       };
+
       const idle = setTimeout(() => mine({}), 10_000);
       res.on("close", () => {
         if (poll === mine) poll = null; // the page left: a question must not go to it
         clearTimeout(idle);
       });
+
       poll = mine;
       return next();
     }
+
     if (req.url === "/__phone/answer") {
       let body = "";
       for await (const part of req) body += part;
@@ -44,6 +49,7 @@ export async function serve(upstream: number) {
       waiting.get(id)?.(answer);
       return res.end();
     }
+
     const script = `<script>(${agent})()</script>`;
     if (req.url === BLANK) {
       res.setHeader("content-type", "text/html");
@@ -51,7 +57,9 @@ export async function serve(upstream: number) {
         `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">${script}<body style="height:100vh;margin:0">`,
       );
     }
+
     const headers = { ...req.headers, host: `localhost:${upstream}`, "accept-encoding": "identity" };
+
     const up = request(
       { port: upstream, host: "localhost", path: req.url, method: req.method, headers },
       async (from) => {
@@ -66,9 +74,11 @@ export async function serve(upstream: number) {
         res.end(html.replace("<head>", () => `<head>${script}`));
       },
     );
+
     up.on("error", (e) => res.writeHead(502).end(String(e)));
     req.pipe(up);
   });
+
   await new Promise<void>((resolve) => server.listen(0, "localhost", resolve));
 
   return {
@@ -83,12 +93,14 @@ export async function serve(upstream: number) {
           if (at >= 0) queue.splice(at, 1);
           reject(new Error("the page did not answer"));
         }, ANSWER_MS);
+
         waiting.set(id, ({ value, error }) => {
           clearTimeout(timer);
           waiting.delete(id);
           if (error === undefined) resolve(value as R);
           else reject(new Error(`in the page: ${error}`));
         });
+
         queue.push({ id, code: `(${fn})(${args.map((a) => JSON.stringify(a) ?? "undefined").join()})` });
         next();
       });

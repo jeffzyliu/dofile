@@ -63,6 +63,7 @@ async function runSample(page: Page) {
     const r = await window.__dofile.run(code);
     return r && { rc: r.rc, images: r.images.length, graphs: window.__dofile.state.graphs.value.length };
   }, SAMPLE);
+
   expect(r?.rc).toBe(0);
   expect(r?.images).toBe(1);
   expect(r?.graphs).toBeGreaterThan(0);
@@ -78,18 +79,22 @@ test.describe(() => {
   }) => {
     const urls = requests(context);
     page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
+
     await page.addInitScript(() => {
       // count the page's calls of storage.persist()
       const storage = navigator.storage;
       const real = storage?.persist?.bind(storage);
       if (!real) return;
+
       window.__persistCalls = 0;
       storage.persist = () => {
         window.__persistCalls!++;
         return real();
       };
     });
+
     await page.goto("?test");
+
     // a first visit: the prompt, with the size from the build; Download starts the engine
     const list: StartFiles = await (await request.get("start-files.json")).json();
     const prompt = page.getByRole("dialog", { name: "Download the engine?" });
@@ -103,7 +108,9 @@ test.describe(() => {
       page.locator("[data-editor]"),
       "the dialog closed by itself and the focus went to the editor",
     ).toBeFocused();
+
     await runSample(page);
+
     expect(
       urls.some((u) => u.endsWith("/pyodide/pyodide.asm.wasm")),
       "the runtime came from the page's own origin",
@@ -125,6 +132,7 @@ test.describe(() => {
 
     // the download size is written into the page by the build: the list's download size, with no request for it
     expect(list.download).toBeGreaterThan(30e6);
+
     // the page's own files are not downloaded; the graphics part is
     expect(list.download - (list.snapshot.graphics?.size ?? 0)).toBeLessThan(list.compressed);
     expect(await page.evaluate(() => window.__dofile.engineBytes)).toBe(list.download);
@@ -138,6 +146,7 @@ test.describe(() => {
       const z = await window.__dofile.store.zip();
       return { name: z.name, type: z.type, size: z.size, head: [...new Uint8Array(await z.slice(0, 4).arrayBuffer())] };
     });
+
     expect(zip.name).toMatch(/^dofile-\d{4}-\d\d-\d\d\.zip$/);
     expect(zip.head).toEqual([0x50, 0x4b, 3, 4]);
     expect(zip.size).toBeGreaterThan(100);
@@ -155,13 +164,16 @@ test("without ?test the page has no hook, no tab seeds and no data-engine, and n
       scripts.push(r.text().catch(() => ""));
     }
   });
+
   await page.goto("./");
   const prompt = page.getByRole("dialog", { name: "Download the engine?" });
   await prompt.getByRole("button", { name: /^Download/ }).click();
+
   // the engine starts without the hook: the prompt goes away, and the desktop's
   // status bar says Ready (a phone has none)
   await expect(prompt).toHaveCount(0, { timeout: 300_000 });
   if (!isPhone(page)) await expect(statusBar(page)).toContainText("Ready", { timeout: 300_000 });
+
   expect(await page.evaluate(() => typeof window.__dofile)).toBe("undefined");
   expect(await page.evaluate(() => "engine" in document.documentElement.dataset)).toBe(false);
   expect(loaded.length).toBeGreaterThan(0);
@@ -184,6 +196,7 @@ test("download: the counts reach the total, abort keeps the finished files, and 
 }) => {
   const origin = new URL(baseURL!).origin;
   const list: StartFiles = await (await request.get("start-files.json")).json();
+
   // a path of the list, on the server (under the editor's base)
   const at = (path: string) => new URL(path, baseURL).pathname;
   const wanted = list.files.filter((f) => f.download).map((f) => at(f.path));
@@ -195,6 +208,7 @@ test("download: the counts reach the total, abort keeps the finished files, and 
   expect(list.snapshot.snapshot.name).toBe(
     list.files.find((f) => f.path.startsWith("snapshot/heap"))!.path.slice("snapshot/".length),
   );
+
   // The start takes the build's time (`built`) and its two big files from the list: a request for the manifest would
   // fail, and is looked for below.
   await context.route("**/snapshot/manifest.json", (route) => route.abort());
@@ -215,6 +229,7 @@ test("download: the counts reach the total, abort keeps the finished files, and 
   const first = await page.evaluate(async () => {
     const stop = new AbortController();
     const seen: number[] = [];
+
     try {
       await window.__dofile.engine.download({
         signal: stop.signal,
@@ -230,6 +245,7 @@ test("download: the counts reach the total, abort keeps the finished files, and 
       return { error: (e as Error).name, seen, kept, worker: window.__dofile.engine.worker };
     }
   });
+
   expect(first.error).toBe("AbortError");
   expect(first.worker).toBeNull(); // no engine: the page is where "Not now" leaves it
   const kept = first.kept!.map(pathOf);
@@ -249,6 +265,7 @@ test("download: the counts reach the total, abort keeps the finished files, and 
       rising: seen.every((p, i) => i === 0 || p.received > seen[i - 1].received),
     };
   });
+
   // with what `mount` needs of the list it has just checked, so that the start which follows fetches no list
   // the total is what comes before the start: a lazy graphics part follows it
   const part = list.snapshot.graphics?.size ?? 0;
@@ -259,6 +276,7 @@ test("download: the counts reach the total, abort keeps the finished files, and 
     build: { built: list.built, files: list.snapshot },
   });
   expect(second.last).toEqual({ received: list.download - part, total: list.download - part });
+
   // counts what the download has, from nothing: the page's own files are not in it
   expect(second.first.received).toBe(0);
   expect(second.rising).toBe(true);
@@ -272,11 +290,13 @@ test("download: the counts reach the total, abort keeps the finished files, and 
     (url) => wanted.includes(url.pathname),
     (route) => route.abort(),
   );
+
   const before = urls.length;
   await page.evaluate(() => {
     window.__dofile.start();
   });
   await ready(page);
+
   expect(await page.evaluate(() => window.__dofile.engine.startup?.fetched)).toBe("read from cache");
   const during = urls.slice(before).map(pathOf);
   for (const path of wanted) expect(during, `${path} was fetched again by the start`).not.toContain(path);
@@ -306,6 +326,7 @@ test("a damaged file in the cache fails the start once and is fetched again by t
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
   await page.goto("?test=manual");
   await unblocked(page);
+
   const cached = () =>
     page.evaluate(
       async ([path, built]) =>
@@ -314,6 +335,7 @@ test("a damaged file in the cache fails the start once and is fetched again by t
         ),
       [heap, list.built] as const,
     );
+
   await page.evaluate(
     async ([path, built]) => {
       await (await caches.open(`dofile-snapshot-${built}`)).put(
@@ -323,10 +345,13 @@ test("a damaged file in the cache fails the start once and is fetched again by t
     },
     [heap, list.built] as const,
   );
+
   expect(await cached()).toBe(true);
+
   await page.evaluate(() => {
     window.__dofile.start();
   });
+
   // the cause is the detail, for a developer; the message is plain words for the visitor
   await expect
     .poll(
@@ -338,21 +363,25 @@ test("a damaged file in the cache fails the start once and is fetched again by t
       { timeout: 120_000 },
     )
     .toMatch(/snapshot: a file is 10 bytes, the manifest says \d+/);
+
   expect(
     await page.evaluate(() => {
       const state = window.__dofile.state.engine.value;
       return "message" in state ? state.message : undefined;
     }),
   ).toBe("Something went wrong while starting the engine. Try again, or reload the page.");
+
   expect(await cached()).toBe(false);
   expect(
     await page.evaluate(() => window.__dofile.engine.worker),
     "the worker that could not start is ended",
   ).toBeNull();
+
   await page.evaluate(() => {
     window.__dofile.start();
   });
   await ready(page);
+
   expect(await cached()).toBe(true);
   await runSample(page);
 });
@@ -367,6 +396,7 @@ test("a worker that crashes twice while it starts: out of memory is named and ke
       const response = await route.fetch();
       await route.fulfill({ response, body: `${await response.text()}\nsetTimeout(() => { throw ${thrown}; });` });
     });
+
   const failedTwice = async () => {
     await startEngine(page);
     await expect.poll(() => engineState(page), { timeout: 120_000 }).toBe("failed-twice");
@@ -375,6 +405,7 @@ test("a worker that crashes twice while it starts: out of memory is named and ke
       return "reason" in st ? st.reason : undefined;
     });
   };
+
   const cached = () => page.evaluate(() => window.__dofile.engine.cached());
 
   await crashWith('new RangeError("Out of memory")');
@@ -399,14 +430,17 @@ test("a restart whose files are no longer in the Cache works and writes nothing 
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
   await page.goto("?test=manual");
   await unblocked(page);
+
   await page.evaluate(() => {
     window.__dofile.start();
   });
   await ready(page);
+
   await page.evaluate(async () => {
     for (const name of await caches.keys()) await caches.delete(name);
     window.__dofile.reset();
   });
+
   expect(await engineState(page), "a reset goes to starting-list at once").toMatch(/^starting-(list|worker)$/);
   await ready(page);
   const kept = await page.evaluate(async () => {
@@ -414,6 +448,7 @@ test("a restart whose files are no longer in the Cache works and writes nothing 
     for (const name of await caches.keys()) for (const r of await (await caches.open(name)).keys()) urls.push(r.url);
     return urls;
   });
+
   expect(kept).toEqual([]);
   expect(await page.evaluate(async () => (await window.__dofile.run('display "N=" 6*7'))?.log)).toContain("N=42");
   expect(await page.evaluate(() => window.__dofile.drops())).toEqual([]);
@@ -438,12 +473,14 @@ test("engine lock: a second tab gets no engine and writes nothing; taking over e
   const otherTabDialog = (p: Page) => p.getByRole("alertdialog", { name: "dofile is open in another tab" });
   await expect(otherTabDialog(second)).toBeVisible();
   expect(await engineState(second)).toBe("other-tab-idle");
+
   // two buttons; "Close editor" has the first focus, so a stray Enter does not take over
   await expect(otherTabDialog(second).getByRole("button")).toHaveText(["Close editor", "Use dofile in this tab"]);
   await expect(otherTabDialog(second)).toContainText("The other tab keeps its data until you take over here.");
   await expect(otherTabDialog(second).getByRole("button", { name: "Close editor" })).toBeFocused();
   expect(await second.evaluate(() => window.__dofile.engine.worker)).toBeNull(); // no engine
   await expect(toolbarOf(second).getByRole("button", { name: /^Run/ })).toHaveCount(0);
+
   const refused = await second.evaluate(() =>
     window.__dofile.store.write("second-tab.do", new Uint8Array([49])).then(
       () => "written",
@@ -451,9 +488,11 @@ test("engine lock: a second tab gets no engine and writes nothing; taking over e
     ),
   );
   expect(refused).toContain("open in another tab");
+
   // Esc does not dismiss it
   await second.keyboard.press("Escape");
   await expect(otherTabDialog(second)).toBeVisible();
+
   // the first tab is untouched: its engine runs, and its files are as they were
   await runSample(page);
   expect((await page.evaluate(() => window.__dofile.store.list())).map((f) => f.path).sort()).toEqual(["first-tab.do"]);
@@ -469,6 +508,7 @@ test("engine lock: a second tab gets no engine and writes nothing; taking over e
   await expect(otherTabDialog(second)).toBeHidden();
   await expect.poll(() => paths(second)).toEqual(["first-tab.do"]); // the same files
   await runSample(second);
+
   // the tab that lost the lock writes nothing now
   const late = await page.evaluate(() =>
     window.__dofile.store.write("late.do", new Uint8Array([49])).then(
@@ -506,6 +546,7 @@ test("engine lock: after a take-over an open tab shows what the other tab saved;
   retryFirstGoto(second);
   await second.goto("?test=manual");
   const takeOver = (p: Page) => p.getByRole("button", { name: "Use dofile in this tab" }).click();
+
   await takeOver(second);
   await putFiles(second, { "clean.do": "display 10\n", "edited.do": "display 20\n" });
   await takeOver(page);
@@ -517,6 +558,7 @@ test("engine lock: after a take-over an open tab shows what the other tab saved;
       ["clean.do", false],
       ["edited.do", true],
     ]);
+
   await activateTab(page, "clean.do");
   await expect(page.locator(".cm-content")).toHaveText("display 10");
   await activateTab(page, "edited.do");

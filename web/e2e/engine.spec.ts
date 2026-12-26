@@ -31,6 +31,7 @@ test("runs .do code on stored files, breaks at a safe point with the data kept, 
   await page.goto("?test");
   await startEngine(page);
   await ready(page);
+
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
   await upload(page, "cps.dta");
 
@@ -44,6 +45,7 @@ regress lwage yrsed exper exper2
 display "B=" %20.12g _b[yrsed]
 scatter lwage yrsed`,
   );
+
   expect(r.log).toContain(String.raw`(path C:\Users\me\proj\cps.dta is cps.dta in the working folder)`);
   const b = Number(r.log.match(/^B=\s*(\S+)/m)![1]);
   expect(Math.abs(b - ref.ols_b_yrsed)).toBeLessThan(1e-6 * Math.abs(ref.ols_b_yrsed));
@@ -54,6 +56,7 @@ scatter lwage yrsed`,
   const loop = page.evaluate(() => window.__dofile.run("while 1 {\n quietly replace exper = exper + 1\n}"));
   await expect.poll(() => page.evaluate(() => window.__dofile.state.engine.value.s)).toBe("running");
   await page.waitForTimeout(1500);
+
   expect(
     await page.evaluate(() => {
       window.__dofile.breakRun();
@@ -62,6 +65,7 @@ scatter lwage yrsed`,
   ).toBe("breaking");
   expect((await loop)?.rc).toBe(1);
   expect(await page.evaluate(() => window.__dofile.state.engine.value.s)).toBe("ready");
+
   // no reset; no storage banner (fixtures.ts)
   expect(await page.evaluate(() => window.__dofile.state.banners.value)).toEqual([]);
   expect((await run(page, 'display "N=" _N')).log).toContain("N=15528");
@@ -91,8 +95,10 @@ test("legacy .xls and the ReadStat formats work: xlwt, xlrd and pyreadstat are i
   await page.goto("?test");
   await startEngine(page);
   await ready(page);
+
   await upload(page, "small.xpt");
   await upload(page, "small.sav");
+
   const r = await run(
     page,
     `clear
@@ -108,6 +114,7 @@ display "XPT=" _N " " x[4] " " s[2]
 import spss using small.sav, clear
 display "SAV=" _N " " x[4] " " s[2]`,
   );
+
   expect(r.log).toContain("XLS=4 6");
   expect(r.log).toContain("XPT=4 6 a2");
   expect(r.log).toContain("SAV=4 6 a2");
@@ -123,16 +130,21 @@ test("the default start: from the memory snapshot, runs native code and a graph,
   await withProfile(playwright[browserName], testInfo, async (context) => {
     const page = await context.newPage();
     retryFirstGoto(page);
+
     const notes: string[] = [];
     page.on("console", (m) => {
       if (m.text().includes("[dofile] snapshot start")) notes.push(m.text());
     });
     page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
+
     await page.goto("?test");
     await startEngine(page);
     await ready(page);
+
     const r = await run(page, SAMPLE);
+
     expect(r.images).toHaveLength(1);
+
     // the run's breakdown (a snapshot built from an older wheel has none: rebuild it)
     expect(Object.keys(r.timing ?? {}).sort()).toEqual(["encode", "engine", "parse", "save"]);
     expect(await page.evaluate(() => window.__dofile.engine.startup)).toMatchObject({
@@ -160,6 +172,7 @@ test("the default start: from the memory snapshot, runs native code and a graph,
       }
       return bytes;
     });
+
     expect(stored).toBeGreaterThan(10e6);
     expect(stored).toBeLessThan(80e6);
 
@@ -182,21 +195,26 @@ async function overTheCap(page: Page, query: string) {
   const logged: string[] = [];
   page.on("console", (m) => logged.push(m.text()));
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
+
   await page.goto(query);
   await startEngine(page);
   await ready(page);
   expect(logged).toContain(`[dofile] engine memory cap: ${CAP_MIB} MB, ?memcap=${CAP_MIB}`);
+
   await run(page, "clear\nset obs 10000000");
   const r = await run(page, "generate double x1 = runiform()", 909);
+
   expect(r.error).toBe("op. sys. refuses to provide memory");
   expect(r.log).toContain("r(909);");
   const { heap_bytes } = await page.evaluate(() => window.__dofile.engine.query("memory"));
   expect(heap_bytes).toBeLessThanOrEqual(CAP_MIB * 1024 * 1024);
+
   // an ordinary error: the engine is alive and ready (no reset), the data is kept, and a small command runs
   expect(await engineState(page)).toBe("ready");
   const after = await run(page, "describe, short\ndisplay 1+1");
   expect(after.nobs).toBe(10_000_000);
   expect(after.log).toMatch(/^2$/m);
+
   // and it does real work again (a new small dataset: another 10-million-row generate
   // would not fit under this cap either)
   const small = await run(page, "clear\nset obs 1000\ngenerate x = _n\nsummarize x");
@@ -216,6 +234,7 @@ test("?snapshot=0&memcap=400: the normal boot is capped too", async ({ page, bro
     browserName !== "chromium",
     "the normal boot is slow and CDN-bound; the cap's code does not differ by browser",
   );
+
   test.setTimeout(300_000);
   await overTheCap(page, `?snapshot=0&test&memcap=${CAP_MIB}`);
 });
@@ -236,8 +255,10 @@ test("too little memory to unpack the start files: the start fails with reason m
         },
       });
     }`;
+
     await route.fulfill({ response, body: `${refuse}\n${await response.text()}` });
   });
+
   await page.goto("?test");
   await startEngine(page);
   await expect.poll(() => engineState(page), { timeout: 120_000 }).toBe("failed");
@@ -246,6 +267,7 @@ test("too little memory to unpack the start files: the start fails with reason m
     const st = window.__dofile.state.engine.value;
     return "reason" in st ? st.reason : undefined;
   });
+
   expect(failure).toBe("memory");
   expect(await page.evaluate(() => window.__dofile.engine.cached()), "the files are not damaged").toBe(true);
 });
@@ -259,7 +281,9 @@ test("a streamed run: the log shows its lines in order while the run goes, and t
   await page.goto("?test");
   await startEngine(page);
   await ready(page);
+
   const log = page.getByRole("log", { name: "Log" });
+
   // every text the running run's log item takes, as the signal is set
   await page.evaluate(() => {
     const w = window as unknown as { seen: string[] };
@@ -268,9 +292,11 @@ test("a streamed run: the log shows its lines in order while the run goes, and t
       for (const i of items) if (i.t === "text" && i.streaming) w.seen.push(i.text);
     });
   });
+
   // a line, then 200 ms of work, six times: the engine sends the log before each command
   const code = 'forvalues i = 1/6 {\n display "line `i\'"\n sleep 200\n}';
   const done = page.evaluate((code) => window.__dofile.run(code), code);
+
   await expect
     .poll(async () => lineNumbers((await log.textContent()) ?? "").length, { timeout: 30_000, intervals: [50] })
     .toBeGreaterThan(1);
@@ -278,14 +304,17 @@ test("a streamed run: the log shows its lines in order while the run goes, and t
   const midway = lineNumbers((await log.textContent()) ?? "");
   expect(midway, "the lines so far, in order, from the first").toEqual(midway.map((_, i) => i + 1));
   expect(midway.length).toBeLessThan(6);
+
   const r = await done;
   expect(r!.rc, r!.log).toBe(0);
   await expect.poll(async () => lineNumbers((await log.textContent()) ?? "")).toEqual([1, 2, 3, 4, 5, 6]);
+
   // each text the signal took was the one before it, longer: the page grew the item,
   // and the lines came in several steps
   const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
   for (let i = 1; i < seen.length; i++)
     expect(seen[i].startsWith(seen[i - 1]), `step ${i} extends step ${i - 1}`).toBe(true);
+
   expect(
     new Set(seen.map((s) => lineNumbers(s).length)).size,
     "at least four steps of different length",
@@ -298,31 +327,38 @@ test("a streamed run: the log shows its lines in order while the run goes, and t
 // the log's DOM change should grow with the text. It measures and asserts only that the run completes.
 test("a long streamed run: the log's cost per chunk (a measurement, DOFILE_STREAM_BENCH=1)", async ({ page }, info) => {
   test.skip(!process.env.DOFILE_STREAM_BENCH, "a measurement: set DOFILE_STREAM_BENCH=1");
+
   await page.goto("?test");
   await startEngine(page);
   await ready(page);
+
   for (const n of [50, 500]) {
     await seedLog(page, []);
     await page.evaluate(() => {
       const w = window as unknown as { bench: { sets: number; commits: number; renderMs: number; lastSet: number } };
       const b = { sets: 0, commits: 0, renderMs: 0, lastSet: 0 };
       w.bench = b;
+
       window.__dofile.state.log.subscribe(() => {
         b.sets++;
         b.lastSet = performance.now();
       });
+
       new MutationObserver(() => {
         b.commits++;
         b.renderMs += performance.now() - b.lastSet;
       }).observe(document.querySelector("pre.log")!, { subtree: true, childList: true, characterData: true });
     });
+
     const t0 = Date.now();
     const r = await page.evaluate(
       (n) => window.__dofile.run(`forvalues i = 1/${n} {\n display "line \`i' ${"x".repeat(150)}"\n sleep 10\n}`),
       n,
     );
     const ms = Date.now() - t0;
+
     expect(r!.rc, r!.log.slice(-500)).toBe(0);
+
     const b = await page.evaluate(() => (window as unknown as { bench: Record<string, number> }).bench);
     const line = `${info.project.name}, ${n} chunks: ${b.sets} log sets, ${b.commits} DOM commits, ${(b.renderMs / Math.max(b.commits, 1)).toFixed(2)} ms from a set to its DOM change (mean), ${ms} ms the run`;
     console.log(line);
