@@ -19,6 +19,9 @@ What earns its place, in as few words as it takes:
   comment that teaches a reader the design. Once, where the idea lives.
 - **A file header,** 1-3 lines, when the name does not say the file's role.
 
+**In tests,** the reader is someone whose change just broke the test. A comment stays only if it prevents a wrong fix: why a
+wait or an odd step must be there, or where a number comes from. The test's name and its assertions say the rest.
+
 What goes: a restatement of the code, a list of what a function does or who calls it, a description of another file, a
 fact said elsewhere, history (git has it).
 
