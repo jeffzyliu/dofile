@@ -31,7 +31,7 @@ let browser: Browser;
 let interrupt: Int32Array | null = null;
 let snapshotStart = false;
 let mirror: WorkMirror | undefined;
-let resultsRunId = 0; // the run that made the results the engine has now
+let resultsRunId = 0;
 
 const stage = (id: Stage) => self.postMessage({ stage: id });
 
@@ -71,7 +71,6 @@ const booted = new Promise<void>((resolve, reject) => {
 });
 booted.catch(() => {}); // the page hears of it in boot's own answer
 
-// ---- a lazy snapshot's graphics part: its record and its work are in worker-graphics.ts ----
 const graphics = graphicsWorker({
   py: () => py,
   browser: () => browser,
@@ -296,7 +295,7 @@ self.onmessage = ({ data }: MessageEvent<ToWorker>) => dispatch(data);
 
 // The page's own error event does not have the thrown value, so the worker reports it.
 self.onerror = (_message, _source, _line, _column, thrown) => {
-  if (thrown == null) return false; // the page's onerror hears of it
+  if (thrown == null) return false;
   // Before the post: the page ends this worker on that message, and WebKit with an inspector open (Playwright's too)
   // crashes the page when a worker ends inside a console call.
   console.error("[dofile] uncaught in the worker", thrown);

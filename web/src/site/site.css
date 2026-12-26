@@ -170,7 +170,6 @@ body.landing main {
   display: flex;
   flex-direction: column;
 }
-/* the drawings of code scroll sideways; the page never does */
 .landing .file.desktop-only .pane-body,
 .sample-scroll {
   overflow-x: auto;
@@ -391,7 +390,7 @@ footer a {
   }
 }
 
-/* no room in the bar for the word: the icon stays, and its aria-label */
+/* the button's aria-label still names it */
 @media (max-width: 359px) {
   .site .theme .label-text {
     display: none;

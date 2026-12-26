@@ -21,9 +21,7 @@ export function crc32(bytes: Uint8Array): number {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-/**
- * A folder's name ends in "/". Returns the file in parts, for `new Blob(parts)`, so nothing is copied into one buffer.
- */
+/** A folder's name ends in "/". Returns parts for `new Blob(parts)`, so that nothing is copied into one buffer. */
 export function zipParts(
   entries: { name: string; data: Uint8Array<ArrayBuffer>; mtime?: number }[],
 ): (ArrayBuffer | Uint8Array<ArrayBuffer>)[] {
@@ -43,12 +41,11 @@ export function zipParts(
 
     if (bytes.length > 0xfffffffe || offset > 0xfffffffe) throw new Error("too big for a .zip (4 GB at most)");
 
-    // the fields that the local header and the central record have in common
     const shared = new DataView(new ArrayBuffer(26));
     [
       [0, 20],
       [2, 0x0800], // UTF-8 names
-      [4, 0], // not compressed
+      [4, 0],
       [6, time],
       [8, date],
     ].forEach(([at, v]) => {

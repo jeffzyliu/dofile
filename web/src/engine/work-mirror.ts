@@ -1,5 +1,5 @@
-// The worker's copy of the user's files, in the in-memory folder /work: filled from the store, kept up with the page's
-// changes through the journal, and the source of what a run wrote. SPEC section 7 has the contract.
+// The worker's copy of the user's files, in the in-memory folder /work, and how it and the store keep up with each
+// other. SPEC section 7 has the contract.
 
 import type { FileInfo, PageError, SavedRun, StoreCause, StoreError } from "./types.ts";
 
@@ -101,9 +101,9 @@ export class WorkMirror {
   }
 
   /**
-   * Lists /work, to compare with after the run. File times have 1 ms steps, so it first waits until the clock is past
-   * the newest file: then whatever the run writes gets a later time, even at the same size. A file from further in the
-   * future (the clock was wrong) is not waited for: any rewrite changes its time anyway.
+   * File times have 1 ms steps, so this waits until the clock is past the newest file: then whatever the run writes
+   * gets a later time, even at the same size. A file from further in the future (the clock was wrong) is not waited
+   * for: any rewrite changes its time anyway.
    */
   beforeRun(): FileInfo[] {
     const before = this.walk();
@@ -176,9 +176,9 @@ export class WorkMirror {
   }
 
   /**
-   * The store had no room for all of the run's files, or some could not be read: saves those that fit, starting with
-   * those that need the least room, so that one big file does not keep out the others. Whatever takes a stored file
-   * away waits until the rest is saved: it may be the only copy of what a refused file was to replace.
+   * The store had no room for all of the run's files, or some could not be read: saves those that fit, smallest growth
+   * first, so that one big file does not keep out the others. Whatever takes a stored file away waits until the rest is
+   * saved: it may be the only copy of what a refused file was to replace.
    */
   async #saveApart(changes: RunChange[], unread: RunChange[], refusal: PageError): Promise<SavedRun> {
     const saved: SavedRun = { files: [], skipped: [] };
@@ -231,7 +231,6 @@ export class WorkMirror {
 
     if (unread.length) await save([...above(files), ...files]);
 
-    // they are sorted by growth, so after the first refusal the rest would not fit either
     if (quotaOnly()) for (const f of files) if (!(await save([...above([f]), f]))) break;
 
     const owed = (c: RunChange) => this.#unsaved.has(c.path);

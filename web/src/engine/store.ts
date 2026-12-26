@@ -66,7 +66,6 @@ function open(factory: IDBFactory | null | undefined, closed: () => void) {
     };
 
     r.onsuccess = () => {
-      // another page wants to upgrade or delete the database
       r.result.onversionchange = () => {
         r.result.close();
         closed();
@@ -137,7 +136,7 @@ export class FileStore {
     this.factory = factory;
     this.opened = undefined;
     this.sync = null; // tells the live worker to read the journal; null while there is none
-    this.blocked = false; // true in a tab that does not own the files
+    this.blocked = false;
     this.onChange = () => {};
     this.onClosed = null;
   }
@@ -334,16 +333,15 @@ export class FileStore {
         req(t.objectStore("data").getAllKeys()),
         req(t.objectStore("data").getAll()),
       ]);
-      // the copy has everything the rows were about
       t.objectStore("pending").clear();
       return { infos, data: keys.map((k, i): [IDBValidKey, ArrayBuffer] => [k, values[i]]) };
     });
   }
 
   /**
-   * Saves what a run did to /work. The page may have changed files during the run, and then the page wins: the run's
-   * change to those paths is dropped, and `resync` is what the worker must copy back. All in one transaction, so that a
-   * page change comes wholly before this or wholly after it. The worker's `sync` is the same with no changes.
+   * Saves what a run did to /work. Where the page changed the same files during the run, the page wins: the run's
+   * change is dropped, and `resync` is what the worker must copy back. All in one transaction, so that a page change
+   * comes wholly before this or wholly after it. The worker's `sync` is the same with no changes.
    * @param refused - files an earlier call could not save; `changes` does not repeat them.
    * @returns `skipped`: the run's files that were lost because the page renamed or removed their folder.
    */

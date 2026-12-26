@@ -7,15 +7,16 @@ export const makeOptions = (create: CreateModule): PyodideConfig => ({
   createPyodideModule: create,
 });
 export const makeSnapshot = (py: SnapshotPy): Uint8Array => {
+  // Pyodide refuses to make a snapshot unless this object is empty
   for (const k of Object.keys(py.loadedPackages)) delete py.loadedPackages[k];
-  // Python still holds two JS objects of its openpyxl download. Nothing uses them again, so they are saved as null.
+  // Python still holds two JS objects of its openpyxl download, which nothing uses again
   return py.makeMemorySnapshot({ serializer: () => null });
 };
 
 /**
- * Emscripten keeps the file of each library in the heap, though the bundle has the same files and the restore reads
- * those. Zeroed, the copies compress to nothing (30 MB, 4.4 MB compressed). It goes through the handles, not the
- * library log: a library opened twice (libopenblas) has a second handle, with a copy of its own.
+ * Emscripten keeps a copy of each library's file in the heap, which the restore never reads. Zeroed, the copies
+ * compress to nothing (they were 4.4 MB). It goes through the handles, not the library log: a library opened twice
+ * (libopenblas) has a second handle, with a copy of its own.
  */
 export function zeroLibraryCopies(py: SnapshotPy): { zeroed: number; bytes: number; kept: number } {
   const m = py._module;
@@ -45,8 +46,8 @@ export function zeroLibraryCopies(py: SnapshotPy): { zeroed: number; bytes: numb
 }
 
 /**
- * Takes every free block with malloc, zeroes it and gives it back, so that free memory compresses to nothing. The cap
- * is there because growing the heap would make the snapshot bigger.
+ * Takes every free block with malloc, zeroes it and gives it back, so that free memory compresses to nothing. The heap
+ * is capped meanwhile, as growing it would make the snapshot bigger.
  */
 export function zeroFreeMemory(py: SnapshotPy): { bytes: number; blocks: number } {
   const m = py._module;
@@ -80,8 +81,7 @@ export function zeroFreeMemory(py: SnapshotPy): { bytes: number; blocks: number 
   return { bytes, blocks: got.length };
 }
 
-// Test data (6.6 MB, almost all scipy's) and type stubs (1.5 MB), which nothing imports. Whole folder names only:
-// numpy.testing stays.
+// test data and type stubs (8 MB), which nothing imports; whole folder names only, as numpy.testing must stay
 export function isDeadWeight(relPath: string): boolean {
   const parts = relPath.split("/");
   return parts.slice(0, -1).some((d) => d === "tests" || d === "test") || /\.pyi$|(^|\/)py\.typed$/.test(relPath);

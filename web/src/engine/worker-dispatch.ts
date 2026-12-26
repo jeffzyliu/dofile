@@ -4,7 +4,7 @@ function asJson(value: unknown): string {
   try {
     return JSON.stringify(value);
   } catch {
-    return "an error that cannot be shown"; // cyclic
+    return "an error that cannot be shown";
   }
 }
 
@@ -50,7 +50,6 @@ export function dispatcher(table: OpTable, { post, errorOf, afterResult, afterEr
       if (!entry) throw new Error(`unknown op ${op}`);
       const result = await entry.handle(args ?? {}, id);
 
-      // a file is moved, not copied
       post({ id, result } as FromWorker, result instanceof Uint8Array ? [result.buffer] : []);
     } catch (e) {
       failed = true;
@@ -62,7 +61,7 @@ export function dispatcher(table: OpTable, { post, errorOf, afterResult, afterEr
       try {
         say(errorOf(e));
       } catch {
-        say(errorForPage(e)); // errorOf itself failed
+        say(errorForPage(e));
       }
     }
 

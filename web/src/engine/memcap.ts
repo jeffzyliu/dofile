@@ -15,7 +15,7 @@ export const PHONE_CAP_MIB = 750;
 export interface DeviceFacts {
   userAgent: string;
   maxTouchPoints: number;
-  // these two in Chromium only; deviceMemory is in GB, and at most 8
+  // these two in Chromium only; deviceMemory is in GB
   mobile?: boolean;
   deviceMemory?: number;
 }

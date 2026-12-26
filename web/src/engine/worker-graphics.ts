@@ -1,5 +1,5 @@
-// The worker's side of the graphics part (docs/lazy-matplotlib.md): unpack it, write it, import it, while Python is
-// idle or when a graph needs it. What to do next is decided by the pure functions in lazy-part.ts.
+// The worker's side of the graphics part (docs/lazy-matplotlib.md): unpacks, writes and imports it, while Python is
+// idle or when a graph needs it. lazy-part.ts decides what comes next.
 
 import type { FromWorker, SnapshotFile } from "./types.ts";
 
@@ -12,7 +12,7 @@ import { hasNativeBrotli, unpackNative, unpackSteps, writeGraphics } from "./sna
 import type { Browser, GraphicsArgs, PartSource } from "./worker-boot.ts";
 import { secondsSince } from "./worker-boot.ts";
 
-/** The part (up to 33 MB) is copied out of the shared buffer to be read, and a phone may not have the memory. */
+// reading the part copies up to 33 MB, and a phone may not have the memory
 class ReadFailed extends Error {}
 
 // the warm-up imports the three heavy modules one at a time (browser.py, warm_graphics), then in batches
@@ -20,15 +20,12 @@ const HEAVY_WARM_MODULES = 3;
 const WARM_BATCH = 20;
 const UNPACK_STEP_BYTES = 256 << 10; // about 0.12 s a step on an iPhone
 
-/** `copy` says which fetch of the part the bytes came from, so damage is blamed on the right one. */
 type Unpack =
   | { phase: "none" }
-  // in the browser's own decoder, off this thread; a graph that cannot wait for it moves on to `unpacking`
   | { phase: "native"; copy: number }
   | { phase: "unpacking"; copy: number; steps: Generator<number, Uint8Array, void>; t0: number; longest: number }
   | { phase: "unpacked"; copy: number; raw: Uint8Array; secs: number; decoder: "wasm" | "native"; longest: number }
   | { phase: "written"; copy: number }
-  // at: the next module to import
   | { phase: "warming"; copy: number; at: number; t0: number; longest: number }
   | { phase: "warmed" };
 
@@ -50,7 +47,7 @@ export function graphicsWorker(env: GraphicsEnv) {
     idleSince: 0,
     timer: 0 as ReturnType<typeof setTimeout> | 0,
     unpack: { phase: "none" } as Unpack,
-    nativeRunning: false, // even when `unpack` has moved on
+    nativeRunning: false,
     nativeFailedOn: null as number | null, // a copy
     damage: null as { copy: number; why: string; said: boolean } | null,
     // askedOn: the copy a graph asked to have fetched again
@@ -76,15 +73,12 @@ export function graphicsWorker(env: GraphicsEnv) {
     }
   }
 
-  // Not damage: the part is still there, and the next graph or idle step reads it again.
   function readFailed(e: ReadFailed): string {
     const why = `the graphics files could not be read (${e.message}); they are read again when next needed`;
     console.warn(`[dofile] ${why}`);
     return why;
   }
 
-  // The page fetches the part again. The damage is kept with its copy, so that a graph can say why it failed and the
-  // same copy is not unpacked twice.
   function dropDamaged(e: unknown): string {
     const why = `the graphics files arrived damaged (${env.errorOf(e).message}); they are fetched again when next needed`;
     rec.damage = { copy: "copy" in rec.unpack ? rec.unpack.copy : -1, why, said: false };
@@ -133,8 +127,8 @@ export function graphicsWorker(env: GraphicsEnv) {
   }
 
   /**
-   * Python calls this while a graph waits, so it blocks. "" means the files are there; "pending" and "break" (the
-   * visitor pressed Break) are what they say; anything else is why the graph cannot be drawn.
+   * Python calls this while a graph waits, so it blocks. "" means the files are there; anything but "", "pending" and
+   * "break" is why the graph cannot be drawn.
    */
   function waitGraphics(ms: number): string {
     if (written()) return "";
@@ -186,15 +180,14 @@ export function graphicsWorker(env: GraphicsEnv) {
       } catch (e) {
         if (e instanceof ReadFailed) return readFailed(e);
         const why = dropDamaged(e);
-        rec.damage!.said = true; // by this graph; the next one waits for the fresh copy
+        rec.damage!.said = true;
         return why;
       }
     }
   }
 
-  // The browser's decoder starts as soon as the part is here. A graph that comes meanwhile cannot use its result: it
-  // blocks this thread, so the promise never arrives. It unpacks with brotli-wasm instead, and the decoder's result is
-  // dropped.
+  // The browser's decoder starts as soon as the part is here. A graph that comes meanwhile blocks this thread, so the
+  // decoder's promise never arrives: the graph unpacks with brotli-wasm instead, and the decoder's result is dropped.
   function nativeSoon() {
     if (!rec.part || !nativeGate(work(), () => readGraphics(0, false))) return;
     setTimeout(startNative, 0); // not inside the answer to `startup`
@@ -228,7 +221,6 @@ export function graphicsWorker(env: GraphicsEnv) {
         (e) => {
           console.warn(`[dofile] graphics part: native brotli failed (${e?.message ?? e}); using brotli-wasm`);
 
-          // brotli-wasm tries next, and says whether the copy is damaged
           rec.nativeFailedOn = copy;
           if (still()) rec.unpack = { phase: "none" };
         },

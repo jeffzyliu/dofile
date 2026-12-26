@@ -107,7 +107,7 @@ export const stata = StreamLanguage.define<State>({
       return "comment";
     }
 
-    if (stream.match(/^\/\/.*/)) return "comment"; // and ///
+    if (stream.match(/^\/\/.*/)) return "comment";
     if (stream.match('`"')) {
       state.quote = 1;
       return this.token!(stream, state);

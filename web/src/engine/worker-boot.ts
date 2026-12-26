@@ -92,7 +92,6 @@ async function loadFromSnapshot(
   const fetches = isFile ? { failed: new Promise(() => {}), restore() {} } : watchFetch({ cache });
 
   try {
-    // cached compressed: about 42 MB, not 229
     const [heapPacked, dso, index, bundlePacked, create, brotli] = await Promise.all([
       fetchBytes(`${base}${heapFile.name}`, cache),
       fetchJSON(`${base}dso.json`, cache),
@@ -105,7 +104,7 @@ async function loadFromSnapshot(
     lap(hadCache ? "read from cache" : "download");
     stage("unpack");
 
-    // brotli-wasm took 25 s for these on an iPhone. Node uses it all the same, so the tests run what the build checks.
+    // Node keeps to brotli-wasm, so that the tests run what the build checks
     const native = !isFile && brotliMode !== "wasm" && hasNativeBrotli();
 
     const timed = async (
@@ -142,7 +141,7 @@ async function loadFromSnapshot(
         (notCached.length ? `, NOT CACHED: ${[...new Set(notCached)].join("; ")}` : ""),
     );
 
-    // the laps in order: the download, the unpack, then the steps of the restore
+    // in the order of the laps above; the rest are the restore's
     const [[fetched, fetchS], [, unpackS], ...rest] = secs;
     const summary = {
       fetched,
@@ -160,7 +159,6 @@ async function loadFromSnapshot(
   }
 }
 
-// Without a shared buffer the graphics part cannot arrive later, so it is one more file of the start.
 async function writePartAtStart(
   py: SnapshotPy,
   file: SnapshotFile,
@@ -279,9 +277,9 @@ export async function snapshotCache(built: number, refused: (e: any) => void): P
   }
 }
 
-// While Python starts, every fetch in this worker goes through here, for two reasons. Pyodide's loader cannot be handed
-// the bytes of its .wasm, so they are slipped in from the Cache. And when that .wasm fails, the loader only logs it and
-// waits forever, so `failed` rejects instead.
+// Stands in for fetch while Python starts, for two reasons. Pyodide's loader cannot be handed the bytes of its .wasm,
+// so they are slipped in from the Cache. And when that .wasm fails, the loader only logs it and waits forever, so
+// `failed` rejects instead.
 export function watchFetch({ cache }: { cache?: Cache } = {}): { failed: Promise<never>; restore: () => void } {
   const real = globalThis.fetch;
   const realInstantiate = WebAssembly.instantiateStreaming;
@@ -391,7 +389,6 @@ export async function startEngine(
   const tPackages = performance.now();
   if (!snapshotStart) {
     stage("packages");
-    // No pandas: only `export sasxport` needs it, for 5 MB more and 2 s on a cold start.
     await py.loadPackage("micropip", { messageCallback: () => {} });
 
     const names = await Promise.all(

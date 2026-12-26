@@ -43,7 +43,7 @@ export function engineLock({
   return { take };
 }
 /**
- * Asks the browser, once, not to clear the files. It may ask the visitor (Firefox does) and answer late or never, so
+ * Asks the browser not to clear the files. It may ask the visitor (Firefox does) and answer late or never, so
  * `onAnswer` hears what is known now, and again after an answer. null: not known.
  */
 export async function keepFiles(

@@ -1,5 +1,3 @@
-// Shared by the worker, the transport, the store and the page. SPEC.md, sections 6 and 7, says the same: change both.
-
 // ---- what the state machine (machine.ts) and the page share ----
 
 export const SIGINT = 2;
@@ -27,13 +25,9 @@ export interface LifecycleOps {
   boot: { args: BootArgs; result: About };
   startup: { args: void; result: Startup };
   run: { args: { code: string } & RunOptions; result: RunResult };
-  // tells the worker that the graphics part in the shared buffer has changed
-  graphics: { args: void; result: void };
+  graphics: { args: void; result: void }; // the graphics part in the shared buffer has changed
 }
-/**
- * Ops that change nothing (the data, the results, the macros, the log, /work), so a view may send one at any time.
- * The compiler cannot check that; test/engine.test.ts does.
- */
+/** Ops that change nothing, so a view may send one at any time. Only test/engine.test.ts checks that. */
 export interface ReadOps {
   describe: { args: DescribeArgs; result: DataSummary };
   describe_file: { args: { path: string }; result: DataSummary };
@@ -41,11 +35,10 @@ export interface ReadOps {
   macros: { args: void; result: Macros };
   browse: { args: DescribeArgs; result: BrowseRows };
   memory: { args: void; result: Memory };
-  // /work itself, for the tests: the page reads the store
+  // for the tests: the page reads the store
   files: { args: void; result: FileInfo[] };
   read: { args: { path: string }; result: Uint8Array };
 }
-/** Carries nothing: the page wrote its changes to the store's journal, and the worker reads them there. */
 export interface JournalOps {
   sync: { args: void; result: void };
 }
@@ -56,16 +49,14 @@ export type ToWorker = { [K in Op]: { id: number; op: K; args: Ops[K]["args"] } 
 export type FromWorker =
   | { id: number; result: Ops[Op]["result"] }
   | { id: number; error: string; name: string; type?: string; saved?: SavedRun }
-  | { id: number; log: string } // more of a running run's log
+  | { id: number; log: string }
   | { stage: Stage }
   | { folderError: string } // /work fell out of step with the store
-  | { uncaught: PageError } // thrown outside any op: the worker crashed
-  // the graphics part: fetch it again after a failure, or because `copy` was damaged
+  | { uncaught: PageError }
   | { graphics: "again" | "damaged"; copy: number };
 
 /** "open": the browser's storage could not be read; "copy": its files could not be put into /work. */
 export type StoreCause = "open" | "copy";
-/** `type` is the Python exception's class, for a PythonError. */
 export type PageError = { message: string; name: string; type?: string };
 export type StoreError = PageError & { cause: StoreCause };
 
@@ -74,8 +65,7 @@ export type BootArgs = {
   wheel: Wheel;
   extraWheels?: Wheel[];
   interruptBuffer?: Int32Array | null;
-  // with no shared buffer, boot fetches and writes the graphics part itself
-  graphics?: { file: SnapshotFile; sab: SharedArrayBuffer | null };
+  graphics?: { file: SnapshotFile; sab: SharedArrayBuffer | null }; // null: boot fetches and writes the part itself
 };
 
 export type MountArgs = {
@@ -136,7 +126,7 @@ export interface Results {
 
 export interface RunOptions {
   fresh_locals?: boolean;
-  plot_theme?: "light" | "dark"; // for `images` only
+  plot_theme?: "light" | "dark";
 }
 
 export interface FileChange {
@@ -165,12 +155,12 @@ export interface RunResult {
   images: string[]; // base64 PNG, the last 5 at most
   timing?: { engine: number; encode: number; parse: number; save: number }; // seconds
   error_line: number | null; // 1-based, in the text sent; null for an error in a nested do-file
-  graph_commands: string[]; // one per entry of `images`, as in graph_lines
+  graph_commands: string[]; // one per image, as in graph_lines
   graph_lines: (number | null)[];
   files?: FileChange[];
   store_error?: string;
   skipped?: string[]; // lost with a folder the page removed or renamed during the run
-  kind?: CutKind; // only for a run the machine cut
+  kind?: CutKind;
 }
 
 export interface Variable {
@@ -217,8 +207,8 @@ export interface DescribeArgs {
 // ---- client.ts ----
 
 /**
- * By `kind`: "op" is an error the worker answered with, "no-engine" a call with no live worker, "updated" a site newer
- * than the page. The others say why a call was cut; "failed" is also a download that went wrong.
+ * "op" is an error the worker answered with, "no-engine" a call with no live worker, "updated" a site newer
+ * than the page. The other kinds say why a call was cut; "failed" is also a download that went wrong.
  */
 export interface ClientError extends Error {
   kind: "failed" | "failed-twice" | "updated" | "reset" | "stopped" | "no-engine" | "op";
@@ -236,7 +226,6 @@ export interface GraphicsProgress extends Progress {
   state: "pending" | "fetching" | "landed" | "failed";
   error?: string;
 }
-/** `build` is passed on so that the start need not fetch the list again. */
 export type Downloaded = ({ cached: true; received: number; total: number } | { cached: false; why: string }) & {
   build: Build | null;
 };
@@ -254,7 +243,6 @@ export interface StartFiles {
 
 // ---- the file store (SPEC section 7; store.ts) ----
 
-/** A row of the journal: a page change that /work has not taken yet. */
 export interface PendingRow {
   op: "write" | "mkdir" | "remove" | "rename";
   path: string;
@@ -271,7 +259,7 @@ export interface SnapshotFile {
 export interface SnapshotFiles {
   snapshot: SnapshotFile;
   bundle: SnapshotFile; // site-packages
-  graphics?: SnapshotFile; // matplotlib and what only it needs, fetched after the start
+  graphics?: SnapshotFile; // matplotlib and what only it needs
 }
 export interface SnapshotManifest {
   wheel: string;
@@ -279,7 +267,7 @@ export interface SnapshotManifest {
   extraWheels: Record<string, string>; // file name to SHA-256
   pyodide: string;
   built: number;
-  // the build's settings; a manifest from before they were recorded lacks the optional ones
+  // the build's settings; an older manifest lacks the optional ones
   optimize: 0 | 2;
   quality?: number;
   noMpl?: boolean;

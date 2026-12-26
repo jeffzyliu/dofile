@@ -96,7 +96,6 @@ export interface DsoRecord {
   nodelete: boolean;
   allowUndefined: boolean;
 }
-/** Adds what Pyodide's types leave out, and the library log (`__dso...`) of the patched loader. */
 export type AsmModule = PyodideModule & {
   growMemory(size: number): void;
   _malloc(size: number): number;
@@ -161,7 +160,6 @@ export function restoreOptions(
   const createPyodideModule = async (cfg: Parameters<CreateModule>[0]) => {
     const m = await create(cfg);
     lap("start the wasm module");
-    // the image is larger than the heap Pyodide starts with
     m.growMemory(image);
     writeFiles(m.FS, index, blob);
     lap("write site-packages");
@@ -247,7 +245,7 @@ export function* unpackWasmSteps(
   return out;
 }
 
-// worth asking: brotli-wasm took 25 s on an iPhone
+// worth asking: brotli-wasm took 25 s for the snapshot on an iPhone
 export function hasNativeBrotli() {
   try {
     new DecompressionStream("brotli" as CompressionFormat);

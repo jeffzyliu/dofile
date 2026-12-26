@@ -1,5 +1,5 @@
-// What the landing and commands pages share. The pages work without it. It must import nothing of the editor: reading
-// the landing page must not touch the editor's files or its lock.
+// What the landing and commands pages share. It must import nothing of the editor: reading the landing page must not
+// touch the editor's files or its lock.
 import "../styles/ui.css";
 import "./site.css";
 import type { Theme } from "./theme.ts";

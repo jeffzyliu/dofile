@@ -1,6 +1,5 @@
 // What the page and the worker decide about the snapshot's graphics part (GraphicsPart in client.ts), as pure
-// functions, and the shared region it is handed over in. `read` is a callback, called only when needed: it may copy 33
-// MB.
+// functions, and the shared region it is handed over in. `read` is a callback because it may copy 33 MB.
 
 import type { SeqRead, SeqReader, SeqRegion } from "./seqlock.ts";
 import { readSeq, seqRegion, writeSeq } from "./seqlock.ts";
@@ -33,7 +32,7 @@ export const HDR_STATE = 0,
 export const PART_HEADER = 16; // bytes
 
 export const partRegion = (sab: SharedArrayBuffer) => seqRegion(sab, HDR_SEQ + 1);
-// Never empty: waitGraphics answers "" for "written". The brand makes sure it came through partReason.
+// never empty, as waitGraphics answers "" for "written"
 export type PartReason = string & { readonly [partReasonTag]: true };
 
 export function partReason(text: string): PartReason {
@@ -96,10 +95,8 @@ export function readOwnPart(part: SeqRegion): PartRead {
 
 export type PartFetch = { copy: number; downloading: boolean; received: number };
 
-/**
- * `fresh`: fetch past the HTTP cache, which may hold the damaged bytes, until a copy lands. `damagedCopy` is null at
- * first and not -1, which would read as the copy before copy 0.
- */
+// `fresh`: fetch past the HTTP cache, which may hold the damaged bytes. `damagedCopy`: null and not -1, which would
+// read as the copy before copy 0.
 export type PartFacts = { fetch: PartFetch | null; fresh: boolean; damagedCopy: number | null; listening: boolean };
 
 export type PartEvent =
@@ -136,7 +133,7 @@ export function partStep(now: Pick<PartRead, "state" | "copy">, facts: PartFacts
     case "damaged": {
       if (now.state !== "landed" || event.copy !== now.copy) return none;
       const marked = { ...facts, fresh: true, damagedCopy: now.copy };
-      // two damaged copies in a row: stop, or the part would be fetched and unpacked again without end
+      // two damaged copies in a row: stop, or this would go on without end
       if (facts.damagedCopy === now.copy - 1) return { effect: "fail-damaged", facts: { ...marked, listening: true } };
       return { effect: "retry", facts: { ...marked, fetch: fetchOf(now.copy + 1) } };
     }
@@ -178,7 +175,7 @@ export type UnpackPhase = "none" | "native" | "unpacking" | "unpacked" | "writte
 export type PartWork = {
   started: boolean;
   phase: UnpackPhase;
-  nativeRunning: boolean; // still true when a graph has taken the unpack over from it
+  nativeRunning: boolean; // still true after a graph has taken the unpack over
   damagedOn: number | null;
   useNative: (copy: number) => boolean;
   file: { size: number; raw: number };
@@ -192,8 +189,7 @@ export function nativeGate(w: PartWork, read: () => SeqRead<PartRead>): LandedPa
   return nativeFits(w, now) && now.value.copy !== w.damagedOn ? now.value : null;
 }
 
-// Not 1000: a graph sent 0.5-1.1 s after the start was then 0.2-0.5 s slower, and a run that meets a step waits as
-// long.
+// at 1000, a graph sent 0.5-1.1 s after the start was 0.2-0.5 s slower
 export const IDLE_MS = 250;
 
 export function idleStep(

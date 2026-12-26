@@ -15,7 +15,6 @@ import type {
 
 import type { FailedState, RestingState, TicketedState } from "#engine/machine.ts";
 
-// Defined in engine/types.ts, because engine/ never imports app/.
 export type {
   BrowseRows,
   CrashCause,
@@ -30,7 +29,7 @@ export type {
   Stage,
 };
 
-/** The machine's State without tickets, and with a `message` for the visitor when a start failed. */
+/** The machine's State without the tickets; `message` is for the visitor. */
 export type EngineState = TicketedState | RestingState | (FailedState & { message: string });
 export type EngineStateName = EngineState["s"];
 export type EngineStateOf<N extends EngineStateName> = Extract<EngineState, { s: N }>;
@@ -51,11 +50,7 @@ export interface EditorTab {
   dirty: boolean;
 }
 
-/**
- * A run adds a head (a single command has none), one text item that grows as the log streams in and is replaced by the
- * whole log at the end, and then its graphs. `unsaved`: files with unsaved edits when the run started, for the note
- * under a nested `do` of one of them. `end` is kept per run, so an older run keeps its own error line.
- */
+/** `unsaved`: files with unsaved edits when the run started, for the note under a nested `do` of one of them. */
 export type LogItem =
   | { t: "head" }
   | { t: "runhead"; run: RunHead; first: boolean }
@@ -88,9 +83,7 @@ export type Dialog =
 export type DialogName = NonNullable<Dialog>["d"];
 export type DialogOf<K extends DialogName> = Extract<NonNullable<Dialog>, { d: K }>;
 
-/**
- * `cause` on "reset" is null unless the engine crashed. `by` on "run-changed": what replaced the file, if not a run.
- */
+/** `by` on "run-changed": what replaced the file, if not a run. */
 export type Banner =
   | { b: "reset"; reason: string; kind: ResetKind; cause: CrashCause | null; run: RunHead | null }
   | { b: "storage" }
