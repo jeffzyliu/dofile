@@ -1,5 +1,6 @@
 // The lazy graphics part end to end in Node, with a shared buffer and without one: the page's half (EngineClient),
-// worker.ts in a worker thread, and the `[dofile]` lines both write. Skipped without a current snapshot that has a graphics part.
+// worker.ts in a worker thread, and the `[dofile]` lines both write. Skipped without a current snapshot that has a
+// graphics part.
 
 import assert from "node:assert/strict";
 import { createReadStream, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
@@ -44,8 +45,8 @@ const now = () => performance.timeOrigin + performance.now(); // the clock of Co
 
 type Line = ConsoleLine & { from: "page" | "worker" };
 
-/** The page's and the worker's `[dofile]` lines, in the order they came. The page's are taken from this thread's console
- *  for the test's length. */
+/** The page's and the worker's `[dofile]` lines, in the order they came. The page's are taken from this thread's
+ *  console for the test's length. */
 function dofileLines(t: TestContext): Line[] {
   const lines: Line[] = [];
   for (const level of ["info", "warn"] as const)
@@ -62,11 +63,12 @@ const matching = (lines: Line[], pattern: RegExp) => lines.filter((l) => pattern
 /** Waits until `check()`; fails after `ms` with what `said()` gives. */
 const until = (check: () => boolean, said: () => string, ms = 60_000) => waitUntil(check, said, { ms }, 50);
 
-/** Waits for `promise`; fails after `ms` with what `said()` gives (a hang would otherwise end only at the test's timeout). */
+/** Waits for `promise`; fails after `ms` with what `said()` gives (a hang would otherwise end only at the test's
+ *  timeout). */
 async function within<T>(promise: Promise<T>, said: () => string, ms = 60_000): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, no) => {
-    timer = setTimeout(() => no(new Error(`not within ${ms} ms:\n${said()}`)), ms);
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`not within ${ms} ms:\n${said()}`)), ms);
   });
   try {
     return await Promise.race([promise, late]);
@@ -136,7 +138,7 @@ async function served(t: TestContext): Promise<string> {
     if (!names.includes(name)) res.writeHead(404).end();
     else createReadStream(join(snapshotDir, name)).pipe(res.writeHead(200));
   });
-  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => {
     server.closeAllConnections();
     server.close();
@@ -169,8 +171,8 @@ function partFetch() {
     modes,
     hold() {
       let release = () => {};
-      held = new Promise((ok) => {
-        release = ok;
+      held = new Promise((resolve) => {
+        release = resolve;
       });
       return release;
     },
@@ -218,8 +220,8 @@ for (const brotli of [undefined, "wasm"] as const)
 
     eng.end(live(eng), { kind: "reset", reset: "user", reason: "session reset: test." });
     await startWorker(eng, await eng.build());
-    // runs IDLE_MS / 5 apart for 1.5 s (room for a slow machine): no step of the part's comes between them (the browser's
-    // decoder may run)
+    // runs IDLE_MS / 5 apart for 1.5 s (room for a slow machine): no step of the part's comes between them (the
+    // browser's decoder may run)
     let lastSent = 0;
     let lastAnswered = 0;
     for (const end = now() + 1500; now() < end; await sleep(IDLE_MS / 5)) {

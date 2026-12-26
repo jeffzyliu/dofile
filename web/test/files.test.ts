@@ -27,7 +27,7 @@ import {
   startWorker,
   wheel,
 } from "./harness.ts";
-import { bytes, sleep, text } from "./helpers.ts";
+import { bytes, sleep, text, until } from "./helpers.ts";
 
 /** An op's answer that is not `{ error }` (the tests read the fields of one they expect to succeed). */
 type Ok<T> = Exclude<T, { error: string }>;
@@ -58,8 +58,8 @@ const writes = (path: string, content: string) =>
 function untilGo(eng: EngineClient, code: string) {
   let log = "";
   let go!: () => void;
-  const going = new Promise<void>((ok) => {
-    go = ok;
+  const going = new Promise<void>((resolve) => {
+    go = resolve;
   });
   const running = runOn(eng, code, {
     onLog: (c) => {
@@ -76,21 +76,21 @@ const setMtime = (store: FileStore, path: string, mtime: number) =>
     ["info"],
     "readwrite",
     (t) =>
-      new Promise<void>((ok, err) => {
+      new Promise<void>((resolve, reject) => {
         const info = t.objectStore("info");
         const r = info.get(path);
         r.onsuccess = () => {
           info.put({ ...r.result, mtime });
-          ok();
+          resolve();
         };
-        r.onerror = () => err(r.error);
+        r.onerror = () => reject(r.error);
       }),
   );
 const deleteDatabase = (factory: IDBFactory) =>
-  new Promise((ok, err) => {
+  new Promise((resolve, reject) => {
     const r = factory.deleteDatabase("dofile");
-    r.onsuccess = ok;
-    r.onerror = () => err(r.error);
+    r.onsuccess = resolve;
+    r.onerror = () => reject(r.error);
   });
 
 test("the store and the engine: the start copy, the after-run difference, page changes during a run, a refused write, end() and a new worker", {
@@ -818,7 +818,7 @@ test("a run's files are kept but /work cannot take the page's version afterwards
   assert.notEqual(said.at(-1)!.type, "crashed", "the run's answer comes before folderError");
   assert.equal(r.rc, 0, r.log);
   assert.deepEqual([r.files, r.store_error], [kept, undefined], "the files were kept: the run does not say otherwise");
-  for (let i = 0; i < 100 && said.at(-1)!.type !== "crashed"; i++) await sleep(5);
+  await until(() => said.at(-1)!.type === "crashed", "crashed", { tries: 100 });
   const last = said.at(-1)!;
   assert.equal(last.type === "crashed" && last.cause, "folder");
   eng.worker!.terminate();
@@ -894,7 +894,7 @@ display "DIES"`,
     "what the run had done to /work",
   );
   await synced;
-  for (let i = 0; i < 100 && said.at(-1)!.type !== "crashed"; i++) await sleep(5);
+  await until(() => said.at(-1)!.type === "crashed", "crashed", { tries: 100 });
   assert.deepEqual(said.at(-1), {
     type: "crashed",
     cause: "error",
@@ -1088,17 +1088,17 @@ test("the engine with its own database: the old /work database is left alone; Br
 
   await t.test("run: the log streams to onLog while the run prints, and the result still has all of it", async () => {
     const chunks: string[] = [];
-    const at: number[] = [];
+    const chunkTimesMs: number[] = [];
     const t0 = Date.now();
     const r = await runOn(eng, 'forvalues i = 1/6 {\n display "line `i\'"\n sleep 250\n}', {
       onLog: (c) => {
         chunks.push(c);
-        at.push(Date.now() - t0);
+        chunkTimesMs.push(Date.now() - t0);
       },
     });
     assert.equal(r.rc, 0, r.log);
     assert.ok(chunks.length >= 2, `${chunks.length} chunks`);
-    assert.ok(at[0] < 1200, "the first chunk came while the run was still going");
+    assert.ok(chunkTimesMs[0] < 1200, "the first chunk came while the run was still going");
     assert.equal(chunks.join(""), r.log);
     assert.equal(r.error_line, null);
     assert.deepEqual(r.graph_commands, []);

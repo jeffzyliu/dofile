@@ -29,4 +29,11 @@ test("the clock ticks only while a run or a load is on, starts each from the tru
   stop();
   t.mock.timers.tick(1000);
   assert.equal(S.now.value, 52_300);
+
+  const stopAgain = startClock();
+  engine.value = { s: "starting-worker", stage: "python", t0: 52_300, done: {} } as typeof engine.value;
+  const from = S.now.value;
+  t.mock.timers.tick(100);
+  assert.equal(S.now.value, from + 100, "a load ticks too");
+  stopAgain();
 });

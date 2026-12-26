@@ -7,7 +7,7 @@ import { test } from "node:test";
 import type { Graph } from "#app/types.ts";
 import type { Macros, Results } from "#engine/types.ts";
 
-import { binarySize as bytes } from "#app/lib/files/bytes.ts";
+import { binarySize } from "#app/lib/files/bytes.ts";
 import {
   CELL_MAX,
   copiedNote,
@@ -81,12 +81,12 @@ test("a matrix copies as tab-separated text: a header of the columns, then each 
 });
 
 test("sizes and counts read as a person writes them", () => {
-  assert.equal(bytes(0), "0 B");
-  assert.equal(bytes(900), "900 B");
-  assert.equal(bytes(6 * 1024), "6 KB");
-  assert.equal(bytes(1536), "1.5 KB");
-  assert.equal(bytes(12 * 1024 + 300), "12 KB");
-  assert.equal(bytes(1.2 * 1024 * 1024), "1.2 MB");
+  assert.equal(binarySize(0), "0 B");
+  assert.equal(binarySize(900), "900 B");
+  assert.equal(binarySize(6 * 1024), "6 KB");
+  assert.equal(binarySize(1536), "1.5 KB");
+  assert.equal(binarySize(12 * 1024 + 300), "12 KB");
+  assert.equal(binarySize(1.2 * 1024 * 1024), "1.2 MB");
   assert.equal(count(1204), "1,204");
 });
 
@@ -96,7 +96,8 @@ test("a long Browse cell is cut to one line; a line break shows as an arrow; the
   const long = cutCell("x".repeat(5000));
   assert.equal(long.text.length, CELL_MAX);
   assert.ok(long.text.endsWith("…") && long.cut);
-  assert.ok(long.title.length <= 1001 && long.title.endsWith("…"));
+  assert.equal(long.title.length, 1001);
+  assert.ok(long.title.endsWith("…"));
   const lines = cutCell("first\nsecond\r\nthird");
   assert.equal(lines.text, "first↵ second↵ third");
   assert.ok(lines.cut, "a value with line breaks is one click from its whole form");

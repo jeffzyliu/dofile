@@ -16,7 +16,7 @@ import type { FileStore } from "#engine/store.ts";
 import { buildId } from "../scripts/build-id.ts";
 import type { FakePort, Message, Post } from "./harness.ts";
 import { fakeWorker, live, runOn, starts, startWorker } from "./harness.ts";
-import { sleep, until as waitUntil } from "./helpers.ts";
+import { sleep, text, until as waitUntil } from "./helpers.ts";
 
 type ClientOptions = ConstructorParameters<typeof EngineClient>[0];
 /** What the stand-in fetch is called with. */
@@ -100,7 +100,9 @@ function fakeFetch({
 } = {}) {
   const calls: string[] = [];
   const modes: (RequestCache | undefined)[] = [];
+  const signals = new Map<string, AbortSignal | null | undefined>(); // by path
   const fetch = async (url: string, { signal, cache }: RequestInit = {}) => {
+    signals.set(url.slice(BASE.length), signal);
     calls.push(url);
     modes.push(cache);
     signal?.throwIfAborted();
@@ -134,7 +136,7 @@ function fakeFetch({
     });
     return new Response(body, { headers: { "Content-Type": type } });
   };
-  return { fetch, calls, modes };
+  return { fetch, calls, modes, signals };
 }
 
 const BUILD = { built: LIST.built, files: LIST.snapshot }; // what mount needs of the list
@@ -298,12 +300,13 @@ test("download: after a start that failed, a file missing from the Cache is fetc
 
 test("download: a failed fetch rejects (kind failed, reason download) and stops the others", async () => {
   const caches = fakeCaches();
-  const { fetch } = fakeFetch({ missing: "pyodide/pyodide.asm.wasm", hold: "snapshot/heap.bin" });
+  const { fetch, signals } = fakeFetch({ missing: "pyodide/pyodide.asm.wasm", hold: "snapshot/heap.bin" });
   await assert.rejects(client(fetch, caches).download(), {
     kind: "failed",
     reason: "download",
     message: /pyodide\.asm\.wasm: 404/,
   });
+  assert.equal(signals.get("snapshot/heap.bin")?.aborted, true, "the fetch still going is aborted");
   assert.ok(!(await cached(caches)).includes("snapshot/heap.bin"));
   // no network
   const offline = fakeFetch({ offline: "snapshot/dso.json", hold: "snapshot/heap.bin" });
@@ -664,7 +667,9 @@ test("start() with a worker still live throws; end() of another worker than the 
   eng.end(1, { kind: "stopped", reason: "another tab took over" });
   eng.end(1, { kind: "stopped", reason: "again" }); // no live worker: nothing to do
   assert.deepEqual(said, [], "a start that was ended says nothing");
-  await new Promise<void>((ok, no) => eng.start(2, null, (a) => (a.type === "started" ? ok() : no(a))));
+  await new Promise<void>((resolve, reject) =>
+    eng.start(2, null, (a) => (a.type === "started" ? resolve() : reject(a))),
+  );
   assert.deepEqual(
     workers.map((w) => w.terminated),
     [true, false],
@@ -746,12 +751,13 @@ test("a worker's error is said as `crashed`, with the reason; the transport neit
   });
   assert.equal(made, 1, "no restart: that is the machine's to say (RESET, then TWICE)");
   assert.notEqual(eng.worker, null, "and it is not ended until the machine says so");
-  // what a browser gives the page when the worker did not say it itself: no name, `error` null, and the text decides nothing
-  const { eng: event, workers: ws } = scripted(starts);
-  const heard: Said = [];
-  await startWorker(event, null, heard);
-  ws[0].onerror!({ message: "Uncaught RangeError: Out of memory", error: null });
-  assert.deepEqual(heard.at(-1), {
+  // what a browser gives the page when the worker did not say it itself: no name, `error` null, and the text decides
+  // nothing
+  const { eng: quiet, workers: quietWorkers } = scripted(starts);
+  const quietSaid: Said = [];
+  await startWorker(quiet, null, quietSaid);
+  quietWorkers[0].onerror!({ message: "Uncaught RangeError: Out of memory", error: null });
+  assert.deepEqual(quietSaid.at(-1), {
     type: "crashed",
     cause: "error",
     reason: "unknown",
@@ -1010,7 +1016,7 @@ function listFetch({ buildId = "w", offline = false }: { buildId?: string; offli
   };
   return { fetch: fetch as typeof globalThis.fetch, calls };
 }
-const snapshotStart = (fetch: typeof globalThis.fetch, store = fakeStore()) =>
+const snapshotClient = (fetch: typeof globalThis.fetch) =>
   scripted(
     (m, post) => {
       starts(m, post);
@@ -1020,7 +1026,7 @@ const snapshotStart = (fetch: typeof globalThis.fetch, store = fakeStore()) =>
       startFiles: `${BASE}start-files.json`,
       buildId: "w",
       fetch,
-      store,
+      store: fakeStore(),
       indexURL: "https://cdn.test/",
     },
   );
@@ -1082,9 +1088,9 @@ test("build(): the list, fetched fresh, gives what mount needs; start() puts it 
 });
 
 test("build(): a list of another build rejects with kind updated; one that does not arrive with kind failed, reason download; a build with no snapshot, reason unknown", async () => {
-  const { eng, workers } = snapshotStart(listFetch({ buildId: "a newer build" }).fetch);
+  const { eng, workers } = snapshotClient(listFetch({ buildId: "a newer build" }).fetch);
   await assert.rejects(eng.build(), { kind: "updated", message: /^dofile was updated: reload the page/ });
-  const offline = snapshotStart(listFetch({ offline: true }).fetch);
+  const offline = snapshotClient(listFetch({ offline: true }).fetch);
   await assert.rejects(offline.eng.build(), { kind: "failed", reason: "download" });
   // a snapshot start with no list
   const none = scripted(starts, { snapshotURL: `${BASE}snapshot/`, fetch: listFetch().fetch });
@@ -1125,7 +1131,7 @@ test("start: a worker that cannot be made is start-failed, reason unknown; the s
 // same tick: the step is settled already, so end() finds nothing pending to reject, and the start's next line runs
 // after end() returned.
 test("a start whose step is answered in the same tick as end(): nothing more is posted or said, the facts stay, and the store is not attached to the dead worker", async () => {
-  for (const at of ["mount", "startup"] as const) {
+  for (const heldOp of ["mount", "startup"] as const) {
     const store = fakeStore();
     const sent: Message[] = [];
     const held: Message[] = [];
@@ -1133,7 +1139,7 @@ test("a start whose step is answered in the same tick as end(): nothing more is 
     const { eng, workers } = scripted(
       (m) => {
         sent.push(m);
-        if (m.op === at) held.push(m);
+        if (m.op === heldOp) held.push(m);
         else if (m.op === "mount") workers[0].onmessage!({ data: { id: m.id, result: undefined } });
         else if (m.op === "boot") workers[0].onmessage!({ data: { id: m.id, result: { dofile: "test" } } });
       },
@@ -1146,25 +1152,25 @@ test("a start whose step is answered in the same tick as end(): nothing more is 
       data: {
         id: held[0].id,
         result:
-          at === "startup"
+          heldOp === "startup"
             ? { mode: "normal", storeError: { name: "Error", message: "no storage", cause: "open" } }
             : undefined,
       },
     });
     eng.end(1, { kind: "stopped", reason: "another tab took over" });
     await sleep(20);
-    assert.deepEqual(said, [], `${at}: not started, and not start-failed`);
+    assert.deepEqual(said, [], `${heldOp}: not started, and not start-failed`);
     assert.deepEqual(
       sent.map((m) => m.op),
-      at === "mount" ? ["mount"] : ["mount", "boot", "startup"],
-      `${at}: nothing was posted to the worker after it was ended`,
+      heldOp === "mount" ? ["mount"] : ["mount", "boot", "startup"],
+      `${heldOp}: nothing was posted to the worker after it was ended`,
     );
     assert.deepEqual(
       [eng.about, eng.startup, eng.storeError],
       [null, null, null],
-      `${at}: the facts are a live worker's`,
+      `${heldOp}: the facts are a live worker's`,
     );
-    assert.equal(store.sync, null, `${at}: the store is not attached again`);
+    assert.equal(store.sync, null, `${heldOp}: the store is not attached again`);
     assert.deepEqual([eng.worker, workers[0].terminated], [null, true]);
   }
 });
@@ -1181,7 +1187,9 @@ test("a start that is ended while it waits for `startup` says nothing more, and 
   await sleep(20); // mount and boot are answered; startup waits
   assert.equal(eng.about, null, "the facts are written when the start is complete");
   eng.end(1, { kind: "reset", reset: "user", reason: "reset by you" });
-  await new Promise<void>((ok, no) => eng.start(2, null, (a) => (a.type === "started" ? ok() : no(a))));
+  await new Promise<void>((resolve, reject) =>
+    eng.start(2, null, (a) => (a.type === "started" ? resolve() : reject(a))),
+  );
   await sleep(10);
   assert.deepEqual(first, [], "the first start said nothing: not started, and not start-failed");
   assert.deepEqual(eng.startup, { mode: "normal", worker: 1 });
@@ -1199,7 +1207,9 @@ test("the facts are the live worker's: a reset leaves none, and a second start s
       else answer = said; // the second waits until the test says
     }
   });
-  await new Promise<void>((ok, no) => eng.start(1, null, (a) => (a.type === "started" ? ok() : no(a))));
+  await new Promise<void>((resolve, reject) =>
+    eng.start(1, null, (a) => (a.type === "started" ? resolve() : reject(a))),
+  );
   assert.deepEqual(
     [eng.about, eng.startup, eng.storeError],
     [{ dofile: "worker 0" }, { mode: "normal", worker: 0 }, null],
@@ -1235,7 +1245,7 @@ function partFetch(answers: (number | "offline")[]) {
     if (url !== PART_URL) return files.fetch(url, init);
     modes.push(init.cache);
     const answer = answers.shift();
-    await new Promise<void>((ok) => gates.push(ok));
+    await new Promise<void>((resolve) => gates.push(resolve));
     if (answer === undefined || answer === "offline") throw new TypeError("fetch failed");
     return new Response(content(PART.size, answer));
   };
@@ -1343,7 +1353,7 @@ test("graphics part: after a damaged copy, a re-fetch that fails is retried with
   assert.deepEqual(f.modes, ["no-cache", "reload", "reload"], "a 304 would hand back the damaged copy");
 });
 
-test("graphics part (decision B): a second damaged copy in a row starts no fetch without a graph: the part fails and is dropped from the Cache; a graph's `again` fetches it once more", async () => {
+test("graphics part: a second damaged copy in a row starts no fetch without a graph: the part fails and is dropped from the Cache; a graph's `again` fetches it once more", async () => {
   const caches = fakeCaches();
   const f = partFetch([1, 2, 3]);
   const page = lazyPage(f.fetch, caches);
@@ -1360,7 +1370,8 @@ test("graphics part (decision B): a second damaged copy in a row starts no fetch
   await sleep(20);
   assert.equal(f.modes.length, 2, "no third fetch");
   assert.equal(page.states.at(-1), "failed");
-  assert.deepEqual(page.header(), [PART_FAILED, page.header()[1], 1], "failed, on the same copy");
+  const [state, , tries] = page.header();
+  assert.deepEqual([state, tries], [PART_FAILED, 1], "failed, on the same copy");
   assert.ok(!(await cached(caches)).includes(`snapshot/${PART.name}`), "copy 1 is out of the Cache: a reload fetches");
   page.say("again"); // a graph asks
   await f.release();
@@ -1385,7 +1396,7 @@ function fakeOnline(t: { after(f: () => void): void }) {
   return online;
 }
 
-test("graphics part: one `online` listener per part: a failure sets it, and again once it has fired, not each failure; decision B's failure sets it too", async (t) => {
+test("graphics part: one `online` listener per part: a failure sets it, and again once it has fired, not each failure; so does the failure for a second damaged copy in a row", async (t) => {
   const online = fakeOnline(t);
   const caches = fakeCaches();
   const f = partFetch(["offline", "offline", 3, 4, 5]);
@@ -1408,9 +1419,9 @@ test("graphics part: one `online` listener per part: a failure sets it, and agai
   page.say("damaged"); // copy 2
   await f.release();
   await ended("landed", 4);
-  page.say("damaged"); // copy 3, fetched right after a damaged copy: decision B
+  page.say("damaged"); // copy 3, fetched right after a damaged copy: the part fails
   assert.equal(page.states.at(-1), "failed");
-  assert.equal(online.length, 1, "decision B's failure waits for the browser too");
+  assert.equal(online.length, 1, "a failed copy waits for the browser too");
 
   online.shift()!();
   await f.release();
@@ -1430,7 +1441,7 @@ test("graphics part: a failed fetch writes the reason with state failed; the wor
   const reason = () => {
     const [state, n] = page.header();
     assert.equal(state, 2);
-    return new TextDecoder().decode(new Uint8Array(page.got.sab!, PART_HEADER, n).slice());
+    return text(new Uint8Array(page.got.sab!, PART_HEADER, n).slice());
   };
   assert.match(reason(), /^the graphics files could not be downloaded \(fetch failed\)/);
   assert.equal(online.length, 1, "a retry waits for the browser to be back online");
@@ -1517,7 +1528,7 @@ test("graphics part: an `again` or `damaged` naming a copy the page has replaced
   assert.equal(f.modes.length, 2);
   assert.deepEqual(page.header(), [PART_LANDED, PART.size, 1], "copy 1 kept");
 
-  page.say("damaged", 1); // right after a damaged copy: decision B
+  page.say("damaged", 1); // right after a damaged copy: the part fails
   page.say("again", 1);
   await f.release();
   await until(() => page.states.at(-1) === "failed" && f.modes.length === 3, "copy 2 failed");

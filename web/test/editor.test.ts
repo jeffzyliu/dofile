@@ -1,6 +1,6 @@
 // The editor's and the log's logic with no DOM: the .log tokenizer (lib/log/classify.ts), where a code line is echoed
-// (views/log/align.ts), pasted lines (views/log/paste.ts), .csv columns (lib/editor/csv.ts), what a run does to an open tab
-// (lib/editor/ran-over.ts), and the run-head, status bar and Break pill words (lib/run/words.ts).
+// (views/log/align.ts), pasted lines (views/log/paste.ts), .csv columns (lib/editor/csv.ts), what a run does to an open
+// tab (lib/editor/ran-over.ts), and the run-head, status bar and Break pill words (lib/run/words.ts).
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -11,16 +11,7 @@ import type { LastRun, RunHead } from "#app/types.ts";
 
 import { CSV_COLORS, csvFields } from "#app/lib/editor/csv.ts";
 import { lineDeleted, onLastRun, onRunStart } from "#app/lib/editor/error-mark.ts";
-import {
-  dropsBom,
-  editorText,
-  fileText,
-  followRun,
-  formOf,
-  lineBreakOf,
-  PLAIN,
-  savedForm,
-} from "#app/lib/editor/ran-over.ts";
+import { editorText, fileText, followRun, formOf, savedForm } from "#app/lib/editor/ran-over.ts";
 import { classify, hintParts, plainLog, runError } from "#app/lib/log/classify.ts";
 import {
   jumpLine,
@@ -43,6 +34,8 @@ import { isRunKey, isSaveKey } from "#app/views/editor/keys.ts";
 import { commandEnd, echoLines, echoText, inBlocks, nestedTarget, unsavedTarget } from "#app/views/log/align.ts";
 import type { RunOne } from "#app/views/log/paste.ts";
 import { inTurnWords, opensBlock, pastedLines, runInTurn } from "#app/views/log/paste.ts";
+
+import { sleep } from "./helpers.ts";
 
 // a log as the engine writes it (the engine's own text: hints on, as browser.py runs it)
 const LOG = `. clear
@@ -176,24 +169,24 @@ test("echoLines: each code line finds its echo; blank lines and block comments a
   const log = classify(
     ". clear\n\n. set obs 3\nnumber of observations (_N) was 0, now 3\n\n. forvalues i=1/2 {\n  2.   scatter y x\n  3. }\n\n. scatter ///\n>   y x\n\n. scatter y x\n",
   );
-  const at = echoLines(log, code);
-  const line = (n: number) => log[at.get(n)!]?.text;
+  const echoes = echoLines(log, code);
+  const line = (n: number) => log[echoes.get(n)!]?.text;
   assert.equal(line(1), ". clear");
-  assert.equal(at.has(2), false);
+  assert.equal(echoes.has(2), false);
   assert.equal(line(5), ". set obs 3");
   assert.equal(line(7), "  2.   scatter y x");
   assert.equal(line(9), ". scatter ///");
-  assert.equal(log[commandEnd(log, at.get(9)!)].text, ">   y x", "a link goes after the whole command");
+  assert.equal(log[commandEnd(log, echoes.get(9)!)].text, ">   y x", "a link goes after the whole command");
   assert.equal(line(11), ". scatter y x");
-  assert.equal(at.get(11)! > at.get(9)!, true, "the same text twice: each line its own echo");
+  assert.equal(echoes.get(11)! > echoes.get(9)!, true, "the same text twice: each line its own echo");
 });
 
 test("echoLines: a nested do-file's echoes are passed over, even one with the text of a later line", () => {
   const code = "do sub.do\nscatter y x";
   const log = classify(". do sub.do\n\n. scatter y x\n\n. \nend of do-file\n\n. scatter y x\n");
-  const at = echoLines(log, code);
-  assert.equal(at.get(1), 0);
-  assert.equal(at.get(2), 7, "the second `. scatter y x`, after end of do-file");
+  const echoes = echoLines(log, code);
+  assert.equal(echoes.get(1), 0);
+  assert.equal(echoes.get(2), 7, "the second `. scatter y x`, after end of do-file");
   // a do-file that holds another one
   const deep = classify(
     ". do a.do\n\n. do b.do\n\n. scatter y x\n\nend of do-file\n\n. scatter y x\n\nend of do-file\n\n. scatter y x\n",
@@ -290,15 +283,15 @@ end of do-file
 test("echoLines: a do-file run from a block opens nothing, and the walk stays in step after it", () => {
   // a loop that runs a do-file: its echoes come after the loop's, twice; the lines after the loop are still found
   let log = classify(LOOP_DO);
-  let at = echoLines(log, 'forvalues i = 1/2 {\n  do ok.do\n}\ndisplay "after"\nscatter x x');
-  assert.equal(log[at.get(3)!]?.text, "  3. }");
-  assert.equal(log[at.get(4)!]?.text, '. display "after"');
-  assert.equal(log[at.get(5)!]?.text, ". scatter x x");
+  let echoes = echoLines(log, 'forvalues i = 1/2 {\n  do ok.do\n}\ndisplay "after"\nscatter x x');
+  assert.equal(log[echoes.get(3)!]?.text, "  3. }");
+  assert.equal(log[echoes.get(4)!]?.text, '. display "after"');
+  assert.equal(log[echoes.get(5)!]?.text, ". scatter x x");
   // a do-file in a block that does not run: echoed, and no `end of do-file` ever comes
   log = classify(IF_DO);
-  at = echoLines(log, 'if 0 {\n  do ok.do\n}\ndisplay "z"\nscatter x x');
-  assert.equal(log[at.get(4)!]?.text, '. display "z"');
-  assert.equal(log[at.get(5)!]?.text, ". scatter x x");
+  echoes = echoLines(log, 'if 0 {\n  do ok.do\n}\ndisplay "z"\nscatter x x');
+  assert.equal(log[echoes.get(4)!]?.text, '. display "z"');
+  assert.equal(log[echoes.get(5)!]?.text, ". scatter x x");
   // a do in a program's body is a block too
   assert.deepEqual(inBlocks(["program define p", "  do ok.do", "end", "p", "forvalues i=1/2 {", "  x", "}", "y"]), [
     false,
@@ -316,20 +309,20 @@ test("echoLines: a do-file run from a block opens nothing, and the walk stays in
 
 test("echoLines: after lines echoed in another form (a mata block) the walk finds the next line further down", () => {
   const log = classify(MATA);
-  const at = echoLines(
+  const echoes = echoLines(
     log,
     'clear\nmata:\nx = 1\nx\nend\ndisplay "after"\n#delimit ;\ndisplay\n  "semi" ;\n#delimit cr\ndisplay "z"',
   );
-  assert.equal(log[at.get(6)!]?.text, '. display "after"');
-  assert.equal(log[at.get(8)!]?.text, ". display");
-  assert.equal(log[at.get(11)!]?.text, '. display "z"');
+  assert.equal(log[echoes.get(6)!]?.text, '. display "after"');
+  assert.equal(log[echoes.get(8)!]?.text, ". display");
+  assert.equal(log[echoes.get(11)!]?.text, '. display "z"');
 });
 
 test("echoLines: capture noisily do shows its file's echoes, which are passed over; quietly do shows none", () => {
   const log = classify(CAPTURE_DO);
-  const at = echoLines(log, "capture noisily do s2.do\ndisplay 7\nquietly do s2.do\ndisplay 8");
-  assert.equal(at.get(2), 8, "the main file's `. display 7`, not the nested one at 2");
-  assert.equal(log[at.get(4)!]?.text, ". display 8");
+  const echoes = echoLines(log, "capture noisily do s2.do\ndisplay 7\nquietly do s2.do\ndisplay 8");
+  assert.equal(echoes.get(2), 8, "the main file's `. display 7`, not the nested one at 2");
+  assert.equal(log[echoes.get(4)!]?.text, ". display 8");
 });
 
 // More of the engine's own logs (run through dofile's engine). sub.do holds `display 1`; outer.do holds `forvalues i =
@@ -355,10 +348,10 @@ test("echoLines: a do-file run from a loop, then a line its file holds too: the 
       "",
     ),
   );
-  const at = echoLines(log, "forvalues i = 1/2 {\n  do sub.do\n}\ndisplay 1\ndisplay 2");
-  assert.equal(log[at.get(3)!]?.text, "  3. }");
-  assert.equal(at.get(4), 16, "not 4 or 10, the echoes of sub.do's own `display 1`");
-  assert.equal(at.get(5), 19);
+  const echoes = echoLines(log, "forvalues i = 1/2 {\n  do sub.do\n}\ndisplay 1\ndisplay 2");
+  assert.equal(log[echoes.get(3)!]?.text, "  3. }");
+  assert.equal(echoes.get(4), 16, "not 4 or 10, the echoes of sub.do's own `display 1`");
+  assert.equal(echoes.get(5), 19);
 });
 
 test("echoLines: a do-file run from a program: a later line its file holds is not taken for the program's echo", () => {
@@ -379,10 +372,10 @@ test("echoLines: a do-file run from a program: a later line its file holds is no
       "",
     ),
   );
-  const at = echoLines(log, "program define zp\n  do sub.do\nend\nzp\ndisplay 1\ndisplay 2");
-  assert.equal(at.get(5), 12, "not 6, sub.do's `display 1`");
-  assert.equal(at.get(6), 15);
-  assert.ok([undefined, 4].includes(at.get(4)), "`zp` may not be known (sub.do's echoes follow it), never wrong");
+  const echoes = echoLines(log, "program define zp\n  do sub.do\nend\nzp\ndisplay 1\ndisplay 2");
+  assert.equal(echoes.get(5), 12, "not 6, sub.do's `display 1`");
+  assert.equal(echoes.get(6), 15);
+  assert.ok([undefined, 4].includes(echoes.get(4)), "`zp` may not be known (sub.do's echoes follow it), never wrong");
   // a program that runs a do-file, defined and not called, then a do at the top: that do still opens its file
   const top = classify(
     nestedLog(
@@ -428,16 +421,16 @@ test("echoLines: a do-file that runs a do-file from a loop is passed over whole"
       "",
     ),
   );
-  const at = echoLines(log, "do outer.do\ndisplay 1\ndisplay 2");
-  assert.equal(at.get(2), 24, "not 18, outer.do's own `display 1`");
-  assert.equal(at.get(3), 27);
+  const echoes = echoLines(log, "do outer.do\ndisplay 1\ndisplay 2");
+  assert.equal(echoes.get(2), 24, "not 18, outer.do's own `display 1`");
+  assert.equal(echoes.get(3), 27);
 });
 
 test("echoLines: `n` is noisily too (cap n do shows its file's echoes); include and noi do", () => {
   let log = classify(nestedLog(". cap n do sub.do", "", ...SUB, ". display 1", "1", "", ". display 2", "2", ""));
-  let at = echoLines(log, "cap n do sub.do\ndisplay 1\ndisplay 2");
-  assert.equal(at.get(2), 8);
-  assert.equal(at.get(3), 11);
+  let echoes = echoLines(log, "cap n do sub.do\ndisplay 1\ndisplay 2");
+  assert.equal(echoes.get(2), 8);
+  assert.equal(echoes.get(3), 11);
   assert.equal(nestedTarget("cap n: do clean"), "clean.do");
   log = classify(
     nestedLog(
@@ -455,15 +448,15 @@ test("echoLines: `n` is noisily too (cap n do shows its file's echoes); include 
       "",
     ),
   );
-  at = echoLines(log, "include sub.do\ndisplay 2\nnoi do sub.do\ndisplay 2");
-  assert.deepEqual([...at.values()], [0, 8, 11, 19]);
+  echoes = echoLines(log, "include sub.do\ndisplay 2\nnoi do sub.do\ndisplay 2");
+  assert.deepEqual([...echoes.values()], [0, 8, 11, 19]);
 });
 
 test("echoLines: a quietly or capture block echoes nothing inside; a line there is not taken for a later line's echo", () => {
   const log = classify(nestedLog(". display 5", "5", "", ". quietly {", "", ". display 5", "5", ""));
-  const at = echoLines(log, "display 5\nquietly {\ndisplay 5\n}\ndisplay 5");
-  assert.equal(at.has(3), false);
-  assert.equal(at.get(5), 5);
+  const echoes = echoLines(log, "display 5\nquietly {\ndisplay 5\n}\ndisplay 5");
+  assert.equal(echoes.has(3), false);
+  assert.equal(echoes.get(5), 5);
   // capture { } too; noisily { } and if { } echo their lines
   const both = classify(
     nestedLog(
@@ -531,11 +524,11 @@ test("echoLines: a quietly or capture block echoes nothing inside; a line there 
 
 test("echoLines: a line in a /* */ comment is not taken for the echo of the same line after it; a comment's continued line is", () => {
   const log = classify(nestedLog(". display 1", "1", "", ". display 2 /* start", "> more */", "2", ""));
-  const at = echoLines(log, "/* a block\ndisplay 1\n*/\ndisplay 1\ndisplay 2 /* start\nmore */");
-  assert.equal(at.has(2), false);
-  assert.equal(at.get(4), 0);
-  assert.equal(at.get(5), 3);
-  assert.equal(at.get(6), 4, "the comment's line echoed as a continued line");
+  const echoes = echoLines(log, "/* a block\ndisplay 1\n*/\ndisplay 1\ndisplay 2 /* start\nmore */");
+  assert.equal(echoes.has(2), false);
+  assert.equal(echoes.get(4), 0);
+  assert.equal(echoes.get(5), 3);
+  assert.equal(echoes.get(6), 4, "the comment's line echoed as a continued line");
 });
 
 test("inBlocks: a local or global's braces open no block", () => {
@@ -558,8 +551,8 @@ test("nestedTarget and unsavedTarget: the file a do or include runs, and the ope
   assert.equal(unsavedTarget("C:/proj/clean.do", ["code/clean.do"]), "code/clean.do");
   assert.equal(unsavedTarget("clean.do", ["a/clean.do", "b/clean.do"]), null, "two files of that name: neither");
   assert.equal(unsavedTarget("clean.do", []), null);
-  // the log's echo of a nested do in each of its forms, as run-parts.ts reads it for the nested-do note: a top-level `. `, a
-  // loop's or a program's body line `  2. `
+  // the log's echo of a nested do in each of its forms, as run-parts.ts reads it for the nested-do note: a top-level
+  // `. `, a loop's or a program's body line `  2. `
   const target = (log: string) =>
     classify(log).map((l) => {
       const x = echoText(l);
@@ -695,10 +688,10 @@ test("pasted lines: the next starts only once the one before has ended", async (
     order.push(`start ${line}`);
     return {
       how: "started",
-      done: new Promise<number>((ok) => {
+      done: new Promise<number>((resolve) => {
         finish = (rc) => {
           order.push(`end ${line}`);
-          ok(rc);
+          resolve(rc);
         };
       }),
     };
@@ -707,7 +700,7 @@ test("pasted lines: the next starts only once the one before has ended", async (
   await Promise.resolve();
   assert.deepEqual(order, ["start a"]);
   finish(0);
-  await new Promise((r) => setTimeout(r));
+  await sleep(0);
   assert.deepEqual(order, ["start a", "end a", "start b"]);
   finish(0);
   assert.equal((await all).ran, 2);
@@ -873,28 +866,28 @@ test("a run's version of an open file (lib/editor/ran-over.ts): compared with li
 });
 
 test("a file's form (lib/editor/ran-over.ts): its line break, the more common one, \\n on a tie or with none, and its BOM; noted when it opens; Save writes it back, byte for byte", () => {
-  assert.equal(lineBreakOf("a\r\nb\r\n"), "\r\n");
-  assert.equal(lineBreakOf("a\nb\n"), "\n");
+  assert.equal(formOf("a\r\nb\r\n").br, "\r\n");
+  assert.equal(formOf("a\nb\n").br, "\n");
   // mixed: the more common one; a tie is "\n"
-  assert.equal(lineBreakOf("a\r\nb\r\nc\n"), "\r\n");
-  assert.equal(lineBreakOf("a\nb\nc\r\n"), "\n");
-  assert.equal(lineBreakOf("a\r\nb\n"), "\n");
+  assert.equal(formOf("a\r\nb\r\nc\n").br, "\r\n");
+  assert.equal(formOf("a\nb\nc\r\n").br, "\n");
+  assert.equal(formOf("a\r\nb\n").br, "\n");
   // empty, or no line break at all: "\n"
-  assert.equal(lineBreakOf(""), "\n");
-  assert.equal(lineBreakOf("display 1"), "\n");
+  assert.equal(formOf("").br, "\n");
+  assert.equal(formOf("display 1").br, "\n");
   // a lone "\r" (old Mac) is not counted: such a file is "\n" (the editor holds its breaks as "\n" already)
-  assert.equal(lineBreakOf("a\rb\r"), "\n");
-  assert.equal(lineBreakOf("a\rb\rc\r\n"), "\r\n");
+  assert.equal(formOf("a\rb\r").br, "\n");
+  assert.equal(formOf("a\rb\rc\r\n").br, "\r\n");
   // a BOM: noted, and never in the editor's text (what Run sends and the comparisons use)
   assert.deepEqual(formOf("\uFEFFa\r\nb\r\n"), { br: "\r\n", bom: true });
   assert.deepEqual(formOf("a\nb\n"), { br: "\n", bom: false });
-  assert.deepEqual(formOf(""), PLAIN);
+  assert.deepEqual(formOf(""), { br: "\n", bom: false });
   assert.equal(editorText("\uFEFFa\r\nb\r\n"), "a\nb\n");
   assert.equal(editorText("a\uFEFF"), "a\uFEFF", "only a leading BOM");
   assert.deepEqual(followRun("a\n", "a\n", "\uFEFFa\n"), { t: "same" }, "the same rows with a BOM: the same text");
   // writing back: the editor's text in the noted form
   assert.equal(fileText("a\nb\n", { br: "\r\n", bom: false }, "t.csv"), "a\r\nb\r\n");
-  assert.equal(fileText("a\nb\n", PLAIN, "t.csv"), "a\nb\n");
+  assert.equal(fileText("a\nb\n", { br: "\n", bom: false }, "t.csv"), "a\nb\n");
   assert.equal(fileText("", { br: "\r\n", bom: false }, "t.csv"), "");
   assert.equal(fileText("a\nb\n", { br: "\r\n", bom: true }, "t.csv"), "\uFEFFa\r\nb\r\n");
   assert.equal(fileText("", { br: "\n", bom: true }, "notes.txt"), "\uFEFF");
@@ -907,11 +900,11 @@ test("a file's form (lib/editor/ran-over.ts): its line break, the more common on
   // a do-file or an ado-file (by the name it is saved under, case ignored) is written without its BOM, its line break
   // kept: the engine reads a BOM as part of the first command
   for (const path of ["a.do", "dir/b.DO", "prog.ado", "X.Ado"]) {
-    assert.equal(dropsBom(path), true, path);
+    assert.equal(savedForm({ br: "\n", bom: true }, path).bom, false, path);
     assert.equal(fileText("a\nb", { br: "\r\n", bom: true }, path), "a\r\nb", path);
   }
   for (const path of ["t.csv", "notes.txt", "a.do.txt", "do", "a.dofile", "a.dta.log", "x.ado.bak"]) {
-    assert.equal(dropsBom(path), false, path);
+    assert.equal(savedForm({ br: "\n", bom: true }, path).bom, true, path);
     assert.equal(fileText("a\nb", { br: "\n", bom: true }, path), "\uFEFFa\nb", path);
   }
   // the form noted after a Save is the one written: a do-file's BOM is gone, another file's stays
@@ -1001,10 +994,10 @@ test("which key press is Run (keys.ts isRunKey): Ctrl or Cmd with Enter, no Alt,
   assert.equal(isRunKey(press({ ctrlKey: true, key: "s", code: "KeyS" })), false);
 });
 
-test("the roving-key rule (ui/focus/keys.ts roveKey), the rows of axis and wrap a widget can ask for (both axes, one axis; wrap, stop), Alt, Ctrl and Cmd, keys not its own, no places", () => {
+test("the roving-key rule (ui/focus/keys.ts roveKey), the rows of axis and wrap a widget can ask for (both axes, one axis; wrap, stop)", () => {
   const press = (key: string, o: object = {}) => ({ key, altKey: false, ctrlKey: false, metaKey: false, ...o });
   const rows: { axis: RoveAxis; wrap: boolean; moves: [string, number | null][] }[] = [
-    // from the middle of three places (at 1), from the first (at 0) and from the last (at 2)
+    // from the middle of three places (at 1); the ends and "no place" follow the table
     {
       axis: "both",
       wrap: true,

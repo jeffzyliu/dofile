@@ -74,7 +74,7 @@ test("waitStep: a failed part is asked for again once per run; that fetch's fail
 test("race 11: damage blocks only its own copy; it is said once, by a graph whose read gives that copy, and that copy is not unpacked again", () => {
   const damage = { copy: 2, said: false };
   assert.equal(waitStep({ ...idle, damage }, readOf(landed(2))), "say");
-  assert.equal(waitStep({ ...idle, damage }, readOf(failed(2))), "say", "a failed copy too (decision B)");
+  assert.equal(waitStep({ ...idle, damage }, readOf(failed(2))), "say", "a failed copy too");
   assert.equal(waitStep({ ...idle, damage }, readOf(landed(3))), "unpack", "the copy moved on: not said");
   assert.equal(waitStep({ ...idle, damage }, readOf(pending(3))), "wait");
   const said = { copy: 2, said: true };
@@ -345,7 +345,7 @@ test("partStep: the page's table, row by row, with the events it drops", () => {
       { effect: "retry", facts: facts({ fetch: fetchOf(4), fresh: true, damagedCopy: 3 }) },
     ],
     [
-      "damaged right after a damaged copy: decision B",
+      "damaged right after a damaged copy",
       landed(2),
       facts({ damagedCopy: 1 }),
       { type: "damaged", copy: 2 },
@@ -359,7 +359,7 @@ test("partStep: the page's table, row by row, with the events it drops", () => {
       { effect: "none", facts: facts({ damagedCopy: 0 }) },
     ],
     [
-      "damaged, failed by decision B already",
+      "damaged, failed for a second damaged copy already",
       failed(2),
       facts({ damagedCopy: 2 }),
       { type: "damaged", copy: 2 },

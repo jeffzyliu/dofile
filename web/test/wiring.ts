@@ -1,5 +1,5 @@
-// The stand-in transport, store and engine lock, and the wiring of the controllers (src/app/controllers/engine.ts, run.ts, files.ts)
-// that the app-*.test.ts files share.
+// The stand-in transport, store and engine lock, and the wiring of the controllers (src/app/controllers/engine.ts,
+// run.ts, files.ts) that the app-*.test.ts files share.
 //
 // Every wiring ends with the drop record as the test expects it: empty, unless the test provokes a race and names the
 // events that must be dropped (expectDrops). It is asserted when the wiring is replaced (setUp) and when the test ends
@@ -30,7 +30,7 @@ import type { Ending, Reply } from "#engine/machine.ts";
 
 import type { Builds, Lifecycle, Reader } from "#engine/client.ts";
 
-import { sleep } from "./helpers.ts";
+import { bytes, sleep, tick } from "./helpers.ts";
 
 // A log item and a banner with every member's fields, for reading in assertions: a test reads the fields of the member
 // it expects.
@@ -72,7 +72,8 @@ export const { runCode, runCommand, clearLog, canClearLog, moreRows, handlers } 
   "#app/controllers/run.ts"
 );
 export const { addFileGraph, MAX_GRAPHS } = await import("#app/controllers/graphs.ts");
-export const { keep, connectFiles, afterRun, downloadAll } = await import("#app/controllers/files.ts");
+const { connectFiles } = await import("#app/controllers/files.ts");
+export const { keep, afterRun, downloadAll } = await import("#app/controllers/files.ts");
 export const { startEngine } = await import("#app/controllers/start.ts");
 export const { cycleTheme, startTheme } = await import("#app/state/theme.ts");
 export const { setSplit, toggleWrap } = await import("#app/state/layout.ts");
@@ -90,18 +91,21 @@ export const banners = (): AnyBanner[] => S.banners.value;
 /** A read-only signal, to set up or clear in a test what only its owner writes in the page. */
 export const writable = <T>(signal: ReadonlySignal<T>) => signal as Signal<T>;
 
-export const tick = () => sleep(0);
-/** A promise the test settles: ok(value), no(error). A rejection nobody waits for is not an error. */
-export type Later<T = unknown> = Promise<T> & { ok(value?: T | PromiseLike<T>): void; no(error: unknown): void };
+export { tick };
+/** A promise the test settles: resolve(value), reject(error). A rejection nobody waits for is not an error. */
+export type Later<T = unknown> = Promise<T> & {
+  resolve(value?: T | PromiseLike<T>): void;
+  reject(error: unknown): void;
+};
 export const later = <T = unknown>(): Later<T> => {
-  let ok!: (value: T | PromiseLike<T>) => void;
-  let no!: (error: unknown) => void;
-  const p = new Promise<T>((a, b) => {
-    ok = a;
-    no = b;
+  let resolveIt!: (value: T | PromiseLike<T>) => void;
+  let rejectIt!: (error: unknown) => void;
+  const p = new Promise<T>((resolve, reject) => {
+    resolveIt = resolve;
+    rejectIt = reject;
   });
   p.catch(() => {});
-  return Object.assign(p, { ok, no }) as Later<T>;
+  return Object.assign(p, { resolve: resolveIt, reject: rejectIt }) as Later<T>;
 };
 export const result = (more: object = {}) =>
   ({
@@ -150,25 +154,25 @@ export class FakeTransport implements Reader, Lifecycle, Builds {
   deaf = false; // download() does not hear its abort: the test can still complete it
   hold = false; // read ops wait (until their worker is ended)
   downloads: FakeDownload[] = [];
-  lists: Later<Build | null>[] = [];
+  buildFetches: Later<Build | null>[] = [];
   workers: FakeWorker[] = [];
   calls: [string, unknown][] = [];
   interrupted: number[] = [];
-  forgot = 0;
+  forgetCount = 0;
   live: FakeWorker | null = null;
   waiting: Later<unknown>[] = [];
   /** The latest download, list fetch and worker. */
   get dl() {
     return this.downloads.at(-1)!;
   }
-  get list() {
-    return this.lists.at(-1)!;
+  get buildFetch() {
+    return this.buildFetches.at(-1)!;
   }
   get worker() {
     return this.workers.at(-1)!;
   }
   /** The latest run of the latest worker. */
-  get run1() {
+  get latestRun() {
     return this.worker.runs.at(-1)!;
   }
 
@@ -176,18 +180,18 @@ export class FakeTransport implements Reader, Lifecycle, Builds {
     return this.isCached;
   }
   async forgetDownload() {
-    this.forgot++;
+    this.forgetCount++;
   }
   download({ signal, onProgress }: { signal?: AbortSignal; onProgress?: (progress: Progress) => void }) {
     const done = later<Downloaded>();
-    if (!this.deaf) signal!.addEventListener("abort", () => done.no(new DOMException("stopped", "AbortError")));
+    if (!this.deaf) signal!.addEventListener("abort", () => done.reject(new DOMException("stopped", "AbortError")));
     this.downloads.push({ signal: signal!, progress: onProgress!, done });
     return done;
   }
   build() {
-    const list = later<Build | null>();
-    this.lists.push(list);
-    return list;
+    const fetched = later<Build | null>();
+    this.buildFetches.push(fetched);
+    return fetched;
   }
 
   start(ticket: number, build: Build | null, reply: Reply<"start-worker">) {
@@ -202,13 +206,13 @@ export class FakeTransport implements Reader, Lifecycle, Builds {
     this.live = null;
     worker.ended = ending;
     const error = failure(ending.reason, { kind: ending.kind });
-    for (const run of worker.runs) run.done.no(error);
-    for (const call of this.waiting.splice(0)) call.no(error);
+    for (const run of worker.runs) run.done.reject(error);
+    for (const call of this.waiting.splice(0)) call.reject(error);
   }
   run(ticket: number, args: Ops["run"]["args"], onLog: (text: string) => void) {
     const done = later<RunResult>();
     if (this.live?.ticket === ticket) this.live.runs.push({ args, onLog, done });
-    else done.no(failure("the engine is not running", { kind: "no-engine" }));
+    else done.reject(failure("the engine is not running", { kind: "no-engine" }));
     return done;
   }
   interrupt(ticket: number) {
@@ -241,7 +245,7 @@ export const fakeStore = (paths: string[] = []): FakeStore => {
     texts,
     read: async (path) => {
       if (!texts.has(path)) throw new Error(`${path} not found`);
-      return new TextEncoder().encode(texts.get(path));
+      return bytes(texts.get(path)!);
     },
   };
 };
@@ -276,8 +280,8 @@ export type Wiring = {
   transport?: Reader & Lifecycle & Builds;
 };
 export let client: FakeTransport, store: ReturnType<typeof fakeStore>, lock: ReturnType<typeof fakeLock>;
-/** A new wiring: a transport (the stand-in, unless the test gives one), a store (blocked, as app/controllers/store.ts opens it) and
- *  a engine lock. open() then starts the machine. */
+/** A new wiring: a transport (the stand-in, unless the test gives one), a store (blocked, as app/controllers/store.ts
+ *  opens it) and an engine lock. open() then starts the machine. */
 export function wire({
   free = true,
   snapshotStart = true,
@@ -305,7 +309,8 @@ export function setUp(opts: Wiring = {}) {
   wire(opts);
 }
 
-/** The writable signals of the state modules: every exported signal that takes an assignment (a computed one does not). */
+/** The writable signals of the state modules: every exported signal that takes an assignment (a computed one does
+ *  not). */
 const initial = new Map<string, unknown>();
 const writables = Object.entries(S).filter(([, v]) => {
   const proto = v !== null && typeof v === "object" ? Object.getPrototypeOf(v) : null;
@@ -313,8 +318,9 @@ const writables = Object.entries(S).filter(([, v]) => {
 }) as [string, Signal<unknown>][];
 for (const [name, signal] of writables) initial.set(name, structuredClone(signal.peek()));
 
-/** Every writable signal of `S` (src/app/dev/hook-state.ts) back to its value at load, the controllers' own state, the stand-ins and the drop
- *  record: a new wiring that nothing of an earlier test can reach. A signal added to one of them is reset too. */
+/** Every writable signal of `S` (src/app/dev/hook-state.ts) back to its value at load, the controllers' own state, the
+ *  stand-ins and the drop record: a new wiring that nothing of an earlier test can reach. A signal added to one of them
+ *  is reset too. */
 export function resetState() {
   stored.clear();
   dropsWanted = [];
@@ -327,10 +333,21 @@ export function resetState() {
   clearLog();
 }
 
-/** Each test starts from resetState() and ends with the drop record as it expected. Call it once at the top of a file. */
+/** The states whose `engine` value had a ticket key: view() (controllers/engine.ts) lists each field, so there are
+ *  none. */
+const ticketed = new Set<EngineStateName>();
+S.engine.subscribe((st) => {
+  if ("ticket" in st) ticketed.add(st.s);
+});
+
+/** Each test starts from resetState() and ends with the drop record as it expected, and with no ticket on the `engine`
+ *  signal in any state it went through. Call it once at the top of a file. */
 export function useWiring() {
   beforeEach(resetState);
   afterEach(() => {
+    const leaked = [...ticketed];
+    ticketed.clear();
+    assert.deepEqual(leaked, [], "the engine signal's values that had a ticket key");
     checkDrops("at the end of the test");
   });
 }
@@ -348,8 +365,8 @@ export async function load(opts?: Wiring) {
 }
 /** A worker that starts: from `downloading`, the download completes; from `starting-list`, the list arrives. */
 export async function begin() {
-  if (S.engine.value.s === "downloading") client.dl.done.ok(DONE);
-  else client.list.ok(BUILD);
+  if (S.engine.value.s === "downloading") client.dl.done.resolve(DONE);
+  else client.buildFetch.resolve(BUILD);
   await tick();
   state("starting-worker");
 }

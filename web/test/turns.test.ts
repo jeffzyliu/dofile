@@ -1,10 +1,11 @@
-// The order of the page's file changes (src/app/controllers/file-turns.ts) on the real store module over fake-indexeddb, no view:
-// how a turn's body runs, what it is refused, its time limit, the store's own order, and the turns of the file actions.
+// The order of the page's file changes (src/app/controllers/file-turns.ts) on the real store module over
+// fake-indexeddb, no view: how a turn's body runs, what it is refused, its time limit, the store's own order, and the
+// turns of the file actions.
 
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "fake-indexeddb/auto";
-import { bytes, text } from "./helpers.ts";
+import { bytes, emptyStore, text } from "./helpers.ts";
 
 const { store } = await import("#app/controllers/store.ts");
 const { connectFiles, refresh } = await import("#app/controllers/files.ts");
@@ -17,7 +18,7 @@ connectFiles(store, { persisted: async () => true, persist: async () => true } a
 store.blocked = false;
 
 beforeEach(async () => {
-  for (const f of await store.list()) if (!f.path.includes("/")) await store.remove(f.path);
+  await emptyStore(store);
   await refresh();
 });
 
@@ -93,21 +94,21 @@ test("a store call that does not answer in time rejects its turn (TurnTimeout) a
   const { write } = store;
   let late = () => {};
   store.write = (path, data) =>
-    new Promise((ok, no) => {
-      late = () => write.call(store, path, data).then(ok, no); // the store gets to it later
+    new Promise((resolve, reject) => {
+      late = () => write.call(store, path, data).then(resolve, reject); // the store gets to it later
     });
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  let after = false;
+  let resumed = false;
   let ended = false;
   const turn = fileTurn(function* (io) {
     try {
       yield* io.write("late.do", bytes("late"));
-      after = true;
+      resumed = true;
     } finally {
       ended = true;
     }
   });
-  for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); // the turn reaches its write
+  for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve)); // the turn reaches its write
   t.mock.timers.tick(10 * 60_000);
   try {
     await assert.rejects(turn, { name: "TurnTimeout", message: /did not answer write late\.do.*may still do it/ });
@@ -115,7 +116,7 @@ test("a store call that does not answer in time rejects its turn (TurnTimeout) a
     t.mock.timers.reset();
     store.write = write;
   }
-  assert.equal(after, false, "the body is not told the write was done");
+  assert.equal(resumed, false, "the body is not told the write was done");
   assert.equal(ended, true, "its finally block ran");
   late();
   const read = await fileTurn(function* (io) {
@@ -124,7 +125,7 @@ test("a store call that does not answer in time rejects its turn (TurnTimeout) a
   assert.equal(read, "late", "the late write is applied before the next turn's read");
 });
 
-test("the store applies and answers the page's calls in the order they are made (02-F10)", async () => {
+test("the store applies and answers the page's calls in the order they are made", async () => {
   await store.write("a.do", bytes("1"));
   const order: string[] = [];
   const note = (name: string, call: Promise<unknown>) =>

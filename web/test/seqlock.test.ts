@@ -27,7 +27,7 @@ function thread(body: string, sab: SharedArrayBuffer, data: Record<string, unkno
 import(workerData.url).then(({ seqRegion, writeSeq }) => { const region = seqRegion(workerData.sab, ${WORDS}); ${body} });`;
   return new Worker(code, { eval: true, workerData: { url: SEQLOCK_URL, sab, ...data } });
 }
-const ended = (worker: Worker) => new Promise((ok) => worker.once("exit", ok));
+const ended = (worker: Worker) => new Promise((resolve) => worker.once("exit", resolve));
 
 test("a new region's counter is 0; each writeSeq leaves it 2 higher and even, with the words and bytes as written", () => {
   const { sab, region } = fresh();
@@ -254,7 +254,7 @@ import(workerData.url).then(({ seqRegion, writeSeq }) => {
   }
 });`;
   const writer = new Worker(code, { eval: true, workerData: { url: SEQLOCK_URL, sab, words, stop: stop.buffer } });
-  await new Promise((ok) => writer.once("message", ok));
+  await new Promise((resolve) => writer.once("message", resolve));
 
   let accepted = 0;
   let torn = 0;

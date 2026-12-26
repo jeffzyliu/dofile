@@ -9,6 +9,8 @@ import type { Op, ToWorker } from "#engine/types.ts";
 import type { DispatchHooks, OpEntry, OpTable } from "#engine/worker-dispatch.ts";
 import { dispatcher, errorForPage } from "#engine/worker-dispatch.ts";
 
+import { tick } from "./helpers.ts";
+
 const OPS: Op[] = [
   "mount",
   "boot",
@@ -30,7 +32,8 @@ const ERRNO = { ENOENT: 44, EISDIR: 31 };
 /** A stand-in entry: its result need not be the op's. */
 type Stand = Partial<Omit<OpEntry<Op>, "handle">> & { handle?: (args: unknown, id: number) => unknown };
 
-/** Every op answers undefined in the queue, but those given. A post fails as a browser's does on what it cannot clone. */
+/** Every op answers undefined in the queue, but those given. A post fails as a browser's does on what it cannot
+ *  clone. */
 function setup(entries: Partial<Record<Op, Stand>> = {}, hooks: Partial<DispatchHooks> = {}) {
   const posted: { message: unknown; transfer: Transferable[] }[] = [];
   const events: string[] = [];
@@ -52,11 +55,10 @@ function setup(entries: Partial<Record<Op, Stand>> = {}, hooks: Partial<Dispatch
   const send = (id: number, op: string, args?: unknown) => dispatch({ id, op, args } as ToWorker);
   return { posted, events, send, messages: () => posted.map((p) => p.message) };
 }
-const tick = () => new Promise((ok) => setTimeout(ok, 0));
 function later() {
   let open!: (v?: unknown) => void;
-  const p = new Promise((ok) => {
-    open = ok;
+  const p = new Promise((resolve) => {
+    open = resolve;
   });
   return { p, open };
 }

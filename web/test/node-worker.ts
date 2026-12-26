@@ -27,28 +27,28 @@ const OLD = {
   record: { timestamp: new Date(1700000000000), mode: 33206, contents: new TextEncoder().encode("display 1\n") },
 };
 const request = <T>(r: IDBRequest<T>) =>
-  new Promise<T>((ok, err) => {
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => err(r.error);
+  new Promise<T>((resolve, reject) => {
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
   });
 
 if (workerData.storePort) {
   const port = workerData.storePort;
-  const waiting = new Map<number, { ok: (result: unknown) => void; err: (error: Error) => void }>();
+  const waiting = new Map<number, { resolve: (result: unknown) => void; reject: (error: Error) => void }>();
   let n = 0;
   port.on(
     "message",
     ({ n, result, error }: { n: number; result: unknown; error?: { name: string; message: string } }) => {
-      const { ok, err } = waiting.get(n)!;
+      const { resolve, reject } = waiting.get(n)!;
       waiting.delete(n);
-      error ? err(Object.assign(new Error(error.message), { name: error.name })) : ok(result);
+      error ? reject(Object.assign(new Error(error.message), { name: error.name })) : resolve(result);
     },
   );
   const remote =
     (method: string) =>
     (...args: unknown[]) =>
-      new Promise((ok, err) => {
-        waiting.set(++n, { ok, err });
+      new Promise((resolve, reject) => {
+        waiting.set(++n, { resolve, reject });
         port.postMessage({ n, method, args });
       });
   globalThis.dofileStore = Object.fromEntries(

@@ -186,9 +186,9 @@ test("with no worker nothing is journalled; with one, each change adds a pending
     assert.deepEqual(args, [], "sync carries nothing");
     rowsAtSync.push(pendingRows(store));
   });
-  let changes = 0;
+  let changeCount = 0;
   store.onChange = () => {
-    changes++;
+    changeCount++;
   };
   await store.write("a.do", bytes("12"));
   assert.deepEqual(
@@ -206,7 +206,7 @@ test("with no worker nothing is journalled; with one, each change adds a pending
     { op: "remove", path: "d/e" },
   ]);
   assert.equal(rowsAtSync.length, 4, "one sync for each change");
-  assert.equal(changes, 4);
+  assert.equal(changeCount, 4);
 
   // the worker's side: takeAll gives every record and empties the journal; applyRun([]) (the worker's sync) on an empty
   // journal gives nothing to take
@@ -413,10 +413,10 @@ test("a database the browser closed under the store is opened again by the next 
   const store = openStore({ indexedDB: factory });
   await store.write("a.do", bytes("x"));
   // another page deletes (or upgrades) the database: this one gets "versionchange" and must close
-  await new Promise((ok, err) => {
+  await new Promise((resolve, reject) => {
     const r = factory.deleteDatabase("dofile");
-    r.onsuccess = ok;
-    r.onerror = () => err(r.error);
+    r.onsuccess = resolve;
+    r.onerror = () => reject(r.error);
   });
   assert.deepEqual(await store.list(), [], "no InvalidStateError: a new connection, to the database as it is now");
   await store.write("b.do", bytes("y"));
@@ -575,10 +575,10 @@ test("a browser that asks the user before it answers persist(): the page has the
     asks: 0,
     persist() {
       this.asks++;
-      return new Promise<boolean>((ok) => {
+      return new Promise<boolean>((resolve) => {
         answer = () => {
           granted = true;
-          ok(true);
+          resolve(true);
         };
       });
     },
@@ -602,8 +602,8 @@ test("the engine lock: one holder; a second tab is told no; a take-over tells th
   const name = `dofile-test-${process.pid}-${Date.now()}`;
   const lost: [string, string][] = [];
   let firstLost!: () => void;
-  const told = new Promise<void>((ok) => {
-    firstLost = ok;
+  const told = new Promise<void>((resolve) => {
+    firstLost = resolve;
   });
   const first = engineLock({
     name,

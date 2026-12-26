@@ -1,5 +1,5 @@
-// What the log draws after a run's lines (views/log/run-parts.ts): graph links, the unsaved-do note, a phone's hint block and
-// wide-table hint, Go to line, the end notes. No DOM: the view that draws the parts is LogParts.tsx.
+// What the log draws after a run's lines (views/log/run-parts.ts): graph links, the unsaved-do note, a phone's hint
+// block and wide-table hint, Go to line, the end notes. No DOM: the view that draws the parts is LogParts.tsx.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -51,7 +51,7 @@ test("a graph's link goes after the end of its command's echo, or after the last
   const log = text(". scatter x y\n. display 1\n1\n");
   const placed = (line: number | undefined) =>
     shape(runParts(log, { ...desktop, graphs: [{ ...graph(1, line ?? 0), line } as Graph] }));
-  // the code's line 1 is the first command: no sent code for a run-head, so the one echo of a command run is its code
+  // no line: the link goes after the last line with text
   assert.deepEqual(placed(undefined), [
     "echo:. scatter x y",
     "\\n",
@@ -199,32 +199,35 @@ test("a run's text drawn chunk by chunk has the parts it has when drawn at once,
   const unsaved = ["clean.do"];
 
   for (const input of [desktop, phone]) {
+    const cuts: number[] = [];
     for (let at = 0; at < whole.length; ) {
       at = Math.min(whole.length, at + 1 + random(300));
-      const grown = runParts(text(whole.slice(0, at), { streaming: true, unsaved }), input);
-      const atOnce = runParts(text(whole.slice(0, at), { runId: 2, unsaved }), input);
-      assert.deepEqual(grown.flat(), atOnce.flat(), `${input.phone ? "phone" : "desktop"}, cut at ${at}`);
+      cuts.push(at);
     }
+    // all the grown calls first: an at-once call between two would drop what the next one grows from
+    const grown = cuts.map((at) => runParts(text(whole.slice(0, at), { streaming: true, unsaved }), input).flat());
     const last = { unsaved, end: ended(199) };
     const graphs = [graph(1, 1), { ...graph(1, 1), runId: 2 } as Graph];
-    assert.deepEqual(
-      shape(runParts(text(whole, last), { ...input, graphs })),
-      shape(runParts(text(whole, { ...last, runId: 2 }), { ...input, graphs })),
-    );
+    const reused = shape(runParts(text(whole, last), { ...input, graphs })); // the finished run, from the last chunk's
+    cuts.forEach((at, i) => {
+      const atOnce = runParts(text(whole.slice(0, at), { runId: 2, unsaved }), input);
+      assert.deepEqual(grown[i], atOnce.flat(), `${input.phone ? "phone" : "desktop"}, cut at ${at}`);
+    });
+    assert.deepEqual(reused, shape(runParts(text(whole, { ...last, runId: 2 }), { ...input, graphs })));
   }
 });
 
 test("a chunk costs what it changed: the lines before it are not classified again and keep their parts; a finished run keeps them all", (t) => {
   const long = Array.from({ length: 20_000 }, (_, i) => (i % 50 ? `line ${i}` : `. display ${i}`)).join("\n");
   const before = new Set(runParts(text(long, { streaming: true }), desktop).flat());
-  const tests = t.mock.method(RegExp.prototype, "test");
+  const regexTests = t.mock.method(RegExp.prototype, "test");
   const after = runParts(text(`${long}\nand\nmore\n`, { streaming: true }), desktop).flat();
-  const matched = tests.mock.callCount();
-  tests.mock.restore();
+  const triedCount = regexTests.mock.callCount();
+  regexTests.mock.restore();
   assert.equal(after.length, 2 * 20_002);
   const made = after.filter((p) => !before.has(p)).length;
   assert.ok(made < 1000, `${made} parts made for a chunk of two lines`);
-  assert.ok(matched < 1000, `${matched} patterns tried for a chunk of two lines`);
+  assert.ok(triedCount < 1000, `${triedCount} patterns tried for a chunk of two lines`);
 
   const finished = text(long, { runId: 5, end: ended(0) });
   const drawn = runParts(finished, { ...desktop, graphs: [] });

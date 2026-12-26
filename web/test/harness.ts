@@ -1,7 +1,6 @@
 // Shared by the tests: the built wheel, and worker.ts in a Node worker thread standing in for a browser's Web Worker.
 import { readFileSync } from "node:fs";
 import type { TestContext } from "node:test";
-import { fileURLToPath } from "node:url";
 import type { Transferable as NodeTransferable } from "node:worker_threads";
 import { MessageChannel, Worker } from "node:worker_threads";
 
@@ -14,14 +13,14 @@ import type { FileStore } from "#engine/store.ts";
 
 import { extraWheelsDir, wheels } from "../scripts/lib/wheels.ts";
 
-export const root = fileURLToPath(new URL("../..", import.meta.url));
 // DOFILE_WHEEL_DIR: a folder with another build of the wheel, to run the tests against it
 const built = wheels(process.env.DOFILE_WHEEL_DIR);
 export const wheel = { name: built.dofile, bytes: readFileSync(`${built.dir}/${built.dofile}`) };
 export const extraWheels = built.extras.map((f) => ({ name: f, bytes: readFileSync(`${extraWheelsDir}/${f}`) }));
 
 // Every worker started here is ended when the file's tests are done, passed or failed (call endWorkers in `after`): a
-// failing assertion skips the test's own terminate(), and a live worker keeps the process (and so `npm test`) from exiting.
+// failing assertion skips the test's own terminate(), and a live worker keeps the process (and so `npm test`) from
+// exiting.
 const started = new Set<Worker>();
 export const endWorkers = () => {
   for (const w of started) w.terminate();
@@ -29,11 +28,12 @@ export const endWorkers = () => {
 
 // A Worker as client.ts wants it. `store`: the page's FileStore, which the worker thread then uses (node-worker.ts);
 // without it the thread has its own database, and `oldDatabase` puts an IDBFS-style "/work" database there first;
-// `noDatabase`: the thread has no IndexedDB at all; `failParse`: a JSON text with that string in it fails to parse. port.harness("databases") asks the thread what its IndexedDB holds.
-// `onConsole`: gets each of the thread's console lines (worker.ts's `[dofile]` lines, Pyodide's), which then are not printed.
-// `dieOn`: a log chunk with that string in it kills Python (a fatal error of Pyodide's).
-// `served`: a folder (`dir`, a file: URL) the test serves over HTTP at `url`, whose modules the thread imports from disk.
-// `waits`: word 0 counts the thread's Atomics.wait calls that ran to their time limit.
+// `noDatabase`: the thread has no IndexedDB at all; `failParse`: a JSON text with that string in it fails to parse.
+// port.harness("databases") asks the thread what its IndexedDB holds. `onConsole`: gets each of the thread's console
+// lines (worker.ts's `[dofile]` lines, Pyodide's), which then are not printed. `dieOn`: a log chunk with that string in
+// it kills Python (a fatal error of Pyodide's). `served`: a folder (`dir`, a file: URL) the test serves over HTTP at
+// `url`, whose modules the thread imports from disk. `waits`: word 0 counts the thread's Atomics.wait calls that ran to
+// their time limit.
 export function nodeWorker({
   store,
   oldDatabase = false,
@@ -95,8 +95,8 @@ export function nodeWorker({
       return w.terminate();
     },
     harness: (what: string) =>
-      new Promise<any>((ok) => {
-        asks.push(ok);
+      new Promise<any>((resolve) => {
+        asks.push(resolve);
         w.postMessage({ harness: what });
       }),
   };
@@ -120,8 +120,8 @@ const numbers = new WeakMap<Lifecycle, number>();
 /** The number of the worker startWorker() made last on `client`. */
 export const live = (client: Lifecycle): number => numbers.get(client) ?? 0;
 /** Start a worker: client.start() with the next number. Resolves at `started`; rejects with the `start-failed` or
- *  `crashed` answer. `said` collects every answer (the stages too). A restart is `client.end(live(client), ending)`, then
- *  this again. `build`: for a snapshot start, `await client.build()`. */
+ *  `crashed` answer. `said` collects every answer (the stages too). A restart is `client.end(live(client), ending)`,
+ *  then this again. `build`: for a snapshot start, `await client.build()`. */
 export async function startWorker(
   client: Lifecycle,
   build: Build | null = null,
@@ -129,11 +129,11 @@ export async function startWorker(
 ): Promise<void> {
   const n = live(client) + 1;
   numbers.set(client, n);
-  return new Promise((ok, no) =>
+  return new Promise((resolve, reject) =>
     client.start(n, build, (answer) => {
       said.push(answer);
-      if (answer.type === "started") ok();
-      else if (answer.type !== "stage") no(answer);
+      if (answer.type === "started") resolve();
+      else if (answer.type !== "stage") reject(answer);
     }),
   );
 }
@@ -144,7 +144,7 @@ export const runOn = async (
   { onLog = () => {}, ...options }: RunOptions & { onLog?: (text: string) => void } = {},
 ): Promise<RunResult> => client.run(live(client), { code, ...options }, onLog);
 
-// ---- a stand-in worker, for the transport without an engine (client.test.ts, the app-*.test.ts files) ----
+// ---- a stand-in worker, for the transport without an engine (client.test.ts, app-engine.test.ts) ----
 
 /** A message the transport posts; `args` as the op has them. */
 export type Message = { id: number; op: Op; args: any };
@@ -187,9 +187,9 @@ export const pendingRows = (store: FileStore) =>
     ["pending"],
     "readonly",
     (t) =>
-      new Promise<PendingRow[]>((ok) => {
+      new Promise<PendingRow[]>((resolve) => {
         const r = t.objectStore("pending").getAll();
-        r.onsuccess = () => ok(r.result);
+        r.onsuccess = () => resolve(r.result);
       }),
   );
 

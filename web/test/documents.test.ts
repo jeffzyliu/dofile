@@ -1,5 +1,5 @@
-// The open tabs and their documents (src/app/controllers/documents.ts) with no view, and with a stand-in view: one record
-// per tab, `tabs`, `activeTab`, `selection` and the dot derived from the records.
+// The open tabs and their documents (src/app/controllers/documents.ts) with no view, and with a stand-in view: one
+// record per tab, `tabs`, `activeTab`, `selection` and the dot derived from the records.
 
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
@@ -54,10 +54,10 @@ test("a file's form is kept: the editor's text has \\n and no BOM, textOf gives 
 test("the dot is derived: an edit sets it; a second keystroke or a selection leaves `tabs` as it was; undoing to the saved text clears it", () => {
   D.addText("a.do", "abc");
   D.addText("b.do", "xyz");
-  let changes = 0;
+  let changeCount = 0;
   const stop = effect(() => {
     D.tabs.value;
-    changes++;
+    changeCount++;
   });
   type("b.do", 3, "1");
   assert.deepEqual(
@@ -70,7 +70,7 @@ test("the dot is derived: an edit sets it; a second keystroke or a selection lea
   assert.equal(D.tabs.value, before, "no change, no new list");
   D.update("b.do", { changes: { from: 3, to: 5 } });
   assert.equal(D.tabs.value[1].dirty, false, "the saved text again: clean");
-  assert.equal(changes, 3, "once at the start, once per flip of the dot");
+  assert.equal(changeCount, 3, "once at the start, once per flip of the dot");
   stop();
 });
 
@@ -200,13 +200,13 @@ test("setAside: a tab put back is shown at the place it had, and one opened mean
   D.addText("a.do", "a");
   D.addText("b.do", "b");
   D.activate("a.do");
-  const At = StateEffect.define<number>(); // a stand-in for the view's scroll snapshots
+  const ScrollTo = StateEffect.define<number>(); // a stand-in for the view's scroll snapshots
   const shows: [string | undefined, unknown][] = [];
   const detach = D.attachView({
     extensions: [],
     show: (state, scroll) => shows.push([state?.doc.toString(), scroll?.value]),
     dispatch: () => {},
-    scrollSnapshot: () => At.of(120),
+    scrollSnapshot: () => ScrollTo.of(120),
   });
   try {
     const aside = D.setAside(["a.do"]);
@@ -227,7 +227,7 @@ test("setAside: a tab put back is shown at the place it had, and one opened mean
 
 test("attachView: a tab opened before it gets the view's extensions; the view shows the active text tab, keeps a hidden tab's place, hands a reload's new state the place it had, and shows a retyped tab from the top", () => {
   D.addText("a.do", "a");
-  const At = StateEffect.define<number>(); // a stand-in for the view's scroll snapshots
+  const ScrollTo = StateEffect.define<number>(); // a stand-in for the view's scroll snapshots
   const shows: [string | null, number | null][] = [];
   let top: StateEffect<unknown> | null = null;
   let shown: EditorState | null = null;
@@ -251,13 +251,13 @@ test("attachView: a tab opened before it gets the view's extensions; the view sh
       [7, 7],
     );
     D.activate("a.do");
-    top = At.of(120);
+    top = ScrollTo.of(120);
     D.activate("b.do");
     top = null;
     D.activate("a.do");
     type("a.do", 1, "!");
     assert.equal(D.stateOf("a.do"), shown, "an edit goes through the view, and the document has the view's state");
-    top = At.of(130);
+    top = ScrollTo.of(130);
     D.reload("a.do", "new a");
     D.activate("w.dta");
     D.activate("a.do");

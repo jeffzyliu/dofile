@@ -1,7 +1,7 @@
 // worker-graphics.ts's record with a fake engine: the shared region is real (lazy-part.ts) and the part a small brotli
-// file; Python, the engine's calls and the page are fakes. Node has the browser's decoder (DecompressionStream "brotli");
-// heldDecoder holds it until the test lets it go. Each test's worker gets its own fakes, so a timer it leaves behind
-// touches nothing another test reads.
+// file; Python, the engine's calls and the page are fakes. Node has the browser's decoder (DecompressionStream
+// "brotli"); heldDecoder holds it until the test lets it go. Each test's worker gets its own fakes, so a timer it
+// leaves behind touches nothing another test reads.
 
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -131,7 +131,8 @@ function part({
   };
 }
 
-/** Each copy of the part's bytes out of the region (a read with them) throws, as an allocation that fails would, until restored. */
+/** Each copy of the part's bytes out of the region (a read with them) throws, as an allocation that fails would, until
+ *  restored. */
 function failReads(t: TestContext) {
   const slice = Uint8Array.prototype.slice;
   return t.mock.method(Uint8Array.prototype, "slice", function (this: Uint8Array, start?: number, end?: number) {
@@ -158,7 +159,7 @@ function heldDecoder(t: TestContext) {
     get readable() {
       held.started++;
       held.most = Math.max(held.most, ++held.running);
-      const gate = new Promise<void>((ok) => gates.push(ok));
+      const gate = new Promise<void>((resolve) => gates.push(resolve));
       return this.#out.pipeThrough(
         new TransformStream<Uint8Array, Uint8Array>({
           async transform(chunk, out) {
@@ -311,15 +312,7 @@ test("a read of the part that throws (its bytes copied out, a copy a phone may n
   w.g.startupAnswered();
   w.g.runArrived();
   w.g.runStarts();
-  const slice = Uint8Array.prototype.slice;
-  const copyOut = t.mock.method(
-    Uint8Array.prototype,
-    "slice",
-    function (this: Uint8Array, start?: number, end?: number) {
-      if (end === SIZE) throw new RangeError("Array buffer allocation failed");
-      return slice.call(this, start, end);
-    },
-  );
+  const copyOut = failReads(t);
   const why = w.wait();
   copyOut.mock.restore();
   assert.match(why, /could not be read \(Array buffer allocation failed\)/);
@@ -336,6 +329,10 @@ test("a read that throws in the browser decoder's own task is not damage and doe
   const reads = failReads(t);
   w.g.startupAnswered();
   await sleep(IDLE_MS / 2);
+  assert.ok(
+    reads.mock.calls.some((c) => c.error),
+    "a read threw",
+  );
   reads.mock.restore();
   assert.deepEqual(w.posted, []);
   w.g.runArrived();
@@ -351,6 +348,10 @@ test("a read that throws in an idle step is not damage: nothing is posted or wri
   const reads = failReads(t);
   w.g.startupAnswered();
   await sleep(3 * IDLE_MS);
+  assert.ok(
+    reads.mock.calls.some((c) => c.error),
+    "a read threw",
+  );
   reads.mock.restore();
   assert.deepEqual(w.posted, []);
   assert.deepEqual(w.written, []);
@@ -361,7 +362,7 @@ test("a read that throws in an idle step is not damage: nothing is posted or wri
   assert.deepEqual(w.posted, []);
 });
 
-test("finding 15: a warm step's throw is a warning that stops the warm-up, not damage: nothing is posted, no further step is tried, and a graph draws", async () => {
+test("a warm step's throw is a warning that stops the warm-up, not damage: nothing is posted, no further step is tried, and a graph draws", async () => {
   const w = part({ brotli: "wasm" });
   w.warmThrows();
   w.land(1);

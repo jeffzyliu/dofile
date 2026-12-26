@@ -1,8 +1,8 @@
-// numpy.linalg in Pyodide returns NaN instead of raising LinAlgError for a singular or not positive definite matrix, and
-// dofile's browser host fixes that (src/dofile/linalgshim.py). CPython cannot show the problem, so this runs in the real
-// WebAssembly numpy. Found with 1001_mixed: a fit that takes 0.2 s on CPython ran until the 16,000-iteration limit
-// because ml.maximize tests concavity with `except LinAlgError` (docs/browser-engine.md, "Open investigation").
-// Run `npm run wheel` first (npm test does).
+// numpy.linalg in Pyodide returns NaN instead of raising LinAlgError for a singular or not positive definite matrix,
+// and dofile's browser host fixes that (src/dofile/linalgshim.py). CPython cannot show the problem, so this runs in the
+// real WebAssembly numpy. ml.maximize tests concavity with `except LinAlgError`, so without the shim a fit that takes
+// 0.2 s on CPython runs to the 16,000-iteration limit (docs/browser-engine.md). Run `npm run wheel` first (npm test
+// does).
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -37,7 +37,7 @@ test("numpy.linalg raises LinAlgError after the browser host starts, and the eng
     assert.deepEqual(JSON.parse(py.runPython(PROBE)), { inv: "NaN", solve: "NaN", cholesky: "NaN" });
   });
 
-  await t.test("after browser.start() all three raise, scipy was never affected", () => {
+  await t.test("after browser.start() all three raise, scipy's cholesky raises too", () => {
     py.FS.mkdirTree("/work");
     py.runPython("from dofile import browser; browser.start('/work')");
     assert.deepEqual(JSON.parse(py.runPython(PROBE)), { inv: "raises", solve: "raises", cholesky: "raises" });
@@ -50,7 +50,7 @@ except np.linalg.LinAlgError:
     nan_outcome = "raises"
 nan_outcome`),
       "raises",
-      "cholesky of a NaN matrix raises on CPython",
+      "cholesky of a NaN matrix raises, as on CPython",
     );
     assert.equal(
       py.runPython(`

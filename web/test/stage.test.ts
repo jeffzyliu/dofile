@@ -1,5 +1,5 @@
-// scripts/stage.ts writes public/ and build-id.ts's stageStaleness() reads it back: a stale or damaged staging is told with its fix.
-// Stages into a temporary folder, never into public/. Needs the wheel `npm test` builds (pretest).
+// scripts/stage.ts writes public/ and build-id.ts's stageStaleness() reads it back: a stale or damaged staging is told
+// with its fix. Stages into a temporary folder, never into public/. Needs the wheel `npm test` builds (pretest).
 
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -15,7 +15,8 @@ test("stage: the wheels and Pyodide's runtime are copied, the record is written 
   const dir = mkdtempSync(join(tmpdir(), "dofile-stage-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const now = inputs();
-  // what an earlier stage left: another dofile wheel, a Pyodide file the runtime no longer has, a record of other inputs
+  // what an earlier stage left: another dofile wheel, a Pyodide file the runtime no longer has, a record of other
+  // inputs
   mkdirSync(`${dir}/pyodide`);
   writeFileSync(`${dir}/dofile-0.0.1-py3-none-any.whl`, "old");
   writeFileSync(`${dir}/pyodide/gone.js`, "old");
@@ -35,8 +36,8 @@ test("stage: the wheels and Pyodide's runtime are copied, the record is written 
   assert.equal(existsSync(`${dir}/snapshot/manifest.json`), true, "the snapshot is not the stage's");
 });
 
-test("staged: no record, another wheel, extra wheel or Pyodide, and a missing or cut-short file each give a reason with the fix", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "dofile-staged-"));
+test("stageStaleness: no record, another wheel, extra wheel or Pyodide, and a missing or cut-short file each give a reason with the fix", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "dofile-stale-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const now = inputs();
   assert.match(stageStaleness(now, dir)!, /nothing is staged in .*Run `npm run stage` in web\/$/, "no stage.json");

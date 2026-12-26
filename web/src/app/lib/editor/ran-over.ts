@@ -14,32 +14,30 @@ type LineBreak = "\r\n" | "\n";
  *    saved one; `dirty`: whether the two differ (not when the run wrote the editor's own text). */
 type RanOver = { t: "same" } | { t: "shown"; from: number; to: number; insert: string } | { t: "kept"; dirty: boolean };
 
-/** `text` as the editor holds it: line breaks "\n" ("\r\n" and "\r" as "\n"), and no leading BOM, which neither Run nor
- *  the comparisons then see. */
-export const editorText = (text: string) => (text.startsWith(BOM) ? text.slice(1) : text).replace(/\r\n?/g, "\n");
-
 /** The line break a file's text uses: "\r\n" when it has more "\r\n" than lone "\n", else "\n" (a tie, an empty file, a
  *  file with no line break). A lone "\r" (old Mac) is not counted, so a file of those is "\n". */
-export function lineBreakOf(text: string): LineBreak {
+function lineBreakOf(text: string): LineBreak {
   const crlf = text.match(/\r\n/g)?.length ?? 0;
   const lf = (text.match(/\n/g)?.length ?? 0) - crlf;
   return crlf > lf ? "\r\n" : "\n";
 }
 
-/** How a file is written: its line break and whether it starts with a BOM. */
-export type FileForm = { br: LineBreak; bom: boolean };
-/** A new or empty file's form. */
-export const PLAIN: FileForm = { br: "\n", bom: false };
-
-/** The form of a file's text, decoded with its BOM kept (controllers/file-open.ts decodeText(bytes, true)). A file with both kinds
- *  of line break takes the more common one on its first Save. */
-export const formOf = (text: string): FileForm => ({ br: lineBreakOf(text), bom: text.startsWith(BOM) });
-
 /** Whether a file of this name is written without its BOM: a do-file or an ado-file (case ignored). The engine reads a
  *  BOM as part of the first command (docs/opendta-issues.md, ODT-34), so a do-file saved here could not run in a nested
  *  `do`. The rule goes by the name it is saved under: a rename keeps the noted BOM, and the new name decides at the
  *  next Save. */
-export const dropsBom = (path: string) => /\.(do|ado)$/i.test(path);
+const dropsBom = (path: string) => /\.(do|ado)$/i.test(path);
+
+/** `text` as the editor holds it: line breaks "\n" ("\r\n" and "\r" as "\n"), and no leading BOM, which neither Run nor
+ *  the comparisons then see. */
+export const editorText = (text: string) => (text.startsWith(BOM) ? text.slice(1) : text).replace(/\r\n?/g, "\n");
+
+/** How a file is written: its line break and whether it starts with a BOM. */
+export type FileForm = { br: LineBreak; bom: boolean };
+
+/** The form of a file's text, decoded with its BOM kept (controllers/file-open.ts decodeText(bytes, true)). A file with both kinds
+ *  of line break takes the more common one on its first Save. */
+export const formOf = (text: string): FileForm => ({ br: lineBreakOf(text), bom: text.startsWith(BOM) });
 
 /** The form the file `path` is written in: `form`, without the BOM for a do-file (dropsBom). After a Save it is the
  *  file's noted form, as the store now has it. */

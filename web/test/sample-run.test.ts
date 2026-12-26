@@ -14,22 +14,23 @@ import { SAMPLE } from "#app/controllers/sample-files.ts";
 import { EngineClient } from "#engine/client.ts";
 import { openStore } from "#engine/store.ts";
 
-import { endWorkers, extraWheels, runOn, startWorker, nodeWorker as storeWorker, wheel } from "./harness.ts";
+import { endWorkers, extraWheels, nodeWorker, runOn, startWorker, wheel } from "./harness.ts";
+import { bytes } from "./helpers.ts";
 
 after(endWorkers);
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
-const bytes = (f: (typeof SAMPLE)[number]) =>
-  f.base64 !== undefined ? Uint8Array.from(Buffer.from(f.base64, "base64")) : new TextEncoder().encode(f.text);
+const contentsOf = (f: (typeof SAMPLE)[number]) =>
+  f.base64 !== undefined ? Uint8Array.from(Buffer.from(f.base64, "base64")) : bytes(f.text!);
 
 test("the sample's do-files run with rc 0 in the page's engine, draw a graph, and make the run the landing page shows", {
   timeout: 240_000,
 }, async () => {
   const store = openStore({ indexedDB: new IDBFactory() });
-  const eng = new EngineClient({ createWorker: () => storeWorker({ store }), wheel, extraWheels, store });
+  const eng = new EngineClient({ createWorker: () => nodeWorker({ store }), wheel, extraWheels, store });
   const starting = startWorker(eng);
-  for (const f of SAMPLE) await store.write(f.path, bytes(f));
+  for (const f of SAMPLE) await store.write(f.path, contentsOf(f));
   await starting;
 
   const main = SAMPLE.find((f) => f.path === "analysis.do")!.text!;

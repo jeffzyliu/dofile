@@ -24,6 +24,7 @@ import { openStore } from "#engine/store.ts";
 
 import { about, buildId, inputs, readManifest, staleness } from "../scripts/build-id.ts";
 import { endWorkers, extraWheels, live, runOn, startWorker, nodeWorker as storeWorker, wheel } from "./harness.ts";
+import { bytes, sleep, text } from "./helpers.ts";
 
 /** An op's answer that is not `{ error }` (the tests read the fields of one they expect to succeed). */
 type Ok<T> = Exclude<T, { error: string }>;
@@ -138,10 +139,10 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
   timeout: 180_000,
 }, async (t) => {
   const said: Answer<"start-worker">[] = [];
-  const { store, createWorker: storeWorker } = pageStore();
+  const { store, createWorker: storedWorker } = pageStore();
   let buffer!: Int32Array; // the live worker's interrupt buffer, as its boot was given it
   const createWorker = () => {
-    const w = storeWorker();
+    const w = storedWorker();
     const post = w.postMessage.bind(w);
     w.postMessage = (m: unknown, t?: unknown) => {
       const sent = m as { op?: string; args?: { interruptBuffer?: Int32Array | null } };
@@ -161,10 +162,10 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
 
   await t.test("files: write, list, read, rename, remove, and nothing outside /work", async () => {
     await store.write("data/cps.dta", readFileSync(`${root}/tests/conformance/data/cps.dta`));
-    await store.write("notes.txt", new TextEncoder().encode("hi"));
+    await store.write("notes.txt", bytes("hi"));
     const files = await eng.query("files");
     assert.deepEqual(files.map((f) => f.path).sort(), ["data", "data/cps.dta", "notes.txt"]);
-    assert.equal(new TextDecoder().decode(await eng.query("read", { path: "notes.txt" })), "hi");
+    assert.equal(text(await eng.query("read", { path: "notes.txt" })), "hi");
     await store.rename("notes.txt", "old/notes.txt");
     await store.remove("old");
     assert.deepEqual((await eng.query("files")).map((f) => f.path).sort(), ["data", "data/cps.dta"]);
@@ -256,7 +257,7 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
       assert.equal(setup.rc, 0, setup.log);
       const unchangedByEveryReadOp = async (graphs: boolean) => {
         const before = await fingerprint(eng, graphs);
-        // the helper itself changes nothing it reads: this covers the five read ops it is made of
+        // the helper itself changes nothing it reads: this covers the six read ops it is made of
         assert.deepEqual(await fingerprint(eng, graphs), before, "fingerprint() twice in a row");
         for (const op of Object.keys(READ_ARGS) as (keyof ReadOps)[]) {
           for (const args of READ_ARGS[op]) {
@@ -268,8 +269,7 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
         }
         return before;
       };
-      // 1. With r() as the visitor's code left it. What the fingerprint sees: data in a sort order, r() and e() with
-      //    their
+      // 1. With r() as the visitor's code left it. What the fingerprint sees: data in a sort order, r() and e() with their
       // matrices, macros, a user matrix, files.
       const first = await unchangedByEveryReadOp(false);
       assert.match(first.log, /sorted by: y x/);
@@ -356,7 +356,7 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
     "end() during a run: the run's call fails with the ending's kind, and a new worker answers",
     async () => {
       const running = runOn(eng, "while 1 {\n}");
-      await new Promise((r) => setTimeout(r, 300));
+      await sleep(300);
       const old = eng.worker;
       eng.end(live(eng), { kind: "reset", reset: "user", reason: "session reset: test." });
       await assert.rejects(running, { kind: "reset", reset: "user", message: "session reset: test." });
@@ -420,12 +420,12 @@ test("files can be listed, written and read while the engine is still loading, a
   });
   // written straight after start(): mount's copy has it, or its sync (queued behind mount) brings it, so the ops asked
   // after it see it either way
-  await store.write("early.do", new TextEncoder().encode("display 6*7"));
+  await store.write("early.do", bytes("display 6*7"));
   assert.deepEqual(
     (await eng.query("files")).map((f) => f.path),
     ["early.do"],
   );
-  assert.equal(new TextDecoder().decode(await eng.query("read", { path: "early.do" })), "display 6*7");
+  assert.equal(text(await eng.query("read", { path: "early.do" })), "display 6*7");
   assert.equal(booted, false, "the files were answered before the engine finished loading");
   // a run asked for before the engine is up waits for it (it does not fail)
   const r = await runOn(eng, "do early.do");
@@ -489,11 +489,11 @@ test("engine from a memory snapshot: native code, graphs, files, Break; the work
       'clear\nset obs 80\ngen x = _n\ngen y = 2*x + mod(_n, 5)\nregress y x\ndisplay "B=" %12.8f _b[x]\nscatter y x\ndisplay normal(1.96)',
     );
     assert.equal(r.rc, 0, r.log);
-    assert.match(r.log, /B=\s+2\.00000000|B=\s+1\.99\d+|B=\s+2\.0\d+/);
+    assert.match(r.log, /B=\s+2\.00000000/);
     assert.match(r.log, /\.97500\d+/);
     assert.equal(r.images.length, 1);
-    await store.write("notes.txt", new TextEncoder().encode("hi"));
-    assert.equal(new TextDecoder().decode(await eng.query("read", { path: "notes.txt" })), "hi");
+    await store.write("notes.txt", bytes("hi"));
+    assert.equal(text(await eng.query("read", { path: "notes.txt" })), "hi");
   });
 
   await t.test("Break stops at a safe point and keeps the data", async () => {
@@ -511,7 +511,7 @@ test("a heap cap on a snapshot start: a big allocation fails as r(909), the data
   timeout: 180_000,
   skip: !haveSnapshot && "no current snapshot: npm run snapshot",
 }, async () => {
-  const CAP_MB = 400; // above the restored heap (130 MB), well under what 10 million doubles and their copies need
+  const CAP_MIB = 400; // above the restored heap (130 MB), well under what 10 million doubles and their copies need
   const { store, createWorker } = pageStore();
   const eng = new EngineClient({
     createWorker,
@@ -520,7 +520,7 @@ test("a heap cap on a snapshot start: a big allocation fails as r(909), the data
     buildId: buildId(STAMP, current),
     startFiles: startFiles!,
     snapshotURL: new URL("../public/snapshot/", import.meta.url).href,
-    memcap: CAP_MB,
+    memcap: CAP_MIB,
     store,
   });
   await startWorker(eng, await eng.build());
@@ -529,7 +529,7 @@ test("a heap cap on a snapshot start: a big allocation fails as r(909), the data
   assert.equal(r.rc, 909, r.log);
   assert.match(r.error ?? "", /refuses to provide memory/);
   const { heap_bytes } = await eng.query("memory");
-  assert.ok(heap_bytes <= CAP_MB * 1024 * 1024, `the heap (${heap_bytes}) is within the cap`);
+  assert.ok(heap_bytes <= CAP_MIB * 1024 * 1024, `the heap (${heap_bytes}) is within the cap`);
   const after = await runOn(eng, "describe, short\ndisplay 1+1");
   assert.equal(after.rc, 0, after.log);
   assert.equal(after.nobs, 10_000_000, "the data is kept");
@@ -541,7 +541,7 @@ test("a heap cap on a snapshot start: small objects fill the heap, the run ends 
   timeout: 300_000,
   skip: !haveSnapshot && "no current snapshot: npm run snapshot",
 }, async () => {
-  const CAP_MB = 400;
+  const CAP_MIB = 400;
   const { store, createWorker } = pageStore();
   const eng = new EngineClient({
     createWorker,
@@ -550,16 +550,15 @@ test("a heap cap on a snapshot start: small objects fill the heap, the run ends 
     buildId: buildId(STAMP, current),
     startFiles: startFiles!,
     snapshotURL: new URL("../public/snapshot/", import.meta.url).href,
-    memcap: CAP_MB,
+    memcap: CAP_MIB,
     store,
   });
   await startWorker(eng, await eng.build());
   // Globals of 1000 characters: each pass adds about 115 MB of strings, none of them large enough to be refused alone.
   // The heap fills wherever the next allocation is: in a command (r(909)), or in the interpreter's own work
-  // between commands (a loop, or Python looking up a module file: OSError ENOMEM), which was rc 9999 and, with the
-  // ballast still held, a PythonError "Error in sys.excepthook: MemoryError" out of the run. After the first refusal
-  // the heap stays full, so more passes meet the other places too. Each ends as r(909) (or fits); the page's memory
-  // query still answers.
+  // between commands (a loop, or Python looking up a module file: OSError ENOMEM); unhandled, that is rc 9999 or a
+  // PythonError ("Error in sys.excepthook: MemoryError") out of the run. After the first refusal the heap stays full, so
+  // more passes meet the other places too. Each ends as r(909) (or fits); the page's memory query still answers.
   const big = "x".repeat(1000);
   const fill = (name: string, n: number) => runOn(eng, `forvalues i = 1/${n} {\n global ${name}_\`i' "${big}"\n}`);
   let r = await runOn(eng, "display 1");
@@ -574,7 +573,7 @@ test("a heap cap on a snapshot start: small objects fill the heap, the run ends 
   };
   refused(r);
   const { heap_bytes } = await eng.query("memory");
-  assert.ok(heap_bytes <= CAP_MB * 1024 * 1024, `the heap (${heap_bytes}) is within the cap`);
+  assert.ok(heap_bytes <= CAP_MIB * 1024 * 1024, `the heap (${heap_bytes}) is within the cap`);
   for (let again = 0; again < 4; again++) {
     const more = await fill(`h${again}`, 20_000); // the full heap refuses, whichever allocation comes first
     if (more.rc !== 0) refused(more); // (a pass may fit in what a freed ballast left)

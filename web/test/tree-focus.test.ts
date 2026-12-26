@@ -1,6 +1,6 @@
-// The focus targets of the file tree, Find and the folded list's button, and where the focus goes after a tab closes
-// (controllers/file-tree.ts, controllers/close-focus.ts, controllers/log-find.ts): what each call asks the registry for, and which element takes it.
-// The elements are stand-ins with the members the registry and the requests' `from` rules read.
+// Which element takes the focus for the file tree, Find, the folded list's button and after a tab closes, and what each
+// call asks the registry for. The elements are stand-ins with the members the registry and the requests' `from` rules
+// read.
 
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
@@ -150,16 +150,16 @@ test("rove leaves another target's request alone", () => {
 test("the tree is shown when a row inside it is, not for File actions alone", () => {
   assert.equal(TS.treeShown(), false);
 
-  let at = fake();
-  reg("tree", () => at);
+  let row = fake();
+  reg("tree", () => row);
 
   assert.equal(TS.treeShown(), false, "File actions is not in the tree");
 
-  at = fake({ inside: [TREE], shown: false });
+  row = fake({ inside: [TREE], shown: false });
 
   assert.equal(TS.treeShown(), false, "a row not drawn");
 
-  at = fake({ inside: [TREE] });
+  row = fake({ inside: [TREE] });
 
   assert.equal(TS.treeShown(), true);
 });

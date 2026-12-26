@@ -1,7 +1,7 @@
-// The sample project's page logic (src/app/controllers/sample.ts) on the real store over fake-indexeddb, no DOM: the first visit
-// writes it into an empty store and opens analysis.do, and never over a visitor's own files; "Restore the sample" is an
-// upload of it. Also: the generated module is what scripts/make-sample.ts makes from web/sample/, and the files hold
-// only our own words.
+// The sample project's page logic (src/app/controllers/sample.ts) on the real store over fake-indexeddb, no DOM: the
+// first visit writes it into an empty store and opens analysis.do, and never over a visitor's own files; "Restore the
+// sample" is an upload of it. Also: the generated module is what scripts/make-sample.ts makes from web/sample/, and the
+// files hold only our own words.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -14,10 +14,10 @@ import { effect } from "@preact/signals-core";
 import type { ClashAnswer } from "#app/controllers/file-upload.ts";
 
 import { moduleText } from "../scripts/make-sample.ts";
-import { bytes, text } from "./helpers.ts";
+import { bytes, sleep, text } from "./helpers.ts";
 
-// localStorage and a page's location, which Node lacks: state/saved.ts reads the first at load, sample.ts the second when
-// called
+// localStorage and a page's location, which Node lacks: state/saved.ts reads the first at load, sample.ts the second
+// when called
 const memory = new Map<string, string>();
 Object.assign(globalThis, {
   localStorage: {
@@ -147,10 +147,10 @@ test("Restore the sample asks about a file that differs, in the clash dialog wit
   await store.write("helpers.do", bytes("* mine"));
   await openFile("helpers.do"); // made active
   const mine = D.stateOf("helpers.do");
-  const keep = answering([{ replace: false, isForRest: false }]);
+  const keepMine = answering([{ replace: false, isForRest: false }]);
   await sample.restoreSample();
-  keep.stop();
-  assert.deepEqual(keep.seen, [
+  keepMine.stop();
+  assert.deepEqual(keepMine.seen, [
     { dialog: { d: "clash", path: "helpers.do", index: 1, total: 1 }, words: Up.WORDS.sample },
   ]);
   assert.equal(text(await store.read("helpers.do")), "* mine", "kept");
@@ -231,14 +231,14 @@ test("Restore the sample over an open tab whose file has \\r\\n and a BOM: the e
   assert.equal(D.textOf("helpers.do"), text(sample.sampleFiles()[1].bytes), "and Save writes the sample's form");
 });
 
-// S 19: where the browser may clear the files, the sample's own writes bring no storage banner; the visitor's first
+// Where the browser may clear the files, the sample's own writes bring no storage banner; the visitor's first
 // change does
 async function seededWithoutStorage() {
   connectFiles(store, notKept);
   own();
-  await new Promise((r) => setTimeout(r, 0));
-  for (let i = 0; i < 100 && (await names()).length < ALL.length; i++) await new Promise((r) => setTimeout(r, 5));
-  await new Promise((r) => setTimeout(r, 20)); // the seed's open and the persisted() answer
+  await sleep(0);
+  for (let i = 0; i < 100 && (await names()).length < ALL.length; i++) await sleep(5);
+  await sleep(20); // the seed's open and the persisted() answer
   assert.deepEqual(await names(), ALL);
   assert.equal(S.persisted.value, false);
   assert.equal(storageBanner(), false, "the sample's writes bring no banner");
@@ -269,7 +269,7 @@ test("a change of the visitor's made while the first visit's sample is being wri
     await store.write("mine.do", bytes("display 1")); // the visitor's upload, while the seed is in progress
     assert.equal(storageBanner(), true);
   } finally {
-    await new Promise((r) => setTimeout(r, 50));
+    await sleep(50);
     connectFiles(store, kept);
     store.blocked = false;
   }

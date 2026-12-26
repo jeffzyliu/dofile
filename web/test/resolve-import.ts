@@ -1,5 +1,5 @@
-// Where an import of this project's own code leads, for the tests that read the import graph from source text: a relative
-// path, or a named root (package.json, "imports").
+// Where an import of this project's own code leads, for the tests that read the import graph from source text: a
+// relative path, or a named root (package.json, "imports").
 
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 
 const web = fileURLToPath(new URL("..", import.meta.url));
 
-/** The named roots: "#app/" to the folder it stands for, and what the root adds after the name ("#views/": the entry). */
+/** The named roots: "#app/" to the folder it stands for, and what the root adds after the name ("#views/": the
+ *  entry). */
 export const ROOTS: ReadonlyMap<string, { dir: string; tail: string }> = new Map(
   Object.entries<string>(JSON.parse(readFileSync(join(web, "package.json"), "utf8")).imports).map(([key, target]) => {
     const [dir, tail, ...more] = target.split("*");

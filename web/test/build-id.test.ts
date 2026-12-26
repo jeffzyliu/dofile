@@ -130,7 +130,7 @@ test("writeStartFiles: a stale snapshot fails the build and writes nothing; a cu
   assert.equal(existsSync(`${dir}/stage.json`), false, "so is the staging record");
   assert.match(readFileSync(`${dir}/index.html`, "utf8"), /<meta name="dofile-engine-bytes" content="\d+">/);
 
-  // (c) no snapshot: the list says so, and so does the dev server's list
+  // (c) no snapshot: the list says so
   assert.deepEqual(
     [writeStartFiles(dir, { stamp: "s", inputs: CURRENT, manifest: null })].map((l) => [
       l.built,
