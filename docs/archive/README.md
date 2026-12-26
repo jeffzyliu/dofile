@@ -11,4 +11,5 @@ and `docs/web-engine-data-flow.md` say how things are today.
   (`docs/web-audit-plan.md`) as first written. They read `main` at 145a557, and their
   line numbers are that commit's. Every finding was read from the code, not reproduced. The proposal cites them by
   finding id (`03-F1`). Also there: `00-survey-brief.md`, what every survey was told to look for, and `census/`, the
-  scripts and knip config behind report 04. 2026-11-16.
+  scripts and knip config behind report 04. 2026-11-16. From the audit's end: 13 and 14, the whole-diff review, 15, the
+  census afterwards, and 16, the final checks for lost work and against the audit's goals. 2026-12-26.
