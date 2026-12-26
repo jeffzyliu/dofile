@@ -5,7 +5,7 @@
 import { engineStarting, otherTab, runOn, takesRun } from "#app/lib/engine/predicates.ts";
 import { PILL_WIDEST, pillTime, refusedRunWords } from "#app/lib/run/words.ts";
 
-import { since } from "#app/state/clock.ts";
+import { secondsSince } from "#app/state/clock.ts";
 import { engine, isolated } from "#app/state/engine.ts";
 import { showPhone } from "#app/state/layout.ts";
 import { showToast } from "#app/state/notices.ts";
@@ -198,7 +198,7 @@ export function PhoneRun() {
   const brk = breakState();
   const sel = running ? null : selection.value;
   const range = sel && !run.disabled && !run.start ? (sel[0] === sel[1] ? `${sel[0]}` : `${sel[0]}–${sel[1]}`) : null;
-  const time = running ? pillTime(since(st.t0)) : "";
+  const time = running ? pillTime(secondsSince(st.t0)) : "";
   const all = [
     ...RUN.map((l) => (
       <>
