@@ -659,16 +659,8 @@ All fixed in #211.
   loads, or keeps the fallback font (seen in iPhone emulation).
 
 **In the code and the tests.**
-- `DownloadDialog.tsx` spells a set of state names (`asking`, `none`, `declined`); `test/imports.test.ts` does not list
-  those three and lets it pass.
-- `FileSwitcher.tsx` tells that its menu is open by the label "Open files".
-- `tests/test_engine_web.py` is in neither list of `check-pytest.ts`.
 - `check-pytest` cannot collect OpenDTA's `test_graphics.py`: run as a file of its own, it meets a circular import in the vendored
   engine (CPython too). In the whole suite (`poe ci`) it runs and passes. The script still ends with exit 0.
-- `check-snapshot --timeout 0` means no limit, and a limit of 0 in `scripts/lib/shards.ts` ends a case at once.
-- Labels of the drawings ("S 9", "P/.csv") are gone from the CSS and remain in TypeScript comments; `STYLE.md` does not say
-  whether they may stay.
-- Three exported lists declare several names in one statement (`state/notices.ts`, `engine/lazy-part.ts`); Biome lets them pass.
 - Long functions: 12 over 100 lines (9 at the start of the audit), `CommandLine`, `uploadNow` and `TreeRow` the longest after the
   graphics worker's factory.
 - The long ordered tests in `files.test.ts` and `engine.test.ts` are not split: their parts share one store or one worker.

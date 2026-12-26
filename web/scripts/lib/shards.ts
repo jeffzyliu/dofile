@@ -15,10 +15,11 @@ export async function runShards<T>(items: T[], shards: number, run: (item: T) =>
 
 type ChildExit = { code: number | null; timedOut: boolean };
 
+/** `limitS` 0: no limit. */
 export const runChild = (
   script: string,
   childArgs: string[],
-  { limitS, onLine }: { limitS?: number; onLine?: (line: string) => void } = {},
+  { limitS = 0, onLine }: { limitS?: number; onLine?: (line: string) => void } = {},
 ) =>
   new Promise<ChildExit>((resolve) => {
     const child = spawn(process.execPath, [script, ...childArgs], {
@@ -28,7 +29,7 @@ export const runChild = (
     let pending = "";
     let timedOut = false;
     const timer =
-      limitS !== undefined
+      limitS > 0
         ? setTimeout(() => {
             timedOut = true;
             child.kill("SIGKILL");

@@ -3,7 +3,7 @@
 
 import type { DialogOf, Stage } from "#app/types.ts";
 
-import { engineLoading, engineStarting } from "#app/lib/engine/predicates.ts";
+import { beforeDownload, engineLoading, engineStarting } from "#app/lib/engine/predicates.ts";
 import { ofTotal, secs, stageNow, stagesOf } from "#app/lib/engine/status-words.ts";
 import { megabytes } from "#app/lib/files/bytes.ts";
 
@@ -114,8 +114,7 @@ function ProgressDialog() {
 }
 
 export function DownloadDialog(_: { dialog: DialogOf<"download"> }) {
-  const st = engine.value;
-  if (st.s === "asking" || st.s === "none" || st.s === "declined") {
+  if (beforeDownload(engine.value)) {
     return (
       <Dialog
         key="ask"

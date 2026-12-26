@@ -294,7 +294,7 @@ test("no CSS reads data-engine, and no view spells a set of engine state names",
     assert.equal(count(readFileSync(join(web, f), "utf8"), /data-engine/), 0, `${f} reads data-engine`);
 
   const names =
-    "(?:checking-lock|checking-cache|failed|failed-twice|ready|running|breaking|waiting|starting-list|starting-worker|downloading|other-tab-idle|other-tab-taking)";
+    "(?:none|asking|declined|checking-lock|checking-cache|failed|failed-twice|ready|running|breaking|waiting|starting-list|starting-worker|downloading|other-tab-idle|other-tab-taking)";
   const set = new RegExp(`"${names}"\\s*(?:\\|\\||&&|,)\\s*(?:[\\w.]+\\s*===?\\s*)?"${names}"`);
 
   for (const f of SRC.filter((f) => f.endsWith(".tsx")))

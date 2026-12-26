@@ -1,7 +1,7 @@
 //   npm run check-snapshot [-- options]
 //   --only conformance|compat    the corpus and the probes, or the Stata 14 reference cases
 //   --cases a,b,c                only those reference cases
-//   --shards 4  --timeout 300    processes at a time; seconds for each case
+//   --shards 4  --timeout 300    processes at a time; seconds for each case, 0 for no limit
 //   --dir PATH                   another snapshot folder
 //   --normal [--pandas]          the normal engine instead; with pandas, which the page does not load
 
@@ -206,7 +206,7 @@ type ChildOutcome = { code: number | null; result: { failed?: number } | null; t
 const runChild = async (childArgs: string[], limitS: number): Promise<ChildOutcome> => {
   let result: ChildOutcome["result"] = null;
   const { code, timedOut } = await runScript(fileURLToPath(import.meta.url), ["--child", ...childArgs, ...passArgs], {
-    limitS: limitS || undefined,
+    limitS,
     onLine: (line) => {
       if (line.startsWith("RESULT ")) {
         result = JSON.parse(line.slice(7));

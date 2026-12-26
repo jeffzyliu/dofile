@@ -129,6 +129,11 @@ export function closeMenu({ restoreFocus = true }: { restoreFocus?: boolean } = 
   if (restoreFocus && m.restore?.isConnected) m.restore.focus();
 }
 
+export function isMenuOpenAt(anchor: HTMLElement | null): boolean {
+  const open = openMenuState.value?.anchor;
+  return open != null && open === anchor;
+}
+
 export function MenuButton({
   label,
   items,
@@ -144,7 +149,7 @@ export function MenuButton({
 }) {
   const own = useRef<HTMLButtonElement>(null);
   const ref = given ?? own;
-  const open = openMenuState.value?.anchor != null && openMenuState.value.anchor === ref.current;
+  const open = isMenuOpenAt(ref.current);
   const show = (focus: "first" | "last") => openMenu({ label, items, anchor: ref.current, focus });
 
   return (

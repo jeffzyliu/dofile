@@ -19,15 +19,15 @@ type IdleStep = "run" | "later" | "write" | "unpack-more" | "warm" | "native" | 
 
 // The region: four Int32 words (the seqlock's counter is the last), then the compressed part, or the reason it failed
 // as UTF-8.
-export const PART_PENDING = 0,
-  PART_LANDED = 1,
-  PART_FAILED = 2;
+export const PART_PENDING = 0;
+export const PART_LANDED = 1;
+export const PART_FAILED = 2;
 
 // HDR_COPY numbers the fetches of the part, so that a message about an older copy can be told apart
-export const HDR_STATE = 0,
-  HDR_LENGTH = 1,
-  HDR_COPY = 2,
-  HDR_SEQ = 3;
+export const HDR_STATE = 0;
+export const HDR_LENGTH = 1;
+export const HDR_COPY = 2;
+export const HDR_SEQ = 3;
 
 export const PART_HEADER = 16; // bytes
 

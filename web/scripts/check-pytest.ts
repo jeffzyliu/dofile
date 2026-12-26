@@ -18,7 +18,8 @@ import { runChild, runShards } from "./lib/shards.ts";
 
 const out = resolve(arg("--out", `${repo}/.claude/scratch/pytest-wasm`));
 // Left out: tests that start subprocesses or need the `mcp` package or the repo's src/ tree, and what web/test covers.
-const REPO_TESTS = ["tests/test_engine.py"];
+// Two tests of test_engine_web.py start a process, so they fail here.
+const REPO_TESTS = ["tests/test_engine.py", "tests/test_engine_web.py"];
 
 if (hasFlag("--child")) {
   const file = arg("--child", "");
