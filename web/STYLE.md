@@ -25,6 +25,8 @@ before writing or reviewing code in `web/`. A rule that a check enforces names t
 - **A function with an explicit `Promise<...>` return type is `async`** (Grit rule in `biome/architecture.grit`;
   syntactic, so it does not see an inferred type). An exception (a cached promise, a promise-like object, a deliberate
   synchronous throw) takes `// biome-ignore lint/plugin: <reason>`.
+- **A promise nothing waits for is marked `void`.** Biome's `noFloatingPromises` is an error but finds only part of the
+  cases (a bare `navigator.storage.persist()` passes), so look for them when reading too.
 - **In an object literal, a named function is a method** (`async handle(args) { ... }`), not an arrow property
   (`handle: async (args) => ...`), unless it needs the enclosing `this`. No rule checks it; convert an older file's
   arrow properties when you change the file.
