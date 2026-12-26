@@ -9,7 +9,6 @@ import { test as base, errors, expect } from "@playwright/test";
 
 export { expect };
 
-// Gets past the download prompt, if the page asks. Call it after each goto or reload that should start the engine.
 export async function startEngine(page: Page) {
   await expect
     .poll(
@@ -97,7 +96,6 @@ export async function run(page: Page, code: string, rc = 0) {
   return r!;
 }
 
-// what a signal change renders has been laid out
 export const twoFrames = (page: Page) =>
   page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
@@ -108,11 +106,8 @@ export const loadFonts = async (page: Page) => {
   expect(faces, "the stylesheet's faces").toBe(8); // four Latin subsets, four complete files
 };
 
-// The end of the time in which something late could still happen (a focus, a write), in place of a sleep. Call it after
-// the event that the late thing would follow. Three frames, each followed by a task, let the page's effects, microtasks
-// and 0 ms timers run, and what those started in turn. With `store`, a read of the store comes in between: it answers
-// after every write issued before it.
-// It misses a timer of more than about 50 ms, which a Biome rule forbids for focus moves and store writes in src/app.
+// The end of the time in which something late (a focus, a write) could still happen. Call it after the event the late
+// thing would follow. It misses timers over about 50 ms, which a Biome rule forbids for focus moves and store writes.
 export const settle = (page: Page, { store = false }: { store?: boolean } = {}) =>
   page.evaluate(async (store) => {
     const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));

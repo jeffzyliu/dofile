@@ -30,7 +30,6 @@ import {
   showTabs,
 } from "./seed.ts";
 
-// on `[data-editor]` or inside it: CodeMirror focuses its `.cm-content`
 const inEditor = (page: Page) => page.evaluate(() => Boolean(document.activeElement?.closest("[data-editor]")));
 
 test.beforeEach(async ({ page }) => {
@@ -39,7 +38,6 @@ test.beforeEach(async ({ page }) => {
   await expect.poll(() => engineState(page)).toBe("none");
 });
 
-// its "help summarize" link is a control that the engine's state turns off
 async function showLogWithHelp(page: Page) {
   await seedLog(page, [
     { t: "head" },
@@ -73,7 +71,6 @@ test("no engine: the banner brings the prompt back; Not now leads to the banner 
   await expect(prompt).toHaveCount(0);
   await expect(bannerOf(page, "The engine isn't downloaded.")).toBeVisible();
 
-  // the banner's button was gone while the prompt was open: the focus goes to the editor, not <body>
   await expect.poll(() => inEditor(page)).toBe(true);
 });
 
@@ -126,7 +123,6 @@ test("another tab: the take-over button is aria-disabled while it is in progress
   await expect(use).toHaveClass(/\boff\b/);
   await expect(use).toHaveText("Use dofile in this tab");
 
-  // no take-over reaches the machine: it would record a drop
   const before = await page.evaluate(() => window.__dofile.drops().length);
 
   // force: Playwright won't click an aria-disabled button
@@ -352,7 +348,6 @@ test("the editor's and the Files pane's banners hand the focus on too: save-fail
   const phone = isPhone(page);
   const more = page.getByRole("button", { name: "More actions" });
 
-  // run-changed with no such file: "Reload from the run" reads nothing and only dismisses the banner
   const cases: { banner: Banner; words: string; button?: string; view?: PhoneView }[] = [
     { banner: { b: "save-failed", path: "a.do", message: "the disk is full" }, words: "a.do couldn't be saved" },
     { banner: { b: "run-changed", path: "t.csv" }, words: "The run changed t.csv." },
@@ -722,7 +717,6 @@ test("Reset asks once anything has run on the engine (data, a global, a scalar);
 
   expect((await page.evaluate(() => window.__dofile.run('display "$g"')))?.rc).toBe(0);
 
-  // the file whose run the reset cut, not the active tab
   await page.evaluate(() => window.__dofile.store.write("again.do", new TextEncoder().encode("display 40+2\n")));
   await page.evaluate(() => window.__dofile.store.write("other.do", new TextEncoder().encode("display 7\n")));
 

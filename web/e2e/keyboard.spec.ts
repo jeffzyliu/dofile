@@ -75,7 +75,6 @@ test("the keyboard's layout: the full-size graph view covers the visible area wi
   expect(viewer.bottom).toBeGreaterThanOrEqual(400);
 });
 
-// preventScroll, so that iOS does not pan the page up to the field
 test("a tap on the phone's command line focuses it without scrolling the page, the caret at the end", async ({
   page,
   hasTouch,
@@ -217,7 +216,6 @@ test("a new file's name field and its reason line are inside the list's visible 
   expect(await inside(".rename-problem")).toBe(true);
 });
 
-// so that iOS does not pan the page by the keyboard's height
 test("with the keyboard open a touchmove is cancelled unless a scroller under the finger can follow it, and not after it closes", async ({
   page,
 }) => {
@@ -232,7 +230,6 @@ test("with the keyboard open a touchmove is cancelled unless a scroller under th
     document.body.append(box);
   });
 
-  // `dy`: px the finger moves up; `dx`: left
   const cancelled = (sel: string, dy: number, dx = 0) =>
     page.evaluate(
       ([s, d, h]) => {
@@ -266,13 +263,11 @@ test("with the keyboard open a touchmove is cancelled unless a scroller under th
   expect(await cancelled("#inner", 40)).toBe(false);
   expect(await cancelled("#inner", -40)).toBe(true);
 
-  // a move too short to give an axis is judged on both
   expect(await cancelled("#scroller", 0)).toBe(false);
   expect(await cancelled("#scroller", 1, 2)).toBe(false);
   expect(await cancelled(".topbar", 0)).toBe(true);
   expect(await cancelled(".topbar", 1, 2)).toBe(true);
 
-  // a drag of a selection's handle is the browser's; a caret alone is not a selection
   await page.evaluate(() => {
     const p = document.createElement("p");
     p.id = "para";
@@ -287,7 +282,6 @@ test("with the keyboard open a touchmove is cancelled unless a scroller under th
   expect(await cancelled("#w1", 40)).toBe(true);
   await page.evaluate(() => document.getElementById("para")!.remove());
 
-  // getSelection() does not show the selection in a text field
   await page.evaluate(() => {
     const input = Object.assign(document.createElement("input"), { id: "field", value: "display 1" });
     document.body.append(input);

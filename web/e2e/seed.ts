@@ -1,4 +1,3 @@
-// What a test sets up in the page's state through the hook. The casts write signals that a view may only read.
 import type { Page } from "@playwright/test";
 import type { Signal } from "@preact/signals";
 
@@ -8,7 +7,6 @@ type State = DofileHook["state"];
 type Writable<K extends keyof State> = State[K] extends { value: infer T } ? Signal<T> : never;
 
 type EngineState = State["engine"]["value"];
-// any fields: a test may show a state with some left out
 export type EngineSeed = { s: EngineState["s"] } & Record<string, unknown>;
 export type Banner = Parameters<State["addBanner"]>[0];
 export type Dialog = NonNullable<State["dialog"]["value"]>;
@@ -106,11 +104,9 @@ export const showGraphFull = (page: Page) =>
     window.__dofile.state.showFullSize();
   });
 
-// a space at its end, without typing
 export const markDirty = (page: Page, path: string) =>
   page.evaluate((p) => window.__dofile.documents.markDirty(p), path);
 
-// a phone stays on its view, where opening a file would show the Editor
 export const activateTab = (page: Page, path: string) =>
   page.evaluate((p) => window.__dofile.documents.activate(p), path);
 

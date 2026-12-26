@@ -1,5 +1,4 @@
-// The graphics part (matplotlib) is a file of its own, which the page fetches after the start files
-// (docs/lazy-matplotlib.md). page.route holds or refuses its request: it sees the worker's requests too.
+// page.route sees the worker's requests too, so it can hold or refuse the graphics part.
 import { readFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
 
@@ -40,7 +39,6 @@ async function holdPart(page: Page) {
   return { release, seen };
 }
 
-// as over plain http on a LAN address: no SharedArrayBuffer
 async function withoutIsolation(page: Page) {
   await page.route(
     (url) => url.searchParams.has("test"),
@@ -278,7 +276,6 @@ test("a workbook's picture survives putexcel and export excel: the command waits
   await startEngine(page);
   await ready(page);
 
-  // the part is still held: this would hang if it waited
   const plain = await run(
     page,
     "putexcel set new.xlsx\nputexcel A1 = 1\nputexcel set new.xlsx, modify\nputexcel B2 = 5",
@@ -428,7 +425,6 @@ test("a damaged part found while idle: the Cache entry is dropped and the part f
   let hits = 0;
 
   await page.route(PART, async (route) => {
-    // the right size, but not brotli
     if (++hits === 1)
       await route.fulfill({
         body: Buffer.alloc(list.snapshot.graphics.size, 7),
@@ -441,7 +437,6 @@ test("a damaged part found while idle: the Cache entry is dropped and the part f
   await startEngine(page);
   await ready(page);
 
-  // no run: the idle steps find the damage
   await expect.poll(() => hits, { timeout: 30_000 }).toBe(2);
 
   await run(page, "clear\nset obs 5\ngen x = _n");

@@ -325,7 +325,6 @@ test("Save keeps a file's form: a \\r\\n file edited and saved has \\r\\n throug
   expect(await bytes("b.csv")).toBe("\uFEFFa,b\r\n1,2\r\n3,4");
   await expect.poll(() => dirty("b.csv")).toBe(false);
 
-  // a do-file loses its BOM on Save: the engine would read it as part of the first command (ODT-34)
   const rename = async (from: string, to: string) => {
     if (isPhone(page)) await view(page, "Files");
     await page
@@ -426,8 +425,6 @@ test("a rename while Save writes: the save follows the tab to its new name (clea
   const content = page.locator(".cm-content");
   const tabs = () => page.evaluate(() => window.__dofile.state.tabs.value.map((t: any) => [t.path, t.dirty]));
 
-  // The next store.write writes at once but answers only at window.__answer(), as a slow store would; with `fail` it
-  // writes nothing and rejects.
   const hold = (fail: boolean) =>
     page.evaluate((fail) => {
       const s = window.__dofile.store as any;
@@ -462,7 +459,6 @@ test("a rename while Save writes: the save follows the tab to its new name (clea
       .poll(() => page.evaluate(() => window.__dofile.state.tabs.value.map((t: any) => t.path)))
       .toEqual([to]);
 
-    // the row takes the focus when it is drawn: the rename is over
     await expect(
       page
         .getByRole("tree", { name: "Files" })
@@ -556,8 +552,6 @@ test("a rename takes the reset banner's cut file along when that file is not ope
   expect(await cut()).toEqual(["e/a.do"]);
 });
 
-// The next `store[method]` changes the store at once, and answers only at window.__answer(): the window in which the
-// store has changed but the page's tabs have not.
 const holdAnswer = (page: Page, method: "rename" | "remove") =>
   page.evaluate((method) => {
     const s = window.__dofile.store as any;
@@ -1333,7 +1327,6 @@ test("the log: under an error, the OQ-10 note where the engine's own words do no
   await page.goto("?test=manual");
   await page.waitForFunction(() => "__dofile" in window);
 
-  // the engine's own text for these errors (src/dofile/browser.py)
   const end = (rc: number) => ({ kind: "command" as const, fresh_locals: false, rc, line: 1, seconds: 0.1 });
   await seedLog(page, [
     { t: "text", runId: 1, text: ". restore\nnothing to restore\nr(622);\n", end: end(622) },
@@ -1599,7 +1592,6 @@ test("Run: the run-head, the graph after its echo, the error line marked, Go to 
 
   await expect.poll(caretLine).toBe("summarize nosuch");
 
-  // Run selection keeps the locals: line 7 uses `k`
   await page.evaluate(() => window.__dofile.run("local k = 41"));
   await ready(page);
   if (phone) await view(page, "Editor");
@@ -2070,7 +2062,6 @@ const contrastOf = (page: Page, selector: string, pseudo: string | null) =>
       const text = getComputedStyle(el, pseudo as string | null);
       const ground = getComputedStyle(el);
 
-      // greyed by opacity: not measured here
       if (Number(text.opacity) !== 1 || Number(ground.opacity) !== 1) return 0;
 
       const [a, b] = [lum(text.color), lum(ground.backgroundColor)].sort((x, y) => y - x);
@@ -2120,7 +2111,6 @@ test("the command line with no engine: disabled, with the hint while it is empty
   const startWidth = (await start.boundingBox())!.width;
   const fieldWidth = (await field.boundingBox())!.width;
 
-  // the instant before the field is drawn disabled
   const prevented = await field.evaluate((el) => {
     const e = new Event("paste", { bubbles: true, cancelable: true });
     const dt = new DataTransfer();
@@ -2201,7 +2191,6 @@ test("with no engine nothing offers to run: Run is Start engine and Ctrl/Cmd+Ent
   if (!isPhone(page)) await expect(bar.getByRole("button", { name: "Run selection" })).toBeDisabled();
   await expect(start).toBeEnabled();
 
-  // the repeats of a held key now land on the prompt's "Download", which has the focus, and must not press it
   const prompt = page.getByRole("dialog", { name: "Download the engine?" });
   const mod = process.platform === "darwin" ? "Meta" : "Control";
 
@@ -2244,7 +2233,6 @@ test("with no engine nothing offers to run: Run is Start engine and Ctrl/Cmd+Ent
 test("while the engine starts, a command is refused with words and the draft stays; a start that fails under the caret, and Start engine pressed by keyboard, leave the focus where it was; Ctrl/Cmd+Enter after a failed start tries again, and says why where it cannot", async ({
   page,
 }) => {
-  // the build's list is held, then refused: the state stays `downloading` until the test lets it fail
   let release = () => {};
   let requests = 0;
 
@@ -2604,7 +2592,6 @@ test("a file's form follows the store's text the editor takes: a run's version (
     await expect.poll(() => dirty(path)).toBe(false);
   };
 
-  // file write: the engine's own writes end lines with "\n"
   await open(page, "x.csv");
   await content.click();
   await page.keyboard.press("ControlOrMeta+End");
@@ -2673,7 +2660,6 @@ test("a file's form follows the store's text the editor takes: a run's version (
   await page.keyboard.press("ControlOrMeta+s");
   await expect.poll(() => storedText(page, "b.do")).toBe("display 40+2\r\n");
 
-  // "d": no BOM
   expect((await page.evaluate(async () => [...(await window.__dofile.store.read("b.do"))]))[0]).toBe(0x64);
 
   const after = await nested();
@@ -2708,7 +2694,6 @@ test("S 15's note under a nested do in a loop: one note, after the loop's echo o
   });
   await expect(note).toHaveCount(1);
 
-  // the loop's body is echoed once, before its passes run sub.do twice
   const echo = await note.evaluate((el) => {
     let n = el.previousSibling;
     while (n && n.nodeType === Node.TEXT_NODE) n = n.previousSibling;

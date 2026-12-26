@@ -513,8 +513,7 @@ test("the folded file list with no files: opened by keyboard, the focus goes to 
   await expect(pane.getByRole("button", { name: "File actions" })).toBeFocused();
 });
 
-// An iPhone scrolled the page by a few px. No real keyboard or touch scroll here, so this guards the layout: the
-// document is no larger than the window, and a scroll by script or wheel leaves it at the top.
+// An iPhone scrolled the page by a few px. No browser here has a real touch scroll, so this guards the layout instead.
 test("phone: the page cannot scroll; only panes do", async ({ page, isMobile }) => {
   test.skip(!isMobile, "the iPhone profile");
   await page.goto("?test=manual");
@@ -673,8 +672,6 @@ test("key hints: none in sight on a phone (the top bar, a file's menu, the ⋯ m
     { t: "text", runId: 1, text: ". do a.do\n\n. display 1\n1\n\nend of do-file\n", unsaved: ["a.do"] },
   ]);
 
-  // Every text in sight that names a key. In sight: no ancestor up to .app is visually hidden (a box of 1 px) or
-  // visibility: hidden.
   const keysInSight = () =>
     page.evaluate(() => {
       const KEY = /⌘|\bCtrl\b|\bEsc\b|\bF\d{1,2}\b|↵|↩/;
@@ -683,7 +680,6 @@ test("key hints: none in sight on a phone (the top bar, a file's menu, the ⋯ m
       const seen = (el: Element | null) => {
         if (!el || getComputedStyle(el).visibility === "hidden") return false;
         for (let e: Element | null = el; e && e !== app.parentElement; e = e.parentElement) {
-          // no box of its own (the phone's .out)
           if (getComputedStyle(e).display === "contents") continue;
           const r = e.getBoundingClientRect();
           if (r.width <= 1 || r.height <= 1) return false;

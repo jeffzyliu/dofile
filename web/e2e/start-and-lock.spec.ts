@@ -29,7 +29,6 @@ type StartFiles = {
   snapshot: {
     snapshot: { name: string; raw: number; size: number };
     bundle: { name: string; raw: number; size: number };
-    // the graphics part: in `download`, no start file
     graphics?: { name: string; raw: number; size: number };
   };
 };
@@ -42,7 +41,6 @@ declare global {
 
 const paths = (page: Page) => page.evaluate(() => window.__dofile.state.files.value.map((f) => f.path).sort());
 
-// their workers' requests too
 function requests(context: BrowserContext) {
   const urls: string[] = [];
   context.on("request", (r) => urls.push(r.url()));
@@ -50,7 +48,6 @@ function requests(context: BrowserContext) {
 }
 const elsewhere = (urls: string[], origin: string) =>
   urls.filter((u) => !u.startsWith(`${origin}/`) && !u.startsWith(`blob:${origin}/`) && !u.startsWith("data:"));
-// its URL can carry a ?v=
 const pathOf = (url: string) => new URL(url).pathname;
 
 async function runSample(page: Page) {
@@ -113,8 +110,7 @@ test.describe(() => {
       true,
     );
 
-    // null: the browser has no such API. Firefox asks the user and leaves persist() unanswered, but the page has the
-    // state all the same.
+    // null: the browser has no such API; Firefox leaves persist() unanswered until the visitor decides
     const kept = await page.evaluate(async () => ({
       answer: window.__dofile.persisted(),
       calls: window.__persistCalls ?? null,
@@ -197,7 +193,6 @@ test("download: the counts reach the total, abort keeps the finished files, and 
     list.files.find((f) => f.path.startsWith("snapshot/heap"))!.path.slice("snapshot/".length),
   );
 
-  // nothing should ask for the manifest: the request would fail, and is looked for below
   await context.route("**/snapshot/manifest.json", (route) => route.abort());
   const urls = requests(context);
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
@@ -250,7 +245,6 @@ test("download: the counts reach the total, abort keeps the finished files, and 
     };
   });
 
-  // the total is what comes before the start: a lazy graphics part follows it
   const part = list.snapshot.graphics?.size ?? 0;
   expect(second.done).toEqual({
     cached: true,
@@ -266,7 +260,6 @@ test("download: the counts reach the total, abort keeps the finished files, and 
   const again = urls.slice(asked).map(pathOf);
   for (const path of kept) expect(again, `${path} was kept by the first try`).not.toContain(path);
 
-  // the files are now unreachable, so a start that asked the network for one would fail
   await context.route(
     (url) => wanted.includes(url.pathname),
     (route) => route.abort(),
@@ -363,7 +356,6 @@ test("a damaged file in the cache fails the start once and is fetched again by t
   await runSample(page);
 });
 
-// only a real worker shows whether the reason gets across: its script throws outside any op
 test("a worker that crashes twice while it starts: out of memory is named and keeps the start files; another error drops them", async ({
   page,
 }) => {
@@ -398,8 +390,8 @@ test("a worker that crashes twice while it starts: out of memory is named and ke
   await expect.poll(cached, { message: "a reload downloads them fresh" }).toBe(false);
 });
 
-// The Cache is emptied after a first start, as a browser may evict it. The worker then fetches the files itself and
-// keeps nothing: a host's error page sent with status 200 could otherwise stay in the Cache for good.
+// The Cache is emptied, as a browser may do. The worker must not refill it: an error page sent with status 200 could
+// stay for good.
 test("a restart whose files are no longer in the Cache works and writes nothing to it", async ({ page }) => {
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
   await page.goto("?test=manual");
@@ -475,7 +467,6 @@ test("engine lock: a second tab gets no engine and writes nothing; taking over e
 
   await expect.poll(() => engineState(second)).not.toMatch(/^(other-tab|checking)/);
 
-  // a browser that kept nothing asks
   await startEngine(second);
   await ready(second);
   await expect(otherTabDialog(second)).toBeHidden();

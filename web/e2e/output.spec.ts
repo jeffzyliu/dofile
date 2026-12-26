@@ -1,5 +1,4 @@
-// The clipboard is replaced by a recorder in every page: reading the real one needs a permission that each browser
-// handles its own way. The tests that need an engine are one test, since each start costs a while.
+// The clipboard is a recorder: reading the real one needs a permission that each browser handles its own way.
 import type { Page } from "@playwright/test";
 
 import {
@@ -56,8 +55,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function showOutputTab(page: Page, outputTab: "graph" | "data" | "results") {
-  if (isPhone(page))
-    await showPhoneView(page, outputTab as PhoneView); // never "graph": the phone has no Graph tab
+  if (isPhone(page)) await showPhoneView(page, outputTab as PhoneView);
   else await page.getByRole("tab", { name: outputTab[0].toUpperCase() + outputTab.slice(1), exact: true }).click();
 }
 const copied = (page: Page) => page.evaluate(() => window.__copied);
@@ -391,7 +389,6 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
 
     const copyImage = viewer.getByRole("button", { name: "Copy image" });
     if (await copyImage.isEnabled()) {
-      // off in a browser that cannot put an image on the clipboard: a click would wait for it to be enabled
       await copyImage.click();
       await expect(viewer.locator(".vsaid")).toHaveText("Copied");
       expect(await copied(page)).toContain("image:1");
@@ -540,7 +537,6 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
   await expect(page.getByRole("button", { name: /^Locals/ })).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator(".rs .row", { hasText: "`controls'" })).toContainText("age educ");
 
-  // the engine's presets (F1 "help advice;" ...) are left out while they have their own value
   const globalsHead = page.getByRole("button", { name: /^Globals/ });
   await expect(globalsHead.locator(".count")).toHaveText("1");
   await globalsHead.click();
@@ -568,7 +564,7 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
     return { ...m, spare: m.cut ? -1 : m.spare };
   };
 
-  const plain = await tint("e(rank)"); // a row the pointer has not been on
+  const plain = await tint("e(rank)");
   await copyBtn("e(N)").click();
   expect((await copied(page)).at(-1)).toBe("160");
   await expect(toastOf(page)).toHaveText("Copied e(N)");
@@ -684,7 +680,6 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
   await page.keyboard.press("ControlOrMeta+c");
   expect((await copied(page)).at(-1)).toBe(nextValue);
 
-  // as over plain http on a LAN
   await page.evaluate(() => {
     window.__clip = navigator.clipboard;
     Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });

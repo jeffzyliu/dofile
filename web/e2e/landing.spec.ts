@@ -21,7 +21,6 @@ const where = (url: string) => {
 };
 const landingHeading = (page: Page) =>
   page.getByRole("heading", { level: 1, name: "dofile: run Stata-syntax do-files in your browser" });
-// the desktop card's or the phone hero's; the other is display: none
 const openEditor = (page: Page) => page.getByRole("link", { name: "Open the editor →" }).locator("visible=true");
 
 test("the landing page shows its content, and the pages that do not exist are 404, not the editor", async ({
@@ -178,14 +177,12 @@ test("the theme button cycles System, Light, Dark; the choice is kept under the 
   expect(await theme()).toBe("dark");
   await expect(button).toHaveAccessibleName("Theme: dark. Press to follow the system, then light.");
 
-  // no module runs at all: the inline script in <head> sets the theme before the first paint
   await page.route("**/*.js", (route) => route.abort());
   await page.reload();
   expect(await theme()).toBe("dark");
   await expect(button).toBeHidden();
   await page.unroute("**/*.js");
 
-  // the editor uses the same key, but it is another origin, and the browser keeps the choice per origin
   expect(await page.evaluate(() => localStorage.getItem("dofile.theme"))).toBe("dark");
 
   await page.goto("?test=manual");
@@ -402,7 +399,6 @@ test("the pages' addresses, on the site's origin: / and /commands/, a folder wit
     expect(r.headers()["cross-origin-embedder-policy"], url).toBeUndefined();
   }
 
-  // as the host does (Cloudflare's auto-trailing-slash)
   for (const [from, to] of [
     ["/commands", "/commands/"],
     ["/commands.html", "/commands/"],

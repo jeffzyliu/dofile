@@ -80,7 +80,6 @@ scatter lwage yrsed`,
   expect(r.log).toContain("M=15528");
 });
 
-// `export sasxport` needs pandas, which the page leaves out: it must say so with rc 199 (ODT-32), not crash.
 test("legacy .xls and the ReadStat formats work: xlwt, xlrd and pyreadstat are installed", async ({ page }) => {
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
   await page.goto("?test");

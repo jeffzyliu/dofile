@@ -220,7 +220,7 @@ test("tabs: a second file opens a second tab; a tab with no edits closes at once
 
     await settle(page);
 
-    expect(await movesOf(page)).toEqual(["tab:b.do×"]); // the tab holds its × button
+    expect(await movesOf(page)).toEqual(["tab:b.do×"]);
 
     await page.keyboard.press("Delete");
     await expect.poll(() => openTabs(page)).toEqual([]);
@@ -409,7 +409,6 @@ test("a renamed row drawn after the visitor clicked another row leaves the focus
   await settle(page);
   await expect(row(page, /^c\.do/)).toBeFocused();
 
-  // the request ended when b.do was drawn, rather than wait to fire later
   expect(await page.evaluate(() => window.__dofile.focusWanted.value)).toBeNull();
 });
 
@@ -551,9 +550,7 @@ test("the row menu (Shift+F10, right click, the ⋯): Delete asks, Cancel is the
   await expect(page.getByRole("menuitem", { name: "Delete all files…" })).toHaveAttribute("aria-disabled", "true");
 });
 
-// Presses the keys with Alt, Ctrl, then Cmd held, and returns what went wrong: the keys that were prevented (the
-// browser's Back would be swallowed) and those that moved the focus. The events are made in the page, since a real
-// Alt+Left could go back.
+// made in the page: a real Alt+Left could go back
 const modifierKeys = (page: Page) =>
   page.evaluate(() => {
     const prevented: string[] = [];
@@ -1033,7 +1030,6 @@ test("a tap on the name of the current folder makes the top current and does not
   await expect(plus(page)).toHaveAccessibleName("New file in data/");
 });
 
-// the desktop habit for "open it": the second click is not a second tap
 test("a double-click on a folder makes it current and unfolds it", async ({ page }) => {
   await setUp(page, NESTED_FILES);
   const data = row(page, /^data\//);
@@ -1145,7 +1141,6 @@ test("the current folder in forced colors: a Highlight outline and no fill (Chro
   await page.emulateMedia({ forcedColors: "active" });
   await row(page, /^data\//).click();
 
-  // forced colors drop the inset box-shadow, so the outline is a real one
   const style = (loc: ReturnType<typeof row>) =>
     loc.evaluate((el) => ({
       bg: getComputedStyle(el).backgroundColor,
@@ -1177,7 +1172,6 @@ test('the "+" twice from a folder\'s file row: both drafts are in the folder (th
   await expect(field).toBeFocused();
   expect(await levelOf(field)).toBe("2");
 
-  // the store's write waits for the test, so the first draft is still not in the list at the second click
   await page.evaluate(() => {
     const w = window as any;
     const s = w.__dofile.store;
@@ -1353,7 +1347,6 @@ test("upload with name clashes: Enter keeps mine; Do the same with Replace repla
     "new new.do",
   ]);
 
-  // other bytes, so that a.do and b.do clash again
   const again = (name: string) => ({ ...file(name), buffer: Buffer.from(`newer ${name}`) });
   await input.setInputFiles(["a.do", "b.do", "z.do"].map(again));
   await expect(page.getByRole("alertdialog", { name: "a.do is already here" })).toContainText("clash 1 of 2");
@@ -1619,7 +1612,6 @@ test("a drop anywhere on the page: the Files pane is marked while a drag is over
   await expect(row(page, /^dropped\.do/)).toBeVisible();
   await expect(toastOf(page)).toHaveText("1 file uploaded");
 
-  // the page's listener takes the drop in the capture phase, so an element under it never sees it
   const seen = await page.evaluate(() => {
     let reached = false;
 
@@ -1655,7 +1647,6 @@ test("two quick drops of one path apply in drop order, whichever read ends first
   test.setTimeout(30_000);
   await setUp(page, {});
 
-  // the first drop's read is held until the second one's has ended, so the reads end in the other order
   await page.evaluate(() => {
     const read = File.prototype.arrayBuffer;
     let release = () => {};
@@ -1722,7 +1713,6 @@ test("a drag that began in the page (a graph image, which Chromium and WebKit li
 
   await fire("dragstart");
 
-  // the dragend never came (the dragged element was removed)
   await page.mouse.move(10, 10);
   await page.mouse.move(20, 20);
   await fire("drop", "later.do");
