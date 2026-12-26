@@ -69,7 +69,7 @@ The proposal's six rules for every brief (its section 5) stand. Added here:
     the R1 note before R1; the S6 note before S6.
 12. **Renames happen inside the restructure that owns the file, not before.** A rename is never in the same commit as a
     spacing change. Before a rename, grep `biome/architecture.grit` and `test/imports.test.ts`: they match identifiers by
-    name. The rules are in `.claude/rules/web-naming.md` and `web-code-style.md` (Spacing).
+    name. The rules are in `.claude/rules/web/naming.md` and `code.md` (Spacing).
 
 Agents: one builder per item in its own worktree, then a fresh reviewer, which has not seen the building, at the
 builder's tier or above; at most five at once; 80 tool calls per agent. A failing check gets an agent of its own that

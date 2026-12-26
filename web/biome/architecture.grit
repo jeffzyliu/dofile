@@ -223,23 +223,23 @@ or {
     or {
       and {
         $m <: r"(?:OpenTab|openTab)",
-        register_diagnostic(span=$m, message="the glossary (.claude/rules/web-naming.md) calls this EditorTab (an open file in the editor)")
+        register_diagnostic(span=$m, message="the glossary (.claude/rules/web/naming.md) calls this EditorTab (an open file in the editor)")
       },
       and {
         $m <: r"(?:phoneTab|PhoneTab)",
-        register_diagnostic(span=$m, message="the glossary (.claude/rules/web-naming.md) calls this phoneView (the phone's bottom bar)")
+        register_diagnostic(span=$m, message="the glossary (.claude/rules/web/naming.md) calls this phoneView (the phone's bottom bar)")
       },
       and {
         $m <: r"(?:tabLock|TabLock)",
-        register_diagnostic(span=$m, message="the glossary (.claude/rules/web-naming.md) calls this engineLock (the Web Lock)")
+        register_diagnostic(span=$m, message="the glossary (.claude/rules/web/naming.md) calls this engineLock (the Web Lock)")
       },
       and {
         $m <: r"(?:snapshotBase)",
-        register_diagnostic(span=$m, message="the glossary (.claude/rules/web-naming.md) calls this snapshotURL (the snapshot's folder)")
+        register_diagnostic(span=$m, message="the glossary (.claude/rules/web/naming.md) calls this snapshotURL (the snapshot's folder)")
       },
       and {
         $m <: r"(?:fromSnapshot)",
-        register_diagnostic(span=$m, message="the glossary (.claude/rules/web-naming.md) calls this snapshotStart (whether this is a snapshot start)")
+        register_diagnostic(span=$m, message="the glossary (.claude/rules/web/naming.md) calls this snapshotStart (whether this is a snapshot start)")
       }
     }
   }

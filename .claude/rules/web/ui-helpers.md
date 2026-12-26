@@ -1,12 +1,9 @@
 ---
 paths:
-  - "web/src/**/*.tsx"
-  - "web/src/app/ui/**"
+  - "web/src/app/**"
 ---
 
-# Components and hooks (web/)
-
-## Shared UI pieces
+# UI helpers (web/)
 
 Shared components and hooks are a small library: a consumer learns one contract.
 

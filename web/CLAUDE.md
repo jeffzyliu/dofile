@@ -42,7 +42,7 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   `src/stata/commands.json` is generated (`npm run commands`, which CI checks) and not formatted.
 - **TypeScript that Node can run as is.** Node strips the types, so only erasable syntax is allowed. The engine's types
   are `src/engine/types.ts`; keep them and SPEC section 6 in step.
-- **Code style and the glossary: `.claude/rules/web-*.md`** (code style, names, components and hooks). Claude Code loads
+- **Code style and the glossary: `.claude/rules/web/`** (`comments.md`, `code.md`, `naming.md`, `ui-helpers.md`). Claude Code loads
   each one when it reads a file the rule covers; anyone else reads them before writing or reviewing code here. What a
   tool checks is written only in the tool: `biome.json`, `biome/architecture.grit` and the tests named below.
 - **State.** One module of signals per owner, in `src/app/state/` (`engine.ts`, `files.ts`, `run.ts`, `layout.ts`,
