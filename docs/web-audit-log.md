@@ -712,7 +712,8 @@ compile-time checks and, in a few core files, the design itself earn one. The co
 
 A script compared the code of every TypeScript and CSS file, comments left out, with the version before: the only change is that
 Node's modules are reached through `process.getBuiltinModule` (`client.ts`, `worker-boot.ts`), so three `@vite-ignore` are gone. The
-glossary moved to `web/CLAUDE.md`, and a Biome rule bans the names it replaced.
+glossary moved to `web/CLAUDE.md`, and a Biome rule bans the names it replaced. Later `web/STYLE.md` and the glossary became
+`.claude/rules/web/`, which Claude Code loads with the files they cover.
 
 Found while reading, and left:
 - `work-mirror.ts`, `#saveApart`: about 80 lines in five phases, with `owed` for two different things. `store.ts`, `applyRun`: `deep`,

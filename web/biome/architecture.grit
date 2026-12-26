@@ -1,6 +1,6 @@
 language js(jsx)
 
-// The architecture rules (web/CLAUDE.md) that need the syntax tree. A regex on $filename says which files a rule covers.
+// The architecture rules that need the syntax tree. A regex on $filename says which files a rule covers.
 
 // A default import (import x from "...") is not matched: the pattern also takes "import type" lines, and no module in
 // src/ has a default export, so tsc catches it.
@@ -33,6 +33,12 @@ or {
     $filename <: r".*/src/app/state/focus-targets\.ts$",
     $source <: r".*preact/hooks.*",
     register_diagnostic(span=$m, message="focus-targets.ts imports nothing from preact/hooks: a Node test imports it (the hooks are in ui/focus/hooks.ts)")
+  },
+  value_import($source) as $m where {
+    $filename <: r".*/src/app/.*",
+    $filename <: not r".*/src/app/(?:lib/engine/predicates|controllers/engine)\.ts$",
+    $source <: r".*engine/machine.*",
+    register_diagnostic(span=$m, message="in src/app/ only lib/engine/predicates.ts and controllers/engine.ts take values from the machine: ask predicates.ts")
   },
   `Math.random` as $m where {
     $filename <: r".*/src/engine/machine\.ts$",
@@ -203,6 +209,11 @@ or {
     $props <: not contains `onKeyDown={ignoreHeldEnter}`,
     register_diagnostic(span=$m, message="a Run or Break pill button (aria-disabled, or .pill) in views/ ignores a held Enter: onKeyDown={ignoreHeldEnter}")
   },
+  `import { $names } from "@playwright/test"` as $m where {
+    $filename <: r".*/e2e/.*\.spec\.ts$",
+    $names <: r"(?s).*\b(?:test|expect)\b.*",
+    register_diagnostic(span=$m, message="a spec takes test and expect from e2e/fixtures.ts: its fixture keeps the files and retries a stalled first goto")
+  },
   // Sees only a written return type, not an inferred one.
   or {
     JsFunctionDeclaration(return_type_annotation=TsReturnTypeAnnotation(ty=TsReferenceType(name=`Promise`))),
@@ -223,23 +234,23 @@ or {
     or {
       and {
         $m <: r"(?:OpenTab|openTab)",
-        register_diagnostic(span=$m, message="the glossary (web/CLAUDE.md) calls this EditorTab (an open file in the editor)")
+        register_diagnostic(span=$m, message="the glossary (.claude/rules/web/naming.md) calls this EditorTab (an open file in the editor)")
       },
       and {
         $m <: r"(?:phoneTab|PhoneTab)",
-        register_diagnostic(span=$m, message="the glossary (web/CLAUDE.md) calls this phoneView (the phone's bottom bar)")
+        register_diagnostic(span=$m, message="the glossary (.claude/rules/web/naming.md) calls this phoneView (the phone's bottom bar)")
       },
       and {
         $m <: r"(?:tabLock|TabLock)",
-        register_diagnostic(span=$m, message="the glossary (web/CLAUDE.md) calls this engineLock (the Web Lock)")
+        register_diagnostic(span=$m, message="the glossary (.claude/rules/web/naming.md) calls this engineLock (the Web Lock)")
       },
       and {
         $m <: r"(?:snapshotBase)",
-        register_diagnostic(span=$m, message="the glossary (web/CLAUDE.md) calls this snapshotURL (the snapshot's folder)")
+        register_diagnostic(span=$m, message="the glossary (.claude/rules/web/naming.md) calls this snapshotURL (the snapshot's folder)")
       },
       and {
         $m <: r"(?:fromSnapshot)",
-        register_diagnostic(span=$m, message="the glossary (web/CLAUDE.md) calls this snapshotStart (whether this is a snapshot start)")
+        register_diagnostic(span=$m, message="the glossary (.claude/rules/web/naming.md) calls this snapshotStart (whether this is a snapshot start)")
       }
     }
   }
