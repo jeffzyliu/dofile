@@ -4,7 +4,7 @@ import { batch } from "@preact/signals-core";
 
 import { movedPath, within } from "#app/lib/files/paths.ts";
 import { saveAs } from "#app/lib/files/save-as.ts";
-import { baseName, extOf, freeName, joinPath, parentOf } from "#app/lib/files/tree.ts";
+import { baseName, extOf, freePath, joinPath, parentOf } from "#app/lib/files/tree.ts";
 
 import { files } from "#app/state/files.ts";
 import { addBanner, banners, say } from "#app/state/notices.ts";
@@ -143,7 +143,7 @@ export async function createEntry(kind: keyof typeof NEW_NAMES, dir = "", name?:
   return fileTurn(function* (io) {
     const listed = yield* io.list();
     const taken = [...listed, ...tabs.value].map((f) => f.path);
-    const path = name === undefined ? freeName(dir, NEW_NAMES[kind], taken) : joinPath(dir, name);
+    const path = name === undefined ? freePath(dir, NEW_NAMES[kind], taken) : joinPath(dir, name);
     const there = listed.find((f) => f.path === path) ?? null;
     if (there || isOpenUnsaved(path) || (kind === "folder" && tabs.value.some((t) => t.path === path)))
       throw new StoreConflict(`${path} already exists`, there);

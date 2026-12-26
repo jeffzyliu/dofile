@@ -71,7 +71,7 @@ export function treeRows(files: FileInfo[], folded: ReadonlySet<string> = new Se
 
 /** A name in folder `dir` that no path in `taken` has: `name`, else "untitled-2.do", "untitled-3.do", ... (the number
  *  before the extension). */
-export function freeName(dir: string, name: string, taken: Iterable<string>): string {
+export function freePath(dir: string, name: string, taken: Iterable<string>): string {
   const used = new Set(taken);
   const dot = name.lastIndexOf(".");
   const stem = dot > 0 ? name.slice(0, dot) : name;

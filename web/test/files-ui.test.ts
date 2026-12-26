@@ -96,9 +96,9 @@ test("names and paths: sizes, a free name, what is wrong with a new name (a cont
     "49 MB",
     "2.5 GB",
   ]);
-  assert.equal(T.freeName("", "untitled.do", ["a.do"]), "untitled.do");
-  assert.equal(T.freeName("", "untitled.do", ["untitled.do", "untitled-2.do"]), "untitled-3.do");
-  assert.equal(T.freeName("data", "folder", ["data/folder"]), "data/folder-2");
+  assert.equal(T.freePath("", "untitled.do", ["a.do"]), "untitled.do");
+  assert.equal(T.freePath("", "untitled.do", ["untitled.do", "untitled-2.do"]), "untitled-3.do");
+  assert.equal(T.freePath("data", "folder", ["data/folder"]), "data/folder-2");
   const taken = ["clean.do", "data", "data/wages.dta"];
   assert.equal(T.nameProblem("clean.do", "", taken), "clean.do already exists here.");
   assert.equal(T.nameProblem("clean.do", "", taken, "clean.do"), null, "its own name is not taken");

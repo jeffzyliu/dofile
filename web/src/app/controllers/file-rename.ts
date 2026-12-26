@@ -5,7 +5,7 @@ import { signal } from "@preact/signals-core";
 import { movedPath } from "#app/lib/files/paths.ts";
 import {
   baseName,
-  freeName,
+  freePath,
   joinPath,
   NAME_NOT_ALLOWED,
   nameProblem,
@@ -112,7 +112,7 @@ export function startDraft(kind: keyof typeof NEW_NAMES, dir: string) {
   unfold(dir);
   currentDir.value = dir;
   startRename(
-    freeName(
+    freePath(
       dir,
       NEW_NAMES[kind],
       [...files.value, ...tabs.value].map((f) => f.path), // as createEntry counts them
