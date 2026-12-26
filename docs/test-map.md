@@ -129,7 +129,8 @@ These test the Stata-language engine itself. Grouping is by file name.
 Node runs the `.ts` files as they are (`npm test`); there is no Vitest or Jest. Several files make their tests in a
 loop, so a file has more tests than `test(` lines; `npm run test-counts` counts what the runner reports.
 
-- `helpers.ts`: not a test file: `text`/`bytes`, `sleep` and `until` for any test; it needs no wheel or worker
+- `helpers.ts`: not a test file: `text`/`bytes`, `sleep`, `tick`, `until`, `emptyStore` and the engine state names for
+  any test; it needs no wheel or worker
   (`harness.ts` reads the wheel when imported).
 - `wiring.ts`: not a test file: the stand-in transport, store and engine lock, the wiring of the controllers, and
   `resetState()`, which every `app-*.test.ts` runs before each test (through `useWiring()`): every writable signal of
@@ -138,7 +139,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   controllers.
 - `app-engine.test.ts`: the engine controller (`app/controllers/engine.ts`).
   - Start, Break, reset, crash; the download dialog; the cross-engine lock; stale replies; the race scenarios; a second
-    `connectEngine` releases the earlier wiring's handles (download, graphics subscription).
+    `connectEngine` releases the earlier wiring's handles (download, Break timer, graphics subscription).
   - No engine: a run or command is refused.
 - `app-run.test.ts`: the run controller (`app/controllers/run.ts`): the kept files of a failed run, log, history, graphs, rows, toasts, banners; the shown graph (`graphIndex`, a computed of the picked graph's number: `selectGraph` keeps it when the oldest drop off, a number no longer kept falls back to the last, a cleared log's restarted numbers meet no old pick, `selectGraphAt` stops at both ends) and `showFullSize`/`closeFullSize`; `openDialog`/`closeDialog` (closes any, or only its own kind or object: a dialog that another replaced stays) and `showPhone`.
   - "Clear log" and `canClearLog`; no engine: a command is refused and stays out of `history`; a run's promise settles when
