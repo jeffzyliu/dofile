@@ -10,7 +10,6 @@ export const findText = signal("");
 export const findAt = signal(0);
 export const findReturn = () => returnTo;
 export function openFind(from: HTMLElement | null) {
-  // the phone's menu passes null: it has given the focus back to its ⋯ button
   returnTo = from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
   if (!isPhone.value && !split.value && outputTab.value !== "log") outputTab.value = "log";
   findOpen.value = true;

@@ -1,5 +1,3 @@
-// ---- what the state machine (machine.ts) and the page share ----
-
 export const SIGINT = 2;
 
 export const BROWSE_ROWS = 50;
@@ -13,21 +11,21 @@ export type FailReason = "no-wasm" | "download" | "memory" | "updated" | "unknow
 export interface RunHead {
   kind: "file" | "selection" | "command";
   path?: string;
-  lines?: [number, number]; // first and last, 1-based
+  lines?: [number, number]; // 1-based, both included
   fresh_locals: boolean;
 }
 export type Build = { built: number; files: SnapshotFiles };
 
-// ---- the worker protocol (SPEC section 6) ----
+// ---- the worker protocol ----
 
 export interface LifecycleOps {
   mount: { args: MountArgs; result: void };
   boot: { args: BootArgs; result: About };
   startup: { args: void; result: Startup };
   run: { args: { code: string } & RunOptions; result: RunResult };
-  graphics: { args: void; result: void }; // the graphics part in the shared buffer has changed
+  graphics: { args: void; result: void };
 }
-/** Ops that change nothing, so a view may send one at any time. Only test/engine.test.ts checks that. */
+/** Must change nothing: a view may send one at any time. Only test/engine.test.ts checks that. */
 export interface ReadOps {
   describe: { args: DescribeArgs; result: DataSummary };
   describe_file: { args: { path: string }; result: DataSummary };
@@ -51,11 +49,11 @@ export type FromWorker =
   | { id: number; error: string; name: string; type?: string; saved?: SavedRun }
   | { id: number; log: string }
   | { stage: Stage }
-  | { folderError: string } // /work fell out of step with the store
+  | { folderError: string }
   | { uncaught: PageError }
   | { graphics: "again" | "damaged"; copy: number };
 
-/** "open": the browser's storage could not be read; "copy": its files could not be put into /work. */
+/** "open": the browser's storage could not be read; "copy": its files could not go into /work. */
 export type StoreCause = "open" | "copy";
 export type PageError = { message: string; name: string; type?: string };
 export type StoreError = PageError & { cause: StoreCause };
@@ -140,7 +138,6 @@ export type SavedRun = { files: FileChange[]; skipped: string[]; store_error?: s
 export type ResetKind = "break" | "crash" | "user";
 /** "storage": the browser closed the file store; "folder": /work fell out of step with it. */
 export type CrashCause = "error" | "storage" | "folder";
-/** "stopped": another browser tab took the engine. */
 export type CutKind = ResetKind | "stopped" | "run-failed";
 
 export interface RunResult {
@@ -181,9 +178,7 @@ export type DataSummary =
       filename: string | null;
     }
   | { error: string };
-// names as "eq:name"
 export type Matrix = { rows: string[]; cols: string[]; data: Value[][] } | { error: string };
-/** `changed`: a later run has replaced the results the page asked about. */
 export type MatrixAnswer = Matrix | { changed: true };
 export interface Macros {
   locals: Record<string, string>;
@@ -241,7 +236,7 @@ export interface StartFiles {
   files: { path: string; size: number; compressed: number; download: boolean }[];
 }
 
-// ---- the file store (SPEC section 7; store.ts) ----
+// ---- the file store ----
 
 export interface PendingRow {
   op: "write" | "mkdir" | "remove" | "rename";
@@ -249,7 +244,7 @@ export interface PendingRow {
   to?: string;
 }
 
-// ---- the snapshot (snapshot.ts, scripts/make-snapshot.ts) ----
+// ---- the snapshot ----
 
 export interface SnapshotFile {
   name: string;
@@ -259,7 +254,7 @@ export interface SnapshotFile {
 export interface SnapshotFiles {
   snapshot: SnapshotFile;
   bundle: SnapshotFile; // site-packages
-  graphics?: SnapshotFile; // matplotlib and what only it needs
+  graphics?: SnapshotFile;
 }
 export interface SnapshotManifest {
   wheel: string;

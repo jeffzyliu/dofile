@@ -29,7 +29,6 @@ export type {
   Stage,
 };
 
-/** The machine's State without the tickets; `message` is for the visitor. */
 export type EngineState = TicketedState | RestingState | (FailedState & { message: string });
 export type EngineStateName = EngineState["s"];
 export type EngineStateOf<N extends EngineStateName> = Extract<EngineState, { s: N }>;
@@ -43,14 +42,12 @@ export interface LastRun extends RunHead {
   store_error?: string;
 }
 
-/** The text itself lives in CodeMirror. */
 export interface EditorTab {
   path: string;
   kind: "text" | "dta";
   dirty: boolean;
 }
 
-/** `unsaved`: files with unsaved edits when the run started, for the note under a nested `do` of one of them. */
 export type LogItem =
   | { t: "head" }
   | { t: "runhead"; run: RunHead; first: boolean }
@@ -75,7 +72,7 @@ export type Dialog =
   | { d: "download" }
   | { d: "clash"; path: string; index: number; total: number }
   | { d: "delete"; paths: string[] }
-  | { d: "delete-all"; count: number } // of files, not folders
+  | { d: "delete-all"; count: number }
   | { d: "clear-log" }
   | { d: "reset" }
   | { d: "close-tab"; path: string }

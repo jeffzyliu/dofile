@@ -13,7 +13,7 @@ type Loose = Omit<OpEntry<Op>, "handle"> & { handle: (args: unknown, id: number)
 
 export interface OpEntry<K extends Op> {
   handle: (args: Ops[K]["args"], id: number) => Ops[K]["result"] | Promise<Ops[K]["result"]>;
-  /** true: one at a time, in the order they came. false: answered at once, beside the queue. */
+  /** false: answered at once, beside the queue. */
   queued: boolean;
   /** When the message comes, before its turn in the queue. */
   arrived?: () => void;

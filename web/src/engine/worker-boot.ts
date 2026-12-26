@@ -168,7 +168,6 @@ async function writePartAtStart(
   const url = `${snapshotURL}${file.name}`;
   const isFile = snapshotURL.startsWith("file:");
 
-  // a refusal was reported already, when the heap was read
   const cache = isFile
     ? undefined
     : await snapshotCache(built, (e) => {
@@ -198,7 +197,6 @@ async function writePartAtStart(
 
 const failedDownload = (message: string) => Object.assign(new Error(message), { name: "DownloadError" });
 
-// A browser compiles a .wasm while it arrives only when it has this type.
 function asWasm(res: Response, url: string): Response {
   if (!url.split("?")[0].endsWith(".wasm") || res.headers.get("Content-Type") === "application/wasm") return res;
   return new Response(res.body, { status: res.status, headers: { "Content-Type": "application/wasm" } });

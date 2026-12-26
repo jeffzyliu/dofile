@@ -33,7 +33,6 @@ function began(head: RunHead, theme: "light" | "dark") {
   // counted now, not at the end: a reset that cuts this run sets the count back to 0
   W.engineRuns.value++;
 
-  // for the note under a nested `do`
   const unsaved = tabs.value.filter((t) => t.dirty).map((t) => t.path);
   W.log.value = [...W.log.value, ...add, { t: "text", text: "", runId, streaming: true, unsaved }];
   say("Run started");
@@ -74,7 +73,7 @@ function ended(r: RunResult) {
   if (r.skipped?.length) end.skipped = r.skipped;
   if (r.store_error) end.store_error = r.store_error;
 
-  // the stream can stop short of the full log, so the result's log replaces it
+  // the stream can stop short of the full log
   setText(runId, own ? run.streamed : r.log, end);
   if (own && r.error) W.log.value = [...W.log.value, { t: "note", text: r.error }];
   addGraphs(r, runId, run.theme);

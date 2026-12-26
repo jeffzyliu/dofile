@@ -1,5 +1,3 @@
-// The Files pane's two hidden file inputs, so that any menu can press them.
-
 const inputs: Record<PickerKind, HTMLInputElement | null> = { files: null, folder: null };
 
 type PickerKind = "files" | "folder";

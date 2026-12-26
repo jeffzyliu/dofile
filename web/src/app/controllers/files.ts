@@ -27,7 +27,7 @@ type Connection = {
   store: Store;
   storage: KeptStorage;
   warned: boolean;
-  // the sample's paths while the first visit writes them: not the visitor's files, so no storage banner
+  // the sample's paths while the first visit writes them: they bring no storage banner
   seeding: ReadonlySet<string>;
 };
 let connection: Connection | null = null;
@@ -107,7 +107,6 @@ export function keep(manager: KeptStorage = globalThis.navigator?.storage) {
 }
 
 export function afterRun(changes: FileChange[] | undefined) {
-  // a file the run deleted keeps its tab
   const rewritten = (changes ?? []).filter((c) => c.status !== "removed");
   W.fresh.value = new Set(rewritten.map((c) => c.name));
   if (changes?.length) changed();

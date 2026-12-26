@@ -50,7 +50,6 @@ async function endDraft(field: Renaming, name: string | null, leaving: boolean) 
   const dir = parentOf(field.path);
   const askedName = name.trim() === "" || name === baseName(field.path) ? undefined : name;
 
-  // the name may be a path: "sub/x.do" makes sub too
   let problem = askedName === undefined ? null : newPathProblem(askedName, dir, files.value);
   if (problem && !leaving) return keepOpen(field, problem);
 
@@ -98,8 +97,8 @@ export interface Renaming {
   id: number;
   path: string;
   problem: string | null;
-  draft?: keyof typeof NEW_NAMES; // a new file or folder, not written yet
-  from: string | null; // the row that Esc gives the focus back to
+  draft?: keyof typeof NEW_NAMES;
+  from: string | null;
 }
 export const renaming = signal<Renaming | null>(null);
 

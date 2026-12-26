@@ -1,4 +1,4 @@
-// Keeps the screen awake while the engine works: a phone that locks suspends the page, and the browser may discard it.
+// A phone that locks suspends the page, and the browser may discard it.
 
 import type { ReadonlySignal } from "@preact/signals-core";
 
@@ -31,7 +31,7 @@ export const WAKE_LOCK: Record<EngineStateName, boolean> = {
 
 export const wantsWakeLock = (name: EngineStateName): boolean => WAKE_LOCK[name];
 
-/** The browser also lets the lock go by itself (page hidden, low battery), so this asks again when it can. */
+/** The browser also releases the lock by itself (page hidden, low battery), so this asks again. */
 export function watchWakeLock({
   wakeLock = globalThis.navigator?.wakeLock,
   doc = globalThis.document,

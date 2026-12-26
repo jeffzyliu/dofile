@@ -2,7 +2,7 @@ import { dtaInfo } from "#app/state/output.ts";
 
 import { call } from "./engine.ts";
 
-const asking = new Map<string, string>(); // path to the key being asked about
+const asking = new Map<string, string>();
 
 export function readDta(path: string, key: string) {
   // the tab may be unmounted and mounted again while the first answer is awaited

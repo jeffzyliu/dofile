@@ -43,7 +43,7 @@ export class WorkMirror {
   #store: MirrorStore | null = null;
   #storeError: StoreError | null = null;
   #outOfStep: string | null = null;
-  // what a run wrote and the store refused, with what the store has there instead; the next run tries again
+  // what a run wrote and the store refused, with what the store has there; the next run tries again
   #unsaved = new Map<string, Stored>();
 
   constructor(fs: MirrorFS, path: MirrorPath, errorOf: (e: unknown) => PageError) {
@@ -116,10 +116,7 @@ export class WorkMirror {
     return before;
   }
 
-  /**
-   * Finds what the run changed by time and by size. Both are needed: MEMFS does not stamp a truncation, so a run that
-   * empties a file changes only its size.
-   */
+  /** By time and by size: MEMFS does not stamp a truncation, so a run that empties a file changes only its size. */
   async saveRun(before: FileInfo[]): Promise<SavedRun> {
     const was = new Map(before.map((f) => [f.path, f]));
 
@@ -146,7 +143,7 @@ export class WorkMirror {
       try {
         changes.push({ ...f, status, data: f.dir ? undefined : this.#fs.readFile(`${ROOT}/${f.path}`) });
       } catch (e) {
-        unread.push({ ...f, status }); // no memory for its copy, say
+        unread.push({ ...f, status });
         readError = e;
       }
     }
@@ -213,7 +210,6 @@ export class WorkMirror {
       saved.files.push(...applied.files);
       saved.skipped.push(...applied.skipped);
 
-      // lost with a folder the page renamed or removed
       for (const { path, dir, status } of [...changes, ...unread])
         if (
           !dir &&

@@ -10,7 +10,6 @@ body.site {
   flex-direction: column;
 }
 html {
-  /* the height of .top, for what sticks or scrolls to just below it */
   --bar-h: 52px;
   scroll-padding-top: calc(var(--bar-h) + var(--s3));
 }
@@ -121,8 +120,7 @@ body.landing main {
   color: var(--tok-macro);
   font-weight: var(--w-bold-mono);
 }
-/* 26 px high (WCAG 2.2 asks for 24), with negative margins so that it takes the height of one line of code. "Copy" and
-   "Copied" share a grid cell, so nothing moves when they swap. */
+/* 26 px high (WCAG 2.2 asks for 24); the negative margins keep the code line's height */
 .cmd .copy {
   display: inline-grid;
   height: 26px;
@@ -390,7 +388,6 @@ footer a {
   }
 }
 
-/* the button's aria-label still names it */
 @media (max-width: 359px) {
   .site .theme .label-text {
     display: none;

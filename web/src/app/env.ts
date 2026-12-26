@@ -4,7 +4,6 @@ import { chooseCap, factsOf } from "#engine/memcap.ts";
 
 const q = new URLSearchParams(location.search);
 
-/** Compiled in, so the page can show it with no engine running. */
 export const ABOUT: Pick<About, "dofile" | "engine_commit" | "stata_version"> = __ABOUT__;
 
 export const snapshotStart = q.get("snapshot") !== "0";

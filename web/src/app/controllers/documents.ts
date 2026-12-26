@@ -35,7 +35,7 @@ import { fileTurn } from "./file-turns.ts";
 
 interface TextPart {
   kind: "text";
-  state: Signal<EditorState>; // current even while the tab is hidden
+  state: Signal<EditorState>;
   saved: Signal<string | null>; // null: the store's version is not text
   form: FileForm;
   dirty: ReadonlySignal<boolean>;
@@ -48,7 +48,7 @@ interface Doc {
   // a reload or a retype replaces it whole, so code compares parts by identity
   content: Signal<TextPart | DtaPart>;
   scroll: StateEffect<unknown> | null; // null: the top
-  marked: RunHead | null; // the selection run whose lines are highlighted
+  marked: RunHead | null;
 }
 
 const records = signal<Doc[]>([]);
@@ -134,8 +134,6 @@ function updatePart(part: TextPart, spec: TransactionSpec) {
   else part.state.value = part.state.peek().update(spec).state;
 }
 
-// ---- the run's marks, the wrap setting ----
-
 function clearRunLines(but: RunHead | null) {
   for (const d of records.peek()) {
     if (!d.marked || d.marked === but) continue;
@@ -198,8 +196,6 @@ export function startDocuments(): () => void {
   };
 }
 
-// ---- what the page reads ----
-
 export const tabs: ReadonlySignal<EditorTab[]> = computed(() =>
   records.value.map((d) => {
     const c = d.content.value;
@@ -209,8 +205,6 @@ export const tabs: ReadonlySignal<EditorTab[]> = computed(() =>
 export const activeTab: ReadonlySignal<string | null> = computed(() => active.value?.path.value ?? null);
 /** 1-based, whole lines. */
 export const selection: ReadonlySignal<[number, number] | null> = linesOfShown();
-
-// ---- what the file code calls ----
 
 export function addText(path: string, file: string): void {
   if (find(path)) return;
@@ -329,7 +323,6 @@ export function retype(path: string, file?: string): void {
   d.content.value = file === undefined ? { kind: "dta" } : textPart(path, file);
 }
 
-/** The text a tab had when the visitor agreed to drop it. */
 export type Seen = Text;
 
 export const seenText = (path: string): Seen | undefined => textOfDoc(find(path))?.state.peek().doc;
@@ -388,8 +381,6 @@ export function ranOver(
   if (!dirty) for (const b of banners.peek()) if (b.b === "run-changed" && b.path === path) dismiss(b);
   return r.t === "shown" ? "shown" : dirty ? "kept" : "same";
 }
-
-// ---- what the editor and its banners read ----
 
 export const stateOf = (path: string): EditorState | undefined => textOfDoc(find(path))?.state.peek();
 

@@ -4,7 +4,6 @@ import { signal } from "@preact/signals-core";
 
 import type { RunHead } from "#app/types.ts";
 
-/** The code each run sent: the log needs it to put a graph after the line that drew it. */
 export const codeOf = new WeakMap<RunHead, string>();
 
 export const editorAsked = signal<{ path: string; line: number } | null>(null);

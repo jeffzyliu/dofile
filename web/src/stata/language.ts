@@ -100,7 +100,6 @@ export const stata = StreamLanguage.define<State>({
     }
 
     if (stream.eatSpace()) return null;
-    // elsewhere * is a multiplication
     if (state.atCommand && stream.match(/^\*.*/)) return "comment";
     if (stream.match("/*")) {
       state.comment = 1;
@@ -133,7 +132,7 @@ export const stata = StreamLanguage.define<State>({
     if (word) {
       const w = word[0];
       if (state.atCommand) {
-        if (isPrefix(w)) return "keyword"; // a command can still follow
+        if (isPrefix(w)) return "keyword";
         state.atCommand = false;
         if (isCommand(w)) return "keyword";
         return KEYWORDS.has(w) ? "keyword" : null;

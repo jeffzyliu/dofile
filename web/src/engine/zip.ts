@@ -21,7 +21,7 @@ export function crc32(bytes: Uint8Array): number {
   return (c ^ 0xffffffff) >>> 0;
 }
 
-/** A folder's name ends in "/". Returns parts for `new Blob(parts)`, so that nothing is copied into one buffer. */
+/** A folder's name ends in "/". */
 export function zipParts(
   entries: { name: string; data: Uint8Array<ArrayBuffer>; mtime?: number }[],
 ): (ArrayBuffer | Uint8Array<ArrayBuffer>)[] {

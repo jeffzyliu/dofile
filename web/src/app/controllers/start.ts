@@ -7,10 +7,9 @@ import { engine as engineState } from "#app/state/engine.ts";
 
 import * as engine from "./engine.ts";
 
-/** What "Start engine" does while there is no engine. "off": nothing can start it from here. */
+/** "off": nothing can start it from here. */
 type StartOffer = "prompt" | "retry" | "take-over" | "off";
 
-/** Null when there is an engine, or one on its way. */
 export function startOffer(st: EngineState): StartOffer | null {
   switch (st.s) {
     case "none":

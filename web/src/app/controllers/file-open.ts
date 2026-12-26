@@ -59,7 +59,7 @@ export async function openFile(path: string): Promise<void> {
     noteNotText(path, text);
     if (text === null) return;
 
-    if (tabs.value.some((t) => t.path === path)) return show(path); // opened meanwhile
+    if (tabs.value.some((t) => t.path === path)) return show(path);
     addText(path, text);
     show(path);
   }).catch((e) => {

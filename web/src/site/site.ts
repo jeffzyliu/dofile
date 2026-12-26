@@ -53,7 +53,6 @@ async function copyText(text: string) {
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
-    // refused, or plain HTTP
     const field = Object.assign(document.createElement("textarea"), { value: text });
     field.style.cssText = "position:fixed;opacity:0";
     document.body.append(field);

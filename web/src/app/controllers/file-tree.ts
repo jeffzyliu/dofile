@@ -11,7 +11,7 @@ import { ask, cancel, focusRequest, fromAnywhere, fromNothing, shownElement } fr
 const fromTree: From = (at) => fromNothing(at) || !!at?.closest('[role="tree"]');
 
 export const folded = signal<ReadonlySet<string>>(new Set());
-export const rovingPath = signal<string | null>(null); // the one row that Tab reaches
+export const rovingPath = signal<string | null>(null);
 export const currentDir = signal(""); // where a new file goes; "" is the top
 // for the tests
 export const focusWanted = computed<{ path: string | null; anywhere?: boolean } | null>(() => {
@@ -52,5 +52,4 @@ export function unfold(dir: string) {
   folded.value = next;
 }
 
-// the current folder may have been deleted
 export const newFileDir = () => folderOrAbove(currentDir.value, files.value);

@@ -3,7 +3,7 @@
 
 import { EditorView } from "@codemirror/view";
 
-const CARET_MARGIN = 24; // px, from the editor's edges
+const CARET_MARGIN = 24; // px
 
 const isTextField = (el: Element | null | undefined) =>
   Boolean(
@@ -108,7 +108,7 @@ export function watchViewport({
 
   const drag = (e: Event) => {
     const { touches } = e as TouchEvent;
-    if (touches.length !== 1) return; // a pinch
+    if (touches.length !== 1) return;
 
     const [dx, dy] = [x - touches[0].clientX, y - touches[0].clientY];
     ({ clientX: x, clientY: y } = touches[0]);

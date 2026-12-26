@@ -162,7 +162,6 @@ export function waitStep(
 
   if (part.state === "landed") return damaged ? "wait" : "unpack";
   if (part.state === "failed") {
-    // a run asks for one more fetch; if that fails too, it gives up
     if (w.askedOn === null) return "ask-again";
     if (part.copy !== w.askedOn) return { giveUp: part.reason };
   }
@@ -207,7 +206,7 @@ export function idleStep(
     case "written":
     case "warming":
       return "warm";
-    case "native": // its end starts the next step
+    case "native":
     case "warmed":
       return "none";
   }

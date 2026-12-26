@@ -54,7 +54,6 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
       yield* io.write(item.path, item.data, expected);
     } catch (e) {
       if (isConflict(e) && e.found === null && expected !== "absent") {
-        // deleted since the question: nothing is left to replace
         return yield* writeItem(io, item, undefined, isReplace, seen);
       }
       if (isConflict(e) && e.found?.dir === false) return e.found;
@@ -83,13 +82,13 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
       } else if (!storedByPath.has(item.path) && isOpenUnsaved(item.path)) {
         clashes.push(item);
       } else if (typeof (yield* writeItem(io, item, storedByPath.has(item.path) ? undefined : "absent")) === "object")
-        clashes.push(item); // a run wrote it meanwhile
+        clashes.push(item);
     }
   });
 
   const unaskedCount = writtenPaths.length + alreadyStoredCount;
 
-  let answerForRest: boolean | null = null; // from "Do the same"; null: not given
+  let answerForRest: boolean | null = null;
 
   let storedWhenRestDecided = new Map<string, FileInfo | null>();
   let lastClashDialog: Dialog = null;
@@ -208,8 +207,7 @@ async function askClash(
     asked = { facts, answer: resolve };
     openDialog(shown);
 
-    // Another dialog can take this one's place, with no answer. That counts as Esc: otherwise this upload, and those
-    // queued behind it, would wait for ever.
+    // Another dialog can take this one's place. That counts as Esc, or the uploads would wait for ever.
     const stop = effect(() => {
       if (dialog.value === shown) return;
       queueMicrotask(() => {
@@ -223,7 +221,6 @@ async function askClash(
   return { answer, shown };
 }
 
-/** Whether the store already has these very bytes. */
 function* holds(io: Io, { path, data }: Incoming): Turn<boolean> {
   try {
     const mine = yield* io.read(path);
@@ -286,12 +283,10 @@ export function answerClash(a: ClashAnswer) {
   give?.(a);
 }
 
-/**
- * `items` may still be on their way: the upload takes its place in the queue now, so two quick drops apply in order.
- */
+/** `items` may still be on their way: the upload queues now, so two quick drops apply in order. */
 export async function upload(items: Incoming[] | Promise<Incoming[]>, words: WordsOf = "upload"): Promise<string[]> {
   const read = Promise.resolve(items);
-  // a read can fail before its turn comes; the task below reports it, so this is not an unhandled rejection
+  // it may fail before its turn comes; the task below reports that
   read.catch(() => {});
   return uploadQueue.enqueue(async () => uploadNow(await read, words));
 }

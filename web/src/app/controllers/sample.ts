@@ -37,7 +37,7 @@ export async function seedSample(): Promise<boolean> {
     if (saved.get(MARK) || store.blocked) return false;
 
     if (!(await put())) {
-      saved.set(MARK, "1"); // they have files of their own
+      saved.set(MARK, "1");
       return false;
     }
 
@@ -53,7 +53,6 @@ export async function seedSample(): Promise<boolean> {
 
 export async function restoreSample(): Promise<void> {
   try {
-    // as an upload, so that the visitor is asked about files they changed
     await upload(
       sampleFiles().map((f) => ({ path: f.path, data: f.bytes })),
       "sample",

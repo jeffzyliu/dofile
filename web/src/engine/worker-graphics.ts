@@ -247,7 +247,7 @@ export function graphicsWorker(env: GraphicsEnv) {
         () => (read = readGraphics(0, true)),
       );
       switch (step) {
-        // whatever ends this (the run's end, the page's next write) calls idleSoon again
+        // the run's end, or the page's next write, calls idleSoon again
         case "run":
         case "none":
           return;

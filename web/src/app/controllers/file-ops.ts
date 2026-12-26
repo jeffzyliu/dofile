@@ -54,7 +54,7 @@ function* renameNow(io: Io, from: string, to: string): Turn<void> {
   }
 
   const before = new Set(tabs.value.map((t) => t.path));
-  runMoved(from, to); // so that the log's Go to line finds the file
+  runMoved(from, to);
 
   for (const b of banners.value)
     if (b.b === "reset" && b.run?.path !== undefined && within(b.run.path, from))
