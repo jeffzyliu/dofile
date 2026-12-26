@@ -2,7 +2,7 @@ import { effect } from "@preact/signals-core";
 
 import type { RunResult } from "#engine/types.ts";
 
-import { takesRun } from "#app/lib/engine/predicates.ts";
+import { breakAsked, takesRun } from "#app/lib/engine/predicates.ts";
 
 import { engine } from "#app/state/engine.ts";
 import { lastRun } from "#app/state/run.ts";
@@ -14,25 +14,28 @@ import type { InTurn, RunOne } from "./paste.ts";
 import { inTurnWords, pastedLines } from "./paste.ts";
 
 /**
- * The command's rc, or "taken" when another tab took the engine. The rc comes from lastRun, written in the step that
+ * The command's rc, "taken" when another tab took the engine, or "break" when Break was pressed and the command ended
+ * well before it could stop. The rc comes from lastRun, written in the step that
  * ends the run; `done` settles only after the page's after-run reads. So the next pasted line starts in a microtask,
  * before any other input can put a run between two lines.
  */
-async function whenEnds(before: unknown, done: Promise<RunResult>): Promise<number | "taken"> {
+async function whenEnds(before: unknown, done: Promise<RunResult>): Promise<number | "taken" | "break"> {
   return new Promise((resolve) => {
     let stop = () => {};
     let over = false;
+    let wasBreakAsked = false;
 
     const end = (rc: number | "taken") => {
       if (over) return;
       over = true;
       queueMicrotask(() => {
         stop();
-        resolve(rc);
+        resolve(rc === 0 && wasBreakAsked ? "break" : rc);
       });
     };
 
     stop = effect(() => {
+      if (breakAsked(engine.value)) wasBreakAsked = true;
       const r = lastRun.value;
       if (r && r !== before) end(r.rc);
     });

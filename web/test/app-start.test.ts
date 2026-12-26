@@ -63,6 +63,27 @@ test("pasted lines: a line cut because another tab took the engine stops the res
   );
 });
 
+test("pasted lines: a Break stops the rest when the line it was pressed in ends well before it can stop", async () => {
+  const { runOne } = await import("#app/views/log/paste-run.ts");
+  const { runInTurn, inTurnWords } = await import("#app/views/log/paste.ts");
+  await readyEngine();
+
+  let words: string | null = "not yet";
+  void runInTurn(["sort k", "generate y = 2", "drop _all"], runOne).then((r) => {
+    words = inTurnWords(r);
+  });
+  engine.breakRun();
+  state("breaking");
+  client.latestRun.done.resolve(result());
+  await sleep(20);
+
+  assert.deepEqual(
+    client.worker.runs.map((r) => r.args.code),
+    ["sort k"],
+  );
+  assert.equal(words, "2 of 3 pasted lines not run: Break was pressed during line 1");
+});
+
 test("a paste is decided before anything changes (pastePlan): with no engine an ordinary paste (no line runs, no prompt, the machine hears nothing); with an engine that is not ready, refused whole with the toast's words; ready, the lines run; no line is put back into an off field", async () => {
   const { pastePlan, putBack, runOne } = await import("#app/views/log/paste-run.ts");
 
