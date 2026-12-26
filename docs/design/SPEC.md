@@ -1177,7 +1177,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     allowed.", "That name is dofile's own."); the bar of a file whose name a command can't hold ("Its name has a character a command can't use: rename the file.", also the .dta tab's); a folder's delete ("Delete
     data/?" / "The folder and its files exist only in this browser. This can't be undone."); an upload with files
     the store refused ("2 files uploaded · 1 failed", the pattern "N files uploaded · M failed"); the live region's "survey.xlsx can't be opened in the
-    editor" and "Couldn't create the file", "Couldn't create the folder", "The upload failed". The rename's refusal from the store is "That name isn't allowed.", the same sentence as for `.` and `..` (`NAME_NOT_ALLOWED`).
+    editor"; the error toasts "Couldn't create the file", "Couldn't create the folder", "The upload failed". A rename the store fails (a full disk, no answer in time) keeps the field open with "Couldn't rename clean.do. Try again."
   - **4b** `views/editor/Editor.tsx`, `controllers/editor-commands.ts` (fills `editorCommands`), `views/toolbar/RunControls.tsx`
     (built for the section 5 states, each button at one size, 3.4; 4b adds the timers, and the pill's time goes into
     its `Labels` with a sizer of its widest form), `views/status-bar/index.tsx` (built: draws the status bar; 4b adds the
@@ -1737,8 +1737,8 @@ questions" (`docs/phase2-history.md`); the first real deploy's checks are below,
 - **Words decided by the maintainer on 2026-11-12, in the review of all five draft lists** (the entries not named here were decided as written on 2026-11-13; "was" gives the old words, which the code no longer has). 4a: "Enter a name." (was "Type a name."); "A name can't
   contain a line break."; "Its name has a character a command can't use: rename the file."; the delete bodies "The folder
   and its files exist only in this browser. This can't be undone." / "It exists only in this browser. This can't be undone."
-  and Delete all's "This can't be undone."; "2 files uploaded · 1 failed"; the live region's "Couldn't create the file",
-  "Couldn't create the folder", "The upload failed"; "That name isn't allowed." for a refusal from the store too. 4b: "Run is
+  and Delete all's "This can't be undone."; "2 files uploaded · 1 failed"; "Couldn't create the file",
+  "Couldn't create the folder", "The upload failed" (toasts now; the live region alone at first). 4b: "Run is
   not available until the current run ends"; "The engine is starting. Try again when it is ready."; "Run is not available:
   the engine isn't running in this tab"; the status bar's "Loading"; the pasted-line toast "… line 2 can't be run from the
   command line; run it from the editor"; "Their folder was renamed or deleted during the run." (several files; "Its" for

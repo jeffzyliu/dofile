@@ -145,7 +145,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - "Clear log" and `canClearLog`; no engine: a command is refused and stays out of `history`; a run's promise settles when
     the after-run work throws.
 - `app-files.test.ts`: the files controller (`app/controllers/files.ts`): the storage banner, a run that rewrites an open file
-  (`ranOver`, the run-changed banner), a take-over's reread of the open tabs, Download all, `persisted`.
+  (`ranOver`, the run-changed banner), a take-over's reread of the open tabs (one the store never answers too), Download all, `persisted`.
 - `app-theme.test.ts`: the theme follows the system's until `startTheme()`'s stop, and a chosen one does not.
 - `app-clock.test.ts`: the clock of the run, Break and start timers (`app/state/clock.ts`): ticking only while a run or a load is on, and `startClock()`'s stop.
 - `app-theme-tabs.test.ts`: the theme button and `startTheme`; strict UTF-8 (`decodeText`).
@@ -207,11 +207,12 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - Text typed after the visitor agreed to drop a tab's text (`app/controllers/file-follow.ts`): during an upload's write, between
     a clash's answer and its write, and during a banner's Reload (one the store never answers too); a Save pressed before that typing. An upload or a new
     file over an open tab whose file is gone, and a rename onto one (set aside while it is written, put back when it fails).
+  - A rename to a text name whose read the store never answers: the rename stands.
 - `rename.test.ts`: the inline rename and the draft rows (`app/controllers/file-rename.ts`, with the tree's state in
   `file-tree.ts`) over fake-indexeddb, as the focus request and the tree's state show them.
   - A field starting (the row in the tab order, the draft's free default, a blocked store), Enter, Esc and leaving a
-    rename (a usable name, one in use, one the store refuses, a list that was not current), Enter then the blur (one
-    rename), another field started meanwhile.
+    rename (a usable name, one in use, one the store refuses or fails, a list that was not current), Enter then the blur (one
+    rename), another field started, and ended, meanwhile.
   - A draft: Esc, Enter with a typed name, an empty one, a path, one in use; leaving it (writes the typed name or the free
     default with a toast; opens nothing); a failed write; another field started meanwhile.
 - `documents.test.ts`: the open tabs and their documents (`app/controllers/documents.ts`), no view or a stand-in one: open,
@@ -239,7 +240,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   `VersionError` as reason `updated`, a failed `sync` or `folderError` as `crashed`, cause `folder`); a crash's reason
   from the worker's `uncaught`, never from `onerror`; the start's facts
   (`about`, `startup`, `storeError`) are the live worker's, none after an ending or before a start is complete.
-  - The lazy graphics part's page side, with a shared buffer: the header pending, then landed with the bytes; damaged:
+  - The lazy graphics part's page side, with a shared buffer: the header pending, then landed with the bytes; one that ends
+    short fails and is not cached; damaged:
     dropped from the Cache, a copy counted, fetched again with `cache: "reload"`; a second damaged copy in a row fails the
     part with no fetch until a graph's `again`, and drops it from the Cache; failed: the reason written,
     then the worker's `again` and the browser's `online` fetch it again, with one `online` listener per part (that
@@ -422,7 +424,7 @@ Specs:
   drag guard.
 - `files.spec.ts`: files, tabs and the file panel.
   - The tree by keyboard; tabs with and without unsaved edits; Save, and the close-tab dialog cancelled while its Save
-    writes; inline rename; row and head menus; delete.
+    writes; inline rename (an input method's keys left alone; in Find too, `editor.spec.ts`); row and head menus; delete.
   - Upload name clashes, the same bytes, a non-UTF-8 file, a folder upload, a drop anywhere on the page, two quick drops
     of one path (applied in drop order); the re-ask dialog ("changed while you were deciding") takes the focus on Keep
     mine and hands it back to what had it before the first.
@@ -468,7 +470,7 @@ Specs:
   `dist/site` and `dist/app` on two localhost ports; every crossing is asserted by the whole address).
   - Content with no placeholder left; Open the editor and back; Close editor and Browsers that work (`/#browsers`).
   - The download size in the text equals the build's (the editor's `start-files.json`), rounded as the prompt does.
-  - The theme button (the editor's choice, kept per origin); Copy buttons; axe in both themes; forced colors.
+  - The theme button (the editor's choice, kept per origin); Copy buttons (without clipboard access too); axe in both themes; forced colors.
   - The site's addresses and the editor's, each on its own origin: redirects keep the query, a 404 for missing pages and
     `/_headers`, isolation headers on the editor's origin only.
   - The pages request only their own `/assets/`, all from the site's origin and nothing from the editor's; with scripts

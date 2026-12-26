@@ -648,18 +648,9 @@ All fixed in #211.
 ### Found and left
 
 **What a visitor can see.** Most were found by reading and not reproduced; the two about layout were measured.
-- A graphics part that arrives too short is put in the browser's cache before its size is checked. Graphs then fail until the
-  site's data is cleared or a new build comes.
-- After a page reload, the first retry of a damaged start file can get the same bytes again.
-- Enter in a name field, or leaving it, does nothing while another rename is still being written.
-- The Enter that confirms a word in an input method (Japanese, Chinese, ...) also commits a rename; in Find it also acts as
-  Enter.
-- A rename that times out, or that the store fails for another reason (a full disk), says that the name is not allowed.
-- A rename that the store has done, followed by a read it does not answer within 30 s: the tab keeps the old name and the name
-  field stays open. No bytes are lost. (Run in Node by the whole-diff review; it needs storage that hangs between two calls.)
-- A new file or folder that cannot be created shows no message; only a screen reader hears one.
-- On the landing and commands pages, Copy's fallback for browsers with no clipboard access loses the keyboard's place on
-  the page.
+- After a page reload, the first retry of a damaged start file can get the same bytes again. (Fetching past the HTTP cache
+  whenever the build's Cache is incomplete would cure it, but every download cut short would then lose what the HTTP cache
+  holds of it, and that is far more common.)
 - On the first load, the arrow on Run's key hint changes font when its face arrives, and Run selection and the buttons
   after it move by about 2 px (Chromium).
 - In WebKit, the first time the window widens to the desktop layout, the wordmark is about 1.8 px wider while its font
@@ -680,13 +671,8 @@ them:
 - `check-pytest` cannot collect OpenDTA's `test_graphics.py`: run as a file of its own, it meets a circular import in the vendored
   engine (CPython too). In the whole suite (`poe ci`) it runs and passes. The script still ends with exit 0.
 - `check-snapshot --timeout 0` means no limit, and a limit of 0 in `scripts/lib/shards.ts` ends a case at once.
-- The denied commands on the commands page are joined with " and ", which is wrong from three names on (two today).
 - The reset of the echoes kept in `run-parts.ts` has no test, and neither has the removal of the download's `abort` listener
   (`client.ts`).
-- SPEC section 6 says that the graphics part goes into the Cache only once whole. That is what it should do; the code checks
-  the size after (the first bug above).
-- After a take-over, a tab's file that is not read in time ends as an unhandled rejection on the console (`files.ts`), not as a
-  `[dofile]` line.
 - **Braces.** `STYLE.md` asks for them on a conditional with an `else` or over several lines; about 200 places lack them (a line
   search, not a parser). Adding them changes code, so the spacing pass left them.
 - Labels of the drawings ("S 9", "P/.csv") are gone from the CSS and remain in TypeScript comments; `STYLE.md` does not say
