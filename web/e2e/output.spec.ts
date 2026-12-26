@@ -175,6 +175,7 @@ test("the full-size view whose opener has left the page gives the focus to the e
 
 test("a dialog over the full-size view has the keys: Esc and the arrows leave the view alone, and closing it gives the focus back to the view", async ({
   page,
+  browserName,
 }) => {
   await page.goto("?test=manual");
   await expect.poll(() => engineState(page)).toBe("none");
@@ -196,7 +197,7 @@ test("a dialog over the full-size view has the keys: Esc and the arrows leave th
   await expect(viewer).toBeVisible();
   await expect(viewer.locator(".vtitle")).toHaveText(title ?? "");
   if (!isPhone(page)) {
-    await page.keyboard.press("Tab"); // WebKit's Tab skips buttons by default
+    await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab"); // WebKit's Tab skips buttons by default
     await expect(page.getByRole("button", { name: "Use dofile in this tab" })).toBeFocused();
   }
   await closeDialog(page);
