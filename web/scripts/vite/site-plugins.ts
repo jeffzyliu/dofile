@@ -25,7 +25,6 @@ const web = new URL("../../", import.meta.url);
 
 export const isSitePage = (path: string) => Object.keys(SITE_FILES).some((p) => path.endsWith(`/${p}`));
 
-/** The editor's built list, for the site's build: the download size its pages state. */
 function editorList(editorSource: string): { download: number } {
   const file = `${editorSource}/start-files.json`;
   if (!existsSync(file))
@@ -35,9 +34,8 @@ function editorList(editorSource: string): { download: number } {
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
-// A dev server's static pages: / and /commands/, filled and transformed as a build does, before Vite's own pages (so /
-// is never the editor's index.html). The editor's address comes from the request's Host header, so a phone on the LAN
-// gets the computer's. The pages' source files are not served as pages.
+// Before Vite's own pages, or / would be the editor's index.html. The editor's address comes from the Host header, so a
+// phone on the LAN gets the computer's.
 export const sitePagesDev = (editorURL: (host: string) => string): Plugin => ({
   name: "site-pages-dev",
   apply: "serve",
@@ -65,8 +63,7 @@ export const sitePagesDev = (editorURL: (host: string) => string): Plugin => ({
   },
 });
 
-// A production build's canonical links (canonicalURL): the copies served at workers.dev addresses defer to the production
-// ones. Other builds have none (their _headers say noindex instead).
+// The copies at workers.dev addresses name the production pages as the originals. Other builds say noindex instead.
 export const canonical: Plugin = {
   name: "canonical",
   apply: "build",
@@ -85,12 +82,6 @@ export const canonical: Plugin = {
       : html,
 };
 
-/**
- * The landing and commands pages, filled (scripts/site-pages.ts).
- * @param editorSource - the editor's build folder, whose start-files.json says the download size
- * @param inputs - what the page is built from, read when a page is filled
- * @param devList - the dev server's start-files.json (start-list-dev.ts), which a build reads from the editor's folder instead
- */
 export const sitePages = (editorSource: string, inputs: () => BuildInputs, devList: () => string): Plugin => ({
   name: "site-pages",
   transformIndexHtml: {
@@ -105,12 +96,6 @@ export const sitePages = (editorSource: string, inputs: () => BuildInputs, devLi
   },
 });
 
-/**
- * The site's build: each page to the path it is served at, and the headers file. It refuses to write into the editor's own
- * folder: the landing page would take the place of the editor's index.html.
- * @param siteDir - the pages' folder unless `--outDir` says otherwise
- * @param editorSource - the editor's build folder
- */
 export function siteFiles(siteDir: string, editorSource: string): Plugin {
   let siteOut = siteDir;
   return {
@@ -118,7 +103,7 @@ export function siteFiles(siteDir: string, editorSource: string): Plugin {
     apply: "build",
     configResolved(config) {
       siteOut = outDirOf(config);
-      // the site's build empties its folder, so a folder that holds the editor's (dist/ around dist/app/) would delete it too
+      // the site's build empties its folder, and would delete the editor's build inside it
       const fromSite = relative(siteOut, editorSource);
       if (siteOut === editorSource || (fromSite && !fromSite.startsWith("..") && !isAbsolute(fromSite)))
         throw new Error(
@@ -138,7 +123,6 @@ export function siteFiles(siteDir: string, editorSource: string): Plugin {
   };
 }
 
-/** The pages' folder, served as their host serves it: folders redirect, no isolation. */
 export const sitePreview: Plugin = {
   name: "site-preview",
   configurePreviewServer: (server) => {

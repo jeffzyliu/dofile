@@ -1,5 +1,3 @@
-// Before the screenshots: the server must serve the build that SHOTS_APP names, made for the local origins (as
-// e2e/global-setup.ts checks for the e2e run, for the editor only: the screenshots never visit the landing page).
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 

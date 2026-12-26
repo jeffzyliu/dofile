@@ -1,10 +1,4 @@
-// Builds the Pyodide memory snapshot the page starts from by default (`npm run snapshot`): Python started, the dofile
-// wheel installed, numpy, scipy, openpyxl and the engine's modules imported and one program run. Writes
-// public/snapshot/ (gitignored): the heap image and the site-packages bundle, brotli-compressed (about 27 MB at brotli
-// 11 with docstrings stripped), the graphics part (matplotlib, 7.7 MB; below), small JSON files and a manifest
-// recording what it was built from (build-id.ts). Rebuild after changing the dofile wheel, a wheel in web/wheels/ or
-// the pyodide version. Needs the network once (micropip fetches openpyxl from PyPI); numpy and the rest come from
-// node_modules/pyodide.
+// Needs the network: micropip fetches openpyxl from PyPI. The SNAPSHOT_ settings are in build-id.ts, knobs().
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -32,18 +26,15 @@ const OUT = process.env.SNAPSHOT_OUT
   ? `${process.env.SNAPSHOT_OUT.replace(/\/*$/, "")}/`
   : fileURLToPath(new URL("public/snapshot/", here));
 
-// PYTHONOPTIMIZE=2 by default: docstrings and `assert` statements are left out of everything imported or compiled, in
-// the snapshot and after the restore (the flag is part of the heap). Smaller heap. SNAPSHOT_STRIP_DOCS=0 builds without.
-// The settings come from knobs() (build-id.ts), and the manifest records them.
+// PYTHONOPTIMIZE=2: a smaller heap, with no docstrings or asserts. It is part of the heap, so it also holds after the
+// restore.
 const settings = knobs();
 const stripDocs = settings.optimize === 2;
 
-// what the snapshot is built from, with their hashes: the manifest records it
 const record = inputs();
 
-// The lazy graphics part (docs/lazy-matplotlib.md): matplotlib and what only it needs stay out of the heap and the
-// bundle, in a third file that the page fetches after the start files. SNAPSHOT_NO_MPL=0 builds one snapshot
-// with everything in it.
+// Matplotlib and what only it needs stay out of the heap, in a third file that the page fetches after the start files
+// (docs/lazy-matplotlib.md).
 const noMpl = settings.noMpl;
 const pyodideDir = new URL("node_modules/pyodide/", here);
 
@@ -81,13 +72,12 @@ const mplParts = [
   "six",
 ];
 
-// the dofile wheel and the wheels of web/wheels/ (pyreadstat)
 await installEngine(py, { mock: noMpl ? mplParts : [] });
 lap("dofile and its dependencies installed");
 
 if (noMpl) {
-  // removed before the imports, because openpyxl imports pillow when it finds it (browser.py, _keep_pictures, gives it
-  // pillow later): the distributions only matplotlib needs (checked against the others' Requires-Dist below)
+  // the distributions that only matplotlib needs, removed before the imports, because openpyxl imports pillow when it
+  // finds it (browser.py, _keep_pictures, gives it back later)
   const dropped = py.runPython(`
 import sys, os, shutil, json, importlib.metadata as md, re
 drop = ${JSON.stringify(mplParts)}
@@ -119,8 +109,8 @@ json.dumps({"removed": removed, "needed_by_others": needed_by})
   console.log(dropped);
 }
 
-// import what a first run needs, and run a program in a throwaway engine so the lazily imported modules are loaded too
-// (the filesystem is saved, but a module imported later has to be linked again; this keeps that to the rare ones)
+// A program is run too, in a throwaway engine, to load the modules that are imported lazily: one imported after the
+// restore has to be linked again.
 await py.runPythonAsync(`
 import numpy, scipy.stats, scipy.optimize, scipy.linalg, openpyxl, xlrd, xlwt, pyreadstat
 ${noMpl ? "" : 'import matplotlib; matplotlib.use("agg"); import matplotlib.pyplot'}
@@ -157,7 +147,7 @@ gc.collect()
 `);
 lap("imports done, program run");
 if (noMpl) {
-  // loadPackage may have linked libraries before the removal: their log entries point at files that are gone
+  // loadPackage may have linked libraries before the removal, and their files are gone
   const log = py._module.__dsoLog!;
   const gone = log.filter((r) => !py._module.FS.analyzePath(r.libName).exists);
   console.log(
@@ -189,10 +179,8 @@ lap(
   `snapshot ${(heap.length / 1e6).toFixed(0)} MB, ${saved.index.length} files ${(saved.blob.length / 1e6).toFixed(0)} MB, ${saved.dso!.length} libraries`,
 );
 
-// Only the compressed files are written, and the page stores them compressed too. They end in .bin, not .br: servers
-// (vite preview, many hosts) send a .br file with Content-Encoding: br, the browser decodes it, and the cache would hold
-// the 229 MB. Brotli quality 11 takes about 3 minutes (the two files in parallel); SNAPSHOT_QUALITY=5 makes a build in
-// seconds that is about 25% bigger, for development.
+// The files end in .bin, not .br: servers send a .br file with Content-Encoding: br, so the browser would decode it and
+// the cache would hold 229 MB. Quality 11 takes about 3 minutes; 5 takes seconds, and is about 25% bigger.
 const quality = settings.quality;
 const brotliCompress = promisify(zlib.brotliCompress);
 const compress = (data: Uint8Array) =>
@@ -208,7 +196,7 @@ lap(
   `compressed with brotli quality ${quality}: snapshot ${(heapBr.length / 1e6).toFixed(1)} MB, bundle ${(bundleBr.length / 1e6).toFixed(1)} MB`,
 );
 
-// Decode both with the decoder the page uses and compare, so a bad build fails here, not in a user's browser.
+// decoded with the page's own decoder, so that a bad build fails here and not in a visitor's browser
 const brotli = createRequire(import.meta.url)("brotli-wasm");
 const unpacked: [string, Uint8Array, Uint8Array][] = [
   ["snapshot", heapBr, heap],
@@ -227,14 +215,13 @@ for (const [name, packed, original] of unpacked) {
 }
 lap("decoded again with brotli-wasm: identical");
 
-// The graphics part: matplotlib and the packages only it needs, installed in a second, fresh Pyodide (same
-// PYTHONOPTIMIZE), with an unchecked-hash .pyc next to each module that a few graphs import (opt-2 names when
-// docstrings are stripped, the ones the page's Python looks for): compiling matplotlib was 2/3 of a first plot
-// (docs/lazy-matplotlib.md). A module only a rarer graph imports is compiled when it is first imported.
+// A second, fresh Pyodide, with matplotlib. The modules that a few graphs import are compiled here, because compiling
+// was 2/3 of a first plot. The .pyc files are unchecked-hash, and opt-2 when docstrings are stripped: the names the
+// page's Python looks for.
 let graphics = null;
 if (noMpl) {
   const py2 = await loadPyodide({ ...(stripDocs ? { env: { PYTHONOPTIMIZE: "2" } } : {}) });
-  await installEngine(py2); // with matplotlib this time: the dofile wheel and its dependencies
+  await installEngine(py2);
   const listed = JSON.parse(
     py2.runPython(`
 import importlib.metadata as md, os, re, json, py_compile, sys
@@ -300,7 +287,7 @@ writeFileSync(`${OUT}files.json`, JSON.stringify(saved.index));
 writeFileSync(
   `${OUT}manifest.json`,
   JSON.stringify({
-    ...record, // a build compares these with its own (build-id.ts, staleness)
+    ...record,
     built: Date.now(),
     ...settings,
     files: {

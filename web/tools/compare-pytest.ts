@@ -1,7 +1,5 @@
-// Compares two folders of per-file pytest results (pytest_report.py), CPython baseline against Pyodide:
 //   node tools/compare-pytest.ts BASELINE_DIR PYODIDE_DIR
-// Lists every test whose outcome differs, the files with no result on one side, and the slowest tests in Pyodide
-// against CPython. Exit 1 if any outcome differs.
+// Exit 1 if the outcome of any test differs between CPython and Pyodide.
 import { readdirSync, readFileSync } from "node:fs";
 
 const [baseDir, wasmDir] = process.argv.slice(2);

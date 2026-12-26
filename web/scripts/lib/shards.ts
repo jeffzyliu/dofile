@@ -1,9 +1,6 @@
-// What the check scripts share to run many cases in child processes: a queue taken by N workers, and one child run under
-// a time limit. Each script keeps its own reporting. A child is this script run again with `--child ...` (the script's
-// `import.meta.url` is given as `script`).
+// A child is the calling script, run again with `--child ...`.
 import { spawn } from "node:child_process";
 
-/** Runs `run` on every item, `shards` at a time, in order; resolves when all are done. */
 export async function runShards<T>(items: T[], shards: number, run: (item: T) => Promise<void>) {
   const queue = [...items];
   await Promise.all(
@@ -19,8 +16,7 @@ export async function runShards<T>(items: T[], shards: number, run: (item: T) =>
 
 type ChildExit = { code: number | null; timedOut: boolean };
 
-/** Runs `node script ...childArgs`; killed (SIGKILL) after `limitS` seconds (undefined: no limit; 0 kills at once). Stdio is ignored, except
- *  with `onLine`: stdout lines go to it, and stderr is inherited. */
+/** `limitS` in seconds; undefined: no limit. Without `onLine`, the child's output is dropped. */
 export const runChild = (
   script: string,
   childArgs: string[],

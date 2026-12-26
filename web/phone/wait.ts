@@ -1,4 +1,3 @@
-/** Wait until `done` answers with something truthy, and resolve that. A throw from it ends the wait. */
 export async function waitFor<T>(what: string, done: () => T | Promise<T>, timeout = 15_000): Promise<NonNullable<T>> {
   const end = Date.now() + timeout;
   for (;;) {

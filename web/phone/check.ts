@@ -1,9 +1,8 @@
-// The phone check: what Playwright's iPhone profile cannot see (iOS Safari itself, its on-screen keyboard, a finger's
-// tap), checked by numbers in an iPhone simulator. A Mac with Xcode and an iOS simulator runtime; not in CI.
+// What Playwright's iPhone profile cannot see (iOS Safari itself, its on-screen keyboard, a finger's tap), checked in
+// an iPhone simulator. Needs a Mac with Xcode and an iOS simulator runtime; not in CI.
 //   npm run phone                          build this tree, then check it
 //   npm run phone -- --app <web folder>    check that checkout's build (its dist/app) as it is
-// Every wait is for a condition and every tap is checked to have landed on what it was meant for. One line for each
-// check; the exit code is 1 when any failed. Each case's screenshot, and the UI test's log, are in .phone/.
+// Screenshots and the UI test's log go to .phone/.
 import type { ChildProcess } from "node:child_process";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
@@ -35,14 +34,12 @@ const near = (what: string, got: number, want: number) =>
 const same = (what: string, got: unknown, want: unknown) =>
   check(`${what} (${JSON.stringify(want)})`, got, JSON.stringify(got) === JSON.stringify(want));
 
-/** A pattern for these words and no others. */
 const exactly = (text: string) => `^${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`;
 
-/** The page in the phone: questions to the page, and a finger. */
 function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number }) {
   const until = (what: string, fn: () => unknown, timeout?: number) => waitFor(what, () => ask(fn), timeout);
 
-  /** Tap the middle of the one element that matches. Resolves the engine's state at the moment of the tap. */
+  /** Resolves the engine's state at the moment of the tap. */
   const tap = async (selector: string, text?: string | RegExp) => {
     const name = `${selector}${text ? ` ${text}` : ""}`;
     const like = typeof text === "string" ? exactly(text) : text?.source;
@@ -86,7 +83,6 @@ function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number })
     return landed.engine;
   };
 
-  /** Type into the field that has the focus, which must be the one expected. */
   const type = async (selector: string, text: string) => {
     await waitFor(`the focus in ${selector}`, () =>
       ask((selector) => Boolean(document.activeElement?.closest(selector)), selector),
@@ -94,7 +90,6 @@ function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number })
     await phone.type(text);
   };
 
-  /** Wait until the keyboard is open (or closed), as the page sees it, and the visible area has stopped moving. */
   const keyboard = (open: boolean) =>
     waitFor(`the keyboard ${open ? "open" : "closed"}`, () =>
       ask(
@@ -108,14 +103,12 @@ function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number })
   const view = (name: string) => tap(".views [role=tab]", name);
   const ready = () => until("the engine ready", () => document.documentElement.dataset.engine === "ready", 300_000);
 
-  /** Close the keyboard (a finger has no key for it) and show a view. */
   const closed = async (name: string) => {
     await ask(() => (document.activeElement as HTMLElement | null)?.blur());
     await keyboard(false);
     await view(name);
   };
 
-  /** Show a toast and measure it at rest, with what is around it. */
   const measure = () =>
     ask(async () => {
       window.__dofile.state.showToast("Saved analysis.do");
@@ -301,7 +294,7 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       await d.strip("after a run that worked", /^Last run: \d+\.\d\d s \| Engine \d+ MB$/);
       await d.closed("Results");
 
-      // e()'s (the first section); then their number
+      // the matrices of the first section, e()
       await d.tap("tr:not(.sect ~ .sect ~ tr) .fold", /^Matrices/);
       await d.until("the Copy button", () => Boolean(window.__phone.find("button", "^Copy e\\(b\\)$")));
 
@@ -318,7 +311,7 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       await d.until("a toast", () => window.__phone.toasts.length > 0);
       same("the toasts", await d.ask(() => window.__phone.toasts), ["The results changed: copy again"]);
 
-      // the agent notes the toast on show at any change of the page: gone first, or the cleared list gets it again
+      // the agent notes the toast on show at any change of the page, so it must be gone first
       await d.until("the toast gone", () => window.__dofile.state.toast.value === null);
       await d.ask(() => {
         window.__phone.toasts = [];
@@ -341,7 +334,6 @@ const freePort = () =>
   });
 
 const undo: (() => void)[] = [];
-/** Stop everything the check started, last first, whatever fails. */
 function cleanUp() {
   for (const step of undo.splice(0).reverse()) {
     try {
@@ -372,7 +364,7 @@ async function main() {
 
   mkdirSync(folder, { recursive: true });
 
-  // Xcode's cache
+  // `build` is Xcode's cache
   for (const f of readdirSync(folder)) if (f !== "build") rmSync(resolve(folder, f), { recursive: true });
 
   const port = await freePort();
@@ -397,7 +389,7 @@ async function main() {
   undo.push(phone.remove);
   console.log(`iPhone 16, iOS ${phone.ios}, the build in ${app}/${EDITOR_OUT}`);
 
-  // where the page starts on the screen: one tap on an empty page, which says where it was
+  // one tap on an empty page says where the page starts on the screen
   const at = { x: 200, y: 400 };
   phone.open(`http://localhost:${server.port}${BLANK}`);
   await phone.activate();

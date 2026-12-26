@@ -1,8 +1,5 @@
-// Installs the dofile wheel and the extra wheels of web/wheels/ into a Pyodide, as the page's worker does. No pandas,
-// as in the page: `export sasxport` is not available there.
-//   await installEngine(py, { pandas, mock })   // the dofile wheel is the one in web/.wheel;
-//   pandas: also load it (only for checking `export sasxport`: check-snapshot.ts --pandas);
-//   mock: names micropip treats as installed, so neither they nor their libraries are loaded (a lazy snapshot's build)
+// `pandas`: only for checking `export sasxport`, which the page cannot run. `mock`: names micropip treats as installed,
+// so that neither they nor their libraries are loaded.
 import { readFileSync } from "node:fs";
 
 import type { PyodideAPI } from "pyodide";

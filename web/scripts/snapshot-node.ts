@@ -1,5 +1,3 @@
-// Boots Pyodide from a built snapshot in Node, with the page's restore code (src/engine/snapshot.ts). `dir` is a
-// snapshot folder (default public/snapshot).
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -29,15 +27,13 @@ export async function bootFromSnapshot(dir = defaultDir) {
   });
   const py = await loadPyodide({ ...options, stdout: () => {}, stderr: () => {} });
 
-  // a lazy snapshot: the graphics part written as the page's worker does after "ready"
   const graphics = manifest.files.graphics;
   if (graphics) writeGraphics(py, unpack(brotli, new Uint8Array(read(graphics.name)), graphics));
   return { py, manifest };
 }
 
-// Calls into native libraries (scipy's LAPACK, matplotlib's font code) that a bad restore breaks by linking them wrong:
-// "Dynamic linking error: cannot resolve symbol", "table index is out of bounds" at the first use, or the process ends.
-// Each is [label, python expression, expected value or null].
+// Calls into native libraries that a restore can link wrong: a symbol that does not resolve, a table index out of
+// bounds, or a crash at the first use. Each is [label, python expression, expected value or null].
 export const NATIVE_CHECKS: [string, string, number | null][] = [
   ["scipy.linalg.solve", "float(__import__('scipy.linalg').linalg.solve([[3., 1], [1, 2]], [1., 2])[0])", 0],
   [

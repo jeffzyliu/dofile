@@ -1,11 +1,8 @@
-// The screenshot run's two commands (kept out of `npm run e2e` and of CI):
-//   npm run shots:baseline -- <commit> [--dir <folder>] [playwright args]   build the commit, take its screenshots
+//   npm run shots:baseline -- <commit> [--dir <folder>] [playwright args]    build the commit, take its screenshots
 //   npm run shots [-- --dir <folder>] [--app <web folder>] [playwright args]  build this tree, compare with the baseline
-// The baseline builds the commit in a worktree of its own for this E2E_PORT (<this checkout>/.claude/worktrees/
-// shots-baseline-<port>, reused by the next baseline on that port, removed by `node scripts/shots.ts clean`), on that
-// port: the e2e setup refuses a server that serves another build. Its screenshots go to .shots/<port>/baseline, so two
-// callers (two checkouts, or two ports in one) never share a worktree or a folder. The screenshots always run from this
-// checkout's spec, against the build's preview server. `npm run shots` then prints the near-misses (.shots/<port>/near-misses.txt).
+//   node scripts/shots.ts clean                                              remove the baseline's worktree
+// The worktree and the .shots/ folder are named by E2E_PORT, so two runs never share one. Both commands use this
+// checkout's spec.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -33,11 +30,10 @@ const take = (flag: string) => {
   return i < 0 ? undefined : rest.splice(i, 2)[1];
 };
 const dir = resolve(web, take("--dir") ?? `.shots/${port}/baseline`);
-// one line for each shot of the compare (spec: SHOTS_DIFFS)
 const diffs = resolve(dir, "..", "diffs.jsonl");
 const nearMisses = resolve(dir, "..", "near-misses.txt");
 
-/** The states whose diff is 1 to its allowance: they passed, and a small real change is among them. */
+/** A shot that passed with a small difference may still show a real change. */
 function printNearMisses() {
   if (!existsSync(diffs)) return;
 
@@ -89,7 +85,6 @@ if (command === "baseline") {
     else out("git", ["worktree", "add", "--detach", worktree, sha]);
     const wtWeb = resolve(worktree, "web");
 
-    // npm ci again only when the commit's lockfile is not the one node_modules was installed from
     const stamp = resolve(wtWeb, "node_modules/.shots-lock");
     const lock = resolve(wtWeb, "package-lock.json");
     if (!existsSync(stamp) || readFileSync(stamp, "utf8") !== readFileSync(lock, "utf8")) {
@@ -97,7 +92,7 @@ if (command === "baseline") {
       copyFileSync(lock, stamp);
     }
 
-    sh(BUILD, wtWeb); // the wheel goes to the worktree's own web/.wheel/
+    sh(BUILD, wtWeb);
     rmSync(dir, { recursive: true, force: true });
     takeScreenshots(wtWeb, true);
   } catch (e) {
