@@ -1,7 +1,3 @@
-// Which element takes the focus for the file tree, Find, the folded list's button and after a tab closes, and what each
-// call asks the registry for. The elements are stand-ins with the members the registry and the requests' `from` rules
-// read.
-
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 
@@ -18,7 +14,7 @@ const { cancel, focusRequest, register, takeRequest } = await import("#app/state
 
 const doc = { activeElement: null as unknown, body: {} as { ownerDocument?: unknown } };
 doc.body.ownerDocument = doc;
-/** An element: `inside` are the selectors its ancestors match (what closest() finds). */
+/** `inside`: the selectors its ancestors match. */
 const fake = ({ shown = true, inside = [] as string[] } = {}) => {
   const el = {
     isConnected: true,

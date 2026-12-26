@@ -1,2 +1,2 @@
-// fake-indexeddb ships no types for its "auto" entry, which installs the globals (indexedDB, IDBKeyRange, ...)
+// fake-indexeddb has no types for this entry, which installs the globals
 declare module "fake-indexeddb/auto";

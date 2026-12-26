@@ -1,7 +1,5 @@
-// The contracts that no type and no lint rule can hold, checked on the source text and the import graph of web/src
-// (and, where said, the whole of web/). The text is read with comments removed, and where a rule counts a word in code,
-// with the strings' contents removed too. Rules a file path can state (who imports whom, who calls what, who names a
-// writer) are in biome.json and biome/architecture.grit; the writable signals are checked by test/signals.types.ts.
+// What no type and no lint rule can hold, checked on the source text and the import graph. Rules that a file path can
+// state are in biome.json and biome/architecture.grit.
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -14,7 +12,6 @@ import { ROOTS, resolveImport } from "./resolve-import.ts";
 const web = fileURLToPath(new URL("..", import.meta.url));
 const SKIP = new Set(["node_modules", "dist", "public", "test-results", "playwright-report", "wheels", ".vite"]);
 
-/** Every source file under web/`dir`, as paths from web/. */
 function files(dir: string, ext = /\.(ts|tsx|mjs)$/): string[] {
   const out: string[] = [];
 
@@ -30,9 +27,10 @@ function files(dir: string, ext = /\.(ts|tsx|mjs)$/): string[] {
   return out.sort();
 }
 
-/** The code of a source text: comments removed; with `blank`, the contents of strings, templates and regular
- *  expressions removed too (the quotes stay). A scanner for this code base, not a parser: a `/` starts a regular
- *  expression where a value is expected. */
+/**
+ * Removes comments and, with `blank`, the contents of strings. A scanner for this code base, not a parser: a `/` starts
+ * a regular expression where a value is expected.
+ */
 function code(text: string, blank = false): string {
   let out = "";
   const n = text.length;
@@ -83,7 +81,6 @@ function code(text: string, blank = false): string {
     }
 
     if (c === "/" && isValueExpected()) {
-      // a regular expression
       let j = i + 1;
       let inClass = false;
       while (j < n && (inClass || text[j] !== "/") && text[j] !== "\n") {
@@ -106,14 +103,12 @@ function code(text: string, blank = false): string {
   return out;
 }
 const source = (path: string, blank = false) => code(readFileSync(join(web, path), "utf8"), blank);
-/** How many times `pattern` occurs in `text`. */
 const count = (text: string, pattern: RegExp) =>
   [...text.matchAll(new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`))]
     .length;
-/** The files of `list` whose code has `pattern`, with how often. */
 const having = (list: string[], pattern: RegExp, blank = true) =>
   Object.fromEntries(list.map((f) => [f, count(source(f, blank), pattern)] as const).filter(([, c]) => c));
-/** The imports of a file: what it names (a path from web/ when it is a file of ours), and whether only types come. */
+/** `file`: null for a package. */
 type Import = { from: string; file: string | null; typeOnly: boolean };
 function importsOf(path: string): Import[] {
   const text = source(path);
@@ -132,11 +127,11 @@ function importsOf(path: string): Import[] {
 
 const LAYER = {
   views: "src/app", // its .tsx files
-  transport: /^src\/engine\/(client|worker)/, // the page's transport and the Worker's entry
-  pageTransport: /^src\/engine\/client/, // the page's side of it
+  transport: /^src\/engine\/(client|worker)/,
+  pageTransport: /^src\/engine\/client/,
   entry: "src/main.tsx",
-  machine: "src/engine/machine.ts", // the one pure file
-  runController: "src/app/controllers/run.ts", // decides nothing about the engine's state
+  machine: "src/engine/machine.ts",
+  runController: "src/app/controllers/run.ts",
   engineState: "src/app/state/engine.ts",
 };
 
@@ -171,7 +166,7 @@ test("the import graph: no view reaches the transport or the worker through valu
       `${view} reaches the transport through value imports`,
     );
 
-  // and the views do reach what they should: the check above is not empty
+  // the check above is not empty
   const reached = new Set(views.flatMap((v) => [...reach(v)]));
   assert.ok(
     [...reached].some((f) => f.startsWith("src/app/") && f.endsWith(".ts")),
@@ -184,8 +179,7 @@ test("the import graph: no view reaches the transport or the worker through valu
   );
 });
 
-// The Biome rules on who imports whom (biome.json) match the written path by its root, so a relative path into another
-// folder would pass them unseen.
+// Biome's import rules match the path as written, so a relative path into another folder would get past them.
 test("an import of another folder's code names its root (#app/, #engine/, ...); only the same folder's is relative", () => {
   const strays = (list: string[]) =>
     list.flatMap((f) =>
@@ -211,7 +205,6 @@ test("an import of another folder's code names its root (#app/, #engine/, ...); 
 test("the landing and commands pages (src/site/) load only their own scripts and styles, and the editor's HTML loads nothing of theirs", () => {
   assert.ok(SRC.filter((f) => f.startsWith("src/site/")).length >= 4, "src/site/ has the pages' scripts");
 
-  // the pages' HTML loads only their own entries
   for (const page of ["landing.html", "commands.html"]) {
     const scripts = [...readFileSync(join(web, page), "utf8").matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map(
       (m) => m[1],
@@ -220,14 +213,11 @@ test("the landing and commands pages (src/site/) load only their own scripts and
     for (const s of scripts) assert.match(s, /^\/src\/site\/[a-z-]+\.ts$/, `${page} loads ${s}`);
   }
 
-  // and the editor's HTML loads nothing of theirs: no script and no stylesheet under src/site/
   const editorHtml = readFileSync(join(web, "index.html"), "utf8");
   const loads = [...editorHtml.matchAll(/<(?:script|link)[^>]*\b(?:src|href)="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(loads.includes("/src/main.tsx"), "index.html loads the editor's entry");
   for (const l of loads) assert.ok(!l.includes("/site/"), `index.html loads ${l}`);
 
-  // CSS: an @import or url() of a stylesheet in src/site/ only from src/site/; src/site/'s CSS only of src/site/ and
-  // src/styles/
   const css = files("src", /\.css$/);
   assert.ok(css.includes("src/site/site.css") && css.includes("src/styles/ui.css"), "the walk found the stylesheets");
   for (const f of css) {
@@ -263,7 +253,7 @@ test("machine.ts has no variable at the top level and two casts (its imports and
 });
 
 test("a ticket is made in one place: the cast to Ticket occurs once in the whole of web/, in machine.ts", () => {
-  // put together here, so that this file does not have it
+  // joined here, so that this file does not match
   const cast = new RegExp(["\\bas", "Ticket\\b"].join("\\s+"));
   const all = [
     ...SRC,
@@ -274,13 +264,12 @@ test("a ticket is made in one place: the cast to Ticket occurs once in the whole
     "playwright.config.ts",
   ];
 
-  // in the text as it is, comments and strings too: grep -r must find one
+  // in comments and strings too: grep -r must find one
   const found = Object.fromEntries(
     all.map((f) => [f, count(readFileSync(join(web, f), "utf8"), cast)] as const).filter(([, c]) => c),
   );
   assert.deepEqual(found, { [LAYER.machine]: 1 });
 
-  // and no angle-bracket cast to Ticket in web/src or in the machine's own test (a cast to any or never: Biome)
   assert.deepEqual(having([...SRC, "test/machine.test.ts"], /<Ticket>/), {});
 });
 
@@ -317,8 +306,7 @@ test("no CSS reads data-engine, and no view spells a set of engine state names",
     );
 });
 
-// A tap on iOS leaves :hover on until the next tap elsewhere (the Files pane's caret and ⋯ and the heads' "+" stayed
-// gray), so every :hover rule of the stylesheets is inside `@media (hover: hover)`.
+// A tap on iOS leaves :hover on until the next tap elsewhere.
 test("every :hover rule is inside (hover: hover)", () => {
   const outside: string[] = [];
   for (const file of files("src", /\.css$/)) {
@@ -458,7 +446,6 @@ test("no module of src/app/{state,lib,ui,views,controllers} has a variable at th
   const VARIABLE = /^(export\s+)?(let|var)\s/m;
   assert.deepEqual(having(others, VARIABLE), {});
 
-  // a controller's one variable is the record its connect...() (or the like) replaces
   assert.deepEqual(
     controllers.filter((f) => count(source(f, true), VARIABLE) > 1),
     [],

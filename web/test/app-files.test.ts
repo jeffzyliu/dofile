@@ -1,5 +1,3 @@
-// The files controller (src/app/controllers/files.ts): the storage banner, what a run rewrites, Download all.
-
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
@@ -24,7 +22,6 @@ import {
 
 useWiring();
 
-// keepFiles answers at once with persisted(), and again when persist() is answered; the page's signal gets each answer.
 test("a false persisted() reaches the `persisted` signal, and persist()'s answer follows it", async () => {
   const asked = later<boolean>();
   const storage = { persisted: async () => false, persist: () => asked };
@@ -54,7 +51,7 @@ test("the storage banner: once per visit, when persisted() is false and the file
   await afterRun([{ name: "out.csv", status: "created", bytes: 1 }]);
   assert.deepEqual(banners(), [], "once per visit");
 
-  setUp(); // a new visit
+  setUp();
   await afterRun([{ name: "out.csv", status: "created", bytes: 1 }]);
   assert.deepEqual(banners(), [{ b: "storage" }], "a run's files count too");
 });
@@ -65,8 +62,6 @@ test("a run that rewrites an open file: the editor follows it (ranOver); the ban
   const read = store.read;
   store.read = async (path) => (path === "bin.csv" ? new Uint8Array([0x9e, 0xff, 0x00]) : read(path));
   try {
-    // a clean tab (shown), unsaved edits (kept), unsaved edits that the run writes again (the same), a clean tab the
-    // run makes not text (kept), a .dta tab
     D.addText("t.csv", "old t.csv");
     D.addText("out.log", "old out.log");
     D.update("out.log", { changes: { from: 0, insert: "mine " } });
@@ -96,7 +91,7 @@ test("a run that rewrites an open file: the editor follows it (ranOver); the ban
         ["t.csv", false],
         ["out.log", true],
         ["same.log", false],
-        ["bin.csv", true], // not text: unsaved until a save
+        ["bin.csv", true],
         ["d.dta", false],
       ],
     );
@@ -109,7 +104,6 @@ test("a run that rewrites an open file: the editor follows it (ranOver); the ban
       "a banner where the editor kept its text; none for the same text or a clean tab shown",
     );
 
-    // a store that cannot be read: nothing is known of the run's version, so nothing is done
     const t = D.stateOf("t.csv");
     store.texts.set("t.csv", "newer");
     store.read = async () => {
@@ -122,7 +116,6 @@ test("a run that rewrites an open file: the editor follows it (ranOver); the ban
   }
 });
 
-// The tab lost the lock with tabs open, the other tab saved files, and this one takes the lock back.
 test("a take-over reads the open text tabs again: a clean one shows the other tab's text; edits are kept, unsaved, with the banner; a Save pressed before the read overwrites nothing; edits over an unchanged file and a deleted file's tab stay", async () => {
   await load();
   const edit = (path: string) => D.update(path, { changes: { from: 0, insert: "mine " } });
@@ -222,10 +215,9 @@ test("Download all: a store that cannot make the zip adds one banner (a second f
     assert.equal(await heard(), "Your files couldn't be downloaded");
     assert.match(String(warn.mock.calls[0].arguments[0]), /the database is closed/);
 
-    assert.equal(await downloadAll(), false); // "Try again", failing again
+    assert.equal(await downloadAll(), false);
     assert.deepEqual(banners(), [{ b: "download-failed" }], "replaced, not stacked");
 
-    // a download that works: the zip goes to the browser and the banner goes
     let clickCount = 0;
     globalThis.document = {
       createElement: () => ({

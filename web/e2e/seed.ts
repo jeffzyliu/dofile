@@ -1,5 +1,4 @@
-// What a test sets up in the page's state through the hook: one helper for each thing, named for what it shows.
-// The signals the views may only read are written here through a cast (a test is no view).
+// What a test sets up in the page's state through the hook. The casts write signals that a view may only read.
 import type { Page } from "@playwright/test";
 import type { Signal } from "@preact/signals";
 
@@ -9,7 +8,7 @@ type State = DofileHook["state"];
 type Writable<K extends keyof State> = State[K] extends { value: infer T } ? Signal<T> : never;
 
 type EngineState = State["engine"]["value"];
-/** A state's name with any fields: a test may show a state with some left out (a failure with no reason). */
+// any fields: a test may show a state with some left out
 export type EngineSeed = { s: EngineState["s"] } & Record<string, unknown>;
 export type Banner = Parameters<State["addBanner"]>[0];
 export type Dialog = NonNullable<State["dialog"]["value"]>;
@@ -20,7 +19,7 @@ export type PhoneView = State["phoneView"]["value"];
 export type Tabs = State["tabs"]["value"];
 export type Selection = DofileHook["selection"]["value"];
 
-/** Show an engine state (the machine stays where it is), and open `dialog` in the same step. */
+// the machine stays where it is
 export const showEngine = (page: Page, engine: EngineSeed, dialog?: Dialog) =>
   page.evaluate(
     (v) => {
@@ -30,7 +29,6 @@ export const showEngine = (page: Page, engine: EngineSeed, dialog?: Dialog) =>
     { engine, dialog },
   );
 
-/** Show a view of the phone's bottom bar, and in the same step a toast and/or an engine state. */
 export const showPhoneView = (page: Page, phoneView: PhoneView, also: { toast?: string; engine?: EngineSeed } = {}) =>
   page.evaluate(
     (v) => {
@@ -42,14 +40,12 @@ export const showPhoneView = (page: Page, phoneView: PhoneView, also: { toast?: 
     { phoneView, also },
   );
 
-/** The theme, as the page sets it (signal and `data-theme`). */
 export const showTheme = (page: Page, theme: "light" | "dark") =>
   page.evaluate((t) => {
     window.__dofile.state.setTheme(t);
     document.documentElement.dataset.theme = t;
   }, theme);
 
-/** The Output pane unsplit (the log is a tab of it), showing `tab`. */
 export const showUnsplitOutput = (page: Page, outputTab: "graph" | "log") =>
   page.evaluate((t) => {
     window.__dofile.state.split.value = false;
@@ -74,17 +70,14 @@ export const clearToast = (page: Page) =>
 export const addBanner = (page: Page, banner: Banner) =>
   page.evaluate((b) => window.__dofile.state.addBanner(b), banner);
 
-/** Dismiss the banner of this kind (and path). */
 export const dismissBanner = (page: Page, banner: { b: Banner["b"]; path?: string }) =>
   page.evaluate((b) => window.__dofile.state.dismiss(b as Banner), banner);
 
-/** Put these items in the log, as a run would have written them. */
 export const seedLog = (page: Page, items: LogItems) =>
   page.evaluate((v) => {
     window.__dofile.state.runWriter.log.value = v;
   }, items);
 
-/** Put these graphs in the Output pane; `full` opens the full-size view in the same step. */
 export const seedGraphs = (page: Page, graphs: Graphs, { full = false } = {}) =>
   page.evaluate(
     (v) => {
@@ -94,7 +87,6 @@ export const seedGraphs = (page: Page, graphs: Graphs, { full = false } = {}) =>
     { graphs, full },
   );
 
-/** Put these graphs and log items where a run would have, in one step. */
 export const seedRunOutput = (page: Page, { graphs, log }: { graphs: Graphs; log: LogItems }) =>
   page.evaluate(
     (v) => {
@@ -104,29 +96,24 @@ export const seedRunOutput = (page: Page, { graphs, log }: { graphs: Graphs; log
     { graphs, log },
   );
 
-/** The last run, which marks the error line of its file (null: none). */
 export const seedLastRun = (page: Page, run: LastRun) =>
   page.evaluate((v) => {
     window.__dofile.state.runWriter.lastRun.value = v;
   }, run);
 
-/** Open the full-size graph view. */
 export const showGraphFull = (page: Page) =>
   page.evaluate(() => {
     window.__dofile.state.showFullSize();
   });
 
-/** Give an open text tab an edit (a space at its end) without typing, so it is unsaved. */
+// a space at its end, without typing
 export const markDirty = (page: Page, path: string) =>
   page.evaluate((p) => window.__dofile.documents.markDirty(p), path);
 
-/** Make the open tab `path` the active one, and nothing else: a phone stays on its view (opening a file shows the
- *  Editor view). */
+// a phone stays on its view, where opening a file would show the Editor
 export const activateTab = (page: Page, path: string) =>
   page.evaluate((p) => window.__dofile.documents.activate(p), path);
 
-/** These tabs open, `active` the one shown (and `phoneView` the phone's view, when given). A text tab is opened with an
- *  empty document, and an edit when it is `dirty`. */
 export const showTabs = (page: Page, tabs: Tabs, active: string | null, phoneView?: PhoneView) =>
   page.evaluate(
     (v) => {
@@ -136,8 +123,7 @@ export const showTabs = (page: Page, tabs: Tabs, active: string | null, phoneVie
     { tabs, active, phoneView },
   );
 
-/** The editor with these tabs open (`active` shown), no dialog, `engine` shown and `selection` made. A text tab has as
- *  many empty lines as the selection needs, and an edit when it is `dirty`. */
+// A text tab gets as many empty lines as the selection needs.
 export const seedEditorBox = (
   page: Page,
   { engine, tabs, active, selection }: { engine: EngineSeed; tabs: Tabs; active: string | null; selection: Selection },
@@ -153,7 +139,6 @@ export const seedEditorBox = (
     { engine, tabs, active, selection },
   );
 
-/** The status bar's inputs: whether the files are kept, the memory in use and the last run. */
 export const seedStatusBar = (
   page: Page,
   { persisted, memory, lastRun }: { persisted: boolean; memory: State["memory"]["value"]; lastRun: LastRun },

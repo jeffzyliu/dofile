@@ -1,5 +1,3 @@
-// The clock of the run, Break and start timers (src/app/state/clock.ts).
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 

@@ -1,4 +1,4 @@
-// Shared by the tests: the built wheel, and worker.ts in a Node worker thread standing in for a browser's Web Worker.
+// The built wheel, and worker.ts in a Node worker thread as a browser's Web Worker.
 import { readFileSync } from "node:fs";
 import type { TestContext } from "node:test";
 import type { Transferable as NodeTransferable } from "node:worker_threads";
@@ -13,27 +13,22 @@ import type { FileStore } from "#engine/store.ts";
 
 import { extraWheelsDir, wheels } from "../scripts/lib/wheels.ts";
 
-// DOFILE_WHEEL_DIR: a folder with another build of the wheel, to run the tests against it
+// DOFILE_WHEEL_DIR: run the tests against another build of the wheel
 const built = wheels(process.env.DOFILE_WHEEL_DIR);
 export const wheel = { name: built.dofile, bytes: readFileSync(`${built.dir}/${built.dofile}`) };
 export const extraWheels = built.extras.map((f) => ({ name: f, bytes: readFileSync(`${extraWheelsDir}/${f}`) }));
 
-// Every worker started here is ended when the file's tests are done, passed or failed (call endWorkers in `after`): a
-// failing assertion skips the test's own terminate(), and a live worker keeps the process (and so `npm test`) from
-// exiting.
+// Pass endWorkers to `after`: a live worker keeps the process from exiting, and a failing test skips its own
+// terminate().
 const started = new Set<Worker>();
 export const endWorkers = () => {
   for (const w of started) w.terminate();
 };
 
-// A Worker as client.ts wants it. `store`: the page's FileStore, which the worker thread then uses (node-worker.ts);
-// without it the thread has its own database, and `oldDatabase` puts an IDBFS-style "/work" database there first;
-// `noDatabase`: the thread has no IndexedDB at all; `failParse`: a JSON text with that string in it fails to parse.
-// port.harness("databases") asks the thread what its IndexedDB holds. `onConsole`: gets each of the thread's console
-// lines (worker.ts's `[dofile]` lines, Pyodide's), which then are not printed. `dieOn`: a log chunk with that string in
-// it kills Python (a fatal error of Pyodide's). `served`: a folder (`dir`, a file: URL) the test serves over HTTP at
-// `url`, whose modules the thread imports from disk. `waits`: word 0 counts the thread's Atomics.wait calls that ran to
-// their time limit.
+// `store`: the page's, shared with the thread; without it the thread has a database of its own. `oldDatabase`: one as
+// Emscripten's IDBFS left it is there first. `failParse`, `dieOn`: a JSON text with this in it fails to parse; a log
+// chunk with this in it kills Python. `served`: modules at `url` are read from the folder `dir`. `waits`: word 0 counts
+// the Atomics.wait calls that timed out.
 export function nodeWorker({
   store,
   oldDatabase = false,
@@ -109,22 +104,21 @@ export function nodeWorker({
     else port.onmessage?.({ data });
   });
   w.on("error", (e) => port.onerror?.(e));
-  return port as typeof port & globalThis.Worker; // what client.ts wants of a (Web) Worker
+  return port as typeof port & globalThis.Worker;
 }
 
-/** A console line of a worker thread (nodeWorker's `onConsole`). `at`: performance.timeOrigin + performance.now(), the
- *  same clock in every thread. */
+/** `at` is on a clock that every thread shares. */
 export type ConsoleLine = { level: "log" | "info" | "warn" | "error"; text: string; at: number };
 
-// ---- a transport alone, with no state machine: the tests that drive a real worker ----
+// ---- a real worker on a transport alone ----
 
-// The numbers a test gives a transport's workers: 1, 2, 3. They are plain numbers: a test makes no ticket.
+// 1, 2, 3: plain numbers, as a test makes no ticket
 const numbers = new WeakMap<Lifecycle, number>();
-/** The number of the worker startWorker() made last on `client`. */
 export const live = (client: Lifecycle): number => numbers.get(client) ?? 0;
-/** Start a worker: client.start() with the next number. Resolves at `started`; rejects with the `start-failed` or
- *  `crashed` answer. `said` collects every answer (the stages too). A restart is `client.end(live(client), ending)`,
- *  then this again. `build`: for a snapshot start, `await client.build()`. */
+/**
+ * Resolves at `started` and rejects with the answer that failed; `said` collects every answer. `build`: for a snapshot
+ * start, from `client.build()`.
+ */
 export async function startWorker(
   client: Lifecycle,
   build: Build | null = null,
@@ -140,16 +134,14 @@ export async function startWorker(
     }),
   );
 }
-/** Run `code` on the worker startWorker() made last. Rejects if the worker is ended first, or its `run` op fails. */
 export const runOn = async (
   client: Lifecycle,
   code: string,
   { onLog = () => {}, ...options }: RunOptions & { onLog?: (text: string) => void } = {},
 ): Promise<RunResult> => client.run(live(client), { code, ...options }, onLog);
 
-// ---- a stand-in worker, for the transport without an engine (client.test.ts, app-engine.test.ts) ----
+// ---- a stand-in worker ----
 
-/** A message the transport posts; `args` as the op has them. */
 export type Message = { id: number; op: Op; args: any };
 export type Post = (data: unknown) => void;
 export type Script = (message: Message, post: Post, port: FakePort) => unknown;
@@ -160,7 +152,7 @@ export type FakePort = {
   terminate(): void;
   postMessage(message: Message): void;
 };
-/** A worker that answers as `script(message, post)` says, a moment later, like a real one. */
+/** Answers as `script` says, a moment later, like a real worker. */
 export function fakeWorker(script: Script) {
   const port: FakePort = {
     onmessage: null,
@@ -173,9 +165,9 @@ export function fakeWorker(script: Script) {
       setTimeout(() => script(message, (data) => port.onmessage?.({ data }), port), 1);
     },
   };
-  return port as FakePort & globalThis.Worker; // what client.ts wants of a Worker
+  return port as FakePort & globalThis.Worker;
 }
-/** Answer the three steps of a start. True when `message` was one of them. */
+/** True when `message` was one of a start's three steps. */
 export const starts = (message: Message, post: Post) => {
   if (message.op === "mount") post({ id: message.id, result: undefined });
   else if (message.op === "startup") post({ id: message.id, result: { mode: "normal" } });
@@ -184,7 +176,6 @@ export const starts = (message: Message, post: Post) => {
   return true;
 };
 
-// the rows of a store's `pending` journal
 export const pendingRows = (store: FileStore) =>
   store.tx(
     ["pending"],
@@ -196,8 +187,7 @@ export const pendingRows = (store: FileStore) =>
       }),
   );
 
-// Make transactions fail as on a full disk: the browser refuses to write a file's bytes. For a thread that has
-// fake-indexeddb's globals. Returns the function that ends it (also run when the test `t` ends).
+// Writes fail as on a full disk, until the returned function is called or the test ends.
 export function refuseWrites(t: TestContext) {
   const proto = IDBObjectStore.prototype;
   const put = proto.put;
@@ -212,8 +202,8 @@ export function refuseWrites(t: TestContext) {
   return undo;
 }
 
-// Make a transaction abort after its requests were taken, the way a real quota error arrives: a request fails later and
-// the transaction aborts with that error (here a ConstraintError, from adding the file's key a second time).
+// As a real quota error arrives: the requests are taken, one fails later (here by adding a key twice), and the
+// transaction aborts.
 export function abortWrites(t: TestContext) {
   const proto = IDBObjectStore.prototype;
   const put = proto.put;

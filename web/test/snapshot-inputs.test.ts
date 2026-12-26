@@ -1,6 +1,4 @@
-// scripts/snapshot-inputs.txt is the one list of what the memory snapshot is made of and checked by; web.yml (the
-// snapshot job's trigger) and .github/actions/build-web (the cache key) read it through snapshot-inputs.sh. Needs a git
-// checkout.
+// The workflow and the build-web action read the list through snapshot-inputs.sh. Needs a git checkout.
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -68,7 +66,7 @@ test("every file make-snapshot.ts runs is in the build section: what it imports,
     seen.add(path);
     if (!built.has(path)) missing.push(path);
 
-    // an import of our own code that is not type-only (a type is erased: it cannot change the snapshot)
+    // a type-only import is erased, so it cannot change the snapshot
     for (const m of text(path).matchAll(
       /^(?:import|export)\s+(?!type\b)[^;]*?from\s+"([.#][^"]+)"|\bimport\("([.#][^"]+)"\)/gm,
     ))

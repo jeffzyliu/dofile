@@ -1,6 +1,3 @@
-// The seqlock utility (src/engine/seqlock.ts): the counter's rule, the staged write, the re-checked read, and a writer
-// on a second thread. Its types: test/seqlock.types.ts.
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Worker } from "node:worker_threads";
@@ -21,7 +18,6 @@ const snapshot = (reader: SeqReader) => ({
   bytes: [...reader.readBytes(reader.readWord(1))],
 });
 
-// A second thread that imports seqlock.ts and runs `body` with { seqRegion, writeSeq }, the buffer and `data`
 function thread(body: string, sab: SharedArrayBuffer, data: Record<string, unknown> = {}) {
   const code = `const { workerData, parentPort } = require("node:worker_threads");
 import(workerData.url).then(({ seqRegion, writeSeq }) => { const region = seqRegion(workerData.sab, ${WORDS}); ${body} });`;
@@ -175,7 +171,6 @@ test("an odd counter (a writer stopped mid-section): the callback is not run, bu
   assert.ok(performance.now() - t1 < 9_000, "woken by the notify, not the deadline");
   await ended(ender);
 
-  // waitSeq: at once when the count has moved, and woken by another thread's writeSeq
   const t2 = performance.now();
   waitSeq(region, 0, 5_000);
   assert.ok(performance.now() - t2 < 1_000, "the count had moved");

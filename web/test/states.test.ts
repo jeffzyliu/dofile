@@ -1,6 +1,3 @@
-// The plain logic of src/app/lib/engine/status-words.ts and predicates.ts and of views/log/notes.ts: when Reset asks,
-// which file the reset banner runs again, the banner words, the stopping countdown, the action each failed reason gets,
-// the times, the run-error notes and the engine-state predicates.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -35,10 +32,8 @@ import { ENGINE_STATE_NAMES } from "./helpers.ts";
 
 test("Reset resets at once only when the engine is ready and nothing has run on it; anything else asks", () => {
   assert.equal(resetAsks("ready", 0), false, "a new engine, or one just reset");
-  // anything a run can leave (data, e() and r(), globals, scalars, matrices, graphs) is held after a run, so it asks
   assert.equal(resetAsks("ready", 1), true);
   assert.equal(resetAsks("ready", 7), true);
-  // a run in progress: what it holds is known only when it ends
   for (const s of ["running", "breaking", "waiting"] as const) {
     assert.equal(resetAsks(s, 0), true, s);
     assert.equal(resetAsks(s, 1), true, s);
@@ -86,7 +81,6 @@ test("the reset banner's words follow the kind, and cut a cause in parentheses o
     resetWords("crash", "folder", "any words at all", true).head,
     "The engine's version of your files was out of date, so the engine was reset.",
   );
-  // the head comes from the cause, never from the reason's text
   assert.equal(
     resetWords("crash", "storage", "the engine crashed (x)", true).head,
     "The browser closed the file storage, and the engine was reset.",
@@ -143,7 +137,6 @@ test("the engine-state predicates over all sixteen states", () => {
   assert.deepEqual(members(engineLoading), ["starting-list", "starting-worker"]);
   assert.deepEqual(members(workerReachable), ["starting-worker", "ready", "running", "breaking", "waiting"]);
   assert.deepEqual(members(otherTab), ["other-tab-idle", "other-tab-taking"]);
-  // the controls that send an event read the machine's table: takesRun is ready alone, takesReset every engine up
   assert.deepEqual(members(takesRun), ["ready"]);
   assert.deepEqual(members(takesReset), members(engineUp));
 });

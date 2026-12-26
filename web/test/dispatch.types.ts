@@ -1,5 +1,4 @@
-// Compile-time only (npm run check): the worker's dispatch table (worker.ts) has one entry for each op of Ops, and each
-// handler's arguments and result are its op's own. Each @ts-expect-error below fails the check if the type let it pass.
+// Compile-time only (`npm run check`): an @ts-expect-error fails the check if the line under it starts to compile.
 
 import type { Op } from "#engine/types.ts";
 

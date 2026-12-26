@@ -1,6 +1,3 @@
-// The Results tab's matrix protocol (src/app/views/output/matrix.ts): a read's answer, the answer that is stale, an
-// error, Copy of an open and a closed matrix, and the copied check's timer.
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -75,7 +72,7 @@ test("a call that throws is NO_ENGINE; no results is no read", async () => {
   setResults(null);
   const none = readMatrix("e(V)");
 
-  // before the await: a call would wait for ever
+  // before the await, which would hang if it had asked
   assert.equal(asked(), 1, "no results: the engine is not asked");
   assert.equal(await none, null);
 });
@@ -84,7 +81,7 @@ test("an answer for replaced results, for a matrix hidden meanwhile, or for an e
   const rs = await held();
 
   const replaced = readMatrix("e(b)");
-  setResults(results()); // another run
+  setResults(results());
   client.waiting[0].resolve(MATRIX);
 
   assert.equal(await replaced, null);
@@ -112,7 +109,6 @@ test("an answer for replaced results, for a matrix hidden meanwhile, or for an e
   });
 });
 
-// Copy: the clipboard stand-in
 const copies: string[] = [];
 Object.defineProperty(globalThis, "navigator", {
   configurable: true,
@@ -146,7 +142,7 @@ test("Copy reads a closed matrix without opening it, copies an open one as it is
   setResults(rs);
   const again = copyRow(row("a", "e(b)"));
 
-  // before the await: a call would wait for ever
+  // before the await, which would hang if it had asked
   assert.equal(asked(), 1, "an open matrix is not read again");
   await again;
   assert.equal(copies.length, 2);
@@ -166,7 +162,7 @@ test("Copy of a closed matrix is refused when the engine says the results change
 
   const refused = copyRow(row("a", "e(b)"));
   await tick();
-  client.waiting[0].resolve({ changed: true }); // a run was ahead of the request in the worker
+  client.waiting[0].resolve({ changed: true }); // a run was ahead of the request
   await refused;
 
   assert.equal(S.toast.value, "The results changed: copy again");
@@ -181,7 +177,7 @@ test("Copy of a closed matrix is refused when the page's results moved on before
 
   const moved = copyRow(row("a", "e(b)"));
   await tick();
-  setResults(results()); // another run's results arrive before the answer
+  setResults(results());
   client.waiting[0].resolve(MATRIX);
   await moved;
 

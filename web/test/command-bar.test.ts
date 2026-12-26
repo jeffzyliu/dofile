@@ -1,4 +1,3 @@
-// barButton (src/app/controllers/start.ts): the off and disabled rule of the Import and Load buttons.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 

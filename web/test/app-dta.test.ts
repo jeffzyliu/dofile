@@ -1,5 +1,3 @@
-// readDta (src/app/controllers/dta.ts): one describe_file per file and version, however often the .dta tab is mounted.
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -17,10 +15,10 @@ test("a .dta tab mounted again while describe_file is pending asks no second tim
   await readyEngine();
   client.hold = true;
   readDta("d.dta", "10:1");
-  readDta("d.dta", "10:1"); // the tab was unmounted and mounted again: its effect runs again
+  readDta("d.dta", "10:1");
   assert.equal(asked(), 1);
 
-  readDta("d.dta", "20:2"); // the file changed meanwhile
+  readDta("d.dta", "20:2");
   assert.equal(asked(), 2);
 
   client.waiting[0].reject(new Error("reset"));

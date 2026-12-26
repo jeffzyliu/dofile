@@ -1,5 +1,4 @@
-// The theme follows the system's (src/app/state/theme.ts). The module reads matchMedia as it loads, so the stub comes
-// first and the import is dynamic.
+// The module reads matchMedia as it loads, so the stub comes first and the import is dynamic.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";

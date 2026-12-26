@@ -1,5 +1,4 @@
-// The worker's /work mirror (src/engine/work-mirror.ts) on an in-memory file system and a fake store; files.test.ts
-// runs it in the real worker over IndexedDB. The last tests here use the real store with a quota on all it holds.
+// On an in-memory file system and, but for the last tests, a fake store. files.test.ts runs the real worker.
 
 import assert from "node:assert/strict";
 import { posix } from "node:path";
@@ -20,7 +19,7 @@ const FILE = 0o100000;
 type MemNode = { dir: boolean; data: Uint8Array; mtime: number };
 const errno = (n: number) => Object.assign(new Error(`errno ${n}`), { errno: n });
 
-// MEMFS as the mirror sees it: a write stamps the time, a truncation does not (truncate), mkdirTree passes over a file.
+// MEMFS as the mirror sees it: a write stamps the time, a truncation does not.
 function memfs() {
   const nodes = new Map<string, MemNode>([["/", { dir: true, data: new Uint8Array(), mtime: 0 }]]);
   const parentIsDir = (p: string) => nodes.get(posix.dirname(p))?.dir === true;
@@ -83,7 +82,6 @@ const record = (path: string, body: string, mtime: number) => ({
   data: [path, bytes(body).buffer] as [string, ArrayBuffer],
 });
 
-// The store as the mirror sees it: what takeAll gives, and per applyRun what it was given and what the page changed.
 function fakeStore(copy: StoreCopy = { infos: [], data: [] }) {
   const store = {
     applied: [] as RunChange[][],
@@ -150,7 +148,7 @@ test("a store that cannot be opened, or whose copy fails, leaves /work empty and
   });
   assert.deepEqual(opened.storeError, { message: "refused", name: "QuotaExceededError", cause: "open" });
 
-  await opened.sync(); // no store: nothing to read
+  await opened.sync();
 
   fs.writeFile("/work/out.csv", bytes("1"));
   assert.deepEqual(await opened.saveRun([]), { files: [], skipped: [], store_error: "refused" });
@@ -207,7 +205,7 @@ test("a run: created, a same-size rewrite (time only), emptied (size only), dele
 
   write("new.do", "n");
   write("rewrite.do", "54321");
-  nodes.get("/work/empty.do")!.data = new Uint8Array(); // a truncation: MEMFS stamps no time
+  nodes.get("/work/empty.do")!.data = new Uint8Array(); // MEMFS stamps no time
   fs.unlink("/work/delete.do");
   write("to.do", text(fs.readFile("/work/from.do")));
   fs.unlink("/work/from.do");
@@ -275,7 +273,7 @@ test("a write the store refused is tried again by the next run, until the page r
   const page = record("out.csv", "page's", 9);
   store.resync = { paths: ["out.csv"], infos: [page.info], data: [page.data], dirs: [] };
 
-  // the page wrote out.csv: /work has its version, and the run's is not owed any more
+  // the page's version replaces it, so the run's is no longer owed
   await mirror.sync();
 
   await mirror.saveRun(mirror.beforeRun());
@@ -343,8 +341,7 @@ test("a run's deletions wait until all its files are kept: the store never loses
   assert.deepEqual(describeChanges(store.applied.at(-1)), ["created out", "created out/new.dta", "removed old.dta"]);
 });
 
-// A quota on all the store holds, as a browser's: what each applyRun leaves is in `kept` (path -> bytes, null a
-// folder).
+// A quota on the total, as a browser's. `kept`: path to bytes (null for a folder), after each applyRun.
 function limitTotal(store: ReturnType<typeof fakeStore>, quota: number, had: Record<string, number> = {}) {
   const kept = new Map<string, number | null>(Object.entries(had));
   const { applyRun } = store;
@@ -543,10 +540,10 @@ test("pathInRoot refuses a path outside /work", async () => {
 
 // ---- over the real store ----
 
-/** A mirror over the real store, which holds `files` and, as a browser's, at most `quota` bytes (now.quota changes it).
- *  `run` is one run of a do-file; `now.beforeSave` is called before each of its transactions (the page's edits
- *  meanwhile; what it throws, the store throws). `restart` is a new worker: an empty /work, and a mirror that copies
- *  the store. */
+/**
+ * `now.quota`: the most bytes the store may hold. `now.beforeSave` runs before each transaction, for the page's edits
+ * meanwhile. `restart`: a new worker, with an empty /work that it fills from the store.
+ */
 async function overStore(quota: number, files: Record<string, number> = {}) {
   const store = openStore({ indexedDB: new IDBFactory() });
   const now = { quota, beforeSave: async (_nth: number) => {} };
@@ -610,7 +607,7 @@ async function overStore(quota: number, files: Record<string, number> = {}) {
     Object.fromEntries((await store.list()).map((i) => [i.path, i.dir ? "dir" : i.size])) as Record<string, unknown>;
   const inWork = () => Object.fromEntries(mirror.walk().map((i) => [i.path, i.dir ? "dir" : i.size]));
 
-  // fs, nodes and mirror are read when asked for: restart() replaces them
+  // getters, as restart() replaces these
   return {
     store,
     now,
@@ -768,7 +765,7 @@ test("the wait before a run ends when the system clock is set back meanwhile", a
   }
 });
 
-/** Numbers from 0 to n - 1, the same ones for a seed (mulberry32). */
+/** The same numbers for a seed (mulberry32). */
 function dice(seed: number) {
   let a = seed * 0x9e3779b1;
   return (n: number) => {
@@ -828,7 +825,6 @@ async function sequence(seed: number, steps: string[]) {
         continue;
       }
 
-      // in the way: files above it, and what is there
       const parts = path.split("/");
       for (let k = 1; k < parts.length; k++) {
         const up = parts.slice(0, k).join("/");
@@ -847,12 +843,11 @@ async function sequence(seed: number, steps: string[]) {
       const size = pick([0, 1, 3, 20, 60, 150]);
       steps.push(`  write ${path} ${size}`);
       if (!size && there?.dir === false)
-        there.data = new Uint8Array(); // MEMFS stamps no time on a truncation
+        there.data = new Uint8Array(); // MEMFS stamps no time
       else mirrored.write(path, size, ++fill % 256);
     }
   };
 
-  // the page changes what its list shows
   let edited: string[] = [];
   let placed: string[] = []; // what it wrote, made or renamed to
   const saved = new Map<string, string>(); // what it wrote and has not itself changed since
@@ -894,8 +889,7 @@ async function sequence(seed: number, steps: string[]) {
     for (let n = 1 + roll(3); n > 0; n--) await pageEdit();
   };
 
-  /** /work has what the run `left` there, but for what the page changed, the folders above what it put somewhere, and a
-   *  file the run left where the page has a folder and changed something in it. */
+  /** /work keeps what the run `left`, but for what the page changed or put in its way. */
   const workKeeps = (left: Map<string, string>) => {
     const abovePlaced = (path: string) => placed.some((p) => p !== path && under(p, path));
     const replaced = [...left]
@@ -934,7 +928,7 @@ async function sequence(seed: number, steps: string[]) {
       runEdits();
       if (roll(2)) await pageEdits();
       const stored = await bodies();
-      // the op was in the queue; it may fail where the run left a file in the place of a folder: the worker ends anyway
+      // the op was queued; it may fail where the run left a file in the place of a folder, but the worker ends anyway
       if (roll(2)) await mirrored.mirror.sync().catch(() => {});
       assert.deepEqual(await bodies(), stored, "a run that is cut changes nothing in the store");
       await mirrored.restart();
@@ -1017,7 +1011,6 @@ async function sequence(seed: number, steps: string[]) {
 
 const bytesOf = (body: string | undefined) => (!body || body === "dir" ? 0 : body.split(",").length);
 
-/** Each record is in a folder that is stored as one. */
 function check(stored: Map<string, string>) {
   for (const path of stored.keys())
     for (let up = posix.dirname(path); up !== "."; up = posix.dirname(up))

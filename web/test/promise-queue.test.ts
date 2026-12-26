@@ -1,5 +1,3 @@
-// SequentialPromiseQueue (src/app/lib/async/promise-queue.ts): order, one at a time, failures.
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 

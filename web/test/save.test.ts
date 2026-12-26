@@ -1,7 +1,3 @@
-// Save (src/app/controllers/documents.ts save) on the real store module over fake-indexeddb, no view: its turn against
-// a rename and a delete, and the Save rule (docs/design/workspace.md, section 3): a reload, "Reload from the run", an
-// upload's Replace or a run's text shown in the tab cancels a pending Save of that tab.
-
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "fake-indexeddb/auto";
@@ -37,15 +33,16 @@ beforeEach(async () => {
   S.closeDialog();
 });
 
-/** Open `path` with `text` in the store, as the active tab. */
 async function openWithText(path: string, content: string) {
   await store.write(path, bytes(content));
   await refresh();
   await openFile(path);
 }
 
-/** A turn that holds the chain until `open()` (its one store read answers then): a Save pressed meanwhile is pending.
- *  Resolves once that read has been asked for, so the turn is in progress, not merely queued. */
+/**
+ * Holds the queue until `open()`, so a Save pressed meanwhile is pending. Resolves once the turn is in progress, not
+ * merely queued.
+ */
 async function hold() {
   const { read } = store;
   let open = () => {};
@@ -74,12 +71,10 @@ async function hold() {
   };
 }
 
-/** Resolves once the clash dialog is open. */
 async function awaitClash() {
   await until(() => S.dialog.value?.d === "clash", "the clash dialog", { tries: 200 });
 }
 
-/** Answer each clash dialog as it opens with `a`. */
 function answerClashes(a: ClashAnswer) {
   return effect(() => {
     if (S.dialog.value?.d !== "clash") return;
@@ -105,8 +100,8 @@ test("Save writes the tab's text in the file's form and clears the dot and the b
   assert.equal(tab("win.csv")?.dirty, true, "the later keystroke is unsaved");
   assert.deepEqual(S.banners.value, []);
 
-  edit("win.csv", ""); // no change
-  D.update("win.csv", { changes: { from: 0, to: 1, insert: "" } }); // undo the keystroke by hand
+  edit("win.csv", "");
+  D.update("win.csv", { changes: { from: 0, to: 1, insert: "" } }); // the keystroke undone by hand
   assert.equal(tab("win.csv")?.dirty, false, "the saved text is what Save wrote");
 });
 
@@ -169,8 +164,7 @@ test("Save against rename: a rename pressed before it is honoured, the text writ
   assert.deepEqual(D.tabs.value, [{ path: "b.do", kind: "text", dirty: false }]);
 });
 
-/** The store's writes are issued at once (the store's order) and answer when `answer()` is called; with `refused` they
- *  write nothing and `answer()` rejects with it. `issued()` tells whether a write was asked for. */
+/** Writes are issued at once but answer only at `answer()`, which rejects with `refused` when given. */
 function heldWrites(refused?: Error) {
   const { write } = store;
   let answer = () => {};
@@ -348,10 +342,9 @@ test("Save rule: an upload's Replace of the tab whose turn comes before a pendin
   const open = await hold();
   S.closeDialog();
 
-  // the upload's write takes the turn after the held one
   Up.answerClash({ replace: true, isForRest: false });
   await sleep(0);
-  const saved = D.save("a.do"); // and the Save the one after that
+  const saved = D.save("a.do"); // the turn after the upload's
   open();
   await done;
 
@@ -394,7 +387,6 @@ test("an upload's Replace answered while a Save of the tab waits: the Save write
     if (S.dialog.value?.d === "clash") clashDialogs.add(S.dialog.value);
   });
 
-  // the open dialog, and any asked again
   const stop = answerClashes({ replace: true, isForRest: false });
 
   try {
@@ -483,8 +475,7 @@ test("a run against unsaved edits (afterRun keeps them): a Save pressed while it
   assert.deepEqual(S.banners.value, [], "the run-changed banner goes with the Save");
 });
 
-/** The store's reads answer after 10 ms and its writes after 30 ms, each issued at once (the store's order);
- *  `readIssued` resolves when the next read is issued. Returns the undo. */
+/** Reads answer after 10 ms and writes after 30 ms, each issued at once. */
 let readIssued: Promise<void> = Promise.resolve();
 function delayStore() {
   const { read, write } = store;

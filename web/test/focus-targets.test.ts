@@ -1,6 +1,3 @@
-// The focus registry (state/focus-targets.ts): what a request or a call does for a target that is there, gone, hidden
-// or not yet drawn. The elements are stand-ins with the four members the registry reads.
-
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -298,7 +295,6 @@ test("a request for a target not shown ends with no move", () => {
   assert.equal(focusRequest.value, null);
 });
 
-// Every name in the registry has a component that registers it, and every name a component uses is in the registry
 const SRC = join(fileURLToPath(new URL("..", import.meta.url)), "src/app");
 const sources = (dir: string): string[] =>
   readdirSync(dir).flatMap((n) => {

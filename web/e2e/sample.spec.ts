@@ -1,7 +1,4 @@
-// The sample project (web/sample/) in real browsers. A first visit to an empty store writes it and opens analysis.do; a
-// visitor's own files are never written over; "Restore the sample" is in the file menu and is an upload of the sample
-// (a file that differs is asked in the clash dialog). The first-visit load is off under `?test` unless the URL also has
-// `?sample` (every other spec starts from an empty store). One test runs the sample in the real engine.
+// Under `?test` the first visit gets the sample only with `?sample`: every other spec starts from an empty store.
 import type { Page } from "@playwright/test";
 
 import {
@@ -17,7 +14,6 @@ import {
   unblocked,
 } from "./fixtures.ts";
 
-/** The files in the store (not folders), by path. */
 const stored = (page: Page) =>
   page.evaluate(async () =>
     ((await window.__dofile.store.list()) as { path: string; dir: boolean }[])
@@ -31,7 +27,6 @@ async function menu(page: Page) {
     await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Files" }).click();
   }
 
-  // on a phone the "Files ⋯" button in the strip
   await page.getByRole("button", { name: "File actions" }).click();
   return page.getByRole("menu", { name: "File actions" });
 }
@@ -57,7 +52,6 @@ test("a first visit lists the sample and opens its main do-file; a later visit d
       page.getByRole("tree", { name: "Files" }).getByRole("treeitem", { name: /helpers\.do/ }),
     ).toBeVisible();
 
-  // the visitor deletes one; a reload does not bring it back (the mark is kept), nor does it open the tab again
   await page.evaluate(() => window.__dofile.store.remove("helpers.do"));
   await page.reload();
   await unblocked(page);
@@ -66,13 +60,13 @@ test("a first visit lists the sample and opens its main do-file; a later visit d
 });
 
 test("never over a visitor's own files, and not under ?test alone", async ({ page }) => {
-  await page.goto("?test=manual"); // no ?sample: nothing is written
+  await page.goto("?test=manual");
   await unblocked(page);
   await settle(page, { store: true });
   expect(await stored(page)).toEqual([]);
 
   await putFiles(page, { "mine.do": "display 1\n" });
-  await page.goto("?test=manual&sample"); // not empty: the sample stays out
+  await page.goto("?test=manual&sample");
   await unblocked(page);
   await settle(page, { store: true });
   expect(await stored(page)).toEqual(["mine.do"]);
@@ -91,7 +85,6 @@ test("Restore the sample is an upload of the sample: what is missing comes back 
   await expect.poll(() => stored(page)).toEqual(["analysis.do", "data/wages.dta", "mine.do"]);
   const restore = async () => (await menu(page)).getByRole("menuitem", { name: "Restore the sample" }).click();
 
-  // the visitor is in mine.do when they restore
   await (await menu(page)).press("Escape");
   await page
     .getByRole("tree", { name: "Files" })
@@ -99,7 +92,6 @@ test("Restore the sample is an upload of the sample: what is missing comes back 
     .click();
   await expect.poll(active).toBe("mine.do");
 
-  // it sits above "Delete all files…"
   const items = await (await menu(page)).getByRole("menuitem").allInnerTexts();
   expect(items.indexOf("Restore the sample")).toBeGreaterThan(-1);
   expect(items.indexOf("Restore the sample")).toBe(items.findIndex((t) => t.startsWith("Delete all files")) - 1);
@@ -108,15 +100,12 @@ test("Restore the sample is an upload of the sample: what is missing comes back 
   expect(await stored(page)).toEqual([...ALL, "mine.do"].sort());
   expect(await storedText(page, "mine.do")).toBe("display 1\n");
 
-  // the sample's main do-file is shown, mine.do stays open
   await expect.poll(active).toBe("analysis.do");
 
-  // nothing differs, nothing is missing: not asked, not written
   await restore();
   await expect(toastOf(page)).toHaveText("The sample is already here");
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
 
-  // a file of the sample the visitor changed: asked first, in the clash dialog with the sample's words
   await putFiles(page, { "helpers.do": "* mine\n" });
   await restore();
 
@@ -138,7 +127,7 @@ test("Restore the sample is an upload of the sample: what is missing comes back 
 
 test("the sample runs in the real engine to a table and a graph", async ({ page }) => {
   await page.goto("?test&sample");
-  expect(new URL(page.url()).pathname).toBe("/"); // the editor at the root of its own origin
+  expect(new URL(page.url()).pathname).toBe("/");
   await unblocked(page);
   await expect.poll(() => stored(page)).toEqual(ALL);
   await startEngine(page);
@@ -158,7 +147,6 @@ test("the sample runs in the real engine to a table and a graph", async ({ page 
 });
 
 test.describe("where the browser does not keep storage", () => {
-  // the browser's own answers: persisted() is false in a test browser
   test.use({ persisted: false });
   test("the sample's first write brings no storage banner; the visitor's own change does", async ({ page }) => {
     await page.goto("?test=manual&sample");

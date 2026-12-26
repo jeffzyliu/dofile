@@ -1,5 +1,3 @@
-// The inline rename and the draft rows (controllers/file-rename.ts) over fake-indexeddb: how a field starts, and how
-// Enter, Esc and leaving it end, as the focus request and the tree's state show them.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "fake-indexeddb/auto";
@@ -14,11 +12,10 @@ const R = await import("#app/controllers/file-rename.ts");
 const TS = await import("#app/controllers/file-tree.ts");
 const { cancel } = await import("#app/state/focus-targets.ts");
 
-// what the store holds (the page's list follows a change a moment later)
 const paths = async () => (await store.list()).map((f) => f.path).sort();
 const NOT_ALLOWED = "That name isn't allowed.";
 
-// what say() has announced: it speaks after a 50 ms window
+// say() speaks after a 50 ms window
 async function announcement() {
   await sleep(70);
   return S.announce.value;
@@ -43,7 +40,6 @@ async function reset(files: Record<string, string> = {}) {
 }
 beforeEach(() => reset());
 
-/** Count the store's renames and writes while `body` runs. */
 async function countCalls(body: () => Promise<void>) {
   const calls: string[] = [];
   const { rename, write } = store;
@@ -194,7 +190,7 @@ test("a name that cannot be used keeps the field open with the reason under it, 
 
 test("a name the list calls free but the store has: the field says it exists; a source the store has lost: the field says it is not allowed", async () => {
   await reset({ "a.do": "a" });
-  await store.write("b.do", bytes("b")); // the list was not read again
+  await store.write("b.do", bytes("b")); // the page's list does not know it yet
 
   R.startRename("a.do");
   await R.endRename("b.do");

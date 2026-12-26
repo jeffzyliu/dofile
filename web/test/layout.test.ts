@@ -1,5 +1,3 @@
-// The layout's actions: Wrap lines and Split, with what they keep in localStorage and the Output tab they leave shown.
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 

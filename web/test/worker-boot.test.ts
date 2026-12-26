@@ -1,6 +1,4 @@
-// The worker's start (src/engine/worker-boot.ts) without Pyodide: the fetches and the Cache, how a failed start is
-// named (the page's reason comes from the error's name: reasonOf in client.ts), the order of the stages, and `boot`'s
-// steps on a stand-in Pyodide. engine.test.ts runs the real start.
+// The start without Pyodide; engine.test.ts runs the real one.
 
 import assert from "node:assert/strict";
 import { mkdtemp, writeFile } from "node:fs/promises";
@@ -30,13 +28,11 @@ afterEach(() => {
 });
 
 const named = (name: string, message = name) => Object.assign(new Error(message), { name });
-/** A Cache holding `entries` (URL to text); `match` alone is what the worker uses. */
 const cacheOf = (entries: Record<string, string> = {}) =>
   ({
     match: async (url: string) => (url in entries ? new Response(entries[url]) : undefined),
     delete: async () => true,
   }) as unknown as Cache;
-/** fetch answered by `answer`, the URLs it was asked for in `asked`. */
 function stubFetch(answer: (url: string, init?: RequestInit) => Response | Promise<Response>) {
   const asked: string[] = [];
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -107,7 +103,7 @@ test("watchFetch: a failed or missing fetch rejects `failed` with a DownloadErro
   stubFetch(() => new Response("no", { status: 404 }));
   let fetches = watchFetch();
   const res = await fetch("https://x.test/pyodide.asm.wasm");
-  assert.equal(res.status, 404); // the loader still gets its answer
+  assert.equal(res.status, 404);
   await assert.rejects(fetches.failed, { name: "DownloadError", message: "https://x.test/pyodide.asm.wasm: 404" });
   fetches.restore();
 
@@ -152,7 +148,7 @@ test("watchFetch: a .wasm that breaks off, or that the browser will not instanti
   try {
     fetches = watchFetch();
     await assert.rejects(WebAssembly.instantiateStreaming(new Response(wasm), {}));
-    await assert.rejects(fetches.failed, { name: "RangeError" }); // the page's reason "memory"
+    await assert.rejects(fetches.failed, { name: "RangeError" });
     fetches.restore();
   } finally {
     WebAssembly.instantiateStreaming = real;
@@ -198,7 +194,7 @@ test("startPython: a missing start file ends the snapshot start with a DownloadE
 
   assert.deepEqual(stages, ["download"]);
   assert.ok(asked.includes(`${SNAP}snapshot.bin.br`));
-  assert.equal(globalThis.fetch, before); // watchFetch restored
+  assert.equal(globalThis.fetch, before);
   assert.deepEqual(startup, {});
 });
 
@@ -218,7 +214,7 @@ test("startPython: a refused Cache still fetches; a Cache that breaks otherwise 
 
   await assert.rejects(
     startPython(mountArgs, (s) => stages.push(s), {}),
-    (e: Error) => e.name === "TypeError" && e.message === "broken", // the page's reason "unknown"
+    (e: Error) => e.name === "TypeError" && e.message === "broken",
   );
 
   assert.deepEqual(stages, ["download"]);
@@ -238,7 +234,6 @@ test("startPython: the normal boot names its stage first; a memory cap needs ind
   assert.equal(globalThis.fetch, before);
 });
 
-/** A stand-in Pyodide for `boot`: records what is called on it, in order. */
 function fakePy() {
   const calls: string[] = [];
 
@@ -309,7 +304,7 @@ test("startEngine: the normal boot installs the wheels, then starts the engine i
     "keep_breaks",
     "lazyGraphics",
   ]);
-  assert.equal(Atomics.load(buffer, 0), 2); // keep_breaks' callback puts a Break back
+  assert.equal(Atomics.load(buffer, 0), 2);
   assert.deepEqual(lazy, [browser, part]);
   assert.deepEqual(out, { browser, about: { dofile: "test" } });
   assert.deepEqual(Object.keys(startup).sort(), ["engineS", "packagesS"]);
@@ -333,7 +328,7 @@ test("startEngine: the normal boot installs the wheels, then starts the engine i
 
   assert.deepEqual(snapStages, ["engine"]);
 
-  // no buffer: no keep_breaks
+  // no buffer, so no keep_breaks
   assert.deepEqual(snap.calls, ["import dofile.browser", `start ${ROOT}`]);
   assert.deepEqual(Object.keys(snapStartup), ["engineS"]);
 });

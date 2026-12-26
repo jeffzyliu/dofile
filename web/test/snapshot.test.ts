@@ -1,6 +1,3 @@
-// unpackWasm and unpack (src/engine/snapshot.ts): the brotli decoding of the snapshot's two big files, with the same
-// brotli-wasm module the worker loads. No snapshot needs to be built for these.
-
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
@@ -26,7 +23,7 @@ const brotli = createRequire(import.meta.url)("brotli-wasm");
 const compress = (data: Uint8Array) =>
   new Uint8Array(zlib.brotliCompressSync(data, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }));
 
-// incompressible, repetitive and zero-filled parts, longer than the decoder's input and output steps
+// longer than the decoder's input and output steps
 const random = crypto.randomBytes(3_000_000);
 const data = Buffer.concat([random, Buffer.alloc(9_000_000, "dofile snapshot "), Buffer.alloc(5_000_000), random]);
 const packed = compress(data);
@@ -47,7 +44,6 @@ test("unpackSteps decodes in steps (the lazy graphics part: a run or a Break bet
   assert.ok(steps >= Math.floor(packed.length / (64 << 10)) - 1, `${steps} steps`);
   assert.ok(Buffer.from(r.value).equals(data));
 
-  // already decoded: as it is, no step
   assert.equal(unpackSteps(brotli, data, file, 1024).next().value, data);
   assert.throws(() => unpackSteps(brotli, packed.subarray(1), file, 1024).next(), /the manifest says/);
 });
@@ -70,7 +66,6 @@ test("unpack decodes a file, passes through one a host already decoded, and chec
   assert.throws(() => unpack(brotli, packed.subarray(0, 100), file), /manifest says .*npm run snapshot/);
 });
 
-// the browser's own decoder (DecompressionStream("brotli")); skipped where the runtime has none
 test("unpackNative and unpackAsync give the same bytes as brotli-wasm, and a damaged file falls back to the wasm error", {
   skip: !hasNativeBrotli() && "no native brotli here",
 }, async () => {
@@ -88,7 +83,7 @@ test("unpackNative and unpackAsync give the same bytes as brotli-wasm, and a dam
   assert.equal(wasmDecoder, "wasm");
   assert.equal(Buffer.compare(Buffer.from(viaWasm), data), 0);
 
-  // a truncated file the manifest agrees with: the native decoder fails, then brotli-wasm gives the error
+  // the manifest agrees with the truncated file, so only the decoder can tell
   const cut = packed.subarray(0, packed.length - 1000);
   await assert.rejects(unpackAsync(brotli, cut, { raw: data.length, size: cut.length }, true), /truncated or damaged/);
 });
@@ -129,7 +124,6 @@ test("the bundle leaves out test folders and type stubs, and nothing that runs",
     assert.equal(isDeadWeight(p), false, p);
 });
 
-// a stand-in for Pyodide's module: a small heap, and the parts of it the two scrub steps use
 const fakePy = (module: object): SnapshotPy => ({ _module: module }) as unknown as SnapshotPy;
 
 test("zeroLibraryCopies zeroes every handle's copy that equals its file, the unlogged ones too, and no other", () => {
@@ -198,7 +192,6 @@ test("zeroFreeMemory zeroes the free blocks only, frees them all again, and lift
   // past what malloc handed out (under 16 bytes left)
   assert.equal(heap[100_000 + out.bytes + 20], 5);
 
-  // growth of the heap is an error, and the cap comes off anyway
   const growing: any = { HEAPU8: heap, _sbrk: () => 0, _malloc: () => 0, _free() {} };
   Object.defineProperty(growing, "HEAPU8", { get: () => new Uint8Array(growing.n++ ? 2 : 1) });
   growing.n = 0;
@@ -232,6 +225,6 @@ test("the graphics part (a lazy snapshot): packGraphics, then writeGraphics puts
   assert.deepEqual([...written.get("/lib/site/a/b/y.so")!], []);
   assert.deepEqual([...written.get("/lib/site/z.pyc")!], [4, 5]);
   assert.deepEqual(dirs, ["/lib/site/a", "/lib/site/a/b", "/lib/site"]);
-  assert.match(ran.join(), /invalidate_caches/); // Python must look again for the new files
+  assert.match(ran.join(), /invalidate_caches/);
   assert.throws(() => writeGraphics(py, raw.subarray(0, raw.length - 1)), { name: "SnapshotError" });
 });

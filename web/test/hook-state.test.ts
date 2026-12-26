@@ -1,5 +1,3 @@
-// The e2e hook's `state` has every name the specs read or call: a name a spec uses that no state module exports fails
-// here (the type check sees it only through a spec that compiles).
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -12,7 +10,7 @@ const state = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "app", 
 const controllers = join(state, "..", "controllers");
 const e2e = join(dirname(fileURLToPath(import.meta.url)), "..", "e2e");
 
-// Two specs name a local engine state `state` and read its `s` and `message`.
+// in two specs `state` is a local engine state, with these fields
 const NOT_THE_HOOK = new Set(["s", "message"]);
 
 test("hookState() has every name the e2e specs use as state.<name>", () => {
@@ -35,7 +33,7 @@ test("hookState() has every signal a state module exports, so resetState() reset
   const S: Record<string, unknown> = hookState();
   const missing: string[] = [];
 
-  // each exported name's module: the join keeps one of two with a name
+  // the join would keep only one of two exports with the same name
   const from = new Map<string, string>();
   let found = 0;
 

@@ -1,7 +1,5 @@
-// worker-graphics.ts's record with a fake engine: the shared region is real (lazy-part.ts) and the part a small brotli
-// file; Python, the engine's calls and the page are fakes. Node has the browser's decoder (DecompressionStream
-// "brotli"); heldDecoder holds it until the test lets it go. Each test's worker gets its own fakes, so a timer it
-// leaves behind touches nothing another test reads.
+// The shared region and the brotli part are real; Python, the engine and the page are fakes. Each test has its own, so
+// a timer it leaves behind touches no other test.
 
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -20,7 +18,6 @@ import { sleep, until as waitUntil } from "./helpers.ts";
 
 const brotliWasm = createRequire(import.meta.url)("brotli-wasm");
 
-// the worker's [dofile] lines, kept out of the test's output
 const said: string[] = [];
 for (const level of ["info", "warn"] as const)
   mock.method(console, level, (...args: unknown[]) => {
@@ -29,8 +26,7 @@ for (const level of ["info", "warn"] as const)
 
 const until = (ok: () => boolean, what: string) => waitUntil(ok, what, { ms: 20 * IDLE_MS });
 
-// Copy n of the part: one file whose first byte is n and the rest noise (so every copy compresses to the same size, the
-// size the build's list gives), packed as the build packs it and brotli-compressed.
+// Copy n starts with the byte n, and the rest is noise, so that every copy compresses to the same size.
 const FILE_SIZE = 4096;
 let seed = 1;
 const NOISE = Uint8Array.from({ length: FILE_SIZE }, () => {
@@ -47,11 +43,8 @@ const SIZE = copyOf(1).length;
 assert.ok([1, 2, 3].every((n) => copyOf(n).length === SIZE) && SIZE !== RAW);
 
 /**
- * A worker's part with a lazy snapshot's shared region, booted and mounted.
- * @param brotli - mount's `brotli`: "wasm" forces brotli-wasm
- * @param failWrites - how many writes of the part throw first (the part's damage, as the worker sees it)
- * @param page - the page answers `damaged` as it does: one more copy, pending (retryPart)
- * @param breakInUnpack - a Break arrives as the brotli-wasm unpack begins (the interrupt is set)
+ * `brotli`: "wasm" forces brotli-wasm. `failWrites`: how many writes of the part throw first. `page`: the page answers
+ * `damaged` with one more copy, pending. `breakInUnpack`: a Break arrives as the unpack begins.
  */
 function part({
   brotli,
@@ -68,7 +61,7 @@ function part({
   const region = partRegion(sab);
   const posted: FromWorker[] = [];
 
-  // each write's copy (its file's first byte), the ones that threw too
+  // each write's copy, the failed ones too
   const written: number[] = [];
   const warmed: number[] = []; // each warm_graphics step's `at`
   let fails = failWrites;
@@ -138,8 +131,7 @@ function part({
   };
 }
 
-/** Each copy of the part's bytes out of the region (a read with them) throws, as an allocation that fails would, until
- *  restored. */
+/** Reads of the part's bytes throw, as a failed allocation would, until restored. */
 function failReads(t: TestContext) {
   const slice = Uint8Array.prototype.slice;
   return t.mock.method(Uint8Array.prototype, "slice", function (this: Uint8Array, start?: number, end?: number) {
@@ -148,8 +140,7 @@ function failReads(t: TestContext) {
   });
 }
 
-/** The browser's decoder, each unpack held until release() (in the order they began). `started`: unpacks begun; `most`:
- *  the most under way at once. */
+/** Each unpack is held until release(). `most`: the most under way at once. */
 function heldDecoder(t: TestContext) {
   const Real = globalThis.DecompressionStream;
   const gates: (() => void)[] = [];
@@ -163,7 +154,7 @@ function heldDecoder(t: TestContext) {
       this.writable = real.writable;
       this.#out = real.readable;
     }
-    // read once per unpack, by its pipeThrough (hasNativeBrotli only constructs one)
+    // read once per unpack; hasNativeBrotli only constructs one
     get readable() {
       held.started++;
       held.most = Math.max(held.most, ++held.running);
@@ -262,7 +253,7 @@ test("one browser decode at a time: a fresh copy that lands while the decoder st
   assert.match(w.wait(), /arrived damaged/);
   w.g.runEnded();
 
-  w.land(2); // the page's fetch again, as the op graphics says
+  w.land(2);
   w.g.pageWrote();
   await sleep(3 * IDLE_MS);
   assert.equal(native.started, 1, "no second decode while the first runs");

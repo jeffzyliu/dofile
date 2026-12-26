@@ -1,6 +1,3 @@
-// The open tabs and their documents (src/app/controllers/documents.ts) with no view, and with a stand-in view: one
-// record per tab, `tabs`, `activeTab`, `selection` and the dot derived from the records.
-
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
@@ -28,7 +25,7 @@ test("addText and addDta open tabs at the end, each text tab with its document f
   D.addText("a.do", "display 1\n");
   D.addDta("w.dta");
   D.addText("b.do", "x");
-  D.addText("a.do", "again"); // open already: nothing
+  D.addText("a.do", "again");
 
   assert.deepEqual(D.tabs.value, [
     { path: "a.do", kind: "text", dirty: false },
@@ -328,7 +325,7 @@ test("a selection run marks its lines while it runs, in its own tab; a tab set a
   const first = running("a.do", [2, 3]);
   show(first);
   assert.deepEqual([marked("a.do"), marked("b.do")], [2, 0]);
-  D.update("a.do", { changes: { from: 0, to: 4 } }); // lines 1 and 2 deleted
+  D.update("a.do", { changes: { from: 0, to: 4 } });
   const left = marked("a.do");
   show({ ...first, s: "breaking" });
   assert.equal(marked("a.do"), left, "the same run: its lines are not marked again");
