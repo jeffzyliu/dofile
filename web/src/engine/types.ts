@@ -196,8 +196,8 @@ export interface RunResult {
   images: string[]; // base64 PNG, the last 5 at most
   // seconds; absent for rc 9998
   timing?: { engine: number; encode: number; parse: number; save: number };
-  error_line: number | null; // 1-based line of the failed command in the text sent; null inside a
-  // nested do-file, or rc 0
+  // 1-based line of the failed command in the text sent; null inside a nested do-file, or rc 0
+  error_line: number | null;
   graph_commands: string[]; // the command that drew each entry of `images`, same order
   graph_lines: (number | null)[]; // 1-based line of that command in the text sent; same order
   files?: FileChange[]; // what the after-run difference wrote to the store

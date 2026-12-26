@@ -48,7 +48,8 @@ export function graphicsWorker(env: GraphicsEnv) {
   const rec = {
     // given at start: mount's, then boot's (null: the build has no lazy part)
     source: { snapshotURL: "", built: 0, brotliWasm: null, brotliMode: undefined } as PartSource,
-    part: null as { file: SnapshotFile; region: SeqRegion | null } | null, // region null: boot wrote it
+    // region null: boot wrote it
+    part: null as { file: SnapshotFile; region: SeqRegion | null } | null,
     started: false, // `startup` was answered
     // the idle clock
     runsInFlight: 0, // runs sent and not ended (counted before the queue)
