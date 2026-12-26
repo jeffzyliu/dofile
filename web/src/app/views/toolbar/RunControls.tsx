@@ -1,6 +1,7 @@
 // Each button holds every label it can have, so nothing moves when the engine's state changes.
 
 import { engineStarting, otherTab, runOn, takesRun } from "#app/lib/engine/predicates.ts";
+import { BREAK_GUARD_MS } from "#app/lib/input/break-guard.ts";
 import { PILL_WIDEST, pillTime, refusedRunWords } from "#app/lib/run/words.ts";
 
 import { secondsSince } from "#app/state/clock.ts";
@@ -18,7 +19,7 @@ import { Icon, Key, Labels, modShortcut } from "#app/ui/controls/Icon.tsx";
 import { UnsavedDot } from "#app/ui/controls/UnsavedDot.tsx";
 import { ignoreHeldEnter } from "#app/ui/focus/keys.ts";
 
-const ctl = () => (otherTab(engine.value) ? "run-ctl unseen" : "run-ctl");
+const controlClass = () => (otherTab(engine.value) ? "run-ctl unseen" : "run-ctl");
 
 // The icons say Run and Break, so the labels are short; NAME is what a screen reader hears.
 const RUN = ["Run", "Start engine", "Starting…", "Not started"] as const;
@@ -28,8 +29,6 @@ const NAME: Partial<Record<string, string>> = {
   "Not started": "Not started: the engine didn't start, so Run is not available",
   "Break (reset)": "Break (reset): Break resets the engine on this page",
 };
-
-const BREAK_GUARD_MS = 600;
 
 function runState(): {
   label: (typeof RUN)[number];
@@ -116,7 +115,7 @@ export function RunControls() {
       {/* aria-disabled, never disabled: "Start engine" keeps the focus, so a second Enter can't reach Break */}
       <button
         type="button"
-        class={`btn primary ${ctl()}${run.busy || run.disabled ? " off" : ""}`}
+        class={`btn primary ${controlClass()}${run.busy || run.disabled ? " off" : ""}`}
         aria-label={run.reason ? unavailable(run.reason) : NAME[run.label]}
         title={run.reason}
         aria-disabled={run.busy || run.disabled || undefined}
@@ -141,7 +140,7 @@ export function RunControls() {
       </button>
       <button
         type="button"
-        class={`btn ${ctl()}`}
+        class={`btn ${controlClass()}`}
         disabled={!usable || !sel}
         title={run.reason}
         aria-keyshortcuts={usable && sel ? modShortcut("Enter") : undefined}
@@ -151,7 +150,7 @@ export function RunControls() {
       </button>
       <button
         type="button"
-        class={`btn stop ${ctl()}${brk.live ? " live" : ""}`}
+        class={`btn stop ${controlClass()}${brk.live ? " live" : ""}`}
         disabled={brk.disabled}
         aria-label={NAME[brk.label]}
         onClick={pressBreak}
@@ -168,7 +167,7 @@ export function RunControls() {
       </button>
       <button
         type="button"
-        class={`btn ${ctl()}`}
+        class={`btn ${controlClass()}`}
         disabled={!isTextTab}
         aria-keyshortcuts={isTextTab ? modShortcut("S") : undefined}
         onClick={() => void save()}
@@ -189,10 +188,7 @@ export function RunControls() {
   );
 }
 
-/**
- * Break takes Run's place while a run is on. It ignores a tap in its first BREAK_GUARD_MS, so a double tap on Run does
- * not break the run.
- */
+/** Break takes Run's place while a run is on. */
 export function PhoneRun() {
   const st = engine.value;
   const running = runOn(st);
@@ -234,7 +230,7 @@ export function PhoneRun() {
     return (
       <button
         type="button"
-        class={`btn stop${brk.live ? " live" : ""} pill ${ctl()}`}
+        class={`btn stop${brk.live ? " live" : ""} pill ${controlClass()}`}
         disabled={brk.disabled}
         aria-label={NAME[brk.label] ?? brk.label}
         // the Run button's node: the held Enter that ran the file must not press Break
@@ -260,7 +256,7 @@ export function PhoneRun() {
   return (
     <button
       type="button"
-      class={`btn primary ${ctl()}${run.disabled ? " off" : ""}`}
+      class={`btn primary ${controlClass()}${run.disabled ? " off" : ""}`}
       aria-label={name}
       title={run.reason}
       aria-disabled={run.disabled || undefined}

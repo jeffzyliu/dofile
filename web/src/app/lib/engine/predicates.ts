@@ -10,5 +10,7 @@ export const engineLoading = (st: EngineState) => isIn("engineLoading", st);
 export const workerReachable = (st: EngineState) => isIn("workerReachable", st);
 export const otherTab = (st: EngineState) => isIn("otherTab", st);
 
+/** The download prompt is open or can be asked for. */
+export const beforeDownload = (st: EngineState): boolean => accepts(st.s, "ask") && !otherTab(st);
 export const takesReset = (st: EngineState): boolean => accepts(st.s, "reset");
 export const takesRun = (st: EngineState): boolean => accepts(st.s, "run");

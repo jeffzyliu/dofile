@@ -7,6 +7,8 @@ import type { AddressInfo } from "node:net";
 import { createServer } from "node:net";
 import { resolve } from "node:path";
 
+import { BREAK_GUARD_MS } from "#app/lib/input/break-guard.ts";
+
 import type {} from "../e2e/hook.ts";
 import { arg } from "../scripts/lib/args.ts";
 import { EDITOR_OUT, LOCAL_EDITOR_URL, SITE_OUT } from "../scripts/urls.ts";
@@ -472,15 +474,15 @@ const cases: [
       const loop = "while 1 {\n    quietly count\n}";
       await d.runFile("long.do", `clear\nset obs 7\ngenerate kept = _n\ndisplay "loop starts"\n${loop}\n`);
 
-      // the button takes no tap in a run's first 600 ms
-      await d.until("the loop, and a Break button that answers", () => {
+      const showsLoop = (answersAfterMs: number) => {
         const engine = window.__dofile.state.engine.value;
         return (
           engine.s === "running" &&
-          Date.now() - engine.t0 > 700 &&
+          Date.now() - engine.t0 > answersAfterMs &&
           /^loop starts$/m.test(document.querySelector(".log-body")!.textContent!)
         );
-      });
+      };
+      await waitFor("the loop, and a Break button that answers", () => d.ask(showsLoop, BREAK_GUARD_MS + 100));
 
       // the same button is Run again once the run has stopped
       same("the engine at the tap on Break", await d.tap(".topbar .btn:is(.stop, .primary)"), "running");

@@ -378,6 +378,69 @@ test("a Save that answers after its tab was closed and opened again leaves the n
   assert.equal(S.toast.value, "Saved a.do");
 });
 
+test("a Save that answers after a rename notes the form it wrote, not the new name's", async () => {
+  await openWithText("a.do", "\u{FEFF}a\n");
+  edit("a.do");
+
+  const writes = heldWrites();
+  let saved: Promise<boolean>;
+  try {
+    saved = D.save("a.do");
+    await until(writes.issued, "the Save's write", { tries: 200 });
+    await Ops.renameEntry("a.do", "b.csv");
+  } finally {
+    writes.answer();
+    writes.restore();
+  }
+
+  assert.equal(await saved, true);
+  assert.equal(await stored("b.csv"), "edited a\n", "the do-file was written with no BOM");
+
+  edit("b.csv");
+  assert.equal(await D.save("b.csv"), true);
+  assert.equal(await stored("b.csv"), "edited edited a\n", "the BOM does not come back");
+});
+
+for (const by of ["reload", "run"] as const)
+  for (const answer of ["done", "refused"] as const)
+    test(`a Save whose answer (${answer}) comes after a ${by} replaced the tab's text leaves the new text and its banners alone`, async () => {
+      await openWithText("out.log", "old");
+      const writes = heldWrites(answer === "refused" ? new Error("the disk is full") : undefined);
+      let saved: Promise<boolean>;
+      try {
+        saved = D.save("out.log");
+        await until(writes.issued, "the Save's write", { tries: 200 });
+        writes.restore();
+
+        await store.write("out.log", bytes("the run's"));
+        if (by === "reload") {
+          await reloadFromStore("out.log", undefined);
+        } else {
+          await afterRun([{ name: "out.log", status: "modified", bytes: 9 }]);
+        }
+        assert.equal(D.textOf("out.log"), "the run's");
+        S.addBanner({ b: "run-changed", path: "out.log" });
+      } finally {
+        writes.answer();
+        writes.restore();
+      }
+
+      assert.equal(await saved, answer === "done");
+      assert.equal(tab("out.log")?.dirty, false, "compared with the run's text, not the Save's");
+      assert.deepEqual(S.banners.value, [{ b: "run-changed", path: "out.log" }]);
+    });
+
+test("Save with no tab named saves the active tab, not the first", async () => {
+  await openWithText("a.do", "1");
+  await openWithText("b.do", "2");
+  edit("a.do");
+  edit("b.do");
+  assert.equal(D.activeTab.value, "b.do");
+
+  assert.equal(await D.save(), true);
+  assert.deepEqual([await stored("a.do"), await stored("b.do")], ["1", "edited 2"]);
+});
+
 test("a rename pressed before a Save decides the BOM by the new name, and the form as written is the file's from then on", async () => {
   await openWithText("a.csv", "\u{FEFF}a\n");
   edit("a.csv");

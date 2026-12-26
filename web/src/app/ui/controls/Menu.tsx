@@ -129,6 +129,11 @@ export function closeMenu({ restoreFocus = true }: { restoreFocus?: boolean } = 
   if (restoreFocus && m.restore?.isConnected) m.restore.focus();
 }
 
+export function isMenuOpenAt(anchor: HTMLElement | null): boolean {
+  const open = openMenuState.value?.anchor;
+  return open != null && open === anchor;
+}
+
 export function MenuButton({
   label,
   items,
@@ -144,7 +149,7 @@ export function MenuButton({
 }) {
   const own = useRef<HTMLButtonElement>(null);
   const ref = given ?? own;
-  const open = openMenuState.value?.anchor != null && openMenuState.value.anchor === ref.current;
+  const open = isMenuOpenAt(ref.current);
   const show = (focus: "first" | "last") => openMenu({ label, items, anchor: ref.current, focus });
 
   return (
@@ -176,7 +181,7 @@ export function MenuHost() {
   // the menu that is in its place: only then may an item take the focus
   const [placed, setPlaced] = useState<Open | null>(null);
 
-  const [nav, setNav] = useState<{ of: Open; at: number } | null>(null);
+  const [focused, setFocused] = useState<{ menu: Open; place: number } | null>(null);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -215,33 +220,35 @@ export function MenuHost() {
   if (!m) return null;
   const items = typeof m.items === "function" ? m.items() : m.items;
 
-  const order = new Map<Leaf, number>();
+  const places = new Map<Leaf, number>();
 
-  const number = (list: MenuItem[]) => {
+  const addPlaces = (list: MenuItem[]) => {
     for (const item of list)
       if (typeof item === "object" && "scroll" in item) {
-        number(item.scroll);
+        addPlaces(item.scroll);
       } else if (item !== "rule") {
-        order.set(item, order.size);
+        places.set(item, places.size);
       }
   };
 
-  number(items);
+  addPlaces(items);
 
-  const on = [...order].flatMap(([item, n]) => (item.disabled ? [] : [n]));
+  const enabledPlaces = [...places].flatMap(([item, place]) => (item.disabled ? [] : [place]));
 
   // a place among all the items, so it holds when another item turns enabled or disabled
-  const at = nav?.of === m ? nav.at : ((m.focus === "last" ? on.at(-1) : on[0]) ?? -1);
+  const focusPlace =
+    focused?.menu === m ? focused.place : ((m.focus === "last" ? enabledPlaces.at(-1) : enabledPlaces[0]) ?? -1);
 
   const onKeyDown = (e: KeyboardEvent) => {
     // a click can focus a disabled item: Down then goes to the first enabled one after it, Up to the last before it
-    const before = on.filter((n) => n < at).length;
-    const place = on.includes(at) || e.key !== "ArrowDown" ? before : before - 1;
-    const next = roveKey(e, place, on.length, { axis: "y", wrap: true });
+    const enabledBefore = enabledPlaces.filter((place) => place < focusPlace).length;
+    const enabledIndex =
+      enabledPlaces.includes(focusPlace) || e.key !== "ArrowDown" ? enabledBefore : enabledBefore - 1;
+    const next = roveKey(e, enabledIndex, enabledPlaces.length, { axis: "y", wrap: true });
 
     if (next !== null) {
       e.preventDefault();
-      setNav({ of: m, at: on[next] });
+      setFocused({ menu: m, place: enabledPlaces[next] });
     } else if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
@@ -278,11 +285,11 @@ export function MenuHost() {
       <MenuEntry
         key={i}
         item={item}
-        active={order.get(item) === at}
+        active={places.get(item) === focusPlace}
         placed={placed === m}
         onFocus={() => {
-          const n = order.get(item);
-          if (n !== undefined && n !== at) setNav({ of: m, at: n });
+          const place = places.get(item);
+          if (place !== undefined && place !== focusPlace) setFocused({ menu: m, place });
         }}
         onPick={pick}
       />

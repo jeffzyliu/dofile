@@ -7,7 +7,7 @@ import type { LastRun, RunHead } from "#app/types.ts";
 
 import { CSV_COLORS, csvFields } from "#app/lib/editor/csv.ts";
 import { lineDeleted, onLastRun, onRunStart } from "#app/lib/editor/error-mark.ts";
-import { editorText, fileText, followRun, formOf, savedForm } from "#app/lib/editor/ran-over.ts";
+import { editorText, fileText, followVersion, formOf, savedForm } from "#app/lib/editor/ran-over.ts";
 import { classify, hintParts, plainLog, runError } from "#app/lib/log/classify.ts";
 import {
   jumpLine,
@@ -745,20 +745,20 @@ test("csvFields: commas (or tabs) outside quotes split the columns", () => {
 });
 
 test("the words: run-heads, lines, times, the last run, memory", () => {
-  assert.deepEqual(runheadWords({ kind: "file", path: "master.do", fresh_locals: true }, false, false), [
-    "Run",
-    ": master.do, whole file · starts with no locals",
-  ]);
+  assert.deepEqual(runheadWords({ kind: "file", path: "master.do", fresh_locals: true }, false, false), {
+    head: "Run",
+    rest: ": master.do, whole file · starts with no locals",
+  });
 
   const sel: RunHead = { kind: "selection", path: "analysis.do", lines: [14, 15], fresh_locals: false };
-  assert.deepEqual(runheadWords(sel, true, false), [
-    "Run selection",
-    ": lines 14–15 of analysis.do · keeps the locals of earlier runs (first run: none yet)",
-  ]);
-  assert.deepEqual(runheadWords(sel, false, true), [
-    "Run selection",
-    ": lines 14–15 · keeps the locals of earlier runs",
-  ]);
+  assert.deepEqual(runheadWords(sel, true, false), {
+    head: "Run selection",
+    rest: ": lines 14–15 of analysis.do · keeps the locals of earlier runs (first run: none yet)",
+  });
+  assert.deepEqual(runheadWords(sel, false, true), {
+    head: "Run selection",
+    rest: ": lines 14–15 · keeps the locals of earlier runs",
+  });
 
   assert.equal(linesWords([6, 6]), "line 6");
   assert.equal(seconds(0.38), "0.38 s");
@@ -871,30 +871,30 @@ test("runError: the error a run ended with is its last error line, not one captu
 });
 
 test("a run's version of an open file (lib/editor/ran-over.ts): compared with line breaks as the editor holds them; one change where a clean tab differs; kept with edits or not text; clean again when the run wrote the editor's text", () => {
-  const apply = (doc: string, r: ReturnType<typeof followRun>) =>
+  const apply = (doc: string, r: ReturnType<typeof followVersion>) =>
     r.t === "shown" ? doc.slice(0, r.from) + r.insert + doc.slice(r.to) : doc;
   assert.equal(editorText("a\r\nb\rc\n"), "a\nb\nc\n");
 
   const saved = editorText("a\r\n9\r\n");
-  const crlf = followRun("a\n9\n", saved, "a\r\n1\r\n2\r\n");
+  const crlf = followVersion("a\n9\n", saved, "a\r\n1\r\n2\r\n");
   assert.deepEqual(crlf, { t: "shown", from: 2, to: 3, insert: "1\n2" });
   assert.equal(apply("a\n9\n", crlf), "a\n1\n2\n");
 
-  assert.deepEqual(followRun("a\n9\n", saved, "a\n9\n"), { t: "same" });
-  assert.deepEqual(followRun("a\n9\n", "a\n9\n", "a\r\n9\r\n"), { t: "same" });
+  assert.deepEqual(followVersion("a\n9\n", saved, "a\n9\n"), { t: "same" });
+  assert.deepEqual(followVersion("a\n9\n", "a\n9\n", "a\r\n9\r\n"), { t: "same" });
 
-  assert.deepEqual(followRun("x\n", "x\n", "x\ny\n"), { t: "shown", from: 2, to: 2, insert: "y\n" });
-  assert.deepEqual(followRun("", "", "abc"), { t: "shown", from: 0, to: 0, insert: "abc" });
-  assert.deepEqual(followRun("abc", "abc", ""), { t: "shown", from: 0, to: 3, insert: "" });
+  assert.deepEqual(followVersion("x\n", "x\n", "x\ny\n"), { t: "shown", from: 2, to: 2, insert: "y\n" });
+  assert.deepEqual(followVersion("", "", "abc"), { t: "shown", from: 0, to: 0, insert: "abc" });
+  assert.deepEqual(followVersion("abc", "abc", ""), { t: "shown", from: 0, to: 3, insert: "" });
 
-  assert.equal(apply("aa", followRun("aa", "aa", "aaa")), "aaa");
+  assert.equal(apply("aa", followVersion("aa", "aa", "aaa")), "aaa");
 
-  assert.deepEqual(followRun("a\nmine\n", "a\n", "a\nb\n"), { t: "kept", dirty: true });
-  assert.deepEqual(followRun("a\nmine\n", "a\n", "a\r\nmine\r\n"), { t: "kept", dirty: false });
+  assert.deepEqual(followVersion("a\nmine\n", "a\n", "a\nb\n"), { t: "kept", dirty: true });
+  assert.deepEqual(followVersion("a\nmine\n", "a\n", "a\r\nmine\r\n"), { t: "kept", dirty: false });
 
-  assert.deepEqual(followRun("a\n", "a\n", null), { t: "kept", dirty: true });
-  assert.deepEqual(followRun("a\n", null, "a\n"), { t: "kept", dirty: false });
-  assert.deepEqual(followRun("a\n", null, "b\n"), { t: "kept", dirty: true });
+  assert.deepEqual(followVersion("a\n", "a\n", null), { t: "kept", dirty: true });
+  assert.deepEqual(followVersion("a\n", null, "a\n"), { t: "kept", dirty: false });
+  assert.deepEqual(followVersion("a\n", null, "b\n"), { t: "kept", dirty: true });
 });
 
 test("a file's form (lib/editor/ran-over.ts): its line break, the more common one, \\n on a tie or with none, and its BOM; noted when it opens; Save writes it back, byte for byte", () => {
@@ -916,7 +916,7 @@ test("a file's form (lib/editor/ran-over.ts): its line break, the more common on
   assert.deepEqual(formOf(""), { br: "\n", bom: false });
   assert.equal(editorText("\uFEFFa\r\nb\r\n"), "a\nb\n");
   assert.equal(editorText("a\uFEFF"), "a\uFEFF", "only a leading BOM");
-  assert.deepEqual(followRun("a\n", "a\n", "\uFEFFa\n"), { t: "same" }, "the same rows with a BOM: the same text");
+  assert.deepEqual(followVersion("a\n", "a\n", "\uFEFFa\n"), { t: "same" }, "the same rows with a BOM: the same text");
 
   assert.equal(fileText("a\nb\n", { br: "\r\n", bom: false }, "t.csv"), "a\r\nb\r\n");
   assert.equal(fileText("a\nb\n", { br: "\n", bom: false }, "t.csv"), "a\nb\n");

@@ -4,6 +4,7 @@ import { test } from "node:test";
 import type { EngineState, FailReason, RunHead } from "#app/types.ts";
 
 import {
+  beforeDownload,
   breakAsked,
   engineLoading,
   engineStarting,
@@ -136,6 +137,7 @@ test("the engine-state predicates over all sixteen states", () => {
   assert.deepEqual(members(engineLoading), ["starting-list", "starting-worker"]);
   assert.deepEqual(members(workerReachable), ["starting-worker", "ready", "running", "breaking", "waiting"]);
   assert.deepEqual(members(otherTab), ["other-tab-idle", "other-tab-taking"]);
+  assert.deepEqual(members(beforeDownload), ["none", "asking", "declined"]);
   assert.deepEqual(members(takesRun), ["ready"]);
   assert.deepEqual(members(takesReset), members(engineUp));
 });

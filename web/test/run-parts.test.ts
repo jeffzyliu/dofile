@@ -224,6 +224,26 @@ test("a run's text drawn chunk by chunk has the parts it has when drawn at once,
   }
 });
 
+test("a graph of a streaming run goes after its own command, though that command's echo came in a later chunk than the first graph's", () => {
+  const input: RunPartsInput = {
+    ...desktop,
+    head: { kind: "file" } as never,
+    sentCode: () => "scatter x y\nline x y\ndisplay 1",
+  };
+  const first = ". scatter x y\n";
+  runParts(text(first, { streaming: true }), { ...input, graphs: [graph(1, 1)] });
+
+  const parts = runParts(text(`${first}. line x y\n. display 1\n1\n`, { streaming: true }), {
+    ...input,
+    graphs: [graph(1, 1), graph(2, 2)],
+  });
+
+  assert.deepEqual(
+    shape(parts).filter((x) => x !== "\\n"),
+    ["echo:. scatter x y", "graph 1", "echo:. line x y", "graph 2", "echo:. display 1", "out:1"],
+  );
+});
+
 test("a chunk costs what it changed: the lines before it are not classified again and keep their parts; a finished run keeps them all", (t) => {
   const long = Array.from({ length: 20_000 }, (_, i) => (i % 50 ? `line ${i}` : `. display ${i}`)).join("\n");
   const before = new Set(runParts(text(long, { streaming: true }), desktop).flat());

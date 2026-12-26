@@ -355,37 +355,40 @@ export class FileStore {
       const pending = t.objectStore("pending");
       const rows: PendingRow[] = await req(pending.getAll());
 
-      const deep: string[] = []; // the page's, with everything under them
-      const made: string[] = []; // folders the page made: a run's files in them are kept
-      const gone: string[] = []; // what the page renamed (the old name) or removed
-      const put: string[] = []; // what it wrote, made or renamed something to
+      const pageTrees: string[] = [];
+      const pageFolders: string[] = []; // made by the page: a run's files in them are kept
+      const pageGone: string[] = []; // removed, or the old name of a rename
+      const pageTargets: string[] = [];
 
       for (const r of rows) {
         if (r.op === "mkdir") {
-          made.push(r.path);
+          pageFolders.push(r.path);
         } else {
-          deep.push(r.path, ...(r.to ? [r.to] : []));
+          pageTrees.push(r.path, ...(r.to ? [r.to] : []));
         }
-        if (r.op === "rename" || r.op === "remove") gone.push(r.path);
-        if (r.op !== "remove") put.push(r.to ?? r.path);
+        if (r.op === "rename" || r.op === "remove") pageGone.push(r.path);
+        if (r.op !== "remove") pageTargets.push(r.to ?? r.path);
       }
 
-      const pageHas = (p: string) => deep.some((h) => within(p, h));
-      // a folder for the page, so a run cannot put a file there
-      const above = (p: string) => made.includes(p) || [...deep, ...made].some((h) => h.startsWith(`${p}/`));
+      const pageHas = (p: string) => pageTrees.some((top) => within(p, top));
+      // a run cannot put a file there
+      const isPageFolder = (p: string) =>
+        pageFolders.includes(p) || [...pageTrees, ...pageFolders].some((path) => path.startsWith(`${p}/`));
 
       const written: FileChange[] = [];
       const skipped: string[] = [];
       const emptied: string[] = [];
-      const replace = [...deep, ...refused.filter((p) => !pageHas(p) && above(p))];
+      const replace = [...pageTrees, ...refused.filter((p) => !pageHas(p) && isPageFolder(p))];
 
       for (const c of changes) {
         if (pageHas(c.path)) {
-          if (!c.dir && c.status !== "removed" && gone.some((g) => c.path.startsWith(`${g}/`))) skipped.push(c.path);
+          if (!c.dir && c.status !== "removed" && pageGone.some((g) => c.path.startsWith(`${g}/`))) {
+            skipped.push(c.path);
+          }
           continue;
         }
 
-        if (above(c.path)) {
+        if (isPageFolder(c.path)) {
           if (c.dir && c.status === "removed") {
             emptied.push(c.path);
           } else if (c.dir) {
@@ -427,8 +430,8 @@ export class FileStore {
       }
 
       // the folders made for a file stay, even when that file has gone since
-      const kept = put.flatMap(parents).filter((p) => !resync.infos.some((i) => within(i.path, p)));
-      for (const p of new Set([...made, ...kept])) if ((await req(info.get(p)))?.dir) resync.dirs.push(p);
+      const kept = pageTargets.flatMap(parents).filter((p) => !resync.infos.some((i) => within(i.path, p)));
+      for (const p of new Set([...pageFolders, ...kept])) if ((await req(info.get(p)))?.dir) resync.dirs.push(p);
       return { files: written, skipped, resync };
     });
   }

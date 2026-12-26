@@ -21,7 +21,7 @@ import {
 import type { MarkChange } from "#app/lib/editor/error-mark.ts";
 import { onLastRun, onRunStart } from "#app/lib/editor/error-mark.ts";
 import type { FileForm } from "#app/lib/editor/ran-over.ts";
-import { editorText, fileText, followRun, formOf, savedForm } from "#app/lib/editor/ran-over.ts";
+import { editorText, fileText, followVersion, formOf, savedForm } from "#app/lib/editor/ran-over.ts";
 import { runOn } from "#app/lib/engine/predicates.ts";
 import { movedPath, within } from "#app/lib/files/paths.ts";
 import { baseName } from "#app/lib/files/tree.ts";
@@ -375,7 +375,7 @@ export function ranOver(
   if (!d || !part) return "same";
   d.mayGetFile = false;
 
-  const r = followRun(part.state.peek().doc.toString(), part.saved.peek(), text);
+  const r = followVersion(part.state.peek().doc.toString(), part.saved.peek(), text);
   if (r.t === "same") return "same";
 
   const saved = text === null ? null : editorText(text);

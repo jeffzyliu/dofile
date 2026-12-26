@@ -18,6 +18,22 @@ interface MirrorPath {
   dirname(path: string): string;
 }
 
+/** The changes that take no stored file away: the folders, and the files by how much they grow. */
+function takingNothingAway(changes: RunChange[], storedSize: (path: string) => number) {
+  const removed = changes.filter((c) => c.status === "removed");
+  const swapped = changes.filter(
+    (c) => c.status !== "removed" && (c.dir ? c.status === "modified" : removed.some((r) => within(r.path, c.path))),
+  );
+  const waits = (c: RunChange) => c.status === "removed" || swapped.some((s) => within(c.path, s.path));
+  const free = changes.filter((c) => !waits(c));
+  const growth = (c: RunChange) => c.size - storedSize(c.path);
+
+  return {
+    folders: free.filter((c) => c.dir),
+    files: free.filter((c) => c.data).sort((a, b) => growth(a) - growth(b)),
+  };
+}
+
 export const ROOT = "/work";
 
 export interface MirrorFS {
@@ -45,6 +61,7 @@ export class WorkMirror {
   #outOfStep: string | null = null;
   // what a run wrote and the store refused, with what the store has there; the next run tries again
   #unsaved = new Map<string, Stored>();
+  readonly #isUnsaved = (c: RunChange): boolean => this.#unsaved.has(c.path);
 
   constructor(fs: MirrorFS, path: MirrorPath, errorOf: (e: unknown) => PageError) {
     this.#fs = fs;
@@ -181,80 +198,86 @@ export class WorkMirror {
     const saved: SavedRun = { files: [], skipped: [] };
     let why = unread.length ? null : refusal;
 
-    const removed = changes.filter((c) => c.status === "removed");
-    const swapped = changes.filter(
-      (c) => c.status !== "removed" && (c.dir ? c.status === "modified" : removed.some((r) => within(r.path, c.path))),
-    );
-    const waits = (c: RunChange) => c.status === "removed" || swapped.some((s) => within(c.path, s.path));
-    const free = changes.filter((c) => !waits(c));
-    const folders = free.filter((c) => c.dir);
-    const growth = (c: RunChange) => c.size - (this.#unsaved.get(c.path)?.size ?? 0);
-    const files = free.filter((c) => c.data).sort((a, b) => growth(a) - growth(b));
-
-    const save = async (batch: RunChange[]) => {
-      // an earlier batch took the journal with it: what the page replaced meanwhile is no longer ours to save
-      const owed = batch.filter((c) => this.#unsaved.has(c.path));
-      if (!owed.length) return true;
-
-      let applied: AppliedRun;
-      try {
-        applied = await this.#store!.applyRun(owed, this.#refusedFiles());
-      } catch (e) {
-        why = this.#errorOf(e);
-        return false;
-      }
-
-      for (const c of owed) this.#unsaved.delete(c.path);
-      const owedBefore = new Set(this.#unsaved.keys());
-      this.#takeAfterRun(applied);
-      saved.files.push(...applied.files);
-      saved.skipped.push(...applied.skipped);
-
-      for (const { path, dir, status } of [...changes, ...unread])
-        if (
-          !dir &&
-          status !== "removed" &&
-          owedBefore.has(path) &&
-          !this.#unsaved.has(path) &&
-          !applied.resync.paths.includes(path)
-        ) {
-          saved.skipped.push(path);
-        }
-      return true;
-    };
-
+    const { folders, files } = takingNothingAway(changes, (path) => this.#unsaved.get(path)?.size ?? 0);
     const above = (some: RunChange[]) => folders.filter((d) => some.some((f) => within(f.path, d.path)));
     const quotaOnly = () => !why || why.name === QUOTA;
+
+    const save = async (batch: RunChange[]) => {
+      const refused = await this.#saveBatch(batch, [...changes, ...unread], saved);
+      if (refused) why = refused;
+      return !refused;
+    };
 
     if (unread.length) await save([...above(files), ...files]);
 
     if (quotaOnly()) for (const f of files) if (!(await save([...above([f]), f]))) break;
 
-    const owed = (c: RunChange) => this.#unsaved.has(c.path);
-    const refused = [...files, ...unread].filter(owed);
-    if (!refused.length) {
+    const refusedFiles = [...files, ...unread].filter(this.#isUnsaved);
+    if (!refusedFiles.length) {
       // else it is the batch just refused
       if (this.#unsaved.size < changes.length) await save(changes);
     } else if (quotaOnly()) {
       // a folder is saved only with all the folders above it
-      const short = above(refused);
+      const short = above(refusedFiles);
       await save(folders.filter((d) => !short.some((s) => within(d.path, s.path))));
     }
 
-    if (!this.#unsaved.size) return saved;
-
-    const left = [...changes.filter((c) => c.data), ...unread].filter(owed).map((c) => c.path);
-    const names = (left.length ? left : [...this.#unsaved.keys()]).sort();
-    const more = names.length > 3 ? ` and ${names.length - 3} more` : "";
-    const reasons = new Set<string>();
-    if (unread.some(owed)) reasons.add(refusal.message);
-    if (why && changes.some((c) => c.data && owed(c))) reasons.add(why.message);
-    const held = left.length && removed.some((r) => this.#unsaved.has(r.path));
-
-    saved.store_error =
-      `${names.slice(0, 3).join(", ")}${more} (${[...reasons].join("; ") || (why ?? refusal).message})` +
-      (held ? "; the files it deleted stay stored until these are kept" : "");
+    if (this.#unsaved.size) saved.store_error = this.#unsavedWords(changes, unread, { refusal, why });
     return saved;
+  }
+
+  /** Adds what it saves to `saved`; returns why the store refused the batch, or null. */
+  async #saveBatch(batch: RunChange[], all: RunChange[], saved: SavedRun): Promise<PageError | null> {
+    // an earlier batch took the journal with it: what the page replaced meanwhile is no longer ours to save
+    const ours = batch.filter(this.#isUnsaved);
+    if (!ours.length) return null;
+
+    let applied: AppliedRun;
+    try {
+      applied = await this.#store!.applyRun(ours, this.#refusedFiles());
+    } catch (e) {
+      return this.#errorOf(e);
+    }
+
+    for (const c of ours) this.#unsaved.delete(c.path);
+    const unsavedBefore = new Set(this.#unsaved.keys());
+    this.#takeAfterRun(applied);
+    saved.files.push(...applied.files);
+    saved.skipped.push(...applied.skipped);
+
+    for (const { path, dir, status } of all)
+      if (
+        !dir &&
+        status !== "removed" &&
+        unsavedBefore.has(path) &&
+        !this.#unsaved.has(path) &&
+        !applied.resync.paths.includes(path)
+      ) {
+        saved.skipped.push(path);
+      }
+    return null;
+  }
+
+  #unsavedWords(
+    changes: RunChange[],
+    unread: RunChange[],
+    { refusal, why }: { refusal: PageError; why: PageError | null },
+  ): string {
+    const refusedFiles = changes.filter((c) => c.data && this.#isUnsaved(c));
+    const unreadLeft = unread.filter(this.#isUnsaved);
+    const files = [...refusedFiles, ...unreadLeft].map((c) => c.path);
+    const names = (files.length ? files : [...this.#unsaved.keys()]).sort();
+    const more = names.length > 3 ? ` and ${names.length - 3} more` : "";
+
+    const reasons = new Set<string>();
+    if (unreadLeft.length) reasons.add(refusal.message);
+    if (why && refusedFiles.length) reasons.add(why.message);
+
+    const deletionsWait = files.length > 0 && changes.some((c) => c.status === "removed" && this.#isUnsaved(c));
+    return (
+      `${names.slice(0, 3).join(", ")}${more} (${[...reasons].join("; ") || (why ?? refusal).message})` +
+      (deletionsWait ? "; the files it deleted stay stored until these are kept" : "")
+    );
   }
 
   // The run's files are saved by now, so a failure here is not the run's: the page replaces this worker.

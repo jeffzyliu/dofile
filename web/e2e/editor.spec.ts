@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 
 import type { Page } from "@playwright/test";
 
+import { BREAK_GUARD_MS } from "#app/lib/input/break-guard.ts";
+
 import {
   bannerOf,
   composingKey,
@@ -1843,8 +1845,7 @@ test("Break: the run stops before a line, with a note, Go to line and no error m
   // the echo has "pass `i'", so a number means the loop has run
   await expect(log).toContainText(/pass \d+/);
 
-  // the phone's Break pill ignores taps in its first 600 ms (RunControls.tsx)
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(BREAK_GUARD_MS + 200);
 
   if (isPhone(page)) {
     await view(page, "Editor");

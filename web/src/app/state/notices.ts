@@ -46,10 +46,10 @@ export function say(text: string) {
     announced.value = saying.splice(0).join(". ");
   }, SAY_WINDOW_MS);
 }
-export const TOAST_MIN_MS = 4000,
-  TOAST_ERROR_MIN_MS = 6000,
-  TOAST_MAX_MS = 10_000,
-  TOAST_MS_PER_CHAR = 60;
+export const TOAST_MIN_MS = 4000;
+export const TOAST_ERROR_MIN_MS = 6000;
+export const TOAST_MAX_MS = 10_000;
+export const TOAST_MS_PER_CHAR = 60;
 export const toastMs = (text: string, error = false) =>
   Math.min(TOAST_MAX_MS, Math.max(error ? TOAST_ERROR_MIN_MS : TOAST_MIN_MS, text.length * TOAST_MS_PER_CHAR));
 export function showToast(text: string, kind?: "error") {

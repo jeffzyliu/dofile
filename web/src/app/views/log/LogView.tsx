@@ -117,11 +117,11 @@ export function LogView() {
         return <Fragment key={k}>{logHead(m)}</Fragment>;
       case "runhead": {
         head = item.run;
-        const [bold, rest] = runheadWords(item.run, item.first, isPhone.value);
+        const words = runheadWords(item.run, item.first, isPhone.value);
         return (
           <span key={k} class="runhead">
-            <b>{markMatches(bold, m)}</b>
-            {markMatches(rest, m)}
+            <b>{markMatches(words.head, m)}</b>
+            {markMatches(words.rest, m)}
           </span>
         );
       }

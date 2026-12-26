@@ -30,20 +30,20 @@ export function fileText(doc: string, form: FileForm, path: string) {
   return (f.bom ? BOM : "") + (f.br === "\n" ? doc : doc.replace(/\n/g, "\r\n"));
 }
 
-/** `saved` and `text`, the run's version, are null when they are not text. */
-export function followRun(doc: string, saved: string | null, text: string | null): RanOver {
-  const runText = text === null ? null : editorText(text);
-  if (runText !== null && runText === saved) return { t: "same" };
-  if (runText === null || doc !== saved) return { t: "kept", dirty: runText === null || doc !== runText };
+/** `saved` and `text`, the store's new version, are null when they are not text. */
+export function followVersion(doc: string, saved: string | null, text: string | null): RanOver {
+  const newText = text === null ? null : editorText(text);
+  if (newText !== null && newText === saved) return { t: "same" };
+  if (newText === null || doc !== saved) return { t: "kept", dirty: newText === null || doc !== newText };
 
   let from = 0;
-  while (from < doc.length && from < runText.length && doc[from] === runText[from]) from++;
+  while (from < doc.length && from < newText.length && doc[from] === newText[from]) from++;
   let end = 0;
   while (
     end < doc.length - from &&
-    end < runText.length - from &&
-    doc[doc.length - 1 - end] === runText[runText.length - 1 - end]
+    end < newText.length - from &&
+    doc[doc.length - 1 - end] === newText[newText.length - 1 - end]
   )
     end++;
-  return { t: "shown", from, to: doc.length - end, insert: runText.slice(from, runText.length - end) };
+  return { t: "shown", from, to: doc.length - end, insert: newText.slice(from, newText.length - end) };
 }

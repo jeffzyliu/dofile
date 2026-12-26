@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { getEventListeners } from "node:events";
 import { test } from "node:test";
 
 import type { GraphicsProgress, StartFiles } from "#engine/types.ts";
@@ -330,6 +331,24 @@ test("download: a failed fetch rejects (kind failed, reason download) and stops 
     reason: "download",
     message: /fetch failed/,
   });
+});
+
+test("download: it leaves no listener on the caller's signal, whether it succeeds or fails", async () => {
+  const { signal } = new AbortController();
+
+  await client(fakeFetch().fetch, fakeCaches()).download({
+    signal,
+    onProgress: ({ received }) => {
+      if (received > 0) {
+        assert.ok(getEventListeners(signal, "abort").length > 0, "it listens while it downloads");
+      }
+    },
+  });
+  assert.deepEqual(getEventListeners(signal, "abort"), []);
+
+  const { fetch } = fakeFetch({ missing: "snapshot/dso.json" });
+  await assert.rejects(client(fetch, fakeCaches()).download({ signal }), { reason: "download" });
+  assert.deepEqual(getEventListeners(signal, "abort"), []);
 });
 
 test("download: a file that is not the size the build's list says is refused and not cached", async () => {

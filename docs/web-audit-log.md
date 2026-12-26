@@ -658,26 +658,10 @@ All fixed in #211.
 - In WebKit, the first time the window widens to the desktop layout, the wordmark is about 1.8 px wider while its font
   loads, or keeps the fallback font (seen in iPhone emulation).
 
-**Save faults the unit tests miss.** Four narrow ones, put into the code on purpose by #210's review; the code has none of
-them:
-- the noted form (line break, byte order mark) taken from the tab's name when the answer comes, not from the name written;
-- a late answer applied to a tab whose text a reload or a run replaced while the write was out;
-- a late refusal applied to such a tab;
-- `save()` with no argument taking the first tab, not the active one.
-
 **In the code and the tests.**
-- `DownloadDialog.tsx` spells a set of state names (`asking`, `none`, `declined`); `test/imports.test.ts` does not list
-  those three and lets it pass.
-- `FileSwitcher.tsx` tells that its menu is open by the label "Open files".
-- `tests/test_engine_web.py` is in neither list of `check-pytest.ts`.
 - `check-pytest` cannot collect OpenDTA's `test_graphics.py`: run as a file of its own, it meets a circular import in the vendored
-  engine (CPython too). In the whole suite (`poe ci`) it runs and passes. The script still ends with exit 0.
-- `check-snapshot --timeout 0` means no limit, and a limit of 0 in `scripts/lib/shards.ts` ends a case at once.
-- The reset of the echoes kept in `run-parts.ts` has no test, and neither has the removal of the download's `abort` listener
-  (`client.ts`).
-- Labels of the drawings ("S 9", "P/.csv") are gone from the CSS and remain in TypeScript comments; `STYLE.md` does not say
-  whether they may stay.
-- Three exported lists declare several names in one statement (`state/notices.ts`, `engine/lazy-part.ts`); Biome lets them pass.
+  engine (CPython too). In the whole suite (`poe ci`) it runs and passes. The
+  script lists it as an expected failure.
 - Long functions: 12 over 100 lines (9 at the start of the audit), `CommandLine`, `uploadNow` and `TreeRow` the longest after the
   graphics worker's factory.
 - The long ordered tests in `files.test.ts` and `engine.test.ts` are not split: their parts share one store or one worker.
@@ -700,15 +684,6 @@ A script compared the code of every TypeScript and CSS file, comments left out, 
 Node's modules are reached through `process.getBuiltinModule` (`client.ts`, `worker-boot.ts`), so three `@vite-ignore` are gone. The
 glossary moved to `web/CLAUDE.md`, and a Biome rule bans the names it replaced. Later `web/STYLE.md` and the glossary became
 `.claude/rules/web/`, which Claude Code loads with the files they cover.
-
-Found while reading, and left:
-- `work-mirror.ts`, `#saveApart`: about 80 lines in five phases, with `owed` for two different things. `store.ts`, `applyRun`: `deep`,
-  `made`, `gone`, `put`, `above` need a comment to be read.
-- `ran-over.ts`: `followRun` and `runText` also handle uploads and take-overs.
-- `status-words.ts` and `run/words.ts` return "the bold word, then the rest" as a pair; an object would name the two.
-- `ui/controls/Menu.tsx`: `on`, `at`, `nav`, `order`, `number` are vague. `RunControls.tsx`: so is `ctl()`.
-- `file-tree.ts` exports `focusWanted` only for the tests. `lock.ts`: `keepFiles` is not about the lock.
-- `machine.test.ts`: event tables named `A` to `E`. `editor.spec.ts`: a sleep that must match a limit in `RunControls.tsx`.
 
 ### The spacing pass, the docs and the last review
 

@@ -228,7 +228,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   folder renamed meanwhile.
   It pins what a Save writes (the text when pressed, under the tab's name and in the form that name takes) and where its
   outcome lands (dot, noted form, banners, toast and spoken failure on the tab it took, by the name it has then; nothing
-  on a tab closed or reopened since).
+  on a tab closed, reopened or given another text since). With no tab named, the active one is saved.
 - `turns.test.ts`: the order of the page's file changes (`app/controllers/file-turns.ts`) over fake-indexeddb: a turn body's store
   calls and errors (one thrown at once too), a yield that is not a store operation and a turn started inside a body refused, the time limit
   (`TurnTimeout`; the late write still applied, before the next turn's calls), the store's own order, Delete
@@ -236,7 +236,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
 - `promise-queue.test.ts`: the queue behind turns and uploads (`app/lib/async/promise-queue.ts`): one
   task at a time in order, each call's value, a failed task rejects its call and the queue goes on, two queues
   independent.
-- `client.test.ts`: engine client and worker transport: downloading start files into the Cache (size checks, abort,
+- `client.test.ts`: engine client and worker transport: downloading start files into the Cache (size checks, abort and its listener,
   build mismatch, stale entries, `cache: "reload"` after a failed start), start and end rules, error kinds, interrupt (`run()` clears the buffer as it posts; a lost
   SIGINT is written again while the run is on, never into the next run); store failures (`started` with `storeFailure`,
   `VersionError` as reason `updated`, a failed `sync` or `folderError` as `crashed`, cause `folder`); a crash's reason
@@ -315,12 +315,13 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - The loader patch applies to `pyodide.asm.mjs` once and throws on other text.
 - `run-parts.test.ts`: what the log draws after a run's lines (`views/log/run-parts.ts`, no DOM): graph links, the unsaved-do
   note in each layout's words, a phone's hint block and wide-table hint, Go to line, the end notes; a text drawn chunk by
-  chunk has the parts it has drawn at once, and a chunk's work is counted (patterns tried, parts made).
+  chunk has the parts it has drawn at once, a streaming run's graph finds an echo from a later chunk, and a chunk's work is
+  counted (patterns tried, parts made).
 - `layout.test.ts`: the layout's actions (`state/layout.ts`, no DOM): Wrap lines flips the signal and keeps "1" in localStorage
   only while on; Split and Unsplit keep the choice and leave the Output tab the pane can show (Unsplit: the Log; Split:
   Graph instead of the Log tab, Data and Results as they were).
 - `fold.test.ts`: the folded file list's moves (`controllers/file-fold.ts`, a stand-in registered as the `files-toggle` target; the list's focus move is read from
-  `focusWanted`): opening focuses the list from anywhere, folding focuses the button, Esc folds only an open list whose button
+  `focusWanted`, `app/dev/focus-wanted.ts`): opening focuses the list from anywhere, folding focuses the button, Esc folds only an open list whose button
   is drawn and only when no handler used the key.
 - `focus-targets.test.ts`: the focus registry (`state/focus-targets.ts`, stand-in elements): `focusNow` for a target that is there, absent, gone, hidden, shown but not taking the focus or one of several, `focusStable`'s order (editor, else More actions, else nothing), an entry's own focus function and key (a request with no key reaches only the entries with none, so the tree's tab-order row is found among keyed rows); the one waiting request (`ask`, `takeRequest`, `cancel`: waits for a later registration, ends taken or not, is replaced, obeys `from`); and a source scan that every target name is registered by a component and no component registers another.
 - `tree-focus.test.ts`: the requests of the file tree, Find and the close of a tab (`controllers/file-tree.ts`, `controllers/close-focus.ts`, `controllers/log-find.ts`, stand-in elements): `focusRow` and `focusTree` and the values the test hook reads (`focusWanted`), the tab-order row taking a keyless request among keyed rows, a tree request's `from` (nothing or the tree, or anywhere), `rove` ending the other requests, `treeShown` for a row and for File actions alone, `openFind` asking the field once, and `focusAfterClose` choosing the selected tab, the tree or the editor (not a tab on a phone).
