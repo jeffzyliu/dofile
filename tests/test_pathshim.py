@@ -211,7 +211,9 @@ def test_a_refused_write_goes_through_once_its_folder_is_made(shim):
     assert (root / "output" / "d.dta").exists() and (root / "d.dta").read_bytes() == b"mine"
 
 
-OUTSIDE = ("../output/d.dta", "D:\\d.dta", "D:/d.dta", "/d.dta", "../" * 40 + "d.dta")
+OUTSIDE = ("../output/d.dta", "D:\\d.dta", "D:/d.dta", "/d.dta")
+if os.sep == "/":  # the page is POSIX: on Windows these reach real drives
+    OUTSIDE += ("../" * 40 + "d.dta",)
 
 
 @pytest.mark.parametrize("path", OUTSIDE)
@@ -228,12 +230,11 @@ def test_more_writes_that_leave_the_files_at_the_top(shim):
     eng, root = shim
     (root / "d.dta").write_bytes(b"mine")
     (root / "t.txt").write_bytes("é".encode("latin-1"))
-    for drive in ("C:\\", "C:/", "C:"):
-        assert eng.run(f'copy data/d.dta "{drive}", replace').rc == 602, drive
     if os.sep == "/":
-        assert eng.run(f'use data/d, clear\nsave "C:{root}/d.dta", replace').rc == 602, (
-            "not this root, a drive's folder"
-        )
+        for drive in ("C:\\", "C:/", "C:"):
+            assert eng.run(f'copy data/d.dta "{drive}", replace').rc == 602, drive
+        r = eng.run(f'use data/d, clear\nsave "C:{root}/d.dta", replace')
+        assert r.rc == 602, "not this root, a drive's folder"
     assert eng.run('unicode encoding set latin1\nunicode translate "C:\\proj\\output\\*.txt"').rc == 602
     assert (root / "d.dta").read_bytes() == b"mine" and (root / "t.txt").read_bytes() == "é".encode("latin-1")
 
