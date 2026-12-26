@@ -59,7 +59,8 @@ async function followOpen(path: string, by: Writer) {
     try {
       bytes = yield* io.read(path);
     } catch {
-      return; // the store cannot give it now (or the other tab deleted it): nothing is known of a new version
+      // the store cannot give it now (or the other tab deleted it): nothing is known of a new version
+      return;
     }
 
     if (!textTab()) return; // closed meanwhile
@@ -165,7 +166,8 @@ export async function downloadAll(): Promise<boolean> {
   if (!store) return false;
 
   try {
-    if (!(await store.list()).some((f) => !f.dir)) return false; // nothing to download: no empty zip
+    // nothing to download: no empty zip
+    if (!(await store.list()).some((f) => !f.dir)) return false;
     saveAs(await store.zip());
     Notices.dismiss({ b: "download-failed" });
     return true;

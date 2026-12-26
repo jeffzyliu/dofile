@@ -20,7 +20,8 @@ export const engineWriter = {
   graphicsPart: signal<GraphicsProgress | null>(null),
 };
 export const engine: ReadonlySignal<EngineState> = engineWriter.engine;
-export const isolated: ReadonlySignal<boolean> = signal(Boolean(globalThis.crossOriginIsolated)); // set once at load
+// set once at load
+export const isolated: ReadonlySignal<boolean> = signal(Boolean(globalThis.crossOriginIsolated));
 /** Progress of a lazy snapshot's graphics part; null with none. */
 export const graphicsPart: ReadonlySignal<GraphicsProgress | null> = engineWriter.graphicsPart;
 export const engineBytes = metaEngineBytes();

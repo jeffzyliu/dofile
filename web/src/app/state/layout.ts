@@ -16,7 +16,8 @@ export const phoneView: ReadonlySignal<PhoneView> = shownPhoneView; // through s
 export function showPhone(view: PhoneView) {
   shownPhoneView.value = view;
 }
-export const layout: ReadonlySignal<Layout> = shownLayout; // from the width: phone under 700 px (SPEC section 2), through setLayout()
+// from the width: phone under 700 px (SPEC section 2), through setLayout()
+export const layout: ReadonlySignal<Layout> = shownLayout;
 export function setLayout(l: Layout) {
   shownLayout.value = l;
 }

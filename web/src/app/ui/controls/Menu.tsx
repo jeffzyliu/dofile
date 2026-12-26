@@ -101,15 +101,18 @@ export type MenuItem =
   | {
       label: ComponentChildren;
       onSelect?: () => void;
-      href?: string; // a link instead of an action (opens in a new tab: leaving the editor would end the engine)
+      // a link instead of an action (opens in a new tab: leaving the editor would end the engine)
+      href?: string;
       hint?: ComponentChildren; // at the right: a key ("F2") or a value (the version)
       // the hint names a key: hidden from sight on a phone (class key-hint), kept in the item's name
       hintIsKey?: boolean;
       danger?: boolean;
       disabled?: boolean;
       keepOpen?: boolean; // picking it leaves the menu open
-      checked?: boolean; // a switch: role="menuitemcheckbox", aria-checked, a track and knob at the right
-      current?: boolean; // the open file in a list of files: the menu scrolls it into view when it opens
+      // a switch: role="menuitemcheckbox", aria-checked, a track and knob at the right
+      checked?: boolean;
+      // the open file in a list of files: the menu scrolls it into view when it opens
+      current?: boolean;
     };
 
 export const openMenuState = signal<Open | null>(null);
@@ -156,7 +159,8 @@ export function MenuButton({
   items: Items;
   class?: string;
   children: ComponentChildren;
-  ref?: { current: HTMLButtonElement | null }; // the owner's, for a focus request of its own (Preact passes `ref` on)
+  // the owner's, for a focus request of its own (Preact passes `ref` on)
+  ref?: { current: HTMLButtonElement | null };
 }) {
   const own = useRef<HTMLButtonElement>(null);
   const ref = given ?? own;
@@ -213,7 +217,9 @@ export function MenuHost() {
     if (x + w > innerWidth - pad) x = Math.max(pad, (r ? r.right : x) - w);
     if (y + h > innerHeight - pad) y = Math.max(pad, (r ? r.top - 4 : y) - h);
     Object.assign(el.style, { left: `${x}px`, top: `${y}px` });
-    setPlaced(m); // the active item takes the focus (and a current one is scrolled into view) when it is drawn again
+
+    // the active item takes the focus (and a current one is scrolled into view) when it is drawn again
+    setPlaced(m);
 
     const outside = (e: PointerEvent) => {
       if (!el.contains(e.target as Node) && !m.anchor?.contains(e.target as Node)) closeMenu({ restoreFocus: false });
@@ -234,7 +240,9 @@ export function MenuHost() {
 
   if (!m) return null;
   const items = typeof m.items === "function" ? m.items() : m.items;
-  const order = new Map<Leaf, number>(); // every item, the disabled ones too, in the order they are drawn
+
+  // every item, the disabled ones too, in the order they are drawn
+  const order = new Map<Leaf, number>();
 
   const number = (list: MenuItem[]) => {
     for (const item of list)
@@ -243,7 +251,9 @@ export function MenuHost() {
   };
 
   number(items);
-  const on = [...order].flatMap(([item, n]) => (item.disabled ? [] : [n])); // the ones the arrow keys stop at
+
+  // the ones the arrow keys stop at
+  const on = [...order].flatMap(([item, n]) => (item.disabled ? [] : [n]));
 
   // The active item is a position among all the items: another item turning enabled or disabled leaves it where it is
   const at = nav?.of === m ? nav.at : ((m.focus === "last" ? on.at(-1) : on[0]) ?? -1);
@@ -269,7 +279,8 @@ export function MenuHost() {
     if (item.disabled) return;
 
     if (item.keepOpen) {
-      el.focus(); // a tap does not focus a button in Safari (docs/web-page-flows.md, section 1): keep it on the item
+      // a tap does not focus a button in Safari (docs/web-page-flows.md, section 1): keep it on the item
+      el.focus();
       item.onSelect?.();
       return;
     }
@@ -293,7 +304,8 @@ export function MenuHost() {
         placed={placed === m}
         onFocus={() => {
           const n = order.get(item);
-          if (n !== undefined && n !== at) setNav({ of: m, at: n }); // any item, a disabled one a click focused too
+          // any item, a disabled one a click focused too
+          if (n !== undefined && n !== at) setNav({ of: m, at: n });
         }}
         onPick={pick}
       />

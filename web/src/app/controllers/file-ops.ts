@@ -37,7 +37,9 @@ function* renameNow(io: Io, from: string, to: string): Turn<void> {
   if (leftTabs.length) {
     const listed = yield* io.list();
     const there = listed.find((f) => f.path === to);
-    if (there) throw new StoreConflict(`${to} already exists`, there); // its tabs are not left open: they stay
+
+    // its tabs are not left open: they stay
+    if (there) throw new StoreConflict(`${to} already exists`, there);
 
     // a tab whose own file is gone moves too
     for (const { path } of [...listed, ...tabs.value]) if (within(path, from)) newPaths.add(movedPath(path, from, to));
@@ -136,7 +138,8 @@ export const fail = (what: string, said: string) => (e: unknown) => {
  *  unsaved edits is still open at or under `to` (its file deleted by a run); one with no edits closes when the rename
  *  puts a file at its name. */
 export async function renameEntry(from: string, to: string): Promise<void> {
-  return fileTurn((io) => renameNow(io, from, to)); // a Save pressed meanwhile waits for the tabs to have the new name
+  // a Save pressed meanwhile waits for the tabs to have the new name
+  return fileTurn((io) => renameNow(io, from, to));
 }
 
 /** What a new file or folder is called when the name field is left empty or unchanged. */

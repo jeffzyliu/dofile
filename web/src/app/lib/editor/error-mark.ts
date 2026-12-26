@@ -41,7 +41,8 @@ export function onLastRun(r: LastRun | null): MarkChange {
 export function lineDeleted(changes: ChangeSet, doc: Text, from: number): boolean {
   const line = doc.lineAt(from);
   if (line.length === 0) {
-    const at = line.to < doc.length ? line.to : line.from - 1; // its own break, or the one before the last line
+    // its own break, or the one before the last line
+    const at = line.to < doc.length ? line.to : line.from - 1;
     return at >= 0 && changes.mapPos(at, 1, MapMode.TrackAfter) === null;
   }
   return (

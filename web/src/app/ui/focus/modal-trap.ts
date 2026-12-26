@@ -12,7 +12,8 @@ import { useElement } from "#app/ui/dom/element.ts";
 // with the focus on nothing gives it to focusStable)
 const leaving: { opener: HTMLElement | null } = { opener: null };
 
-const isShown = (el: HTMLElement) => el.getClientRects().length > 0; // Previous and Next are hidden on a desktop
+// Previous and Next are hidden on a desktop
+const isShown = (el: HTMLElement) => el.getClientRects().length > 0;
 
 /** Keep Tab and Shift+Tab inside `root`, on its shown, enabled buttons. */
 function wrapTab(e: KeyboardEvent, root: HTMLElement) {

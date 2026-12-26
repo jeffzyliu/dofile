@@ -53,7 +53,8 @@ function revealCaret() {
     view.dispatch({
       effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "nearest", yMargin: CARET_MARGIN }),
     });
-  else if (active?.matches?.("input, textarea") && isTextField(active)) active.scrollIntoView({ block: "nearest" }); // a plain field in a scroller (the Files pane's draft)
+  // a plain field in a scroller (the Files pane's draft)
+  else if (active?.matches?.("input, textarea") && isTextField(active)) active.scrollIntoView({ block: "nearest" });
 }
 
 /** How much shorter than the layout viewport the visual viewport must be to count as a keyboard (a keyboard is about 260

@@ -92,7 +92,9 @@ export function watchWakeLock({
   };
 
   doc.addEventListener("visibilitychange", sync);
-  const unsubscribe = engine.subscribe(sync); // calls back at once with the current state, then after each change
+
+  // calls back at once with the current state, then after each change
+  const unsubscribe = engine.subscribe(sync);
 
   return {
     stop: () => {

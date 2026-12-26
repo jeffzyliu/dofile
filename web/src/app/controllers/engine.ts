@@ -70,7 +70,8 @@ type Wiring = {
 };
 let wiring: Wiring | null = null; // null until connectEngine
 const DROPS_KEPT = 200;
-const runHandlers: RunHandlers = { began() {}, log() {}, ended() {}, engineReady() {}, engineGone() {} }; // connectRun fills it
+// connectRun fills it
+const runHandlers: RunHandlers = { began() {}, log() {}, ended() {}, engineReady() {}, engineGone() {} };
 
 /** Wire the controller to the page's transport and engine lock. A second call replaces the wiring: the machine, the queue,
  *  the handles and the drop record are cleared, and nothing of the earlier wiring can act any more. open() then starts
@@ -220,7 +221,8 @@ function apply(mine: Wiring, step: Step, event: MachineEvent | null) {
     if (step.machine.state !== before?.state) engineWriter.engine.value = view(step.machine.state);
   } finally {
     for (const effect of step.effects) {
-      if (mine !== wiring) break; // an effect replaced the wiring: nothing of this one acts any more
+      // an effect replaced the wiring: nothing of this one acts any more
+      if (mine !== wiring) break;
       mine.perform(effect);
     }
   }

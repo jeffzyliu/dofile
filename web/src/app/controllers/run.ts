@@ -31,14 +31,17 @@ const progress: { lastRunId: number; current: Current | null } = { lastRunId: 0,
 /** A run started: its items go into the log. `theme` is what the run is sent as plot_theme. */
 function began(head: RunHead, theme: "light" | "dark") {
   const runId = ++progress.lastRunId; // the run's items carry it
-  if (head.kind !== "command" && layout.value === "phone") showPhone("log"); // Run opens the Log tab
+
+  // Run opens the Log tab
+  if (head.kind !== "command" && layout.value === "phone") showPhone("log");
 
   const add: LogItem[] = head.kind === "command" ? [] : [{ t: "runhead", run: head, first: W.engineRuns.value === 0 }];
 
   // now, not after the run: a reset that cuts it starts the count again, and the next run is first
   W.engineRuns.value++;
 
-  const unsaved = tabs.value.filter((t) => t.dirty).map((t) => t.path); // for the note under a nested do
+  // for the note under a nested do
+  const unsaved = tabs.value.filter((t) => t.dirty).map((t) => t.path);
   W.log.value = [...W.log.value, ...add, { t: "text", text: "", runId, streaming: true, unsaved }];
   say("Run started");
 
@@ -68,7 +71,9 @@ function ended(r: RunResult) {
   const { runId } = run;
   const seconds = (performance.now() - run.t0) / 1000;
   const own = engine.isMachineResult(r); // no log of its own
-  const reset = own && r.kind !== "run-failed"; // the engine is gone (or another tab has it); run-failed keeps it
+
+  // the engine is gone (or another tab has it); run-failed keeps it
+  const reset = own && r.kind !== "run-failed";
 
   // a rename during the run moved the log's run head (state/run.ts runMoved), not `run.head`
   const at = W.log.value.findIndex((i) => i.t === "text" && i.runId === runId);

@@ -24,7 +24,9 @@ export function shortValue(v: Value): string {
   if (v === 0) return "0";
 
   const abs = Math.abs(v);
-  const plain = abs >= BIG || abs < SMALL ? "e" : v.toPrecision(8); // 99999999.6 rounds up to exponent form
+
+  // 99999999.6 rounds up to exponent form
+  const plain = abs >= BIG || abs < SMALL ? "e" : v.toPrecision(8);
   if (plain.includes("e")) {
     const [mantissa, exp] = v.toExponential(7).split("e");
     const m = mantissa.includes(".") ? mantissa.replace(/\.?0+$/, "") : mantissa;

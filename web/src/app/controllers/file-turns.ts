@@ -48,7 +48,8 @@ const requests = new WeakSet<object>();
 function* op<T>(name: string, run: () => Promise<T>): Turn<T> {
   const request: StoreRequest = { name, run };
   requests.add(request);
-  return (yield request as unknown as Op) as T; // the brand is a type only: the runner gets the request back
+  // the brand is a type only: the runner gets the request back
+  return (yield request as unknown as Op) as T;
 }
 
 type Target = Pick<FileStore, "list" | "info" | "read" | "write" | "mkdir" | "rename" | "remove">;
@@ -77,7 +78,8 @@ class TurnTimeout extends Error {
 
 /** The store call, rejected with a TurnTimeout if it has not answered in time. */
 async function callWithTimeout(request: StoreRequest): Promise<unknown> {
-  const OP_TIMEOUT_MS = 30_000; // ms: an IndexedDB call that has not answered by then is stuck (a hung disk, a blocked upgrade)
+  // ms: an IndexedDB call that has not answered by then is stuck (a hung disk, a blocked upgrade)
+  const OP_TIMEOUT_MS = 30_000;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
@@ -89,7 +91,8 @@ async function callWithTimeout(request: StoreRequest): Promise<unknown> {
     }, OP_TIMEOUT_MS);
   });
 
-  const answer = (async () => request.run())(); // a store method that throws at once rejects here too, so the timer is still cleared
+  // a store method that throws at once rejects here too, so the timer is still cleared
+  const answer = (async () => request.run())();
   return Promise.race([answer, late]).finally(() => clearTimeout(timer));
 }
 

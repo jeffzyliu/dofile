@@ -27,7 +27,9 @@ export function startClock(): () => void {
 
   const stopEffect = effect(() => {
     const on = runOn(engine.value) || engineLoading(engine.value);
-    if (on) time.value = Date.now(); // each new state starts from the true time, not up to one tick late
+
+    // each new state starts from the true time, not up to one tick late
+    if (on) time.value = Date.now();
     if (!on) stopTimer();
     else if (timer === undefined)
       timer = setInterval(() => {

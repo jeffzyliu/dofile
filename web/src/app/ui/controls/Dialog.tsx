@@ -17,8 +17,10 @@ const heldEnter = (e: KeyboardEvent) => {
 interface DialogProps {
   title: ComponentChildren;
   children?: ComponentChildren;
-  actions?: ComponentChildren; // the buttons, in the drawn order: the primary one last (right; first on a phone)
-  role?: "dialog" | "alertdialog"; // alertdialog: a question about something destructive, or an alert
+  // the buttons, in the drawn order: the primary one last (right; first on a phone)
+  actions?: ComponentChildren;
+  // alertdialog: a question about something destructive, or an alert
+  role?: "dialog" | "alertdialog";
   onCancel?: () => void; // Esc; leave out for a blocking dialog
   describedBy?: string; // id of the sentence that says what the dialog is about (default: none)
 }

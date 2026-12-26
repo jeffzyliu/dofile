@@ -37,7 +37,8 @@ import { fileTurn } from "./file-turns.ts";
 interface TextPart {
   kind: "text";
   state: Signal<EditorState>; // always current, shown or not: the view writes it through edited()
-  saved: Signal<string | null>; // the store's text in the editor's form (ran-over.ts editorText); null: not text
+  // the store's text in the editor's form (ran-over.ts editorText); null: not text
+  saved: Signal<string | null>;
   form: FileForm; // line break and BOM, as Save writes them; no computed reads it
   dirty: ReadonlySignal<boolean>; // the text differs from `saved` (always, when `saved` is null)
 }
@@ -46,8 +47,10 @@ interface DtaPart {
 }
 interface Doc {
   path: Signal<string>; // a rename changes it
-  content: Signal<TextPart | DtaPart>; // a retype, a reload or a run's text shown swaps in a new part: compare by identity
-  scroll: StateEffect<unknown> | null; // where its text was when it was last hidden (EditorSurface.scrollSnapshot); null: the top
+  // a retype, a reload or a run's text shown swaps in a new part: compare by identity
+  content: Signal<TextPart | DtaPart>;
+  // where its text was when it was last hidden (EditorSurface.scrollSnapshot); null: the top
+  scroll: StateEffect<unknown> | null;
   marked: RunHead | null; // the selection run whose lines its text marks
 }
 
@@ -74,8 +77,10 @@ function linesOfShown() {
 
 // ---- the state of a text document ----
 
-const language = new Compartment(); // the file's language and its name, which change when it is renamed
-const wrapping = new Compartment(); // EditorView.lineWrapping while the "Wrap lines" preference is on, else nothing
+// the file's language and its name, which change when it is renamed
+const language = new Compartment();
+// EditorView.lineWrapping while the "Wrap lines" preference is on, else nothing
+const wrapping = new Compartment();
 const viewing = new Compartment(); // the view's extensions (EditorSurface), once it is attached
 const wrapExt = () => (wrap.value ? EditorView.lineWrapping : []);
 const languageExtensions = (path: string): Extension => [
@@ -91,7 +96,8 @@ function stateFor(path: string, text: string) {
   return EditorState.create({
     doc: text,
     extensions: [
-      viewing.of(attached?.surface.extensions ?? []), // first: its keys (Ctrl/Cmd+Enter) go before minimalSetup's
+      // first: its keys (Ctrl/Cmd+Enter) go before minimalSetup's
+      viewing.of(attached?.surface.extensions ?? []),
       minimalSetup,
       lineNumbers(),
       highlightActiveLineGutter(),
@@ -106,7 +112,8 @@ function stateFor(path: string, text: string) {
 
 /** A text document of `path` from the store's text `file` (its strict UTF-8 decoding, a BOM kept), or from `state`. */
 function textPart(path: string, file: string, state?: EditorState): TextPart {
-  const text = editorText(file); // the saved text as the editor holds it, so it compares with the document
+  // the saved text as the editor holds it, so it compares with the document
+  const text = editorText(file);
   const st = signal(state ?? stateFor(path, text));
   const saved = signal<string | null>(text);
 
@@ -267,7 +274,9 @@ export function setAside(paths: string[]): { close(): void; putBack(): void } {
   const docs = before.filter((d) => paths.includes(d.path.peek()));
   const activeBefore = active.peek();
   const shown = attached?.doc;
-  if (attached && shown && docs.includes(shown)) shown.scroll = attached.surface.scrollSnapshot(); // for putBack
+
+  // for putBack
+  if (attached && shown && docs.includes(shown)) shown.scroll = attached.surface.scrollSnapshot();
 
   batch(() => {
     for (const d of docs) {
@@ -475,8 +484,10 @@ export async function save(path: string | undefined = activeTab.peek() ?? undefi
   const part = textOfDoc(d);
   if (!d || !part) return false;
 
-  const text = part.state.peek().doc.toString(); // taken now: a keystroke while it waits is not saved
-  const ours = () => isOpen(d) && d.content.peek() === part; // the document it took is still the tab's
+  // taken now: a keystroke while it waits is not saved
+  const text = part.state.peek().doc.toString();
+  // the document it took is still the tab's
+  const ours = () => isOpen(d) && d.content.peek() === part;
   let written = d.path.peek(); // the name the text is written under: the tab's when its turn comes
 
   try {
@@ -486,7 +497,9 @@ export async function save(path: string | undefined = activeTab.peek() ?? undefi
       return yield* io.issue(written, new TextEncoder().encode(fileText(text, part.form, written)));
     });
     if (!issued) return false;
-    await issued.answer; // after the turn: a rename or a delete pressed meanwhile is not held by a slow write
+
+    // after the turn: a rename or a delete pressed meanwhile is not held by a slow write
+    await issued.answer;
   } catch (e) {
     const message = (e as Error)?.message ?? String(e);
     if (ours()) addBanner({ b: "save-failed", path: d.path.peek(), message });

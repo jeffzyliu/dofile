@@ -200,7 +200,9 @@ export const lineMarksField = StateField.define<Marks>({
   update(marks, tr) {
     let { run, err } = marks;
     run = run.map(tr.changes);
-    const at = marks.err.iter().value ? marks.err.iter().from : null; // the error line's start, before the changes
+
+    // the error line's start, before the changes
+    const at = marks.err.iter().value ? marks.err.iter().from : null;
     err =
       at !== null && tr.docChanged && lineDeleted(tr.changes, tr.startState.doc, at)
         ? Decoration.none

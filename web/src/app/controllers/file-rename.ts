@@ -46,7 +46,9 @@ async function endDraft(field: Renaming, name: string | null, leaving: boolean) 
 
   if (name === null) {
     renaming.value = null;
-    rovingPath.value = field.from; // the row the visitor came from, not the draft's path or the open file's row
+
+    // the row the visitor came from, not the draft's path or the open file's row
+    rovingPath.value = field.from;
     focusTree();
     return;
   }
@@ -57,7 +59,9 @@ async function endDraft(field: Renaming, name: string | null, leaving: boolean) 
   // a draft's name may be a path: "sub/x.do" makes sub
   let problem = askedName === undefined ? null : newPathProblem(askedName, dir, files.value);
   if (problem && !leaving) return keepOpen(field, problem);
-  if (leaving && rovingPath.value === field.path) rovingPath.value = field.from; // the draft's path is not a row
+
+  // the draft's path is not a row
+  if (leaving && rovingPath.value === field.path) rovingPath.value = field.from;
 
   progress.isEnding = true;
   let newPath: string;
@@ -83,11 +87,14 @@ async function endDraft(field: Renaming, name: string | null, leaving: boolean) 
   }
 
   if (problem)
-    showToast(`${problem} Made ${baseName(newPath)} instead.`); // the reason line is gone with the field
-  else if (askedName?.includes("/")) unfold(parentOf(newPath)); // a folder the name went through may be folded
+    // the reason line is gone with the field
+    showToast(`${problem} Made ${baseName(newPath)} instead.`);
+  // a folder the name went through may be folded
+  else if (askedName?.includes("/")) unfold(parentOf(newPath));
 
   // leaving: the visitor's tap decides what is open and where the focus is
-  if (kind === "file" && !leaving) void openFile(newPath); // a store failure is openFile's to report
+  // a store failure is openFile's to report
+  if (kind === "file" && !leaving) void openFile(newPath);
 
   if (renaming.value?.id !== field.id) return; // another field was started meanwhile
   renaming.value = null;
@@ -98,8 +105,10 @@ export interface Renaming {
   id: number; // which field: a commit that ends after another one began leaves it alone
   path: string; // a draft: the name it was offered, picked in the tap
   problem: string | null;
-  draft?: keyof typeof NEW_NAMES; // a new file or folder: nothing is written until the field is left
-  from: string | null; // the row in the tab order before the field: a draft's Esc gives the focus back to it
+  // a new file or folder: nothing is written until the field is left
+  draft?: keyof typeof NEW_NAMES;
+  // the row in the tab order before the field: a draft's Esc gives the focus back to it
+  from: string | null;
 }
 export const renaming = signal<Renaming | null>(null);
 
@@ -157,7 +166,8 @@ export async function endRename(name: string | null, leaving = false) {
       progress.isEnding = false;
     }
 
-    currentDir.value = movedPath(currentDir.value, field.path, newPath); // the current folder, or one above it, was renamed
+    // the current folder, or one above it, was renamed
+    currentDir.value = movedPath(currentDir.value, field.path, newPath);
   }
 
   if (renaming.value?.id !== field.id) return; // another field was started meanwhile

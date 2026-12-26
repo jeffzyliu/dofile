@@ -69,7 +69,9 @@ export async function openFile(path: string): Promise<void> {
     const text = decodeText(bytes, true);
     noteNotText(path, text);
     if (text === null) return;
-    if (tabs.value.some((t) => t.path === path)) return show(path); // opened twice at once: the first one won
+
+    // opened twice at once: the first one won
+    if (tabs.value.some((t) => t.path === path)) return show(path);
     addText(path, text);
     show(path);
   }).catch((e) => {
@@ -86,6 +88,7 @@ export function noteNotText(path: string, text: string | null): void {
   for (const b of banners.value) if (b.b === "not-text") dismiss(b);
   if (text === null) {
     addBanner({ b: "not-text", path });
-    say(`${baseName(path)} can't be opened in the editor`); // the banner has no role: the focus stays in the tree
+    // the banner has no role: the focus stays in the tree
+    say(`${baseName(path)} can't be opened in the editor`);
   }
 }

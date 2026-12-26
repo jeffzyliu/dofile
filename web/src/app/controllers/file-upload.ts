@@ -59,7 +59,8 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
       yield* io.write(item.path, item.data, expected);
     } catch (e) {
       if (isConflict(e) && e.found === null && expected !== "absent")
-        return yield* writeItem(io, item, undefined, isReplace, seen); // deleted since it was asked about: written unasked
+        // deleted since it was asked about: written unasked
+        return yield* writeItem(io, item, undefined, isReplace, seen);
       if (isConflict(e) && e.found?.dir === false) return e.found;
       failedCount++;
       console.warn(`[dofile] upload ${item.path}: ${(e as Error)?.message ?? e}`);
@@ -72,9 +73,12 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
     return true;
   }
 
-  const itemByPath = new Map(items.map((item) => [item.path, item])); // the same path twice in one upload: the last one
+  // the same path twice in one upload: the last one
+  const itemByPath = new Map(items.map((item) => [item.path, item]));
   const clashes: Incoming[] = [];
-  let alreadyStoredCount = 0; // the clashes that hold the uploaded bytes already: not asked, not written
+
+  // the clashes that hold the uploaded bytes already: not asked, not written
+  let alreadyStoredCount = 0;
 
   // the list, and the writes of the files that clash with none, in one turn: no page change comes between them
   await fileTurn(function* (io) {
@@ -90,9 +94,14 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
     }
   });
 
-  const unaskedCount = writtenPaths.length + alreadyStoredCount; // "N other files uploaded" in the clash dialog
-  let answerForRest: boolean | null = null; // "Do the same": replace (true) or keep (false) every clash left
-  let storedWhenRestDecided = new Map<string, FileInfo | null>(); // the clashes left, as they were when "Do the same" with Replace came
+  // "N other files uploaded" in the clash dialog
+  const unaskedCount = writtenPaths.length + alreadyStoredCount;
+
+  // "Do the same": replace (true) or keep (false) every clash left
+  let answerForRest: boolean | null = null;
+
+  // the clashes left, as they were when "Do the same" with Replace came
+  let storedWhenRestDecided = new Map<string, FileInfo | null>();
   let lastClashDialog: Dialog = null;
 
   for (const [index, clash] of clashes.entries()) {
@@ -105,7 +114,9 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
     let changedWhileAsked = false; // asked again
     let askedAboutUnsaved = false; // asked with the unsaved words
     let seen: Seen | undefined; // the tab's text when that was answered
-    let triesSinceAnswer = 0; // writes tried since the last question: every retry asks first, so more than this is a bug
+
+    // writes tried since the last question: every retry asks first, so more than this is a bug
+    let triesSinceAnswer = 0;
 
     for (;;) {
       // an open file with unsaved edits is asked before "Do the same" replaces it; keeping it (Esc, Keep mine for the
@@ -117,8 +128,12 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
         (willReplace === true && hasUnsavedEdits && !askedAboutUnsaved)
       ) {
         while (dialog.value !== null) await noDialog(); // never over another dialog
-        const storedNow = await fileTurn((io) => io.info(clash.path)); // not as the upload first listed it
-        if (dialog.value !== null) continue; // another dialog opened while the file was read: wait for it too
+
+        // not as the upload first listed it
+        const storedNow = await fileTurn((io) => io.info(clash.path));
+
+        // another dialog opened while the file was read: wait for it too
+        if (dialog.value !== null) continue;
 
         if (storedNow === null && !hasUnsavedEdits) {
           willReplace = true; // deleted meanwhile: written without asking, as a free path
@@ -188,7 +203,8 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
     // none asked: what was asked and kept says nothing
     else if (!clashes.length) showToast("The sample is already here");
   } else {
-    const uploadedCount = writtenPaths.length + alreadyStoredCount; // the clashes replaced count too
+    // the clashes replaced count too
+    const uploadedCount = writtenPaths.length + alreadyStoredCount;
     if (!uploadedCount && !failedCount) return writtenPaths;
     const summary = `${uploadedCount} ${plural(uploadedCount, "file", "files")} uploaded`;
     showToast(failedCount ? `${summary} · ${failedCount} failed` : summary, failedCount ? "error" : undefined);
@@ -246,7 +262,8 @@ export interface Incoming {
 export const WORDS = {
   upload: {
     title: (path: string) => `${path} is already here`,
-    openTitle: (path: string) => `${path} is still open here`, // its file is gone, its tab has unsaved edits
+    // its file is gone, its tab has unsaved edits
+    openTitle: (path: string) => `${path} is still open here`,
     question: "The upload has a file with the same name. Keep yours, or replace it with the uploaded one?",
     replace: "Replace with uploaded",
     theirs: "uploaded",
@@ -269,9 +286,11 @@ export const WORDS = {
 /** What the open clash dialog shows beyond the `dialog` value. */
 export interface ClashFacts {
   path: string;
-  yours: { size: number; mtime: number } | null; // null: the store has no such file now (its tab has unsaved edits)
+  // null: the store has no such file now (its tab has unsaved edits)
+  yours: { size: number; mtime: number } | null;
   uploadedBytes: number; // the uploaded file's size
-  unaskedCount: number; // the files of the upload that clashed with none, or with a file of the same bytes (in place)
+  // the files of the upload that clashed with none, or with a file of the same bytes (in place)
+  unaskedCount: number;
   remainingCount: number; // the clashes after this one
   hasUnsavedEdits: boolean; // the file is open with unsaved edits
   changedWhileAsked: boolean; // asked again: the file changed while its dialog was open
@@ -301,6 +320,7 @@ export function answerClash(a: ClashAnswer) {
  *  @returns the paths written */
 export async function upload(items: Incoming[] | Promise<Incoming[]>, words: WordsOf = "upload"): Promise<string[]> {
   const read = Promise.resolve(items);
-  read.catch(() => {}); // a read that fails while it waits for its place is not an unhandled rejection: the task takes it
+  // a read that fails while it waits for its place is not an unhandled rejection: the task takes it
+  read.catch(() => {});
   return uploadQueue.enqueue(async () => uploadNow(await read, words));
 }
