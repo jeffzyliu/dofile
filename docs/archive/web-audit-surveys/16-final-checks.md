@@ -41,12 +41,12 @@ answer and are not planned.
 
 ### Left for section 8 of the plan
 
+#225 closes the smaller ones: one test for a do-file, the matrix's error, the phone width and the timer rule.
+
 1. The run commands (`Editor.tsx`: `runFile`, `runSelection`, `runEither`, `goToLine`) move to a controller, and `editorCommands` goes.
 2. `RunControls.tsx`' table from the engine's state to Run and Break moves to `.ts`, with no default case.
-3. `split`, `wrap`, `outputTab`, `currentDir` and `rovingPath` become read-only outside their modules.
-4. "Is a do-file" is spelled three times (`runnable.ts`, `codemirror.ts`, `ran-over.ts`); `.dofile` and `within` twice (`store.ts`, `lib/files`).
-5. `matrix.ts` reports every error as "the engine isn't running".
-6. `log/notes.ts` decides from the log's words; a new engine version that rewords them drops the note with every test passing.
-7. The breakpoints 699.98 and 1199.98 px are repeated in the stylesheets and `main.tsx`; nothing pins them.
-8. The Grit rule on timers misses `focusNow`, `save` and `fileTurn`. `imports.test.ts` finds state sets by text and in `.tsx` only, lets a
+3. `currentDir` and `rovingPath` become read-only outside their modules (#225 did `split`, `wrap` and `outputTab`).
+4. `.dofile` and `within` are written twice (`store.ts`, `lib/files`), because `lib/` may not import the store.
+5. `log/notes.ts` decides from the log's words; a new engine version that rewords them drops the note with every test passing.
+6. `imports.test.ts` finds state sets by text and in `.tsx` only, lets a
    mutable `const` object into the pure machine, and has the state names typed by hand.
