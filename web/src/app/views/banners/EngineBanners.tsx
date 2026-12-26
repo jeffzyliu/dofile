@@ -25,7 +25,7 @@ import { dismiss } from "#app/state/notices.ts";
 import { runningHead } from "#app/state/run.ts";
 
 import { tabs } from "#app/controllers/documents.ts";
-import { editorCommands } from "#app/controllers/editor-commands.ts";
+import { runFile } from "#app/controllers/editor-commands.ts";
 import * as eng from "#app/controllers/engine.ts";
 import { downloadAll } from "#app/controllers/files.ts";
 import { canRunFile } from "#app/controllers/runnable.ts";
@@ -235,7 +235,7 @@ export function ResetBanner({ banner }: { banner: BannerOf<"reset"> }) {
             class="btn primary"
             disabled={!canRun}
             onClick={() => {
-              editorCommands.runFile(path);
+              runFile(path);
               dismiss(banner);
             }}
           >

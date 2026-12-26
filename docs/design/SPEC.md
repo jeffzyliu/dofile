@@ -1177,7 +1177,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     data/?" / "The folder and its files exist only in this browser. This can't be undone."); an upload with files
     the store refused ("2 files uploaded · 1 failed", the pattern "N files uploaded · M failed"); the live region's "survey.xlsx can't be opened in the
     editor"; the error toasts "Couldn't create the file", "Couldn't create the folder", "Couldn't delete a.do" ("Couldn't delete all the files"), "Deleting a.do is taking too long. It may still happen.", "The upload failed"; the toast "Still reading the files to upload" when an upload's files are not read within 10 s. A rename the store fails keeps the field open with "Couldn't rename clean.do. Try again."; with no answer in time, "Renaming clean.do is taking too long. It may still be renamed."; without the files, "Couldn't rename clean.do: dofile is open in another tab." A file gone meanwhile closes the field with the error toast "Couldn't rename clean.do: it was moved or deleted.", and when another name field has been opened every one of these is an error toast. A rename that lands late over an open tab whose file was gone: the run-changed banner in the words "The rename changed b.do." / "Reload the renamed file".
-  - **4b** `views/editor/Editor.tsx`, `controllers/editor-commands.ts` (fills `editorCommands`), `views/toolbar/RunControls.tsx`
+  - **4b** `views/editor/Editor.tsx`, `controllers/editor-commands.ts` (what Run and Go to line do), `views/toolbar/RunControls.tsx`
     (built for the section 5 states, each button at one size, 3.4; 4b adds the timers, and the pill's time goes into
     its `Labels` with a sizer of its widest form), `views/status-bar/index.tsx` (built: draws the status bar; 4b adds the
     timers, last run, memory, the right side, and the "Not affiliated with StataCorp" line from 1200 px; the words are
@@ -1355,7 +1355,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     `ask()` (the declined banner's "Start engine" leads back to `asking`, section 5), `decline`,
     `stopDownload`, `takeOver` (while the take-over is in progress the state is `other-tab-taking`, for a few
     milliseconds, and a second press does nothing: 4d may mark "Use dofile in this tab" `aria-disabled` then, with the
-    same label), `keepWaiting`, `reset`, `editorCommands.runFile` ("Run the file again"), `focusStable` (`state/focus-targets.ts`), `downloadAll`, and run.ts `refreshData`.
+    same label), `keepWaiting`, `reset`, `runFile` ("Run the file again"), `focusStable` (`state/focus-targets.ts`), `downloadAll`, and run.ts `refreshData`.
     **As built (4d, to review).** `lib/engine/status-words.ts` holds the logic and the words with no view (Node-tested:
     `test/states.test.ts`), `views/dialogs/download-clock.ts` the `useNow` timer of the download dialog (the machine has no clock; a view reads `Date.now()`). Every other elapsed time (the Break pill, the status bar, the running and stopping banners) reads the one `now` of `state/clock.ts` and the status bar's `ticking` formatter, so they show the same seconds at every tick.
     S 2 and S 3 are one progress dialog: while `downloading` the header row "Downloading  14.2 of 48 MB · 6 s", the bar
@@ -1441,9 +1441,8 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   rename changed how a tab opens), `close(path)` (a tab closed, the close-tab dialog's "Don't save" too, or its file
   deleted), `ranOver(path, text)` (a run rewrote an open text file; `text` is null when the run's version is not text; it
   answers "same", "shown" or "kept", and files.ts adds the banner `run-changed` on "kept"), `save(path?)` (resolves true
-  once written; the Save rule is in 4b). `reload` does nothing when the file has no text tab. What needs the mounted view is `controllers/editor-commands.ts` (no-op defaults until the editor mounts):
-  `runFile()`, `runSelection()`, `focus()`, and for 4b's log and 4d `goToLine(line, path?)`. The editor fills
-  `editorCommands` field by field when it mounts: call through the object (`editorCommands.runFile(path)`) and never destructure it or keep a field, or the caller keeps the no-op.
+  once written; the Save rule is in 4b). `reload` does nothing when the file has no text tab. `controllers/editor-commands.ts` runs an open tab (`runFile(path?)`, `runSelection()`, `runByKey()`) and has
+  `goToLine(line, path?)`; it needs no view either, but for `editorAsked`, the line the mounted editor scrolls to.
 - **Slots in the panes** (`App.tsx` places the panes and hands each its banners and actions). `FileBar` above the editor; the editor sits in `.editor-slot`, hidden (never unmounted) while a
   `dta` tab shows `DtaView`; `FullSize` once, after `main`; on a phone the Log head is hidden, so its actions are in the strip's "Log ⋯"
   button (`views/log-actions/`; its "Clear log…" asks first) while the Log view is shown (the phone's top bar, `PhoneBar` in `views/toolbar/`, which also

@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 
 import type { StatusPart } from "#app/lib/engine/status.ts";
 
-import { editorCommands } from "#app/controllers/editor-commands.ts";
+import { goToLine } from "#app/controllers/editor-commands.ts";
 import { statusNow } from "#app/controllers/status-now.ts";
 
 import { GraphsLoading } from "#app/ui/controls/GraphsLoading.tsx";
@@ -29,7 +29,7 @@ function StripPart({ p }: { p: StatusPart }) {
       return <span class="spacer" />;
     case "jump":
       return (
-        <button type="button" class="jump" onClick={() => editorCommands.goToLine(p.line, p.path)}>
+        <button type="button" class="jump" onClick={() => void goToLine(p.line, p.path)}>
           {`Go to line ${p.line}`}
         </button>
       );

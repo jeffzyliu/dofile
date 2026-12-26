@@ -5,21 +5,11 @@ import { signal } from "@preact/signals-core";
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 
-import type { RunHead } from "#app/types.ts";
-
-import { wholeLines } from "#app/lib/editor/codemirror.ts";
-import { refusedRunWords } from "#app/lib/run/words.ts";
-
-import { engine } from "#app/state/engine.ts";
 import { shownElement } from "#app/state/focus-targets.ts";
-import { dialog, showToast } from "#app/state/notices.ts";
+import { dialog } from "#app/state/notices.ts";
 
-import { activeTab, attachView, edited, save, selection, stateOf, tabs } from "#app/controllers/documents.ts";
-import { editorAsked, editorCommands } from "#app/controllers/editor-commands.ts";
-import { openFile } from "#app/controllers/file-open.ts";
-import { requestRun } from "#app/controllers/run.ts";
-import { activeRunRefusal } from "#app/controllers/runnable.ts";
-import { startEngine } from "#app/controllers/start.ts";
+import { activeTab, attachView, edited, save, tabs } from "#app/controllers/documents.ts";
+import { editorAsked, runByKey } from "#app/controllers/editor-commands.ts";
 
 import { openMenuState } from "#app/ui/controls/Menu.tsx";
 import { useFocusTarget } from "#app/ui/focus/hooks.ts";
@@ -30,7 +20,7 @@ const showing = signal(false);
 
 // Ctrl or Cmd on every platform, not CodeMirror's "Mod" (Cmd alone on Apple devices)
 const runKey = () => {
-  runEither();
+  runByKey();
   return true;
 };
 const keys = [
@@ -50,61 +40,6 @@ const keys = [
 ];
 
 const emptyState = EditorState.create({ doc: "", extensions: [EditorState.readOnly.of(true)] });
-
-const openTextPath = (path: string | null): string | null => (path && stateOf(path) ? path : null);
-
-const activeTextPath = (): string | null => openTextPath(activeTab.value);
-
-/** A `keyed` run has no disabled button to show that Run is off, so a toast says why. */
-function start(code: string, head: RunHead, keyed: boolean) {
-  if (requestRun(code, head).how !== "refused" || !keyed) return;
-  const words = refusedRunWords(engine.value.s);
-  if (words) showToast(words, "error");
-}
-
-function runFile(keyed = false, ofPath?: string) {
-  const path = ofPath === undefined ? activeTextPath() : openTextPath(ofPath);
-  if (!path) {
-    showToast("No file is open to run", "error");
-    return;
-  }
-  start(stateOf(path)!.doc.toString(), { kind: "file", path, fresh_locals: true }, keyed);
-}
-
-function runSelection(keyed = false) {
-  const path = activeTextPath();
-  const st = path ? stateOf(path) : undefined;
-  const lines = st ? wholeLines(st) : null;
-  if (!path || !st || !lines) return;
-  const code = st.doc.sliceString(st.doc.line(lines[0]).from, st.doc.line(lines[1]).to);
-  start(code, { kind: "selection", path, lines, fresh_locals: false }, keyed);
-}
-
-function runEither() {
-  const offer = startEngine();
-  if (offer !== null) {
-    const words = offer === "off" ? refusedRunWords(engine.value.s) : null;
-    if (words) showToast(words, "error");
-    return;
-  }
-
-  if (activeRunRefusal.value) {
-    showToast(activeRunRefusal.value, "error");
-    return;
-  }
-
-  if (selection.value) {
-    runSelection(true);
-  } else {
-    runFile(true);
-  }
-}
-
-async function goToLine(line: number, path: string | undefined = activeTab.value ?? undefined) {
-  if (!path) return;
-  await openFile(path);
-  editorAsked.value = { path, line };
-}
 
 function takeAsk(view: EditorView | null, ask: { path: string; line: number }) {
   editorAsked.value = null;
@@ -150,7 +85,7 @@ function onRunKey(e: KeyboardEvent) {
   if (openMenuState.value) return e.preventDefault();
   if (isTextEntry(e.target)) return;
   e.preventDefault(); // or a focused button takes the Enter as a press
-  if (!e.repeat) runEither();
+  if (!e.repeat) runByKey();
 }
 
 function mount(host: HTMLElement, view: RefObject<EditorView | null>) {
@@ -160,12 +95,6 @@ function mount(host: HTMLElement, view: RefObject<EditorView | null>) {
   const follow = EditorView.updateListener.of((u) => {
     if (u.view === v && u.state !== u.startState) edited(u.state);
   });
-
-  editorCommands.runFile = (path) => runFile(false, path);
-  editorCommands.runSelection = () => runSelection();
-  editorCommands.goToLine = (line, path) => {
-    void goToLine(line, path);
-  };
 
   // the last place seen while shown: a hidden scroller (a phone on another view) reads scrollTop 0
   let lastScroll: StateEffect<unknown> | null = null;

@@ -1,6 +1,6 @@
 // Each button holds every label it can have, so nothing moves when the engine's state changes.
 
-import { engineStarting, otherTab, runOn, takesRun } from "#app/lib/engine/predicates.ts";
+import { otherTab, runOn } from "#app/lib/engine/predicates.ts";
 import { BREAK_GUARD_MS } from "#app/lib/input/break-guard.ts";
 import { PILL_WIDEST, pillTime, refusedRunWords } from "#app/lib/run/words.ts";
 
@@ -10,10 +10,12 @@ import { showPhone } from "#app/state/layout.ts";
 import { showToast } from "#app/state/notices.ts";
 
 import { activeTab, save, selection, tabs } from "#app/controllers/documents.ts";
-import { editorCommands } from "#app/controllers/editor-commands.ts";
+import { runFile, runSelection } from "#app/controllers/editor-commands.ts";
 import * as eng from "#app/controllers/engine.ts";
+import type { RunButton } from "#app/controllers/run-buttons.ts";
+import { BREAK_LABELS, breakButton, RUN_LABELS, runButton } from "#app/controllers/run-buttons.ts";
 import { activeRunRefusal } from "#app/controllers/runnable.ts";
-import { startEngine, startOffer } from "#app/controllers/start.ts";
+import { startEngine } from "#app/controllers/start.ts";
 
 import { Icon, Key, Labels, modShortcut } from "#app/ui/controls/Icon.tsx";
 import { UnsavedDot } from "#app/ui/controls/UnsavedDot.tsx";
@@ -21,57 +23,14 @@ import { ignoreHeldEnter } from "#app/ui/focus/keys.ts";
 
 const controlClass = () => (otherTab(engine.value) ? "run-ctl unseen" : "run-ctl");
 
-// The icons say Run and Break, so the labels are short; NAME is what a screen reader hears.
-const RUN = ["Run", "Start engine", "Starting…", "Not started"] as const;
-const BREAK = ["Break", "Break (reset)", "Stopping…", "Reset now"] as const;
+// what a screen reader hears
 const NAME: Partial<Record<string, string>> = {
   "Starting…": "Starting… Run is not available until the engine is ready",
   "Not started": "Not started: the engine didn't start, so Run is not available",
   "Break (reset)": "Break (reset): Break resets the engine on this page",
 };
 
-function runState(): {
-  label: (typeof RUN)[number];
-  disabled: boolean;
-  busy: boolean;
-  start: boolean;
-  reason?: string;
-} {
-  const st = engine.value;
-  const s = st.s;
-  const offer = startOffer(st);
-
-  if (offer !== null) {
-    // a start that cannot be tried again from here; a take-over in progress keeps the label the button had
-    if (offer === "off" && s !== "other-tab-taking") {
-      return { label: "Not started", disabled: true, busy: false, start: false };
-    }
-    return { label: "Start engine", disabled: offer === "off", busy: false, start: true };
-  }
-
-  if (takesRun(st)) {
-    const reason = activeRunRefusal.value;
-    return reason === null
-      ? { label: "Run", disabled: false, busy: false, start: false }
-      : { label: "Run", disabled: true, busy: false, start: false, reason };
-  }
-
-  if (runOn(st)) return { label: "Run", disabled: s !== "running", busy: true, start: false };
-  if (engineStarting(st)) return { label: "Starting…", disabled: true, busy: false, start: false };
-
-  // the page is loading
-  return { label: "Run", disabled: true, busy: false, start: false };
-}
-
-function breakState(): { label: (typeof BREAK)[number]; live: boolean; disabled: boolean } {
-  const st = engine.value;
-  if (st.s === "running") return { label: isolated.value ? "Break" : "Break (reset)", live: true, disabled: false };
-  if (st.s === "breaking") return { label: "Stopping…", live: false, disabled: true };
-  if (st.s === "waiting") return { label: "Reset now", live: true, disabled: false };
-  return { label: "Break", live: false, disabled: true };
-}
-
-function pressRun(run: ReturnType<typeof runState>, go: () => void) {
+function pressRun(run: RunButton, go: () => void) {
   if (run.busy) return;
   if (run.disabled) {
     const words = run.reason ?? refusedRunWords(engine.value.s);
@@ -96,8 +55,8 @@ function unavailable(reason: string): string {
 }
 
 export function RunControls() {
-  const run = runState();
-  const brk = breakState();
+  const run = runButton(engine.value, activeRunRefusal.value);
+  const brk = breakButton(engine.value, isolated.value);
   const sel = selection.value;
   const editorTab = tabs.value.find((t) => t.path === activeTab.value);
   const dirty = editorTab?.dirty ?? false;
@@ -121,15 +80,15 @@ export function RunControls() {
         aria-disabled={run.busy || run.disabled || undefined}
         aria-keyshortcuts={(usable && !sel) || (run.start && !run.disabled) ? modShortcut("Enter") : undefined}
         onKeyDown={ignoreHeldEnter}
-        onClick={() => pressRun(run, () => editorCommands.runFile())}
+        onClick={() => pressRun(run, () => runFile())}
       >
         <Labels
-          at={usable && !sel ? 0 : 1 + RUN.indexOf(run.label)}
+          at={usable && !sel ? 0 : 1 + RUN_LABELS.indexOf(run.label)}
           labels={[
             <>
               {play()}Run{enter()}
             </>,
-            ...RUN.map((l) => (
+            ...RUN_LABELS.map((l) => (
               <>
                 {play()}
                 {l}
@@ -144,7 +103,7 @@ export function RunControls() {
         disabled={!usable || !sel}
         title={run.reason}
         aria-keyshortcuts={usable && sel ? modShortcut("Enter") : undefined}
-        onClick={() => editorCommands.runSelection()}
+        onClick={runSelection}
       >
         <Labels at={usable && sel ? 0 : 1} labels={[<>Run selection{enter()}</>, "Run selection"]} />
       </button>
@@ -156,8 +115,8 @@ export function RunControls() {
         onClick={pressBreak}
       >
         <Labels
-          at={BREAK.indexOf(brk.label)}
-          labels={BREAK.map((l) => (
+          at={BREAK_LABELS.indexOf(brk.label)}
+          labels={BREAK_LABELS.map((l) => (
             <>
               {stop()}
               {l}
@@ -192,14 +151,14 @@ export function RunControls() {
 export function PhoneRun() {
   const st = engine.value;
   const running = runOn(st);
-  const run = runState();
-  const brk = breakState();
+  const run = runButton(engine.value, activeRunRefusal.value);
+  const brk = breakButton(engine.value, isolated.value);
   const sel = running ? null : selection.value;
   const range = sel && !run.disabled && !run.start ? (sel[0] === sel[1] ? `${sel[0]}` : `${sel[0]}–${sel[1]}`) : null;
   const time = running ? pillTime(secondsSince(st.t0)) : "";
 
   const all = [
-    ...RUN.map((l) => (
+    ...RUN_LABELS.map((l) => (
       <>
         <Icon name="play" />
         {l}
@@ -209,7 +168,7 @@ export function PhoneRun() {
       <Icon name="play" />
       Run 8888–8888
     </>,
-    ...BREAK.map((l) => (
+    ...BREAK_LABELS.map((l) => (
       <>
         <Icon name="stop" />
         {l}
@@ -241,7 +200,7 @@ export function PhoneRun() {
           showPhone("log");
         }}
       >
-        <Labels at={RUN.length + 1 + BREAK.indexOf(brk.label)} labels={all} />
+        <Labels at={RUN_LABELS.length + 1 + BREAK_LABELS.indexOf(brk.label)} labels={all} />
       </button>
     );
   }
@@ -261,9 +220,9 @@ export function PhoneRun() {
       title={run.reason}
       aria-disabled={run.disabled || undefined}
       onKeyDown={ignoreHeldEnter}
-      onClick={() => pressRun(run, () => (sel ? editorCommands.runSelection() : editorCommands.runFile()))}
+      onClick={() => pressRun(run, () => (sel ? runSelection() : runFile()))}
     >
-      <Labels at={range ? all.length - 2 : RUN.indexOf(run.label)} labels={all} />
+      <Labels at={range ? all.length - 2 : RUN_LABELS.indexOf(run.label)} labels={all} />
     </button>
   );
 }
