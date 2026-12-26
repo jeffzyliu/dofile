@@ -99,7 +99,6 @@ test("a store call that does not answer in time rejects its turn (TurnTimeout) a
   let late = () => {};
   store.write = (path, data) =>
     new Promise((resolve, reject) => {
-      // the store gets to it later
       late = () => write.call(store, path, data).then(resolve, reject);
     });
 

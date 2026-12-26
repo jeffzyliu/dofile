@@ -1,5 +1,3 @@
-// The real worker.ts in a worker thread, with Pyodide and the built wheel (`npm run wheel` first).
-
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import "fake-indexeddb/auto";
@@ -51,15 +49,11 @@ function nodeWorker() {
   return port as typeof port & globalThis.Worker;
 }
 
-// A change resolves once its `sync` is posted, and the worker answers in order, so an op asked after it sees the
-// change.
 function pageStore() {
   const store = openStore({ indexedDB: new IDBFactory() });
   return { store, createWorker: () => storeWorker({ store }) };
 }
-// The engine state that a visitor's code or the page can see. It misses a change below a variable's display format and
-// what no command shows (a cache). `graphs` lists the graphs too, which sets r(list), so the test runs `graph dir`
-// first. `latestRunId`: the results its own probe left, which a matrix read must name.
+// reading the graphs sets r(list), so a test that asks for them runs `graph dir` first
 let latestRunId = 0;
 async function fingerprint(eng: EngineClient, graphs: boolean) {
   const described = await eng.query("describe");
@@ -91,7 +85,6 @@ async function fingerprint(eng: EngineClient, graphs: boolean) {
   }
   return { described, rows, macros, data_bytes, files, results, matrices, log: probe.log };
 }
-// Arguments other than the defaults.
 const READ_ARGS: { [K in keyof ReadOps]: ReadOps[K]["args"][] } = {
   describe: [{ vars: "x s", offset: 1, limit: 1 }, { vars: "nosuchvar" }],
   describe_file: [{ path: "fp.dta" }, { path: "nothing.dta" }],
@@ -121,7 +114,6 @@ test("matrix: a run whose op fails after the engine ran has replaced the results
   const shown = (await runOn(eng, "clear\nset obs 20\ngenerate x = _n\ngenerate y = x + mod(_n, 3)\nregress y x"))
     .results!;
 
-  // the engine ran the regression but its log came back unreadable: the page keeps `shown`, while e(b) is the new one
   await assert.rejects(runOn(eng, 'quietly regress y\ndisplay "UNREADABLE"'), { kind: "op" });
   assert.deepEqual(await ask(shown.runId), { changed: true });
 
@@ -230,7 +222,6 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
     assert.match(engine_commit!, /^[0-9a-f]{40}$/);
   });
 
-  // No type can prove that a call into Python changes nothing. This is the evidence.
   await t.test(
     "the read ops change nothing: the engine's fingerprint is the same after each, called twice",
     async () => {
@@ -270,7 +261,6 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
         return before;
       };
 
-      // 1. r() as the visitor's code left it
       const first = await unchangedByEveryReadOp(false);
       assert.match(first.log, /sorted by: y x/);
       assert.match(first.log, /\bM\b/, "the user's matrix");
@@ -283,14 +273,12 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
       assert.ok("rows" in first.rows && first.rows.rows.length === 30 && first.data_bytes > 0);
       assert.ok(first.files.some((f) => f.path === "fp.dta"));
 
-      // 2. the graphs too: `graph dir` sets r(list)
       assert.equal((await runOn(eng, "graph dir")).results!.r_changed, true);
       const second = await unchangedByEveryReadOp(true);
       assert.match(second.log, /^\s*Graph\s*$/m, "the graph in memory");
       assert.deepEqual(second.results!.r.macros, { list: "Graph" });
       assert.deepEqual([second.described, second.rows, second.matrices], [first.described, first.rows, first.matrices]);
 
-      // 3. the fingerprint does see a change
       let last = await fingerprint(eng, false);
       for (const change of [
         "sort x",
@@ -386,7 +374,6 @@ test("a worker that fails to load says `crashed`; after end() the next start fin
   let first = true;
 
   const blocked = () => {
-    // WebKit's refusal of a worker script: an error event, no messages
     const port = {
       onmessage: null,
       onerror: null as null | ((e: Error) => void),
@@ -431,7 +418,6 @@ test("files can be listed, written and read while the engine is still loading, a
     booted = true;
   });
 
-  // mount's copy has it, or its sync, queued behind mount, brings it
   await store.write("early.do", bytes("display 6*7"));
   assert.deepEqual(
     (await eng.query("files")).map((f) => f.path),
@@ -448,12 +434,10 @@ test("files can be listed, written and read while the engine is still loading, a
   eng.worker!.terminate();
 });
 
-// Skipped when the snapshot is not built, or is stale.
 const snapshotDir = fileURLToPath(new URL("../public/snapshot/", import.meta.url));
 const manifest = readManifest();
 const current = inputs();
 const haveSnapshot = Boolean(manifest) && staleness(manifest!, current) === null;
-// The worker reads the files from disk, so the list needs no entries for them.
 const STAMP = "engine.test.ts";
 const startFiles = manifest && {
   built: manifest.built,
@@ -469,7 +453,7 @@ test("engine from a memory snapshot: native code, graphs, files, Break; the work
   timeout: 180_000,
   skip: !haveSnapshot && "no current snapshot: npm run snapshot",
 }, async (t) => {
-  // No manifest.json: a worker that read one would fail to start.
+  // no manifest.json: a worker that read one would fail to start
   const bare = mkdtempSync(join(tmpdir(), "dofile-snapshot-"));
   after(() => rmSync(bare, { recursive: true, force: true }));
   for (const f of readdirSync(snapshotDir)) if (f !== "manifest.json") symlinkSync(`${snapshotDir}${f}`, join(bare, f));
@@ -575,9 +559,8 @@ test("a heap cap on a snapshot start: small objects fill the heap, the run ends 
 
   await startWorker(eng, await eng.build());
 
-  // Each pass adds about 115 MB of strings, none large enough to be refused alone, so the heap fills up wherever the
-  // next allocation is: in a command, or in the interpreter's own work between two. More passes on the full heap meet
-  // the other places. Each must end as r(909), or fit.
+  // Strings of about 115 MB a pass, none big enough to be refused alone, so the heap fills up wherever the next
+  // allocation is. Each later pass must end as r(909), or fit.
   const big = "x".repeat(1000);
   const fill = (name: string, n: number) => runOn(eng, `forvalues i = 1/${n} {\n global ${name}_\`i' "${big}"\n}`);
 

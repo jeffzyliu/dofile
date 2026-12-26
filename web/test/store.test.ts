@@ -45,7 +45,6 @@ test("store API: write, list, read, mkdir, rename and remove of a file and of a 
   mine[0] = 120;
   assert.equal(text(await store.read("copy.txt")), "abc");
 
-  // a view into a bigger buffer: only the view is stored
   await store.write("view.txt", new Uint8Array(bytes("0123456789").buffer, 2, 3));
   assert.equal(text(await store.read("view.txt")), "234");
   await store.remove("copy.txt");
@@ -81,7 +80,6 @@ test("store API: write, list, read, mkdir, rename and remove of a file and of a 
   await assert.rejects(store.write("plain/under.txt", bytes("y")), /plain is a file/);
   await assert.rejects(store.write("out", bytes("y")), /out is a folder/);
 
-  // a name that only starts the same is not under it
   await store.write("out.txt", bytes("z"));
   await store.remove("out");
   assert.deepEqual(await paths(store), ["code", "out.txt", "plain"]);
@@ -220,7 +218,6 @@ test("with no worker nothing is journalled; with one, each change adds a pending
   assert.equal(rowsAtSync.length, 4, "one sync for each change");
   assert.equal(changeCount, 4);
 
-  // the worker's side
   const all = await store.takeAll();
   assert.deepEqual(
     all.infos.map((i) => i.path),
@@ -291,11 +288,10 @@ test("the after-run write: the page's version of what it changed stays, is given
     await store.write(p, bytes("page"));
   store.attach(() => {});
 
-  await store.write("same.txt", bytes("page 2")); // pending 1: same.txt
-  await store.remove("dir"); // pending 2: dir (and so dir/in.txt, dir/new.txt)
-  await store.rename("old.txt", "new.txt"); // pending 3: old.txt and new.txt
+  await store.write("same.txt", bytes("page 2"));
+  await store.remove("dir");
+  await store.rename("old.txt", "new.txt");
 
-  // pending 4: deep/er/y.txt (deep and deep/er are above it)
   await store.write("deep/er/y.txt", bytes("page"));
 
   const { files, skipped, resync } = await store.applyRun([
@@ -321,7 +317,6 @@ test("the after-run write: the page's version of what it changed stays, is given
   assert.deepEqual(skipped, ["dir/in.txt", "dir/new.txt"], "the run's files dropped with a folder the page removed");
   assert.deepEqual(await pendingRows(store), [], "the copy covers the four changes: their rows are gone");
 
-  // the folders the run removed stay, since the page put a file under them
   assert.deepEqual(await paths(store), [
     "deep",
     "deep/er",
@@ -352,15 +347,14 @@ test("the after-run write: a folder the page made covers only itself; a chain of
   for (const p of ["f.txt", "d/x.txt", "d/y.txt", "folder/a.txt", "q"]) await store.write(p, bytes("page"));
   store.attach(() => {});
 
-  await store.mkdir("out"); // the run makes the same folder and writes into it
+  await store.mkdir("out");
   await store.rename("f.txt", "t.txt");
   await store.rename("t.txt", "u.txt");
-  await store.remove("d/x.txt"); // the run removes all of d
+  await store.remove("d/x.txt");
   await store.rename("folder", "moved");
   await store.rename("moved", "moved2");
-  await store.write("q", bytes("page q")); // the run puts a folder where the page has this file
+  await store.write("q", bytes("page q"));
 
-  // the run puts a file where the page has this folder
   await store.write("file/under.txt", bytes("page"));
 
   const { files, skipped, resync } = await store.applyRun([
@@ -382,8 +376,6 @@ test("the after-run write: a folder the page made covers only itself; a chain of
     { name: "d/y.txt", status: "removed", bytes: 0 },
   ]);
 
-  // only files under a folder the page renamed are listed; f.txt, q/inner.txt and `file` lose to what the page has
-  // there
   assert.deepEqual(skipped, ["folder/a.txt", "folder/new.txt"]);
   assert.deepEqual(await pendingRows(store), [], "the eight rows are gone");
   assert.deepEqual(await paths(store), [
@@ -442,7 +434,6 @@ test("a database the browser closed under the store is opened again by the next 
   const store = openStore({ indexedDB: factory });
   await store.write("a.do", bytes("x"));
 
-  // another page deletes or upgrades the database: this one must close
   await new Promise((resolve, reject) => {
     const r = factory.deleteDatabase("dofile");
     r.onsuccess = resolve;
@@ -520,7 +511,6 @@ test("zip: every file with its folders, no engine, named with the date, and a re
   assert.equal(zip.type, "application/zip");
   assert.ok(zip instanceof Blob);
 
-  // Python's zipfile had no part in making it
   const py = await loadPyodide();
   py.FS.writeFile("/tmp/all.zip", new Uint8Array(await zip.arrayBuffer()));
   const read = JSON.parse(

@@ -32,7 +32,6 @@ class Sentinel extends EventTarget {
   }
 }
 
-/** `grant()` answers the oldest request, `refuse()` rejects it. */
 function fakeWakeLock() {
   const waiting: { resolve: (s: Sentinel) => void; reject: (e: Error) => void }[] = [];
   const made: Sentinel[] = [];
@@ -134,7 +133,6 @@ test("hidden then shown: the browser's release is answered by a new request when
   const first = lock.grant();
   await tick();
 
-  // the browser lets the lock go
   page.show(false);
   await first.release();
   assert.equal(lock.calls, 1, "hidden: no new request");

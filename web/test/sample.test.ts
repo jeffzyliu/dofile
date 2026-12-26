@@ -239,8 +239,6 @@ test("Restore the sample over an open tab whose file has \\r\\n and a BOM: the e
   assert.equal(D.textOf("helpers.do"), text(sample.sampleFiles()[1].bytes), "and Save writes the sample's form");
 });
 
-// Where the browser may clear the files, the sample's own writes bring no storage banner; the visitor's first change
-// does.
 async function seededWithoutStorage() {
   connectFiles(store, notKept);
   own();
@@ -273,10 +271,9 @@ for (const [what, change] of [
 test("a change of the visitor's made while the first visit's sample is being written brings the storage banner", async () => {
   try {
     connectFiles(store, notKept);
-    await keep(notKept); // persisted is false before anything is written
+    await keep(notKept);
     own();
 
-    // while the seed is in progress
     await store.write("mine.do", bytes("display 1"));
     assert.equal(storageBanner(), true);
   } finally {

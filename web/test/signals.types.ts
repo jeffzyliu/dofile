@@ -1,5 +1,4 @@
-// Compile-time only (`npm run check`). A signal with an owner is exported as ReadonlySignal, so a view that assigns it
-// does not compile. A new writable export fails here until it is named below, on purpose.
+// a new writable export fails here until it is named below, on purpose
 import type { S as AllState } from "./state-all.ts";
 
 type S = typeof AllState;
@@ -21,7 +20,6 @@ type OutputSignals =
   | "copiedRow"
   | "openMatrices"
   | "dtaInfo";
-// what a view and a controller both write
 type ControllerSignals =
   | "editorAsked"
   | "filesOpen"

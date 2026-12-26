@@ -85,7 +85,7 @@ test("startRename: the field takes the row in the tab order, remembers the row i
 test("startDraft: the name of a tab still open on a file that is gone is not offered, and Enter writes the name offered", async () => {
   await reset({ "untitled.do": "u" });
   D.addText("untitled.do", "u");
-  await store.remove("untitled.do"); // as a run's erase does: the tab stays
+  await store.remove("untitled.do");
   await refresh();
 
   R.startDraft("file", "");
@@ -186,7 +186,7 @@ test("a name that cannot be used keeps the field open with the reason under it, 
 
 test("a name the list calls free but the store has: the field says it exists; a source the store has lost: the field says it is not allowed", async () => {
   await reset({ "a.do": "a" });
-  await store.write("b.do", bytes("b")); // the page's list does not know it yet
+  await store.write("b.do", bytes("b"));
 
   R.startRename("a.do");
   await R.endRename("b.do");
@@ -224,7 +224,7 @@ test("leaving a rename's field: a usable name renames, the same name or a name t
   assert.deepEqual(TS.focusWanted.value, { path: "c.do" });
 
   R.startRename("b.do");
-  await R.leaveField(R.renaming.value!, "c.do"); // taken
+  await R.leaveField(R.renaming.value!, "c.do");
   assert.deepEqual(await paths(), ["b.do", "c.do"]);
   assert.equal(R.renaming.value, null, "cancelled, not kept open");
   assert.deepEqual(TS.focusWanted.value, { path: "b.do" });
@@ -234,7 +234,7 @@ test("leaving a rename's field: a usable name renames, the same name or a name t
   assert.equal(R.renaming.value, null);
 
   R.startRename("b.do");
-  await R.leaveField(R.renaming.value!, "a/b.do"); // cannot be used
+  await R.leaveField(R.renaming.value!, "a/b.do");
   assert.deepEqual(await paths(), ["b.do", "c.do"]);
   assert.equal(R.renaming.value, null);
 });
@@ -251,7 +251,7 @@ test("a field that another field has replaced is left alone: its blur does nothi
 
   R.startRename("a.do");
   const slow = R.endRename("b.do");
-  R.startRename("c.do"); // started while the rename writes
+  R.startRename("c.do");
   await slow;
 
   assert.deepEqual(await paths(), ["b.do", "c.do"]);
@@ -371,7 +371,7 @@ test("leaving a draft's field with a name that cannot be used writes the free de
   assert.deepEqual(await paths(), ["a.do", "folder", "untitled.do"]);
   assert.match(S.toast.value ?? "", /Made folder instead\.$/);
 
-  await store.write("b.do", bytes("b")); // in the store, not in the list
+  await store.write("b.do", bytes("b"));
   R.startDraft("file", "");
   await R.leaveField(R.renaming.value!, "b.do");
   assert.deepEqual(await paths(), ["a.do", "b.do", "folder", "untitled-2.do", "untitled.do"].sort());

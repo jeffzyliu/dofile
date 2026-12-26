@@ -46,7 +46,6 @@ const say = (more: Partial<StatusInput>, form: StatusForm) => statusParts({ ...b
 const ended = (more: Partial<LastRun> = {}): LastRun =>
   ({ kind: "file", path: "a.do", rc: 0, line: null, seconds: 0.38, ...more }) as LastRun;
 
-/** A state left out does not compile. */
 const states: { [S in EngineState["s"]]: [EngineState & { s: S }, string, string] } = {
   "checking-lock": [{ s: "checking-lock" }, "state <Loading>", "state <Loading>"],
   "checking-cache": [{ s: "checking-cache" }, "state <Loading>", "state <Loading>"],

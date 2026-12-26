@@ -10,7 +10,6 @@ const state = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "app", 
 const controllers = join(state, "..", "controllers");
 const e2e = join(dirname(fileURLToPath(import.meta.url)), "..", "e2e");
 
-// in two specs `state` is a local engine state, with these fields
 const NOT_THE_HOOK = new Set(["s", "message"]);
 
 test("hookState() has every name the e2e specs use as state.<name>", () => {
@@ -33,7 +32,6 @@ test("hookState() has every signal a state module exports, so resetState() reset
   const S: Record<string, unknown> = hookState();
   const missing: string[] = [];
 
-  // the join would keep only one of two exports with the same name
   const from = new Map<string, string>();
   let found = 0;
 
@@ -52,7 +50,6 @@ test("hookState() has every signal a state module exports, so resetState() reset
   assert.deepEqual(missing, []);
 });
 
-// read from the source: a controller that imports app/env.ts does not load in Node
 test("hookState() has every writable signal a controller exports", () => {
   const has = Object.keys(hookState());
   const found: string[] = [];

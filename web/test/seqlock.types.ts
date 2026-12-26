@@ -1,5 +1,3 @@
-// Compile-time only (`npm run check`): what the seqlock's types refuse.
-
 import { failPart, partReason, partRegion } from "#engine/lazy-part.ts";
 import type { SeqRead } from "#engine/seqlock.ts";
 import { readSeq, seqRegion, writeSeq } from "#engine/seqlock.ts";

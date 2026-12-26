@@ -1,5 +1,3 @@
-// Compile-time only (`npm run check`): an @ts-expect-error fails the check if the line under it starts to compile.
-
 import type { Op } from "#engine/types.ts";
 
 import type { table } from "#engine/worker.ts";

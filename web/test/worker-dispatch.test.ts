@@ -28,7 +28,6 @@ const ERRNO = { ENOENT: 44, EISDIR: 31 };
 
 type Stand = Partial<Omit<OpEntry<Op>, "handle">> & { handle?: (args: unknown, id: number) => unknown };
 
-/** A post fails as a browser's does on what it cannot clone. */
 function setup(entries: Partial<Record<Op, Stand>> = {}, hooks: Partial<DispatchHooks> = {}) {
   const posted: { message: unknown; transfer: Transferable[] }[] = [];
   const events: string[] = [];
@@ -65,7 +64,7 @@ test("an op with no entry is answered with an error, in the queue, and the queue
   const { send, messages } = setup({ macros: { handle: () => ({ globals: {} }) } });
 
   send(1, "nope");
-  send(2, "toString"); // a name every object has is not an op
+  send(2, "toString");
   send(3, "macros");
   await tick();
 
@@ -183,7 +182,7 @@ test("boot's answer is posted before its answered hook (which settles `booted`),
       boot: {
         queued: false,
         handle: async () => {
-          if (fails) throw undefined; // a rejection without a reason is still a failure
+          if (fails) throw undefined;
           return { dofile: "0" };
         },
         answered: (failed) => events.push(`answered ${failed ? "error" : "ok"}`),

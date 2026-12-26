@@ -1,6 +1,3 @@
-// The real worker.ts in a thread and the page's store in this one (fake-indexeddb), as a page and its worker share a
-// database.
-
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import "fake-indexeddb/auto";
@@ -33,7 +30,6 @@ type Ok<T> = Exclude<T, { error: string }>;
 after(endWorkers);
 
 const byPath = (a: FileInfo, b: FileInfo) => (a.path < b.path ? -1 : 1);
-// The `files` op waits in the worker's queue behind every change posted before it.
 async function same(store: FileStore, eng: EngineClient) {
   const inWork = (await eng.query("files")).sort(byPath);
   const inStore = await store.list();
@@ -48,8 +44,6 @@ async function same(store: FileStore, eng: EngineClient) {
 }
 const writes = (path: string, content: string) =>
   `file open f using ${path}, write replace\nfile write f "${content}"\nfile close f`;
-// `going` resolves when the code's `display "go"` reaches the page, so a test can act during what follows without
-// guessing how long that takes.
 function untilGo(eng: EngineClient, code: string) {
   let log = "";
   let go!: () => void;
@@ -122,11 +116,10 @@ test("the store and the engine: the start copy, the after-run difference, page c
     await store.rename("data/in.txt", "data/moved.txt");
     assert.equal(text(await store.read("data/moved.txt")), "in the store first\n");
 
-    // Each of these gives another result when applied twice. The worker copies the store after all of them, so their
-    // syncs must find the journal empty.
+    // each of these gives another result when applied twice, and the worker's first copy has them all
     await store.rename("a.txt", "kept.txt");
-    await store.write("a.txt", bytes("second a")); // twice: kept.txt would get this text
-    await store.rename("x.txt", "swap.tmp"); // twice: the swap would be undone
+    await store.write("a.txt", bytes("second a"));
+    await store.rename("x.txt", "swap.tmp");
     await store.rename("y.txt", "x.txt");
     await store.rename("swap.tmp", "y.txt");
 
@@ -200,7 +193,6 @@ test("the store and the engine: the start copy, the after-run difference, page c
     },
   );
 
-  // their rows wait in the journal, for one sync
   const oneSync = async (changes: () => Promise<unknown>) => {
     const sync = store.sync!;
     const onClosed = store.onClosed;
@@ -609,7 +601,6 @@ copy src.txt other.txt, replace`,
     },
   );
 
-  // a: above a file the page writes; b: where the page makes a folder
   for (const [name, page] of [
     ["clashA", "writes clashA/x.txt"],
     ["clashB", "makes the folder clashB"],
@@ -673,7 +664,6 @@ copy src.txt other.txt, replace`,
 
       undo();
 
-      // /work takes the store's n.txt, with the text from before the run; the run's refused text for m.txt is given up
       await store.rename("m.txt", "n.txt");
       assert.equal(text(await eng.query("read", { path: "n.txt" })), "old m", "/work has the store's version");
 
@@ -750,7 +740,6 @@ test("after a start that failed, every store call works and nothing is journalle
   const store = openStore({ indexedDB: new IDBFactory() });
 
   const blocked = () => {
-    // a worker script that never loads
     const port = {
       onmessage: null,
       onerror: null as null | ((e: Error) => void),
@@ -840,7 +829,6 @@ test("a store that opens but whose files cannot be copied into /work: storeError
   const worker = () =>
     nodeWorker({
       store: {
-        // a folder and a file at one path: the write fails (EISDIR)
         takeAll: async () => ({
           infos: [{ path: "a", dir: true, size: 0, mtime: 1 }],
           data: [["a", new Uint8Array([1]).buffer]],
@@ -888,7 +876,6 @@ test("a run's files are kept but /work cannot take the page's version afterwards
     nodeWorker({
       store: {
         takeAll: async () => ({ infos: [], data: [] }),
-        // takePageVersion throws on it
         applyRun: async () => ({ files: kept, skipped: [], resync: null }),
       } as unknown as FileStore,
     });
@@ -899,7 +886,6 @@ test("a run's files are kept but /work cannot take the page's version afterwards
 
   const r = await runOn(eng, writes("out.txt", "x"));
 
-  // a crash said before the answer would cut the run and lose its result
   assert.notEqual(said.at(-1)!.type, "crashed", "the run's answer comes before folderError");
   assert.equal(r.rc, 0, r.log);
   assert.deepEqual([r.files, r.store_error], [kept, undefined], "the files were kept: the run does not say otherwise");
@@ -1044,10 +1030,9 @@ test("the browser deletes the database under a live worker: the transport says `
   const said: Answer<"start-worker">[] = [];
   const eng = new EngineClient({ createWorker: () => nodeWorker({ store }), wheel, extraWheels, store });
   const starting = startWorker(eng, null, said);
-  for (let i = 0; i < 5; i++) await store.write(`m${i}.txt`, bytes("x")); // while it mounts
+  for (let i = 0; i < 5; i++) await store.write(`m${i}.txt`, bytes("x"));
   await starting;
 
-  // "Clear site data": the store is empty now, and /work is not
   await deleteDatabase(factory);
 
   assert.deepEqual(said.at(-1), {
@@ -1173,10 +1158,10 @@ test("the engine with its own database: the old /work database is left alone; Br
       await runOn(eng, "clear\nset obs 10\ngenerate x = 0");
       const running = runOn(eng, "while 1 {\n quietly replace x = x + 1\n}");
       await sleep(500);
-      eng.interrupt(live(eng)); // a loop takes a Break at its next pass
+      eng.interrupt(live(eng));
       assert.equal((await running).rc, 1);
 
-      eng.interrupt(live(eng)); // nothing is running
+      eng.interrupt(live(eng));
       const next = await runOn(eng, "display 1\ndisplay 2");
       assert.equal(next.rc, 0, "the worker clears the request when a run starts");
       assert.match(next.log, /^2$/m);

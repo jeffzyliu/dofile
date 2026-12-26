@@ -223,7 +223,7 @@ test("setAside: a tab put back is shown at the place it had, and one opened mean
   D.addText("b.do", "b");
   D.activate("a.do");
 
-  const ScrollTo = StateEffect.define<number>(); // a stand-in for the view's scroll snapshots
+  const ScrollTo = StateEffect.define<number>();
   const shows: [string | undefined, unknown][] = [];
   const detach = D.attachView({
     extensions: [],

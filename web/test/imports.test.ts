@@ -1,6 +1,3 @@
-// What no type and no lint rule can hold, checked on the source text and the import graph. Rules that a file path can
-// state are in biome.json and biome/architecture.grit.
-
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, matchesGlob, relative, resolve } from "node:path";
@@ -27,16 +24,12 @@ function files(dir: string, ext = /\.(ts|tsx|mjs)$/): string[] {
   return out.sort();
 }
 
-/**
- * Removes comments and, with `blank`, the contents of strings. A scanner for this code base, not a parser: a `/` starts
- * a regular expression where a value is expected.
- */
 function code(text: string, blank = false): string {
   let out = "";
   const n = text.length;
-  const templates: number[] = []; // the brace depth at which each open `${` closes
+  const templates: number[] = [];
   let depth = 0;
-  let lastChar = ""; // not a space
+  let lastChar = "";
 
   const isValueExpected = () =>
     lastChar === "" ||
@@ -68,7 +61,6 @@ function code(text: string, blank = false): string {
     }
 
     if (c === "`" || (c === "}" && templates.at(-1) === depth)) {
-      // a template starts, or goes on after `${ … }`
       if (c === "}") templates.pop();
       let j = i + 1;
       while (j < n && text[j] !== "`" && !(text[j] === "$" && text[j + 1] === "{")) j += text[j] === "\\" ? 2 : 1;
@@ -108,7 +100,6 @@ const count = (text: string, pattern: RegExp) =>
     .length;
 const having = (list: string[], pattern: RegExp, blank = true) =>
   Object.fromEntries(list.map((f) => [f, count(source(f, blank), pattern)] as const).filter(([, c]) => c));
-/** `file`: null for a package. */
 type Import = { from: string; file: string | null; typeOnly: boolean };
 function importsOf(path: string): Import[] {
   const text = source(path);
@@ -126,7 +117,7 @@ function importsOf(path: string): Import[] {
 }
 
 const LAYER = {
-  views: "src/app", // its .tsx files
+  views: "src/app",
   transport: /^src\/engine\/(client|worker)/,
   pageTransport: /^src\/engine\/client/,
   entry: "src/main.tsx",
@@ -166,7 +157,7 @@ test("the import graph: no view reaches the transport or the worker through valu
       `${view} reaches the transport through value imports`,
     );
 
-  // the check above is not empty
+  // guards the check above against passing on nothing
   const reached = new Set(views.flatMap((v) => [...reach(v)]));
   assert.ok(
     [...reached].some((f) => f.startsWith("src/app/") && f.endsWith(".ts")),
@@ -179,7 +170,7 @@ test("the import graph: no view reaches the transport or the worker through valu
   );
 });
 
-// Biome's import rules match the path as written, so a relative path into another folder would get past them.
+// Biome's import rules match the path as written, so a relative path would get past them
 test("an import of another folder's code names its root (#app/, #engine/, ...); only the same folder's is relative", () => {
   const strays = (list: string[]) =>
     list.flatMap((f) =>
@@ -430,7 +421,6 @@ test("a state module imports values only from the signals package, lib/, engine/
   assert.deepEqual(stray, []);
 });
 
-// a call at the start of a line, or one whose result a top-level name keeps
 const STARTS =
   /^(?:(?:export\s+)?const\s[^=\n]+=\s*)?\[?(?:(?:globalThis|window)\.)?(?:effect|setTimeout|setInterval|addEventListener)\(|^\S*\.(?:addEventListener|subscribe)\b/m;
 

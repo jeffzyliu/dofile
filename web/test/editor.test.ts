@@ -198,7 +198,7 @@ test("echoLines: a nested do-file's echoes are passed over, even one with the te
   assert.equal(echoLines(deep, deepCode).get(2), deep.length - 2);
 });
 
-// The engine's own logs. ok.do holds `display 1` and `display 2`; s2.do holds `display 7`.
+// the engine's own logs, not made up
 const LOOP_DO = `. forvalues i = 1/2 {
   2.   do ok.do
   3. }
@@ -289,7 +289,6 @@ test("echoLines: a do-file run from a block opens nothing, and the walk stays in
   assert.equal(log[echoes.get(4)!]?.text, '. display "after"');
   assert.equal(log[echoes.get(5)!]?.text, ". scatter x x");
 
-  // a do-file in a block that does not run is echoed, but its `end of do-file` never comes
   log = classify(IF_DO);
   echoes = echoLines(log, 'if 0 {\n  do ok.do\n}\ndisplay "z"\nscatter x x');
   assert.equal(log[echoes.get(4)!]?.text, '. display "z"');
@@ -329,8 +328,7 @@ test("echoLines: capture noisily do shows its file's echoes, which are passed ov
   assert.equal(log[echoes.get(4)!]?.text, ". display 8");
 });
 
-// More of the engine's own logs. sub.do holds `display 1`; outer.do holds `forvalues i = 1/2 {`, `do sub.do`, `}` and
-// `display 1`. Where a line's echo is ambiguous none is found, and the link goes to the run's end: late beats wrong.
+// where a line's echo is ambiguous the link goes to the run's end: late beats wrong
 const nestedLog = (...lines: string[]) => `${lines.join("\n")}\n`;
 const SUB = [". display 1", "1", "", ". ", "end of do-file", ""];
 
@@ -510,7 +508,6 @@ test("echoLines: a quietly or capture block echoes nothing inside; a line there 
   assert.equal(b.get(8), 8);
   assert.deepEqual([b.get(10), b.get(11), b.get(12)], [12, 15, 18]);
 
-  // in a loop or a program the block's lines are echoed as they are read; in an `if` block they are not
   const read = classify(
     nestedLog(
       ". forvalues i = 1/1 {",
@@ -575,7 +572,6 @@ test("nestedTarget and unsavedTarget: the file a do or include runs, and the ope
   assert.equal(unsavedTarget("clean.do", ["a/clean.do", "b/clean.do"]), null, "two files of that name: neither");
   assert.equal(unsavedTarget("clean.do", []), null);
 
-  // a nested do as a top-level `. ` echoes it, and as a loop or a program does, ` 2. `
   const target = (log: string) =>
     classify(log).map((l) => {
       const x = echoText(l);
@@ -631,7 +627,7 @@ test("pasted lines run in turn and stop at the first refused or failed one", asy
   assert.deepEqual(s.ran, ["a", "b"]);
   assert.equal(inTurnWords(failed), "2 of 4 pasted lines not run: line 2 ended with r(111)");
 
-  s = script({ a: { rc: 1 } }); // Break
+  s = script({ a: { rc: 1 } });
   assert.deepEqual((await runInTurn(["a", "b"], s.runOne)).stop, { line: 1, why: "error", rc: 1 });
 
   s = script({ b: { how: "refused" } });
@@ -845,7 +841,6 @@ test("the error mark's rule (lib/editor/error-mark.ts): the file's last run sets
   assert.equal(lineDeleted(ChangeSet.of({ from: at(2), insert: "x" }, doc.length), doc, at(2)), false, "typing");
 });
 
-// the engine's own log
 const CAUGHT_THEN_TYPO = `. capture noisily {
 . reghdfe y x
 command reghdfe is unrecognized
@@ -880,7 +875,6 @@ test("a run's version of an open file (lib/editor/ran-over.ts): compared with li
     r.t === "shown" ? doc.slice(0, r.from) + r.insert + doc.slice(r.to) : doc;
   assert.equal(editorText("a\r\nb\rc\n"), "a\nb\nc\n");
 
-  // CodeMirror holds "\n": the run's other rows are shown, not taken as edits
   const saved = editorText("a\r\n9\r\n");
   const crlf = followRun("a\n9\n", saved, "a\r\n1\r\n2\r\n");
   assert.deepEqual(crlf, { t: "shown", from: 2, to: 3, insert: "1\n2" });
@@ -893,7 +887,6 @@ test("a run's version of an open file (lib/editor/ran-over.ts): compared with li
   assert.deepEqual(followRun("", "", "abc"), { t: "shown", from: 0, to: 0, insert: "abc" });
   assert.deepEqual(followRun("abc", "abc", ""), { t: "shown", from: 0, to: 3, insert: "" });
 
-  // a repeated character: the change must not overlap itself
   assert.equal(apply("aa", followRun("aa", "aa", "aaa")), "aaa");
 
   assert.deepEqual(followRun("a\nmine\n", "a\n", "a\nb\n"), { t: "kept", dirty: true });
@@ -915,7 +908,6 @@ test("a file's form (lib/editor/ran-over.ts): its line break, the more common on
   assert.equal(formOf("").br, "\n");
   assert.equal(formOf("display 1").br, "\n");
 
-  // old Mac breaks: the editor holds them as "\n" already
   assert.equal(formOf("a\rb\r").br, "\n");
   assert.equal(formOf("a\rb\rc\r\n").br, "\r\n");
 
@@ -938,7 +930,6 @@ test("a file's form (lib/editor/ran-over.ts): its line break, the more common on
   for (const t of ["a\r\nb\r\n", "a\r\nb", "a\nb\n", "a\nb", "\r\n", "x", "\uFEFFa\r\nb\r\n", "\uFEFFa\nb", "\uFEFF"])
     assert.equal(fileText(editorText(t), formOf(t), "data/t.csv"), t);
 
-  // the engine would read a BOM as part of the first command
   for (const path of ["a.do", "dir/b.DO", "prog.ado", "X.Ado"]) {
     assert.equal(savedForm({ br: "\n", bom: true }, path).bom, false, path);
     assert.equal(fileText("a\nb", { br: "\r\n", bom: true }, path), "a\r\nb", path);
@@ -964,7 +955,6 @@ test("Save's key (views/editor/keys.ts): Ctrl or Cmd with S on any layout, the k
       shiftKey: !!mods.shift,
     });
 
-  // QWERTY and AZERTY; Caps Lock gives "S"
   assert.equal(press("s", "KeyS", { ctrl: true }), true);
   assert.equal(press("s", "KeyS", { meta: true }), true);
   assert.equal(press("S", "KeyS", { ctrl: true }), true);
@@ -1107,7 +1097,6 @@ test("the roving-key rule (ui/focus/keys.ts roveKey), the rows of axis and wrap 
   assert.equal(roveKey(press("ArrowDown"), 2, 3, { axis: "y", wrap: true }), 0);
   assert.equal(roveKey(press("ArrowUp"), 0, 3, { axis: "y", wrap: true }), 2);
 
-  // -1: no place yet
   assert.equal(roveKey(press("ArrowRight"), -1, 3, { axis: "x", wrap: true }), 0);
   assert.equal(roveKey(press("ArrowDown"), -1, 3, { axis: "y", wrap: false }), 0);
   assert.equal(roveKey(press("ArrowUp"), -1, 3, { axis: "y", wrap: false }), 0);

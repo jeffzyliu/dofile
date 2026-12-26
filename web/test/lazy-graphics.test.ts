@@ -1,6 +1,3 @@
-// The lazy graphics part end to end, on the real page and worker code. Skipped without a current snapshot that has the
-// part.
-
 import assert from "node:assert/strict";
 import { createReadStream, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { createServer } from "node:http";
@@ -148,7 +145,6 @@ function partFetch() {
   const middle = good.length / 2;
   const damaged = Uint8Array.from(good, (b, i) => (Math.abs(i - middle) < 32_768 ? b ^ 0xff : b));
 
-  // Node's fetch has no HTTP cache: the mode is only noted
   async function fetch(input: RequestInfo | URL, { cache, ...init }: RequestInit = {}): Promise<Response> {
     if (!String(input).endsWith(`/${part!.name}`)) return globalThis.fetch(input, init);
     modes.push(cache);
@@ -183,7 +179,6 @@ for (const brotli of [undefined, "wasm"] as const)
   }, async (t) => {
     const lines = dofileLines(t);
 
-    // no manifest.json, as on the page
     const bare = mkdtempSync(join(tmpdir(), "dofile-lazy-"));
     t.after(() => rmSync(bare, { recursive: true, force: true }));
     for (const f of readdirSync(snapshotDir))
@@ -338,7 +333,6 @@ test("without a SharedArrayBuffer (no cross-origin isolation): boot fetches, unp
   const eng = client(`${pathToFileURL(bare).href}/`, lines, undefined, undefined, undefined, posted);
   await startWorker(eng, await eng.build());
 
-  // the worker's lines and answers come on one port, in order: this line came before boot's answer
   assert.match(shown(lines), /worker: .*graphics part: written at the start/);
 
   const graph = await within(runOn(eng, GRAPH), () => shown(lines));

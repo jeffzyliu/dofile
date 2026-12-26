@@ -14,7 +14,6 @@ const { cancel, focusRequest, register, takeRequest } = await import("#app/state
 
 const doc = { activeElement: null as unknown, body: {} as { ownerDocument?: unknown } };
 doc.body.ownerDocument = doc;
-/** `inside`: the selectors its ancestors match. */
 const fake = ({ shown = true, inside = [] as string[] } = {}) => {
   const el = {
     isConnected: true,

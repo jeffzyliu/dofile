@@ -183,7 +183,7 @@ test("Download all with nothing to download (no files, or folders only) makes no
   assert.equal(await downloadAll(), false);
 
   store.list = async () => [{ path: "data", dir: true, size: 0, mtime: 1 }];
-  await afterRun([]); // lists the store again
+  await afterRun([]);
   assert.equal(S.hasFiles.value, false, "a folder is not a file");
   assert.equal(await downloadAll(), false);
   assert.equal(zipCount, 0, "no empty zip");

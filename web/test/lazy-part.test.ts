@@ -81,7 +81,6 @@ test("race 11: damage blocks only its own copy; it is said once, by a graph whos
 });
 
 test('races 1 to 3: a page retry anywhere inside a graph\'s read of a failed part gives a whole snapshot or busy, never the reason "" (the answer for written)', () => {
-  // the retry comes after each step of the read in turn: copy, length, state, the reason's bytes
   for (let after = 1; after <= 4; after++) {
     for (const waitMs of [100, 0]) {
       const sab = new SharedArrayBuffer(PART_HEADER + 64);
@@ -90,7 +89,6 @@ test('races 1 to 3: a page retry anywhere inside a graph\'s read of a failed par
       retryPart(part);
       failPart(part, partReason("offline again"));
 
-      // the browser comes back online midway
       let readCount = 0;
       const online = () => {
         if (++readCount === after) retryPart(part);
@@ -143,7 +141,6 @@ test("useNative: after the native decoder failed on a copy, that copy goes to br
   assert.equal(useNative(undefined, false, 0, 1), false, "still only where there is a native decoder");
 });
 
-// a 10-byte part whose native decoder failed on copy 9
 const work: PartWork = {
   started: true,
   phase: "none",

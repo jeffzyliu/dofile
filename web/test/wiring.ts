@@ -1,5 +1,4 @@
-// The stand-ins that the app-*.test.ts files share. A wiring must end with the drop record its test expects (empty,
-// unless expectDrops names the events), so a stale event in any of them fails the test.
+// A wiring must end with the drops its test expects (expectDrops), so a stale event in any test fails it.
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach } from "node:test";
@@ -26,7 +25,6 @@ import type { Builds, Lifecycle, Reader } from "#engine/client.ts";
 
 import { bytes, sleep, tick } from "./helpers.ts";
 
-// Every member's fields at once, for reading in assertions.
 export type AnyLogItem = { t: LogItem["t"] } & Partial<{
   run: RunHead;
   runId: number;
@@ -79,11 +77,9 @@ export function state<N extends EngineStateName>(name: N): Extract<EngineState, 
 }
 export const logItems = (): AnyLogItem[] => S.log.value;
 export const banners = (): AnyBanner[] => S.banners.value;
-/** For setting what only its owner writes in the page. */
 export const writable = <T>(signal: ReadonlySignal<T>) => signal as Signal<T>;
 
 export { tick };
-/** A rejection nobody waits for is not an error. */
 export type Later<T = unknown> = Promise<T> & {
   resolve(value?: T | PromiseLike<T>): void;
   reject(error: unknown): void;
@@ -136,12 +132,12 @@ export type FakeWorker = {
 };
 export type FakeDownload = { signal: AbortSignal; progress: (progress: Progress) => void; done: Later<Downloaded> };
 
-// Does what the test says, when it says, but keeps the real transport's rules: start() throws while a worker is live,
-// and end() fails the run and the waiting reads.
+// Keeps the real transport's rules: start() throws while a worker is live, and end() fails the run and the waiting
+// reads.
 export class FakeTransport implements Reader, Lifecycle, Builds {
   isCached: boolean | Promise<boolean> = false;
-  deaf = false; // download() does not hear its abort: the test can still complete it
-  hold = false; // read ops wait (until their worker is ended)
+  deaf = false;
+  hold = false;
   downloads: FakeDownload[] = [];
   buildFetches: Later<Build | null>[] = [];
   workers: FakeWorker[] = [];
@@ -243,7 +239,6 @@ export const fakeLock = (free = true) => ({
   },
 });
 
-/** What the wiring in use must have dropped when it ends. */
 let dropsWanted: ReturnType<typeof engine.drops> = [];
 export const expectDrops = (wanted: typeof dropsWanted) => {
   dropsWanted = wanted;
@@ -293,7 +288,6 @@ export function setUp(opts: Wiring = {}) {
   wire(opts);
 }
 
-/** A computed signal takes no assignment, so it is left out. */
 const initial = new Map<string, unknown>();
 const writables = Object.entries(S).filter(([, v]) => {
   const proto = v !== null && typeof v === "object" ? Object.getPrototypeOf(v) : null;
@@ -301,7 +295,6 @@ const writables = Object.entries(S).filter(([, v]) => {
 }) as [string, Signal<unknown>][];
 for (const [name, signal] of writables) initial.set(name, structuredClone(signal.peek()));
 
-/** A signal added to a state module is reset too. */
 export function resetState() {
   stored.clear();
   dropsWanted = [];
@@ -315,13 +308,11 @@ export function resetState() {
   clearLog();
 }
 
-/** There should be none: view() lists each field. */
 const ticketed = new Set<EngineStateName>();
 S.engine.subscribe((st) => {
   if ("ticket" in st) ticketed.add(st.s);
 });
 
-/** Call it once at the top of a file. */
 export function useWiring() {
   beforeEach(resetState);
   afterEach(() => {
@@ -341,7 +332,6 @@ export async function load(opts?: Wiring) {
   engine.open();
   await tick();
 }
-/** A worker that starts: from `downloading`, the download completes; from `starting-list`, the list arrives. */
 export async function begin() {
   if (S.engine.value.s === "downloading") client.dl.done.resolve(DONE);
   else client.buildFetch.resolve(BUILD);

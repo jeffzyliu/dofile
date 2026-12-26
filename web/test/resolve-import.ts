@@ -5,7 +5,6 @@ import { fileURLToPath } from "node:url";
 
 const web = fileURLToPath(new URL("..", import.meta.url));
 
-/** `tail`: what the root adds after the name (for `#views/`, the entry). */
 export const ROOTS: ReadonlyMap<string, { dir: string; tail: string }> = new Map(
   Object.entries<string>(JSON.parse(readFileSync(join(web, "package.json"), "utf8")).imports).map(([key, target]) => {
     const [dir, tail, ...more] = target.split("*");
@@ -14,7 +13,6 @@ export const ROOTS: ReadonlyMap<string, { dir: string; tail: string }> = new Map
   }),
 );
 
-/** Null for a package. Throws when there is no such file. */
 export function resolveImport(from: string, spec: string): string | null {
   let file: string;
   if (spec.startsWith("#")) {

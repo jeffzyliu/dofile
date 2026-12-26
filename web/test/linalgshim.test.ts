@@ -1,5 +1,5 @@
-// In Pyodide numpy.linalg returns NaN where it should raise LinAlgError, which only the real WebAssembly numpy shows.
-// Without the shim, a fit that takes 0.2 s on CPython runs to its 16,000-iteration limit.
+// Only the real WebAssembly numpy returns NaN where it should raise LinAlgError. Without the shim a 0.2 s fit runs to
+// its 16,000-iteration limit.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";

@@ -1,5 +1,3 @@
-// On an in-memory file system and, but for the last tests, a fake store. files.test.ts runs the real worker.
-
 import assert from "node:assert/strict";
 import { posix } from "node:path";
 import { test } from "node:test";
@@ -50,7 +48,7 @@ function memfs() {
     },
     rmdir(p) {
       if (fs.readdir(p).length > 2) throw errno(55);
-      if (p === cwd) throw errno(10); // EBUSY
+      if (p === cwd) throw errno(10);
       nodes.delete(p);
     },
     mkdirTree(p) {
@@ -86,7 +84,7 @@ function fakeStore(copy: StoreCopy = { infos: [], data: [] }) {
   const store = {
     applied: [] as RunChange[][],
     refuse: null as Error | null,
-    quota: Number.POSITIVE_INFINITY, // the most bytes one transaction may write
+    quota: Number.POSITIVE_INFINITY,
     resync: noResync(),
     takeAll: async () => copy,
     async applyRun(changes: RunChange[]): Promise<AppliedRun> {
@@ -260,7 +258,7 @@ test("a write the store refused is tried again by the next run, until the page r
 
   store.refuse = null;
   before = mirror.beforeRun();
-  await mirror.saveRun(before); // this run changed nothing: the refused writes go again
+  await mirror.saveRun(before);
   assert.deepEqual(describeChanges(store.applied.at(-1)), ["created out.csv", "modified a.do"]);
 
   store.refuse = new Error("quota");
@@ -273,7 +271,6 @@ test("a write the store refused is tried again by the next run, until the page r
   const page = record("out.csv", "page's", 9);
   store.resync = { paths: ["out.csv"], infos: [page.info], data: [page.data], dirs: [] };
 
-  // the page's version replaces it, so the run's is no longer owed
   await mirror.sync();
 
   await mirror.saveRun(mirror.beforeRun());
@@ -341,7 +338,6 @@ test("a run's deletions wait until all its files are kept: the store never loses
   assert.deepEqual(describeChanges(store.applied.at(-1)), ["created out", "created out/new.dta", "removed old.dta"]);
 });
 
-// A quota on the total, as a browser's. `kept`: path to bytes (null for a folder), after each applyRun.
 function limitTotal(store: ReturnType<typeof fakeStore>, quota: number, had: Record<string, number> = {}) {
   const kept = new Map<string, number | null>(Object.entries(had));
   const { applyRun } = store;
@@ -479,7 +475,6 @@ test("files saved apart: one under a folder the page removed meanwhile is skippe
 
   const applyRun = store.applyRun;
   store.applyRun = async (changes) => {
-    // the page's removal of out/ is in the journal: the first call that succeeds takes it
     if (store.applied.length === 1) store.resync = { paths: ["out"], infos: [], data: [], dirs: [] };
     return applyRun(changes);
   };
@@ -538,12 +533,6 @@ test("pathInRoot refuses a path outside /work", async () => {
   assert.throws(() => mirror.pathInRoot("../etc/x"), /not in the working folder/);
 });
 
-// ---- over the real store ----
-
-/**
- * `now.quota`: the most bytes the store may hold. `now.beforeSave` runs before each transaction, for the page's edits
- * meanwhile. `restart`: a new worker, with an empty /work that it fills from the store.
- */
 async function overStore(quota: number, files: Record<string, number> = {}) {
   const store = openStore({ indexedDB: new IDBFactory() });
   const now = { quota, beforeSave: async (_nth: number) => {} };
@@ -564,7 +553,6 @@ async function overStore(quota: number, files: Record<string, number> = {}) {
 
   for (const [path, size] of Object.entries(files)) await store.write(path, new Uint8Array(size));
 
-  // from here a page change is journalled; the tests call mirror.sync() themselves
   store.attach(() => {});
 
   const errorOf = (e: unknown) => ({ message: (e as Error).message, name: (e as Error).name });
@@ -602,12 +590,10 @@ async function overStore(quota: number, files: Record<string, number> = {}) {
     return mirror.saveRun(before);
   };
 
-  // path -> bytes, or "dir"
   const kept = async () =>
     Object.fromEntries((await store.list()).map((i) => [i.path, i.dir ? "dir" : i.size])) as Record<string, unknown>;
   const inWork = () => Object.fromEntries(mirror.walk().map((i) => [i.path, i.dir ? "dir" : i.size]));
 
-  // getters, as restart() replaces these
   return {
     store,
     now,
@@ -765,7 +751,6 @@ test("the wait before a run ends when the system clock is set back meanwhile", a
   }
 });
 
-/** The same numbers for a seed (mulberry32). */
 function dice(seed: number) {
   let a = seed * 0x9e3779b1;
   return (n: number) => {
@@ -842,15 +827,14 @@ async function sequence(seed: number, steps: string[]) {
       if (there?.dir) mirrored.remove(path);
       const size = pick([0, 1, 3, 20, 60, 150]);
       steps.push(`  write ${path} ${size}`);
-      if (!size && there?.dir === false)
-        there.data = new Uint8Array(); // MEMFS stamps no time
+      if (!size && there?.dir === false) there.data = new Uint8Array();
       else mirrored.write(path, size, ++fill % 256);
     }
   };
 
   let edited: string[] = [];
-  let placed: string[] = []; // what it wrote, made or renamed to
-  const saved = new Map<string, string>(); // what it wrote and has not itself changed since
+  let placed: string[] = [];
+  const saved = new Map<string, string>();
 
   const forget = () => {
     edited = [];
@@ -871,7 +855,7 @@ async function sequence(seed: number, steps: string[]) {
       else if (what === "remove") await store.remove(there);
       else await store.rename(there, path);
     } catch {
-      return; // refused: nothing changed
+      return;
     }
 
     steps.push(
@@ -889,7 +873,6 @@ async function sequence(seed: number, steps: string[]) {
     for (let n = 1 + roll(3); n > 0; n--) await pageEdit();
   };
 
-  /** /work keeps what the run `left`, but for what the page changed or put in its way. */
   const workKeeps = (left: Map<string, string>) => {
     const abovePlaced = (path: string) => placed.some((p) => p !== path && under(p, path));
     const replaced = [...left]
@@ -903,7 +886,7 @@ async function sequence(seed: number, steps: string[]) {
     }
   };
 
-  let owing = false; // the last run said that something was not saved
+  let owing = false;
   for (let n = 3 + roll(4); n > 0; n--) {
     forget();
     if (roll(3) === 0) {

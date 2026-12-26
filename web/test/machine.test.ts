@@ -1,6 +1,3 @@
-// The machine alone: every state by every event (a new one does not compile until its cells are written), properties
-// over that table, races, and lines that must not compile.
-
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -35,7 +32,6 @@ type EventType = MachineEvent["type"];
 type Feed = PlainEvent | AnyAnswer;
 type Moved = { before: Machine; event: MachineEvent; step: Step };
 type Path = { m: Machine; clock: number; first: Step; trail: Moved[] };
-/** Tickets as plain numbers, so that expected values can be written as data. */
 type Plain<T> = T extends Ticket ? number : T extends object ? { [K in keyof T]: Plain<T[K]> } : T;
 
 const ENV: Env = { snapshotStart: true, canInterrupt: true, graceMs: 5000, engineBytes: 48_000_000, manual: false };
@@ -90,9 +86,6 @@ const CUT = (error: string, kind: CutKind): RunResult => ({
 const NO_ISOLATION =
   "Break reset the engine, because this page is not cross-origin isolated and cannot ask a run to stop";
 
-// ---- reaching a machine by events ----
-
-/** Answers, the other way round. */
 const ASKED_BY: { [K in Answered as Answers[K]]: K } = {
   "lock-answered": "take-lock",
   "cache-checked": "check-cache",
@@ -120,7 +113,7 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-/** The inputs are frozen and the call is made twice, to catch anything impure. */
+// frozen inputs and a second call, to catch anything impure
 function pure(m: Machine, e: MachineEvent): Step {
   deepFreeze(m);
   deepFreeze(e);
@@ -146,7 +139,6 @@ function numbered(at: Path, n: number): Ticket {
   throw new Error(`no ticket ${n} on this path`);
 }
 
-/** Each event comes 1000 ms after the last. */
 function eventAt(at: Path, f: Feed, o: { ticket?: Ticket; at?: number } = {}): MachineEvent {
   const time = o.at ?? at.clock + 1000;
   return isAnswer(f) ? { ...f, ticket: o.ticket ?? asked(at, ASKED_BY[f.type]), at: time } : { ...f, at: time };
@@ -156,7 +148,6 @@ function feed(at: Path, f: Feed, o: { ticket?: Ticket; at?: number } = {}): Path
   const step = pure(at.m, event);
   return { m: step.machine, clock: event.at, first: at.first, trail: [...at.trail, { before: at.m, event, step }] };
 }
-/** feed(), for an event that must be taken. */
 function go(at: Path, f: Feed, o: { ticket?: Ticket; at?: number } = {}): Path {
   const next = feed(at, f, o);
   assert.equal(next.trail.at(-1)!.step.outcome, "taken", `${at.m.state.s} x ${f.type}`);
@@ -164,7 +155,6 @@ function go(at: Path, f: Feed, o: { ticket?: Ticket; at?: number } = {}): Path {
 }
 
 type Options = { env?: Partial<Env>; crashed?: boolean };
-/** The shortest path to a row. `crashed`: with the crash count at 1. */
 function row(name: RowName, o: Options = {}): Path {
   const at = reach(name, o);
   assert.equal(at.m.state.s, name, `the path to ${name}`);
@@ -228,8 +218,6 @@ function inRow<R extends RowName>(m: Machine, ...rows: R[]): StateOf<R> {
   return m.state as StateOf<R>;
 }
 
-// ---- the table: GRID names each cell, CELLS says what a named cell does ----
-
 const ROWS = [
   "checking-lock",
   "checking-cache",
@@ -248,10 +236,8 @@ const ROWS = [
   "other-tab-idle",
   "other-tab-taking",
 ] as const satisfies readonly RowName[];
-/** Does not compile if a row is missing. */
 export type RowsChecked = Expect<[RowName] extends [(typeof ROWS)[number]] ? true : false>;
 
-/** `crashes`: unchanged unless named. */
 type Want = { state: State; effects: Effect[]; crashes?: 0 | 1; issues?: true };
 type Ctx = { old: Machine; at: number; issued: Ticket };
 type Variant = {
@@ -289,7 +275,6 @@ const wantOwn =
           effects: [...before, { do: "own-files" }, { do: "check-cache", ticket: issued }],
         };
 
-/** In order, by the row that RESET leaves. */
 const RESET_DOES: Record<"starting-worker" | "ready" | "running" | "breaking" | "waiting", Effect["do"][]> = {
   "starting-worker": ["end-worker", "fetch-list"],
   ready: ["end-worker", "fetch-list", "add-reset-banner", "say", "engine-gone"],
@@ -870,7 +855,6 @@ type CellName = keyof typeof CELLS | "·" | "STALE";
 const _ = "·";
 const X = "STALE";
 
-// A. The visitor's engine actions
 const A: Record<RowName, Record<"start" | "ask" | "decline" | "stop-download" | "reset" | "take-over", CellName>> = {
   "checking-lock": { start: _, ask: _, decline: _, "stop-download": _, reset: _, "take-over": _ },
   "checking-cache": { start: _, ask: _, decline: _, "stop-download": _, reset: _, "take-over": _ },
@@ -896,7 +880,6 @@ const A: Record<RowName, Record<"start" | "ask" | "decline" | "stop-download" | 
   },
   "other-tab-taking": { start: _, ask: _, decline: _, "stop-download": _, reset: _, "take-over": _ },
 };
-// B. Engine lock and cache check
 const B: Record<RowName, Record<"lock-answered" | "lock-lost" | "cache-checked", CellName>> = {
   "checking-lock": { "lock-answered": "OWN", "lock-lost": "LOST", "cache-checked": _ },
   "checking-cache": { "lock-answered": _, "lock-lost": "LOST", "cache-checked": "CACHE" },
@@ -915,7 +898,6 @@ const B: Record<RowName, Record<"lock-answered" | "lock-lost" | "cache-checked",
   "other-tab-idle": { "lock-answered": X, "lock-lost": _, "cache-checked": X },
   "other-tab-taking": { "lock-answered": "TAKEN", "lock-lost": "UNTAKEN", "cache-checked": _ },
 };
-// C. Download and the build's list
 const C: Record<
   RowName,
   Record<"download-progress" | "download-done" | "download-failed" | "list-checked" | "list-failed", CellName>
@@ -985,7 +967,6 @@ const C: Record<
     "list-failed": _,
   },
 };
-// D. Worker start and crash
 const D: Record<RowName, Record<"stage" | "started" | "start-failed" | "crashed", CellName>> = {
   "checking-lock": { stage: _, started: _, "start-failed": _, crashed: _ },
   "checking-cache": { stage: _, started: _, "start-failed": _, crashed: _ },
@@ -1009,7 +990,6 @@ const D: Record<RowName, Record<"stage" | "started" | "start-failed" | "crashed"
   "other-tab-idle": { stage: X, started: X, "start-failed": X, crashed: X },
   "other-tab-taking": { stage: _, started: _, "start-failed": _, crashed: _ },
 };
-// E. Runs
 const E: Record<
   RowName,
   Record<"run" | "break" | "keep-waiting" | "run-ended" | "run-failed" | "break-timeout", CellName>
@@ -1052,7 +1032,6 @@ const E: Record<
   "other-tab-idle": { run: _, break: _, "keep-waiting": _, "run-ended": X, "run-failed": X, "break-timeout": X },
   "other-tab-taking": { run: _, break: _, "keep-waiting": _, "run-ended": _, "run-failed": _, "break-timeout": _ },
 };
-/** Does not compile unless every row has a cell for every event. */
 const gridRow = (r: RowName): Record<EventType, CellName> => ({ ...A[r], ...B[r], ...C[r], ...D[r], ...E[r] });
 const TYPES = Object.keys(gridRow("none")) as EventType[];
 
@@ -1083,7 +1062,6 @@ const SAMPLE: { [T in EventType]: Extract<Feed, { type: T }> } = {
   "break-timeout": { type: "break-timeout" },
 };
 
-/** An earlier ticket of the same path; for `checking-lock`, which has none before it, one from a second machine. */
 function staleTicket(r: RowName, here: Path): Ticket {
   if (ticketOf(here.m.state) === null) return here.m.issued;
   return r === "checking-lock" ? row("checking-cache").m.issued : here.first.machine.issued;
@@ -1206,7 +1184,6 @@ test("each group of states is what the table does with them", () => {
       pure(c.from.m, c.event).effects.some((e) => e.do === "block-store"),
     );
 
-  // a new group does not compile until it is tied to the table here
   const want: Record<GroupName, RowName[]> = {
     engineUp: taking("run", "run-ended"),
     runOn: taking("run-ended"),
@@ -1214,7 +1191,6 @@ test("each group of states is what the table does with them", () => {
     engineStarting: taking("download-failed", "list-failed", "start-failed"),
     engineLoading: taking("list-failed", "start-failed"),
     workerReachable: taking("crashed"),
-    // the store is blocked already, so losing the lock blocks nothing
     otherTab: ROWS.filter((r) => !blocksStore(r)),
   };
 
@@ -1226,7 +1202,6 @@ test("each group of states is what the table does with them", () => {
     );
 });
 
-// Each cell is "·" (not valid), "STALE", or the states the event leads to.
 function matrix(): Record<RowName, Record<EventType, string>> {
   const cell = (r: RowName, t: EventType) => {
     const steps = CASES.filter((c) => c.row === r && c.type === t && c.name !== "with another ticket").map((c) =>
@@ -1264,8 +1239,7 @@ test("the matrix built from transition() has the grid's cells: not valid, stale,
   assert.equal(fromCode["other-tab-idle"].ask, "other-tab-idle");
 });
 
-// SPEC section 5 holds this matrix: `PRINT_SPEC_MATRIX=1 node --test test/machine.test.ts` prints the tables to paste
-// there.
+// when SPEC differs, paste what `PRINT_SPEC_MATRIX=1 node --test test/machine.test.ts` prints into its section 5
 const SPEC_GROUPS: [string, EventType[]][] = [
   ["A. The visitor's engine actions", Object.keys(A.none) as EventType[]],
   ["B. Engine lock and cache check", Object.keys(B.none) as EventType[]],
@@ -1327,7 +1301,6 @@ function specMatrix(): { cells: Map<string, string>; twice: string[] } {
   }
   return { cells, twice };
 }
-/** matrix() joins the states with " | ", SPEC with ", ". */
 const asSet = (cell: string) =>
   cell
     .split(/[,|]/)
@@ -1374,10 +1347,8 @@ test("initial(): ticket 1, the lock request; lost() and cutResult() are the rese
   assert.equal(lost("reset by you"), "session reset: reset by you. Data in memory is lost; your files are kept.");
   assert.deepEqual(cutResult("why", "crash"), CUT("why", "crash"));
   assert.equal(ticketOf(row("other-tab-idle").m.state), null);
-  for (const r of ROWS) row(r); // every row is reached from initial() by events
+  for (const r of ROWS) row(r);
 });
-
-// ---- the race scenarios ----
 
 type Looks = { s: RowName } & Record<string, unknown>;
 
@@ -1547,7 +1518,7 @@ const SCENARIOS: Record<string, () => Path[]> = {
         last.do === "end-run" && last.result === ended && last.result.rc === rc,
         `rc ${rc}: the same object, not rewritten`,
       );
-      return p.drop({ type: "break-timeout" }, "not-valid", 4).at; // a timer that fires anyway
+      return p.drop({ type: "break-timeout" }, "not-valid", 4).at;
     });
 
     const timer = broken()
@@ -1708,7 +1679,6 @@ const SCENARIOS: Record<string, () => Path[]> = {
         { do: "say", line: "download-stopped" },
       ])
       .go({ type: "start" }, { s: "downloading", ticket: 4, received: 0 }, [{ do: "start-download", ticket: 4 }])
-      // the first download's reply is bound to 3
       .drop({ type: "download-progress", received: 5, total: 9 }, "stale", 3)
       .go(
         { type: "download-progress", received: 7, total: 9 },
@@ -1837,8 +1807,6 @@ for (const [name, run] of Object.entries(SCENARIOS))
     run();
   });
 
-// ---- the properties: over every cell, every row's path and every step of every scenario ----
-
 const everyMove = (): Moved[] => [
   ...CASES.map((c) => ({ before: c.from.m, event: c.event, step: pure(c.from.m, c.event) })),
   ...ROWS.flatMap((r) => row(r).trail),
@@ -1846,7 +1814,6 @@ const everyMove = (): Moved[] => [
 ];
 const count = (step: Step, name: Effect["do"]) => step.effects.filter((e) => e.do === name).length;
 const running = (s: State) => s.s === "running" || s.s === "breaking" || s.s === "waiting";
-/** `starting-list` has a ticket but no worker yet. */
 const liveWorker = (s: State): Ticket | null =>
   s.s === "starting-worker" || s.s === "ready" || running(s) ? ticketOf(s) : null;
 const says = (m: Moved) => `${m.before.state.s} x ${m.event.type} -> ${m.step.machine.state.s}`;
@@ -1954,7 +1921,7 @@ test("property: every exit from breaking cancels the Break timer, before any end
 });
 
 test("property: every exit from downloading that is not that download's own end aborts it, once, with the state's ticket; no other transition aborts", () => {
-  const exits = new Set<string>(); // event and crash count
+  const exits = new Set<string>();
 
   for (const m of everyMove()) {
     const a = m.before.state;
@@ -2020,8 +1987,6 @@ test("property: over every path, the effects never make a second worker while on
   }
 });
 
-// ---- what must not compile: `dispatch` and `reply` below have the controller's signatures ----
-
 // @ts-expect-error an effect with a ticket and no row
 export type NoRow = Expect<AnswersOk<Omit<Answers, "interrupt">>>;
 // @ts-expect-error a row for an effect without a ticket
@@ -2036,7 +2001,6 @@ export type TwoEffects = Expect<AnswersOk<Omit<Answers, "interrupt"> & { interru
 // @ts-expect-error a misspelt event
 export type Misspelt = Expect<AnswersOk<Omit<Answers, "take-lock"> & { "take-lock": "lock-answerd" }>>;
 
-/** Never called, only compiled. */
 export function mustNotCompile(
   machine: Machine,
   ticket: Ticket,
@@ -2062,7 +2026,6 @@ export function mustNotCompile(
   return [made, forged, shown];
 }
 
-// ---- SPEC section 5's states x groups table, which PRINT_SPEC_MATRIX=1 prints too ----
 function groupsTable(): string {
   const names = Object.keys(GROUPS) as GroupName[];
   return [

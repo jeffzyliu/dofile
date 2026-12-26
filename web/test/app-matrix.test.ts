@@ -161,7 +161,7 @@ test("Copy of a closed matrix is refused when the engine says the results change
 
   const refused = copyRow(row("a", "e(b)"));
   await tick();
-  client.waiting[0].resolve({ changed: true }); // a run was ahead of the request
+  client.waiting[0].resolve({ changed: true });
   await refused;
 
   assert.equal(S.toast.value, "The results changed: copy again");

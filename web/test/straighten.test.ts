@@ -33,7 +33,6 @@ test("straightenInserted: only the text just inserted changes, and the caret sta
 
   assert.deepEqual(straightenInserted("ab’cd", 3, "’"), { value: "ab'cd", caret: 3 });
 
-  // an em dash becomes two characters, so the caret moves one further
   assert.deepEqual(straightenInserted("a—b", 2, "—"), { value: "a--b", caret: 3 });
 
   assert.deepEqual(straightenInserted("“old” x’", 8, "’"), {

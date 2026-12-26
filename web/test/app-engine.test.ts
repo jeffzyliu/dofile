@@ -206,8 +206,6 @@ test("a subscriber of the `engine` signal that throws does not stop the step: it
   assert.equal(client.workers.length, 2);
 });
 
-// The real EngineClient on a scripted worker, so that the rules the stand-in keeps by hand (wiring.ts) are held against
-// the real thing.
 test("the controller on the real transport, with a scripted worker: ready, a run, a crash during a run and the restart, a late stage, then two crashes: failed-twice", async () => {
   const workers: ReturnType<typeof fakeWorker>[] = [];
   const answerRun: ((result: RunResult) => void)[] = [];
@@ -298,7 +296,6 @@ test("the controller on the real transport, with a scripted worker: ready, a run
     { type: "start", row: "failed-twice", why: "not-valid" },
   ]);
 
-  // no worker is ever made, so the machine's end-worker finds none; that is not an error
   let workerCount = 0;
   const none = new EngineClient({
     wheel: "dofile.whl",
@@ -672,7 +669,7 @@ test("Break on a page that cannot ask a run to stop (no SharedArrayBuffer) reset
   assert.deepEqual([r.rc, r.kind, r.error], [9998, "break", SENTENCE(reason)]);
 });
 
-// Both runs share their worker's ticket, so the stale check cannot stop a timer left over from the first.
+// both runs share their worker's ticket, so the stale check cannot stop a timer left over from the first
 test("the Break timer across two runs on one worker (a simulated clock): the first run's timer never fires in the second, whose Break gets its own whole grace time", async () => {
   await readyEngine({ graceMs: 5000 });
 
@@ -972,7 +969,7 @@ test("runCode while a run is on does nothing; with no engine a run is refused, s
   let settled = false;
   refused.then(() => (settled = true));
 
-  // runCode is async: a few microtasks, and no timer or engine event
+  // runCode is async: a few microtasks, with no timer to wait for
   for (let i = 0; i < 10; i++) await Promise.resolve();
   assert.equal(settled, true, "it settles without waiting for the engine");
   assert.equal(await refused, null);
@@ -1042,8 +1039,7 @@ test("run() called while a step is in progress throws before it queues anything"
   client.latestRun.done.resolve(result());
 });
 
-// Every machine counts its tickets from 1, so a late answer of the old wiring carries a ticket that the new machine has
-// issued too.
+// every machine counts its tickets from 1, so the old wiring's late answer has a ticket the new machine issued too
 test("a reply of an earlier wiring does nothing: the first wiring's download completes after connectEngine, with the new download's ticket number", async () => {
   await load();
   client.deaf = true;
@@ -1051,7 +1047,7 @@ test("a reply of an earlier wiring does nothing: the first wiring's download com
   const first = client;
   await load();
   engine.start();
-  state("downloading"); // ticket 3, as the first machine's had
+  state("downloading");
 
   first.dl.progress({ received: 99, total: 100 });
   first.dl.done.resolve(DONE);
@@ -1255,7 +1251,7 @@ test("reset() acts in ready; not while downloading or in failed-twice", async ()
   state("starting-list");
 });
 
-// reset() is refused during a start, so the second restart is the machine's own, after a crash
+// reset() is refused during a start, so the second restart comes from a crash
 test("two restarts in a row, then one start completes: ready once", async () => {
   await readyEngine();
   engine.reset();

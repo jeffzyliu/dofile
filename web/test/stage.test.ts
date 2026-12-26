@@ -12,7 +12,6 @@ test("stage: the wheels and Pyodide's runtime are copied, the record is written 
   const dir = mkdtempSync(join(tmpdir(), "dofile-stage-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const now = inputs();
-  // left by an earlier stage
   mkdirSync(`${dir}/pyodide`);
   writeFileSync(`${dir}/dofile-0.0.1-py3-none-any.whl`, "old");
   writeFileSync(`${dir}/pyodide/gone.js`, "old");

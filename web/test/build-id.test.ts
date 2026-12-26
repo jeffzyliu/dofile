@@ -82,7 +82,6 @@ test("buildId: the same stamp and inputs give the same id, whatever the order of
     assert.notEqual(other, id);
   }
 
-  // an older snapshot's record, from before the extra wheels were in it
   const { extraWheels: _, ...old } = two;
   assert.match(buildId("s", old), /^[0-9a-f]{64}$/);
   assert.notEqual(buildId("s", old), buildId("s", { ...two, extraWheels: {} }));

@@ -140,9 +140,9 @@ test("zeroLibraryCopies zeroes every handle's copy that equals its file, the unl
     heap.set(bytes(`${path}\0`), at + 36);
   };
 
-  handle(256, "/a.so", 1024, 100); // identical to its file
-  handle(512, "/b.so", 2048, 100); // differs from its file
-  handle(768, "/a.so", 0, 0); // no buffer
+  handle(256, "/a.so", 1024, 100);
+  handle(512, "/b.so", 2048, 100);
+  handle(768, "/a.so", 0, 0);
 
   const py = fakePy({
     HEAPU8: heap,
@@ -161,7 +161,6 @@ test("zeroLibraryCopies zeroes every handle's copy that equals its file, the unl
 test("zeroFreeMemory zeroes the free blocks only, frees them all again, and lifts its heap cap afterwards", () => {
   const heap = new Uint8Array(1 << 22).fill(5);
 
-  // everything else is in use
   const free: { at: number; len: number }[] = [{ at: 100_000, len: 3_000_000 }];
   const mod: any = {
     HEAPU8: heap,

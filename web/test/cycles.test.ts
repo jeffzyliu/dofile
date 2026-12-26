@@ -1,5 +1,4 @@
-// Type-only imports count too: a type that lives in a registry (views/dialogs/, views/banners/) pulls every view into a
-// cycle.
+// type-only imports count too: a type that lives in a registry pulls every view into a cycle
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -38,7 +37,6 @@ function graph(files: string[]): Map<string, string[]> {
   );
 }
 
-/** Strongly connected components (Tarjan). */
 function cycles(g: Map<string, string[]>): string[][] {
   const index = new Map<string, number>();
   const low = new Map<string, number>();

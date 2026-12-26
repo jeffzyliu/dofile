@@ -1,5 +1,4 @@
-// The shared region and the brotli part are real; Python, the engine and the page are fakes. Each test has its own, so
-// a timer it leaves behind touches no other test.
+// each test has its own fakes, so a timer it leaves behind touches no other test
 
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -33,7 +32,7 @@ const NOISE = Uint8Array.from({ length: FILE_SIZE }, () => {
   seed ^= seed << 13;
   seed ^= seed >>> 17;
   seed ^= seed << 5;
-  return seed >>> 24; // xorshift32: brotli stores it as is
+  return seed >>> 24;
 });
 const fileOf = (n: number) => NOISE.map((b, i) => (i ? b : n));
 const packedOf = (n: number) => packGraphics([{ path: "/lib/mpl/a.py", size: FILE_SIZE }], fileOf(n));
@@ -42,10 +41,6 @@ const RAW = packedOf(0).length;
 const SIZE = copyOf(1).length;
 assert.ok([1, 2, 3].every((n) => copyOf(n).length === SIZE) && SIZE !== RAW);
 
-/**
- * `brotli`: "wasm" forces brotli-wasm. `failWrites`: how many writes of the part throw first. `page`: the page answers
- * `damaged` with one more copy, pending. `breakInUnpack`: a Break arrives as the unpack begins.
- */
 function part({
   brotli,
   failWrites = 0,
@@ -61,9 +56,8 @@ function part({
   const region = partRegion(sab);
   const posted: FromWorker[] = [];
 
-  // each write's copy, the failed ones too
   const written: number[] = [];
-  const warmed: number[] = []; // each warm_graphics step's `at`
+  const warmed: number[] = [];
   let fails = failWrites;
   let warmThrows = false;
   let waitGraphics: (ms: number) => string = () => assert.fail("lazy_graphics was not called");
@@ -131,7 +125,6 @@ function part({
   };
 }
 
-/** Reads of the part's bytes throw, as a failed allocation would, until restored. */
 function failReads(t: TestContext) {
   const slice = Uint8Array.prototype.slice;
   return t.mock.method(Uint8Array.prototype, "slice", function (this: Uint8Array, start?: number, end?: number) {
@@ -140,7 +133,6 @@ function failReads(t: TestContext) {
   });
 }
 
-/** Each unpack is held until release(). `most`: the most under way at once. */
 function heldDecoder(t: TestContext) {
   const Real = globalThis.DecompressionStream;
   const gates: (() => void)[] = [];
@@ -258,7 +250,7 @@ test("one browser decode at a time: a fresh copy that lands while the decoder st
   await sleep(3 * IDLE_MS);
   assert.equal(native.started, 1, "no second decode while the first runs");
 
-  native.release(); // copy 1's result: dropped
+  native.release();
   await until(() => native.started === 2, "the decoder takes copy 2");
   native.release();
   await until(() => w.written.length === 2, "copy 2 written while idle");
@@ -280,7 +272,7 @@ test("a Break during a graph's own unpack while the browser's decoder still runs
   await sleep(3 * IDLE_MS);
   assert.deepEqual(w.written, [], "nothing written while the decoder runs");
 
-  native.release(); // its result: dropped
+  native.release();
   await until(() => w.written.length === 1, "written after the decoder's end");
   assert.deepEqual(w.written, [1]);
   assert.equal(native.started, 1);

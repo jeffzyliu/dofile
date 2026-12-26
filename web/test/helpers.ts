@@ -10,7 +10,6 @@ export const bytes = (string: string) => new TextEncoder().encode(string);
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export const tick = () => sleep(0);
 
-/** A name left out does not compile (the check below). */
 export const ENGINE_STATE_NAMES = [
   "checking-lock",
   "checking-cache",

@@ -1,5 +1,3 @@
-// The workflow and the build-web action read the list through snapshot-inputs.sh. Needs a git checkout.
-
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -107,7 +105,7 @@ test("the cache key hashes each file's sha256sum line; a file that cannot be has
 
   assert.equal(key().stdout, `${sha256(["a.txt", "b.txt"].map((f) => `${sha256(f)}  ${f}\n`).join(""))}\n`);
 
-  rmSync(`${dir}/b.txt`); // still tracked
+  rmSync(`${dir}/b.txt`);
   const r = key();
   assert.notEqual(r.status, 0);
   assert.equal(r.stdout, "", "no hash printed");

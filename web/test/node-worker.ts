@@ -1,7 +1,3 @@
-// Runs worker.ts in a Node worker thread with the Web Worker globals it uses. With storePort it uses the test's own
-// store, as a page and its worker share a database, so a test can change files while this thread is busy in a run.
-// Without it, the thread has a database of its own.
-
 import { registerHooks } from "node:module";
 import { format } from "node:util";
 import type { Transferable as NodeTransferable } from "node:worker_threads";
@@ -84,7 +80,6 @@ parentPort!.on("message", async (data) => {
   (globalThis.onmessage as ((event: MessageEvent) => void) | null)?.({ data } as MessageEvent);
 });
 if (workerData.console) {
-  // stamped on the clock both threads share
   for (const level of ["log", "info", "warn", "error"] as const)
     console[level] = (...args: unknown[]) =>
       parentPort!.postMessage({
@@ -102,7 +97,6 @@ if (workerData.served) {
   });
 }
 if (workerData.failParse) {
-  // the engine has run, but the worker cannot read its result back
   const parse = JSON.parse;
   JSON.parse = (text: string, reviver?: Parameters<typeof JSON.parse>[1]) => {
     if (typeof text === "string" && text.includes(workerData.failParse)) throw new SyntaxError("unreadable result");
@@ -123,7 +117,6 @@ if (workerData.dieOn) {
   }) as typeof globalThis.postMessage;
 }
 if (workerData.waits) {
-  // a graph waiting for the part pauses in timed slices; one that spins never waits
   const timedOutCount = new Int32Array(workerData.waits as SharedArrayBuffer);
   const wait = Atomics.wait;
   Atomics.wait = ((...args: Parameters<typeof Atomics.wait>) => {

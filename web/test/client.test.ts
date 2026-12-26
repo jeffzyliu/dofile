@@ -1,5 +1,3 @@
-// The transport alone, on a stand-in worker, fetch and Cache (Node has no Cache API).
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -18,8 +16,6 @@ import { sleep, text, until as waitUntil } from "./helpers.ts";
 
 type ClientOptions = ConstructorParameters<typeof EngineClient>[0];
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
-
-// ---- download ----
 
 function fakeCaches({ refuse = false } = {}) {
   const all = new Map<string, Map<string, Response>>();
@@ -60,7 +56,6 @@ const BASE = "https://dofile.test/app/";
 const content = (n: number, seed: number) => new Uint8Array(n).map((_, i) => (i * 7 + seed) % 256);
 const FILES: Record<string, [Uint8Array<ArrayBuffer>, string]> = {
   "snapshot/heap.bin": [content(10_000, 1), "application/octet-stream"],
-  // a host that does not know the type
   "pyodide/pyodide.asm.wasm": [content(8_000, 2), "application/octet-stream"],
   "snapshot/dso.json": [content(600, 3), "application/json"],
 };
@@ -68,7 +63,7 @@ const LIST = {
   built: 777,
   size: 19_100,
   compressed: 13_300,
-  download: 13_100, // without index.html
+  download: 13_100,
   snapshot: {
     snapshot: { name: "heap.bin", raw: 40_000, size: 10_000 },
     bundle: { name: "bundle.bin", raw: 900, size: 300 },
@@ -81,8 +76,6 @@ const LIST = {
   ],
 };
 
-// Sends each file in 1,000-byte pieces. `hold`: stops after the first piece until aborted. `missing`: a 404. `offline`:
-// fails as with no network. `short`: arrives 100 bytes short, with status 200.
 function fakeFetch({
   hold,
   missing,
@@ -207,7 +200,6 @@ test("download: an entry of the build's Cache that the list does not name (the s
   const caches = fakeCaches();
   const { fetch, calls } = fakeFetch();
 
-  // the same build, cached when the editor was at another address
   const cache = await caches.open("dofile-snapshot-777");
   const old = ["https://dofile.test/snapshot/heap.bin", "https://dofile.test/pyodide/pyodide.asm.wasm"];
   for (const url of old) await cache.put(url, new Response("the same build, at the old address"));
@@ -265,7 +257,6 @@ test("download: abort stops the fetches and rejects; a second try keeps the fini
     },
   });
 
-  // the two small files are in; the big one is held
   while ((await cached(caches)).length < 2) await sleep(5);
   stop.abort();
   await assert.rejects(downloading, { name: "AbortError" });
@@ -313,7 +304,6 @@ test("download: after a start that failed, a file missing from the Cache is fetc
   await assert.rejects(startWorker(eng, done.build), { type: "start-failed" });
   eng.end(live(eng), { kind: "failed", reason: "brotli: corrupt input" });
 
-  // as the worker does
   await (await caches.open("dofile-snapshot-777")).delete(`${BASE}snapshot/heap.bin`);
   calls.length = modes.length = 0;
   await eng.download();
@@ -451,7 +441,6 @@ test('checkBuild: a list of another stamp, extra wheel, Pyodide version or dofil
   const list = (stamp: string, record: typeof inputs) =>
     ({ ...LIST, buildId: buildId(stamp, record) }) as unknown as StartFiles;
 
-  // the extra wheels in another order
   page.checkBuild(
     list("stamp 1", { ...inputs, extraWheels: { "other.whl": "d".repeat(64), "pyreadstat.whl": "b".repeat(64) } }),
   );
@@ -511,8 +500,6 @@ test("download: with nowhere to keep the files it resolves with the reason; a bu
     /no snapshot in this build: run `npm run snapshot`/,
   );
 });
-
-// ---- messages ----
 
 type Said = Answer<"start-worker">[];
 
@@ -625,8 +612,6 @@ test("run sends its options; what an ended worker still says settles no call of 
   assert.deepEqual(await next, { rc: 0 });
 });
 
-// ---- starts that fail, kinds of error ----
-
 const fakeStore = () => ({
   sync: undefined as FileStore["sync"] | undefined,
   attach(sync: FileStore["sync"]) {
@@ -655,7 +640,6 @@ test("a start that fails at mount or boot says start-failed with the reason; the
   for (const [op, name, message, reason, type] of [
     ["mount", "DownloadError", "https://dofile.test/pyodide/pyodide.asm.wasm: 503", "download"],
     ["mount", "RangeError", "WebAssembly.Memory(): could not allocate memory", "memory"],
-    // by the Python class, never by the message
     ["boot", "PythonError", "Traceback ...", "memory", "MemoryError"],
     ["boot", "PythonError", "MemoryError", "unknown", "RuntimeError"],
     ["boot", "PythonError", "ModuleNotFoundError: No module named 'dofile'", "unknown", "ModuleNotFoundError"],
@@ -703,7 +687,6 @@ test("no WebAssembly: start-failed with reason no-wasm, and no worker is made", 
   assert.equal(workers.length, 0);
   assert.equal(eng.worker, null);
 
-  // no worker was ever made
   eng.end(1, { kind: "failed", reason: "no WebAssembly" });
 });
 
@@ -819,7 +802,7 @@ test("a worker's error is said as `crashed`, with the reason; the transport neit
   assert.equal(made, 1, "no restart: that is the machine's to say (RESET, then TWICE)");
   assert.notEqual(eng.worker, null, "and it is not ended until the machine says so");
 
-  // what a browser gives when the worker could not say it itself: no name, and `error` null
+  // what a browser gives when the worker could not say it itself
   const { eng: quiet, workers: quietWorkers } = scripted(starts);
   const quietSaid: Said = [];
   await startWorker(quiet, null, quietSaid);
@@ -845,7 +828,6 @@ test("a worker's error is said as `crashed`, with the reason; the transport neit
   workers[0].onmessage!({ data: { uncaught: { message: "", name: "RangeError" } } });
   assert.deepEqual(said.at(-1), { type: "crashed", cause: "error", reason: "memory", detail: "RangeError" });
 
-  // a script that did not load: a plain Event, with no message
   workers[0].onerror!(new Event("error"));
   assert.deepEqual(said.at(-1), {
     type: "crashed",
@@ -918,7 +900,7 @@ test("Break: a SIGINT the worker's Pyodide wrote 0 over (its read and its clear 
 
   answer();
   await running;
-  Atomics.store(buffer, 0, 0); // taken
+  Atomics.store(buffer, 0, 0);
   await sleep(250);
   assert.equal(Atomics.load(buffer, 0), 0, "nothing written once the run answered");
 });
@@ -1023,8 +1005,6 @@ test("the store's sync posts `sync`, with nothing in it, to the live worker; a s
   );
 });
 
-// ---- every failure has a kind ----
-
 test("a run whose op fails in the worker rejects with kind op; the worker stays and the next run works", async () => {
   const { eng, workers } = scripted((m, post) => {
     if (starts(m, post)) return;
@@ -1097,8 +1077,6 @@ test("download: an abort with a reason of the caller's own still rejects as an A
     );
   }
 });
-
-// ---- the snapshot start ----
 
 function listFetch({ buildId = "w", offline = false }: { buildId?: string; offline?: boolean } = {}) {
   const calls: [string, RequestCache | undefined][] = [];
@@ -1230,8 +1208,7 @@ test("start: a worker that cannot be made is start-failed, reason unknown; the s
   assert.equal(store.sync, undefined);
 });
 
-// The step is settled already, so end() finds nothing pending to reject, and start()'s next line runs after end() has
-// returned.
+// the step is settled already, so end() has nothing to reject and start()'s next line runs after it
 test("a start whose step is answered in the same tick as end(): nothing more is posted or said, the facts stay, and the store is not attached to the dead worker", async () => {
   for (const heldOp of ["mount", "startup"] as const) {
     const store = fakeStore();
@@ -1285,13 +1262,12 @@ test("a start that is ended while it waits for `startup` says nothing more, and 
   const { eng } = scripted((m, post, _port, index) => {
     if (m.op === "mount") post({ id: m.id, result: undefined });
     else if (m.op === "boot") post({ id: m.id, result: { dofile: `worker ${index}` } });
-    // the first never answers
     else if (m.op === "startup" && index > 0) post({ id: m.id, result: { mode: "normal", worker: index } });
   });
 
   const first: Said = [];
   eng.start(1, null, (a) => first.push(a));
-  await sleep(20); // mount and boot are answered; startup waits
+  await sleep(20);
   assert.equal(eng.about, null, "the facts are written when the start is complete");
   eng.end(1, { kind: "reset", reset: "user", reason: "reset by you" });
 
@@ -1339,8 +1315,6 @@ test("the facts are the live worker's: a reset leaves none, and a second start s
   assert.deepEqual([eng.about, eng.startup], [{ dofile: "worker 1" }, { mode: "normal", worker: 1 }]);
 });
 
-// ---- a lazy snapshot's graphics part, in a shared buffer ----
-
 const PART = { name: "graphics.bin", raw: 9_000, size: 2_000 };
 const LAZY = {
   ...LIST,
@@ -1348,7 +1322,6 @@ const LAZY = {
   snapshot: { ...LIST.snapshot, graphics: PART },
 };
 const PART_URL = `${BASE}snapshot/${PART.name}`;
-// `answers`: a copy's seed, or "offline", in turn. Each fetch of the part is held until release().
 function partFetch(answers: (number | "offline")[]) {
   const files = fakeFetch();
   const modes: (RequestCache | undefined)[] = [];
@@ -1398,7 +1371,7 @@ function lazyPage(fetch: Fetch, caches: ReturnType<typeof fakeCaches>) {
     seen.push(p);
   });
 
-  const header = () => [...new Int32Array(got.sab!, 0, 3)]; // [state, bytes, tries]
+  const header = () => [...new Int32Array(got.sab!, 0, 3)];
 
   const say = (graphics: string, copy = header()[2]) => got.port!.onmessage!({ data: { graphics, copy } });
   return { eng, got, told, states, seen, header, say };
@@ -1514,7 +1487,6 @@ test("graphics part: a second damaged copy in a row starts no fetch without a gr
   assert.deepEqual(f.modes, ["no-cache", "reload", "reload"], "still past the HTTP cache");
 });
 
-// Node has no window events. Returns the listeners.
 function fakeOnline(t: { after(f: () => void): void }) {
   const online: (() => void)[] = [];
   const had = Object.getOwnPropertyDescriptor(globalThis, "addEventListener");
@@ -1672,7 +1644,7 @@ test("graphics part: an `again` or `damaged` naming a copy the page has replaced
   page.say("damaged", 0);
   await f.release();
   await until(() => page.states.at(-1) === "landed" && f.modes.length === 2, "copy 1 landed");
-  page.say("damaged", 0); // late: copy 1 is good
+  page.say("damaged", 0);
   await sleep(20);
   assert.equal(f.modes.length, 2);
   assert.deepEqual(page.header(), [PART_LANDED, PART.size, 1], "copy 1 kept");
@@ -1681,7 +1653,7 @@ test("graphics part: an `again` or `damaged` naming a copy the page has replaced
   page.say("again", 1);
   await f.release();
   await until(() => page.states.at(-1) === "failed" && f.modes.length === 3, "copy 2 failed");
-  page.say("again", 1); // late: copy 2's failure is for the next graph to find
+  page.say("again", 1);
   await sleep(20);
   assert.equal(f.modes.length, 3);
 
@@ -1714,16 +1686,15 @@ test("graphics part: the progress the listeners see, for a miss with its bytes, 
     `fetching 0/${n}`,
     `fetching ${n}/${n}`,
     `landed ${n}/${n}`,
-    `pending 0/${n}`, // damaged: fetched again
+    `pending 0/${n}`,
     `fetching 0/${n}`,
     `failed 0/${n}: the graphics files could not be downloaded`,
-    `pending 0/${n}`, // the worker's again
+    `pending 0/${n}`,
     `fetching 0/${n}`,
     `fetching ${n}/${n}`,
     `landed ${n}/${n}`,
   ]);
 
-  // found in the Cache, so it is never `fetching`
   const next = lazyPage(f.fetch, caches);
   await startWorker(next.eng, (await next.eng.download()).build);
   await until(() => next.states.at(-1) === "landed", "landed from the Cache");
@@ -1783,7 +1754,6 @@ test("graphics part without a shared buffer (no cross-origin isolation): downloa
   assert.ok((await cached(caches)).includes(`snapshot/${PART.name}`), "kept with the start files");
   assert.equal(await eng.cached(), true);
 
-  // as after an unpack that threw
   await (await caches.open("dofile-snapshot-777")).delete(PART_URL);
   assert.equal(await eng.cached(), false, "the part is a start file");
 });

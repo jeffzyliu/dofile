@@ -5,7 +5,7 @@ import { Worker } from "node:worker_threads";
 import type { SeqReader, SeqWriter } from "#engine/seqlock.ts";
 import { readSeq, seqRegion, waitSeq, writeSeq } from "#engine/seqlock.ts";
 
-const WORDS = 4; // three words, then the counter
+const WORDS = 4;
 const SEQLOCK_URL = new URL("../src/engine/seqlock.ts", import.meta.url).href;
 
 const counter = (sab: SharedArrayBuffer) => new Int32Array(sab, 0, WORDS)[WORDS - 1];
@@ -87,7 +87,6 @@ test("a page write between the reader's two counter reads: the copy is read agai
     });
   write(1);
 
-  // the write comes after each of the reader's steps in turn
   for (let after = 1; after <= 4; after++) {
     for (const waitMs of [100, 0]) {
       write(1);
@@ -160,7 +159,6 @@ test("an odd counter (a writer stopped mid-section): the callback is not run, bu
   assert.equal(calls, 0);
   assert.ok(performance.now() - t0 >= 55, "it waited");
 
-  // the second thread ends the section (an add and a notify), as the stopped writer would
   const ender = thread(
     "setTimeout(() => { const w = new Int32Array(workerData.sab, 0, 4); Atomics.add(w, 3, 1); Atomics.notify(w, 3); }, 150);",
     sab,

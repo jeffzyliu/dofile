@@ -1,4 +1,3 @@
-// The built wheel, and worker.ts in a Node worker thread as a browser's Web Worker.
 import { readFileSync } from "node:fs";
 import type { TestContext } from "node:test";
 import type { Transferable as NodeTransferable } from "node:worker_threads";
@@ -13,7 +12,6 @@ import type { FileStore } from "#engine/store.ts";
 
 import { extraWheelsDir, wheels } from "../scripts/lib/wheels.ts";
 
-// DOFILE_WHEEL_DIR: run the tests against another build of the wheel
 const built = wheels(process.env.DOFILE_WHEEL_DIR);
 export const wheel = { name: built.dofile, bytes: readFileSync(`${built.dir}/${built.dofile}`) };
 export const extraWheels = built.extras.map((f) => ({ name: f, bytes: readFileSync(`${extraWheelsDir}/${f}`) }));
@@ -25,10 +23,8 @@ export const endWorkers = () => {
   for (const w of started) w.terminate();
 };
 
-// `store`: the page's, shared with the thread; without it the thread has a database of its own. `oldDatabase`: one as
-// Emscripten's IDBFS left it is there first. `failParse`, `dieOn`: a JSON text with this in it fails to parse; a log
-// chunk with this in it kills Python. `served`: modules at `url` are read from the folder `dir`. `waits`: word 0 counts
-// the Atomics.wait calls that timed out.
+// Without `store` the thread has a database of its own and sees none of the test's changes. `failParse` and `dieOn` are
+// matched against a JSON text and a log chunk: use a string that nothing else prints.
 export function nodeWorker({
   store,
   oldDatabase = false,
@@ -107,18 +103,10 @@ export function nodeWorker({
   return port as typeof port & globalThis.Worker;
 }
 
-/** `at` is on a clock that every thread shares. */
 export type ConsoleLine = { level: "log" | "info" | "warn" | "error"; text: string; at: number };
 
-// ---- a real worker on a transport alone ----
-
-// 1, 2, 3: plain numbers, as a test makes no ticket
 const numbers = new WeakMap<Lifecycle, number>();
 export const live = (client: Lifecycle): number => numbers.get(client) ?? 0;
-/**
- * Resolves at `started` and rejects with the answer that failed; `said` collects every answer. `build`: for a snapshot
- * start, from `client.build()`.
- */
 export async function startWorker(
   client: Lifecycle,
   build: Build | null = null,
@@ -140,8 +128,6 @@ export const runOn = async (
   { onLog = () => {}, ...options }: RunOptions & { onLog?: (text: string) => void } = {},
 ): Promise<RunResult> => client.run(live(client), { code, ...options }, onLog);
 
-// ---- a stand-in worker ----
-
 export type Message = { id: number; op: Op; args: any };
 export type Post = (data: unknown) => void;
 export type Script = (message: Message, post: Post, port: FakePort) => unknown;
@@ -152,7 +138,6 @@ export type FakePort = {
   terminate(): void;
   postMessage(message: Message): void;
 };
-/** Answers as `script` says, a moment later, like a real worker. */
 export function fakeWorker(script: Script) {
   const port: FakePort = {
     onmessage: null,
@@ -167,7 +152,6 @@ export function fakeWorker(script: Script) {
   };
   return port as FakePort & globalThis.Worker;
 }
-/** True when `message` was one of a start's three steps. */
 export const starts = (message: Message, post: Post) => {
   if (message.op === "mount") post({ id: message.id, result: undefined });
   else if (message.op === "startup") post({ id: message.id, result: { mode: "normal" } });
@@ -187,7 +171,6 @@ export const pendingRows = (store: FileStore) =>
       }),
   );
 
-// Writes fail as on a full disk, until the returned function is called or the test ends.
 export function refuseWrites(t: TestContext) {
   const proto = IDBObjectStore.prototype;
   const put = proto.put;
@@ -202,8 +185,7 @@ export function refuseWrites(t: TestContext) {
   return undo;
 }
 
-// As a real quota error arrives: the requests are taken, one fails later (here by adding a key twice), and the
-// transaction aborts.
+// as a real quota error arrives: the requests are taken, one fails later, and the transaction aborts
 export function abortWrites(t: TestContext) {
   const proto = IDBObjectStore.prototype;
   const put = proto.put;

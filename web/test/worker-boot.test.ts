@@ -1,5 +1,3 @@
-// The start without Pyodide; engine.test.ts runs the real one.
-
 import assert from "node:assert/strict";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -90,7 +88,7 @@ test("watchFetch: GETs read the Cache first, a .wasm gets its Content-Type, rest
   assert.equal(await hit.text(), "wasm bytes");
   assert.equal(hit.headers.get("Content-Type"), "application/wasm");
   assert.equal(await (await fetch("https://x.test/other.js")).text(), "net");
-  await fetch("https://x.test/p.wasm", { method: "POST" }); // not a GET: never from the Cache
+  await fetch("https://x.test/p.wasm", { method: "POST" });
   assert.deepEqual(asked, ["https://x.test/other.js", "https://x.test/p.wasm"]);
 
   fetches.restore();
@@ -119,7 +117,7 @@ test("watchFetch: a failed or missing fetch rejects `failed` with a DownloadErro
 test("watchFetch: a .wasm that breaks off, or that the browser will not instantiate, rejects `failed`", {
   timeout: 10_000,
 }, async () => {
-  const wasm = new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]); // an empty module
+  const wasm = new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]);
   const real = WebAssembly.instantiateStreaming;
   stubFetch(() => new Response(wasm));
   let fetches = watchFetch();
@@ -328,7 +326,6 @@ test("startEngine: the normal boot installs the wheels, then starts the engine i
 
   assert.deepEqual(snapStages, ["engine"]);
 
-  // no buffer, so no keep_breaks
   assert.deepEqual(snap.calls, ["import dofile.browser", `start ${ROOT}`]);
   assert.deepEqual(Object.keys(snapStartup), ["engineS"]);
 });

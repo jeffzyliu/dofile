@@ -174,7 +174,6 @@ test("the end notes: Break, the note under an error, files not kept, files the b
   assert.match(two.at(-1) ?? "", /^endnote:Not kept: a, b\. Their folder/);
 });
 
-/** Every kind of line, and lines whose kind depends on the ones around them. */
 const LINES = [
   ". display 1",
   "  2.   scatter y x",

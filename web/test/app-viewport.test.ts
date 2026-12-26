@@ -30,7 +30,7 @@ test("the phone keyboard: watchViewport sets data-keyboard and --vv-height while
   assert.equal("keyboard" in root.dataset, false, "closed at the start");
   assert.equal(vars.size, 0);
 
-  move(844 - KEYBOARD_MIN_PX + 10); // Safari's toolbars, not a keyboard
+  move(844 - KEYBOARD_MIN_PX + 10);
   assert.equal("keyboard" in root.dataset, false);
   move(508);
   assert.equal("keyboard" in root.dataset, true);
@@ -39,7 +39,7 @@ test("the phone keyboard: watchViewport sets data-keyboard and --vv-height while
   assert.equal("keyboard" in root.dataset, false);
   assert.equal(vars.size, 0);
 
-  move(422, 200, 2); // a pinch to 2x
+  move(422, 200, 2);
   assert.equal("keyboard" in root.dataset, false);
 
   move(508);
@@ -89,7 +89,7 @@ test("the phone keyboard where the browser shrinks the layout viewport: open whi
   };
 
   focused = true;
-  resize(800 - KEYBOARD_MIN_PX + 10); // a toolbar, not a keyboard
+  resize(800 - KEYBOARD_MIN_PX + 10);
   assert.equal("keyboard" in root.dataset, false);
   resize(450);
   assert.equal("keyboard" in root.dataset, true);
@@ -99,10 +99,10 @@ test("the phone keyboard where the browser shrinks the layout viewport: open whi
   assert.equal(vars.size, 0);
 
   focused = false;
-  resize(450); // a split screen, say: nothing takes typing
+  resize(450);
   assert.equal("keyboard" in root.dataset, false);
   focused = true;
-  resize(390, 800); // a rotation to landscape: a new width starts again from this height
+  resize(390, 800);
   assert.equal("keyboard" in root.dataset, false);
   resize(390 - KEYBOARD_MIN_PX - 50, 800);
   assert.equal("keyboard" in root.dataset, true);
@@ -139,7 +139,6 @@ function keyboardPage({
       Object.assign(vv, { height, offsetTop, scale });
       vv.dispatchEvent(new Event("resize"));
     },
-    /** no event: a field's scrollIntoView as the keyboard goes */
     scrollPage() {
       scrolled = true;
     },
@@ -217,7 +216,6 @@ test("the phone keyboard: a scroll of the page that no update has seen is scroll
   p.tick();
   assert.equal(p.seen.unpans, 0);
 
-  // a quick tap away: the field's scrollIntoView moved the page after the last update
   p.scrollPage();
   p.move(844);
   assert.equal(p.open(), false);
@@ -230,7 +228,6 @@ test("the phone keyboard: a scroll of the page that no update has seen is scroll
 });
 
 test("the phone keyboard: the drag guard cancels a touchmove that no scroller under the finger can follow, only while the keyboard is open", () => {
-  // `room`: which ways an element can still scroll, 1 towards the end, -1 towards the start
   const page = { parentElement: null as unknown };
   const bar = { parentElement: page };
   const pane = { parentElement: page, room: [-1, 1] };
@@ -256,9 +253,9 @@ test("the phone keyboard: the drag guard cancels a touchmove that no scroller un
     return send("touchmove", x1, y1).defaultPrevented;
   };
 
-  const up = [100, 300, 100, 250]; // the finger moves up: dy > 0
+  const up = [100, 300, 100, 250];
   const down = [100, 250, 100, 300];
-  const across = [200, 300, 150, 295]; // left, a little up: dx > 0
+  const across = [200, 300, 150, 295];
 
   assert.equal(drag(bar, up), false, "no keyboard: left alone");
   p.move(508);
@@ -302,7 +299,6 @@ test("the phone keyboard: the editor's caret is revealed at once when the keyboa
   p.tick(1);
   assert.equal(p.seen.reveals, 2, "settled");
 
-  // the keyboard was already open, so the reveal waits until it has settled
   p.pan(0);
   assert.equal(p.seen.reveals, 2);
   p.tick(SETTLE_MS);

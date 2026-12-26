@@ -1,5 +1,4 @@
-// A restore that links a library wrong fails at the first native call, which can end the whole process, so this test
-// has a file of its own. Skipped without a built snapshot.
+// In a file of its own: a restore that links a library wrong can end the whole process.
 
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
