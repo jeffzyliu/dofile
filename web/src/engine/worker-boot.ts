@@ -50,8 +50,7 @@ async function importLoader(
 // Node's fetch cannot do for files.
 async function loadBrotli(): Promise<BrotliWasmType> {
   if (typeof process !== "undefined" && process.versions?.node) {
-    const mod = "node:module"; // a variable so the bundler leaves it alone
-    return (await import(/* @vite-ignore */ mod)).createRequire(import.meta.url)("brotli-wasm");
+    return process.getBuiltinModule("node:module").createRequire(import.meta.url)("brotli-wasm");
   }
   return (await import("brotli-wasm")).default;
 }
@@ -272,8 +271,7 @@ export const secondsSince = (t: number) => (performance.now() - t) / 1000; // se
 // that answers a missing file with its index.html and status 200 must not end up in it).
 export async function fetchBytes(url: string, cache?: Cache, init?: RequestInit): Promise<Uint8Array<ArrayBuffer>> {
   if (url.startsWith("file:")) {
-    const fsName = "node:fs/promises"; // a variable so the bundler leaves it alone
-    return new Uint8Array(await (await import(/* @vite-ignore */ fsName)).readFile(new URL(url)));
+    return new Uint8Array(await process.getBuiltinModule("node:fs/promises").readFile(new URL(url)));
   }
 
   const hit = await cache?.match(url);
