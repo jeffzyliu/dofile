@@ -77,14 +77,16 @@ export async function readMatrix(name: string): Promise<OpenMatrix | null> {
   setMatrix(name, loading);
   const entry = await fetchMatrix(name, rs);
 
-  if (openMatrices.value[name] !== loading) return null; // hidden (or read again) while it was loading: leave it so
+  // hidden (or read again) while it was loading: leave it so
+  if (openMatrices.value[name] !== loading) return null;
   if (entry === CHANGED) {
     setMatrix(name, null);
     showToast("The results changed: open it again", "error");
     return null;
   }
 
-  if (results.value !== rs) return null; // another run replaced the results: this answer is for the old ones
+  // another run replaced the results: this answer is for the old ones
+  if (results.value !== rs) return null;
 
   setMatrix(name, entry);
   return entry;
@@ -92,7 +94,8 @@ export async function readMatrix(name: string): Promise<OpenMatrix | null> {
 
 /** Copy a row (a matrix as a whole); once copied, its icon is a check for COPIED_MS. */
 export async function copyRow(row: ResultRow) {
-  const copied = { key: row.key, for: results.value, macros: macros.value }; // the run's, before a newer run can land
+  // the run's, before a newer run can land
+  const copied = { key: row.key, for: results.value, macros: macros.value };
   const done =
     row.matrix !== undefined ? copyMatrix(row.matrix, copiedNote(row)) : copyText(full(row.value), copiedNote(row));
   if (!(await done)) return;

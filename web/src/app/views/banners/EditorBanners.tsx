@@ -37,7 +37,8 @@ export const RunChangedBanner = ({ banner }: { banner: BannerOf<"run-changed"> }
 
   return (
     <DismissibleBanner
-      key={String(text)} // its Reload goes when the file is no longer text: a new banner hands the focus on
+      // its Reload goes when the file is no longer text: a new banner hands the focus on
+      key={String(text)}
       banner={banner}
       kind="warn"
       actions={

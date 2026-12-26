@@ -11,7 +11,8 @@ import { jumpLine } from "#app/lib/run/words.ts";
 import { commandEnd, echoLines, echoText, nestedTarget, unsavedTarget } from "./align.ts";
 import { noteFor } from "./notes.ts";
 
-const PHONE_COLUMNS = 48; // about what a phone's log shows across; a wider block of output says it scrolls sideways
+// about what a phone's log shows across; a wider block of output says it scrolls sideways
+const PHONE_COLUMNS = 48;
 
 const BLOCK_LINES = 100;
 

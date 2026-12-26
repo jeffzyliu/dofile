@@ -27,7 +27,8 @@ const VIEWS: { [K in BannerName]: { place: Place; phone?: "every"; view: Compone
   "download-failed": { place: "editor", phone: "every", view: DownloadFailedBanner },
   "not-text": { place: "files", view: NotTextBanner },
   "save-failed": { place: "editor", view: SaveFailedBanner },
-  "run-changed": { place: "editor", phone: "every", view: RunChangedBanner }, // a run from the Log view's command line
+  // a run from the Log view's command line
+  "run-changed": { place: "editor", phone: "every", view: RunChangedBanner },
 };
 
 export function BannerSlot({ place }: { place: Place }) {

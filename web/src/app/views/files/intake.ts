@@ -50,7 +50,8 @@ export async function fromDrop(entries: (Entry | File)[]): Promise<Incoming[]> {
     } else if (e.isDirectory && e.createReader) {
       const reader = e.createReader();
       for (;;) {
-        const batch = await new Promise<Entry[]>((resolve, reject) => reader.readEntries(resolve, reject)); // at most 100 at a time
+        // at most 100 at a time
+        const batch = await new Promise<Entry[]>((resolve, reject) => reader.readEntries(resolve, reject));
         if (!batch.length) break;
         for (const child of batch) await walk(child, path);
       }

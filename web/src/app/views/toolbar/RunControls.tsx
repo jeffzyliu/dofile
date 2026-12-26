@@ -64,7 +64,9 @@ function runState(): {
 
   if (runOn(st)) return { label: "Run", disabled: s !== "running", busy: true, start: false };
   if (engineStarting(st)) return { label: "Starting…", disabled: true, busy: false, start: false };
-  return { label: "Run", disabled: true, busy: false, start: false }; // the page load (checking-lock, checking-cache)
+
+  // the page load (checking-lock, checking-cache)
+  return { label: "Run", disabled: true, busy: false, start: false };
 }
 
 /** Break's label and look (SPEC section 5's Break column). Not isolated, Break resets at once: "Break (reset)". */
@@ -104,7 +106,9 @@ export function RunControls() {
   const sel = selection.value;
   const editorTab = tabs.value.find((t) => t.path === activeTab.value);
   const dirty = editorTab?.dirty ?? false;
-  const isTextTab = editorTab?.kind === "text"; // Save saves a text tab; a .dta tab has nothing to save
+
+  // Save saves a text tab; a .dta tab has nothing to save
+  const isTextTab = editorTab?.kind === "text";
   const usable = !run.disabled && !run.busy && !run.start; // a run can be sent
 
   // new elements for each label: one vnode is not placed twice
@@ -239,7 +243,8 @@ export function PhoneRun() {
         class={`btn stop${brk.live ? " live" : ""} pill ${ctl()}`}
         disabled={brk.disabled}
         aria-label={NAME[brk.label] ?? brk.label}
-        onKeyDown={ignoreHeldEnter} // the Run button's node: a held Enter that ran the file must not press Break
+        // the Run button's node: a held Enter that ran the file must not press Break
+        onKeyDown={ignoreHeldEnter}
         onClick={() => {
           if (Date.now() - st.t0 < BREAK_GUARD_MS) return;
           pressBreak();

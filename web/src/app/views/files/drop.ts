@@ -14,7 +14,8 @@ import { useElement } from "#app/ui/dom/element.ts";
 import { entriesOf, fromDrop } from "./intake.ts";
 
 export function send(items: Promise<Incoming[]>) {
-  upload(items).catch(fail("The upload", "The upload failed")); // in its place in the queue now, before its read ends
+  // in its place in the queue now, before its read ends
+  upload(items).catch(fail("The upload", "The upload failed"));
 }
 
 /** A drop of files anywhere on the page uploads them. The listeners are the window's, in the capture phase: a drag with
@@ -82,7 +83,9 @@ export function useDrop<T extends HTMLElement = HTMLElement>({ get }: { get?: Ge
       depth = 0;
       mark(false);
       if (isDropRefused()) return;
-      send(fromDrop(entriesOf(e.dataTransfer))); // the entries are taken now: the items are gone after this handler
+
+      // the entries are taken now: the items are gone after this handler
+      send(fromDrop(entriesOf(e.dataTransfer)));
     };
 
     const on = [

@@ -30,7 +30,9 @@ function FilesBody() {
   );
 
   const paths = rows.map((r) => r.path);
-  const here = newFileDir(); // the current folder, as the "+" takes it: one that has gone is its nearest folder above
+
+  // the current folder, as the "+" takes it: one that has gone is its nearest folder above
+  const here = newFileDir();
   const tabbable =
     [rovingPath.value, activeTab.value].find((p) => p !== null && paths.includes(p)) ?? rows[0]?.path ?? null;
 

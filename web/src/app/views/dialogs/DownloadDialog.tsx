@@ -182,7 +182,8 @@ export function OtherTabDialog(_: { dialog: DialogOf<"other-tab"> }) {
             class={`btn primary${inProgress ? " off" : ""}`}
             aria-disabled={inProgress ? "true" : undefined}
             onClick={() => {
-              if (!inProgress) eng.takeOver(); // a second press does nothing, and adds no drop to the machine's record
+              // a second press does nothing, and adds no drop to the machine's record
+              if (!inProgress) eng.takeOver();
             }}
           >
             Use dofile in this tab

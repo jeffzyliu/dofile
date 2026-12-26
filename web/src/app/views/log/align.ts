@@ -34,7 +34,8 @@ const opens = (command: string) => parseDo(command)?.shown === true;
 const PROGRAM = /^pr(?:o|og|ogr|ogra|ogram)?\s+(?:de(?:f|fi|fin|fine)?\s+)?(?!(?:drop|dir|list)\b)[A-Za-z_]/;
 const MATA = /^mata\s*:?\s*$/;
 const LOOP = /^(?:foreach|forv(?:a|al|alu|alue|alues)?|while)\b/;
-const MACRO = /^(?:loc(?:a|al)?|gl(?:o|ob|oba|obal)?)\s/; // local and global: a brace there is the macro's text
+// local and global: a brace there is the macro's text
+const MACRO = /^(?:loc(?:a|al)?|gl(?:o|ob|oba|obal)?)\s/;
 
 /** Per code line: `skip`, it may be left out of the echoes (empty, or inside or opening a block comment); `inside`, it
  *  is inside a block comment opened on an earlier line (then echoed only as a continued `> ` line). */

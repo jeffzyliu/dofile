@@ -77,7 +77,9 @@ function RenameField({ field, row }: { field: Renaming; row: Row }) {
 
   useLayoutEffect(() => {
     const dot = row.dir ? -1 : row.name.lastIndexOf(".");
-    input.current?.setSelectionRange(0, dot > 0 ? dot : row.name.length); // the name without its extension
+
+    // the name without its extension
+    input.current?.setSelectionRange(0, dot > 0 ? dot : row.name.length);
   }, []);
 
   return (
@@ -250,7 +252,8 @@ export function TreeRow({
         </span>
       )}
       {field ? (
-        <RenameField key={field.id} field={field} row={row} /> // a field started over this one is a new field: it takes the focus
+        // a field started over this one is a new field: it takes the focus
+        <RenameField key={field.id} field={field} row={row} />
       ) : (
         <>
           <span class="name">

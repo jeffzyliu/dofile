@@ -172,7 +172,9 @@ function isTextEntry(target: EventTarget | null): boolean {
  *  once. */
 function onRunKey(e: KeyboardEvent) {
   if (e.defaultPrevented || e.isComposing || dialog.value) return;
-  if (openMenuState.value) return e.preventDefault(); // an open menu: nothing runs, and its focused item is not picked
+
+  // an open menu: nothing runs, and its focused item is not picked
+  if (openMenuState.value) return e.preventDefault();
   if (isTextEntry(e.target)) return;
   e.preventDefault(); // also keeps a focused button from taking the Enter as a press
   if (!e.repeat) runEither();
@@ -198,7 +200,9 @@ function mount(host: HTMLElement, view: RefObject<EditorView | null>) {
   // Where the shown text was last seen. A scroller under a hidden pane (a phone on another view) reads scrollTop 0 and
   // ignores a new one, though the browser keeps its place, so a snapshot taken then is taken from here.
   let lastScroll: StateEffect<unknown> | null = null;
-  const TOP = v.scrollSnapshot(); // a new view is at the top: line 1 with no offset, and no sideways scroll
+
+  // a new view is at the top: line 1 with no offset, and no sideways scroll
+  const TOP = v.scrollSnapshot();
   const isLaidOut = () => v.scrollDOM.getClientRects().length > 0;
 
   const onScroll = () => {
