@@ -65,6 +65,7 @@ export type FailedState =
 export type State = (TicketedState & { ticket: Ticket }) | RestingState | FailedState;
 
 export type RowName = State["s"];
+/** The full state behind a name: `StateOf<"running">` has a `run`. */
 export type StateOf<R extends RowName> = Extract<State, { s: R }>;
 
 // ---- groups: rows by what they mean (SPEC section 5) ----
@@ -198,8 +199,8 @@ export type Effect =
 export type TicketedEffect = Extract<Effect, { ticket: Ticket }>;
 
 /**
- * Which events may answer each effect that carries a ticket (`never`: it is not answered). The checks below fail to
- * compile when an effect or an event is missing here, or an event answers two effects.
+ * Which events may answer each effect that carries a ticket (`never`: it is not answered). An interface cannot demand
+ * that its rows match two unions, so the types below check it.
  */
 export interface Answers {
   "take-lock": "lock-answered";
@@ -214,12 +215,19 @@ export interface Answers {
   interrupt: never;
 }
 
-// unlike `A extends B` both ways, this tells `any` from other types
+// ---- compile-time checks on Answers ----
+// Nothing uses the results. An `Expect<...>` whose check is not `true` is a type error, so a mistake in the table above
+// stops the build. They look unused, but deleting one removes its check.
+
+// Whether A and B are the same type. The odd shape is deliberate: plain `extends` both ways would call `any` equal to
+// everything.
 export type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 export type Expect<T extends true> = T;
 // `U extends unknown` takes a union one member at a time; the brackets in `[V] extends [U]` stop that
 type IsUnion<U, V = U> = U extends unknown ? ([V] extends [U] ? false : true) : never;
+// the effects whose row lists event T
 type AskedBy<A, T> = { [K in keyof A]: T extends A[K] ? K : never }[keyof A];
+// the events listed under two effects or more; `never` when all is well
 type Twice<A> = {
   [T in TicketedEvent["type"]]: IsUnion<AskedBy<A, T>> extends false ? never : T;
 }[TicketedEvent["type"]];
@@ -228,18 +236,23 @@ export type RowsMatchEffects<A> = Equal<keyof A, TicketedEffect["do"]>;
 export type AnswersMatchEvents<A> = Equal<A[keyof A], TicketedEvent["type"]>;
 export type NoEventTwice<A> = Equal<Twice<A>, never>;
 
+// all three at once, for the tests, which feed it tables with mistakes in them
 export type AnswersOk<A> =
   RowsMatchEffects<A> extends true ? (AnswersMatchEvents<A> extends true ? NoEventTwice<A> : false) : false;
 
+// the three checks themselves
 export type RowsOk = Expect<RowsMatchEffects<Answers>>;
 export type EventsOk = Expect<AnswersMatchEvents<Answers>>;
 export type NoDuplicates = Expect<NoEventTwice<Answers>>;
 
+// The mapped type gives each answered effect its own name and the others `never`. Indexing it by every key then collects
+// the names into a union, where `never` drops out.
 export type Answered = { [K in keyof Answers]: [Answers[K]] extends [never] ? never : K }[keyof Answers];
 
 // plain Omit keeps only the keys that every member of a union has
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 export type AnyAnswer = DistributiveOmit<TicketedEvent, "ticket">;
+/** What may be said in answer to effect K: `Answer<"check-cache">` is a `cache-checked` without its ticket. */
 export type Answer<K extends Answered> = Extract<AnyAnswer, { type: Answers[K] }>;
 /** The controller binds this to the effect's ticket, so what performs an effect never handles one. */
 export type Reply<K extends Answered> = (answer: Answer<K>) => void;
@@ -281,6 +294,7 @@ export function initial(env: Env): Step {
 
 // ---- what the table's cells do; those that several cells share are in capitals ----
 
+/** The machine while it is in state R, so a cell can read that state's own fields. */
 type In<R extends RowName> = Machine & { state: StateOf<R> };
 export type EventOf<T extends MachineEvent["type"]> = Extract<MachineEvent, { type: T }>;
 
@@ -443,6 +457,7 @@ const crashReason = (e: EventOf<"crashed">): string =>
 
 // ---- table ----
 
+// Typed by row and column: the cell at running / run-ended gets a running machine and a run-ended event.
 type Cell<R extends RowName, T extends MachineEvent["type"]> = (m: In<R>, e: EventOf<T>) => Step;
 type Row<R extends RowName> = { [T in MachineEvent["type"]]?: Cell<R, T> };
 
@@ -614,6 +629,7 @@ const TABLE: { [R in RowName]: Row<R> } = {
 export function transition(m: Machine, e: MachineEvent): Step {
   // checked once, before any cell, so no cell ever sees a late answer
   if ("ticket" in e && e.ticket !== ticketOf(m.state)) return same(m, "stale");
+  // the table proves each cell fits its row and column, but TypeScript cannot follow that through two lookups at once
   const cell = TABLE[m.state.s][e.type] as Cell<RowName, MachineEvent["type"]> | undefined;
   return cell ? cell(m, e) : same(m, "not-valid");
 }
