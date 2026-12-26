@@ -317,6 +317,7 @@ test("each target name is registered by a component, and a component registers n
     )
     .join("\n");
   const used = [...text.matchAll(/\buseFocusTarget(?:<[^>]*>)?\(\s*"([^"]+)"/g)].map((m) => m[1]);
+
   for (const name of TARGET_NAMES) assert.ok(used.includes(name), `${name} is registered by a component`);
   for (const name of used) assert.ok((TARGET_NAMES as readonly string[]).includes(name), `${name} is a target name`);
 });

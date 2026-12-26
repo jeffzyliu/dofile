@@ -107,6 +107,7 @@ test("the running banner names the run", () => {
 test("each failed reason has its own first action, and Download all is always offered", () => {
   const reasons: FailReason[] = ["no-wasm", "download", "memory", "updated", "unknown"];
   const first = Object.fromEntries(reasons.map((r) => [r, failedActions(r)[0]]));
+
   assert.deepEqual(first, {
     "no-wasm": "browsers",
     download: "try-again",
@@ -114,6 +115,7 @@ test("each failed reason has its own first action, and Download all is always of
     updated: "reload",
     unknown: "try-again",
   });
+
   for (const r of reasons) assert.ok(failedActions(r).includes("download-all"), r);
   assert.ok(!failedActions("no-wasm").includes("try-again"), "Try again cannot help without WebAssembly");
   assert.match(twiceWords("memory").head, /out of memory/);
@@ -122,7 +124,9 @@ test("each failed reason has its own first action, and Download all is always of
 
 test("the two notes are chosen by the run's rc and error", () => {
   assert.match(noteFor(622, "nothing to restore") ?? "", /preserve and restore in the same run/);
-  assert.equal(noteFor(601, "file /tmp/opendta-123/S__000001.dta not found"), null); // the engine's own line says it
+
+  // the engine's own line says it
+  assert.equal(noteFor(601, "file /tmp/opendta-123/S__000001.dta not found"), null);
   assert.match(noteFor(199, "command reghdfe is unrecognized") ?? "", /^reghdfe is a community command/);
   assert.equal(noteFor(199, "command frobnicate is unrecognized"), null);
   assert.equal(noteFor(601, "file wages.dta not found"), null);
@@ -131,6 +135,7 @@ test("the two notes are chosen by the run's rc and error", () => {
 
 test("the engine-state predicates over all sixteen states", () => {
   const members = (p: (st: EngineState) => boolean) => ENGINE_STATE_NAMES.filter((s) => p({ s } as EngineState));
+
   assert.deepEqual(members(engineUp), ["ready", "running", "breaking", "waiting"]);
   assert.deepEqual(members(runOn), ["running", "breaking", "waiting"]);
   assert.deepEqual(members(breakAsked), ["breaking", "waiting"]);

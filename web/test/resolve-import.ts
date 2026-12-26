@@ -29,6 +29,7 @@ export function resolveImport(from: string, spec: string): string | null {
     file = join(dir, spec.slice(name.length) + tail);
   } else if (spec.startsWith(".")) file = resolve(dirname(from), spec);
   else return null;
+
   assert.ok(existsSync(file) && statSync(file).isFile(), `${from}: cannot resolve ${spec}`);
   return file;
 }

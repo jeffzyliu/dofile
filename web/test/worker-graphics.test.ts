@@ -67,12 +67,15 @@ function part({
   const sab = new SharedArrayBuffer(PART_HEADER + SIZE);
   const region = partRegion(sab);
   const posted: FromWorker[] = [];
-  const written: number[] = []; // each write's copy (its file's first byte), the ones that threw too
+
+  // each write's copy (its file's first byte), the ones that threw too
+  const written: number[] = [];
   const warmed: number[] = []; // each warm_graphics step's `at`
   let fails = failWrites;
   let warmThrows = false;
   let waitGraphics: (ms: number) => string = () => assert.fail("lazy_graphics was not called");
   const interrupt = new Int32Array(new SharedArrayBuffer(4));
+
   const wasm = breakInUnpack
     ? {
         ...brotliWasm,
@@ -84,6 +87,7 @@ function part({
         }),
       }
     : brotliWasm;
+
   const py = {
     FS: {
       mkdirTree() {},
@@ -94,6 +98,7 @@ function part({
     },
     runPython() {},
   };
+
   const browser = {
     lazy_graphics(f: typeof waitGraphics) {
       waitGraphics = f;
@@ -105,6 +110,7 @@ function part({
       return at < 2 ? at + 1 : -1;
     },
   };
+
   const g = graphicsWorker({
     py: () => py as never,
     browser: () => browser as never,
@@ -115,6 +121,7 @@ function part({
       if (page && "graphics" in m && m.graphics === "damaged") retryPart(region);
     },
   });
+
   g.mounted({ snapshotURL: "", built: 0, brotliWasm: wasm, brotliMode: brotli });
   g.bootHooks().lazyGraphics(browser as never, { file: { name: "graphics.bin", raw: RAW, size: SIZE } } as never, sab);
   return {
@@ -147,6 +154,7 @@ function heldDecoder(t: TestContext) {
   const Real = globalThis.DecompressionStream;
   const gates: (() => void)[] = [];
   const held = { started: 0, running: 0, most: 0, release: () => gates.shift()!() };
+
   class Held {
     writable: WritableStream<BufferSource>;
     #out: ReadableStream<Uint8Array>;
@@ -174,6 +182,7 @@ function heldDecoder(t: TestContext) {
       );
     }
   }
+
   t.mock.property(globalThis, "DecompressionStream", Held as unknown as typeof DecompressionStream);
   return held;
 }
@@ -181,10 +190,12 @@ function heldDecoder(t: TestContext) {
 test("the idle steps stop for a run in flight and go on when it ends, with nothing else to wake them", async () => {
   const w = part({ brotli: "wasm" });
   w.land(1);
+
   w.g.startupAnswered();
   w.g.runArrived();
   await sleep(3 * IDLE_MS); // the idle step meets the run and stops
   assert.deepEqual(w.written, [], "nothing while a run is in flight");
+
   w.g.runStarts();
   w.g.runEnded();
   await until(() => w.warmed.at(-1) === 2, "written and warmed while idle");
@@ -194,8 +205,10 @@ test("the idle steps stop for a run in flight and go on when it ends, with nothi
 test("a graph after the write answers at once: the part is not unpacked or written again", () => {
   const w = part({ brotli: "wasm" });
   w.land(1);
+
   w.g.runArrived();
   w.g.runStarts();
+
   assert.equal(w.wait(), "");
   assert.equal(w.wait(), "");
   assert.deepEqual(w.written, [1]);
@@ -224,12 +237,15 @@ test("race 13: a graph that finds a copy damaged while the browser's decoder unp
   w.land(1);
   w.g.startupAnswered();
   await until(() => native.started === 1, "the browser's decoder began");
+
   w.g.runArrived();
   w.g.runStarts();
   assert.match(w.wait(), /arrived damaged/, "the graph unpacks it with brotli-wasm, and the write throws");
   w.g.runEnded();
+
   native.release();
   await sleep(3 * IDLE_MS);
+
   assert.deepEqual(w.written, [1], "copy 1 written once");
   assert.deepEqual(w.posted, [{ graphics: "damaged", copy: 0 }]);
 });
@@ -240,14 +256,17 @@ test("one browser decode at a time: a fresh copy that lands while the decoder st
   w.land(1);
   w.g.startupAnswered();
   await until(() => native.started === 1, "the browser's decoder began");
+
   w.g.runArrived();
   w.g.runStarts();
   assert.match(w.wait(), /arrived damaged/);
   w.g.runEnded();
+
   w.land(2); // the page's fetch again, as the op graphics says
   w.g.pageWrote();
   await sleep(3 * IDLE_MS);
   assert.equal(native.started, 1, "no second decode while the first runs");
+
   native.release(); // copy 1's result: dropped
   await until(() => native.started === 2, "the decoder takes copy 2");
   native.release();
@@ -262,12 +281,14 @@ test("a Break during a graph's own unpack while the browser's decoder still runs
   w.land(1);
   w.g.startupAnswered();
   await until(() => native.started === 1, "the browser's decoder began");
+
   w.g.runArrived();
   w.g.runStarts();
   assert.equal(w.wait(), "break", "the graph's brotli-wasm unpack took over, then the Break");
   w.g.runEnded();
   await sleep(3 * IDLE_MS);
   assert.deepEqual(w.written, [], "nothing written while the decoder runs");
+
   native.release(); // its result: dropped
   await until(() => w.written.length === 1, "written after the decoder's end");
   assert.deepEqual(w.written, [1]);
@@ -280,10 +301,12 @@ for (const brotli of [undefined, "wasm"] as const)
     w.land(1);
     w.g.startupAnswered();
     await until(() => w.posted.length === 1, "the idle steps found copy 1 damaged");
+
     w.g.runArrived();
     w.g.runStarts();
     assert.equal(w.wait(), "pending", "the page fetches again: the graph waits");
     w.g.runEnded();
+
     w.land(2);
     w.g.pageWrote();
     await until(() => w.written.length === 2, "copy 2 written while idle");
@@ -297,11 +320,13 @@ test("damage the page has not acted on yet: the next graph says it, and the one 
   w.land(1);
   w.g.startupAnswered();
   await until(() => w.posted.length === 1, "the idle steps found copy 1 damaged");
+
   w.g.runArrived();
   w.g.runStarts();
   assert.match(w.wait(), /arrived damaged/);
   assert.equal(w.wait(), "pending");
   w.g.runEnded();
+
   await sleep(3 * IDLE_MS);
   assert.deepEqual(w.written, [1], "copy 1 is not unpacked or written again");
 });
@@ -312,9 +337,11 @@ test("a read of the part that throws (its bytes copied out, a copy a phone may n
   w.g.startupAnswered();
   w.g.runArrived();
   w.g.runStarts();
+
   const copyOut = failReads(t);
   const why = w.wait();
   copyOut.mock.restore();
+
   assert.match(why, /could not be read \(Array buffer allocation failed\)/);
   assert.doesNotMatch(why, /fetched again/);
   assert.deepEqual(w.posted, []);
@@ -327,14 +354,18 @@ test("a read that throws in the browser decoder's own task is not damage and doe
   const w = part({ page: true });
   w.land(1);
   const reads = failReads(t);
+
   w.g.startupAnswered();
   await sleep(IDLE_MS / 2);
+
   assert.ok(
     reads.mock.calls.some((c) => c.error),
     "a read threw",
   );
+
   reads.mock.restore();
   assert.deepEqual(w.posted, []);
+
   w.g.runArrived();
   w.g.runStarts();
   assert.equal(w.wait(), "");
@@ -346,6 +377,7 @@ test("a read that throws in an idle step is not damage: nothing is posted or wri
   const w = part({ brotli: "wasm", page: true });
   w.land(1);
   const reads = failReads(t);
+
   w.g.startupAnswered();
   await sleep(3 * IDLE_MS);
   assert.ok(
@@ -353,8 +385,10 @@ test("a read that throws in an idle step is not damage: nothing is posted or wri
     "a read threw",
   );
   reads.mock.restore();
+
   assert.deepEqual(w.posted, []);
   assert.deepEqual(w.written, []);
+
   w.g.runArrived();
   w.g.runStarts();
   w.g.runEnded();
@@ -367,13 +401,16 @@ test("a warm step's throw is a warning that stops the warm-up, not damage: nothi
   w.warmThrows();
   w.land(1);
   const from = said.length;
+
   w.g.startupAnswered();
   await until(() => w.warmed.length === 1, "the first warm step");
+
   w.g.runArrived();
   w.g.runStarts();
   w.g.runEnded(); // a run's end and a page write wake the idle steps
   w.g.pageWrote();
   await sleep(3 * IDLE_MS);
+
   assert.deepEqual(w.warmed, [0]);
   assert.deepEqual(w.posted, []);
   assert.match(said.slice(from).join("\n"), /warm-up stopped \(No module named 'pyparsing'\)/);

@@ -12,6 +12,7 @@ test("the theme button cycles System, Light, Dark; startTheme keeps <html data-t
   const root = { dataset: {} as DOMStringMap };
   const off = startTheme(root as HTMLElement);
   assert.equal(root.dataset.theme, undefined);
+
   cycleTheme();
   assert.deepEqual([S.theme.value, root.dataset.theme, stored.get("dofile.theme")], ["light", "light", "light"]);
   assert.equal(S.resolvedTheme.value, "light");

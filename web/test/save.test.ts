@@ -52,15 +52,18 @@ async function hold() {
   const held = new Promise<Uint8Array<ArrayBuffer>>((resolve) => {
     open = () => resolve(new Uint8Array(0));
   });
+
   let started = () => {};
   const asked = new Promise<void>((resolve) => {
     started = resolve;
   });
+
   store.read = (path) => {
     if (path !== "held") return read.call(store, path);
     started();
     return held;
   };
+
   void fileTurn(function* (io) {
     yield* io.read("held");
   });
@@ -92,13 +95,16 @@ test("Save writes the tab's text in the file's form and clears the dot and the b
   edit("win.csv", "x");
   S.addBanner({ b: "run-changed", path: "win.csv" });
   const open = await hold();
+
   const saved = D.save();
   edit("win.csv", "y"); // typed after Save was pressed
   open();
+
   assert.equal(await saved, true);
   assert.equal(await stored("win.csv"), "\uFEFFxa\r\nb\r\n", "the text when pressed, BOM and CRLF kept");
   assert.equal(tab("win.csv")?.dirty, true, "the later keystroke is unsaved");
   assert.deepEqual(S.banners.value, []);
+
   edit("win.csv", ""); // no change
   D.update("win.csv", { changes: { from: 0, to: 1, insert: "" } }); // undo the keystroke by hand
   assert.equal(tab("win.csv")?.dirty, false, "the saved text is what Save wrote");
@@ -108,17 +114,21 @@ test("Save: no tab, or a .dta tab, saves nothing; a store that refuses gives the
   assert.equal(await D.save("none.do"), false);
   D.addDta("w.dta");
   assert.equal(await D.save("w.dta"), false);
+
   await openWithText("a.do", "1");
   edit("a.do");
+
   const write = store.write;
   store.write = async () => {
     throw new Error("the disk is full");
   };
+
   try {
     assert.equal(await D.save("a.do"), false);
   } finally {
     store.write = write;
   }
+
   assert.deepEqual(
     S.banners.value.map((b) => [b.b, "path" in b ? b.path : null]),
     [["save-failed", "a.do"]],
@@ -135,12 +145,14 @@ test("Save against rename: a rename pressed before it is honoured, the text writ
   await openWithText("a.do", "1");
   edit("a.do");
   const open = await hold();
+
   const { write } = store;
   const written: string[] = [];
   store.write = (path, data) => {
     written.push(path);
     return write.call(store, path, data);
   };
+
   const renamed = Ops.renameEntry("a.do", "b.do");
   const saved = D.save("a.do");
   open();
@@ -150,6 +162,7 @@ test("Save against rename: a rename pressed before it is honoured, the text writ
   } finally {
     store.write = write;
   }
+
   assert.deepEqual(written, ["b.do"], "the Save waited for the rename and wrote under the new name");
   assert.equal(await has("a.do"), false);
   assert.equal(await stored("b.do"), "edited 1");
@@ -187,6 +200,7 @@ test("Save against rename: a rename goes through while a Save waits for its answ
   edit("a.do");
   S.addBanner({ b: "save-failed", path: "a.do", message: "an earlier one" });
   const writes = heldWrites();
+
   let saved: Promise<boolean>;
   try {
     saved = D.save("a.do");
@@ -212,6 +226,7 @@ test("a Save refused after a rename of its tab says so under the new name", asyn
   await openWithText("a.do", "1");
   edit("a.do");
   S.showToast("an earlier toast");
+
   const writes = heldWrites(new Error("the disk is full"));
   let saved: Promise<boolean>;
   try {
@@ -232,6 +247,7 @@ test("a Save refused after a rename of its tab says so under the new name", asyn
 test("a Save refused after its tab closed raises no banner, and says so", async () => {
   await openWithText("gone.do", "1");
   edit("gone.do");
+
   const writes = heldWrites(new Error("the disk is full"));
   let saved: Promise<boolean>;
   try {
@@ -251,6 +267,7 @@ test("a Save refused after its tab closed raises no banner, and says so", async 
 test("a Save that answers after its tab was closed and opened again leaves the new tab's banners", async () => {
   await openWithText("a.do", "1");
   edit("a.do");
+
   const writes = heldWrites();
   let saved: Promise<boolean>;
   try {
@@ -272,10 +289,12 @@ test("a Save that answers after its tab was closed and opened again leaves the n
 test("a rename pressed before a Save decides the BOM by the new name, and the form as written is the file's from then on", async () => {
   await openWithText("a.csv", "\u{FEFF}a\n");
   edit("a.csv");
+
   const open = await hold();
   const renamed = Ops.renameEntry("a.csv", "b.do");
   const saved = D.save("a.csv");
   open();
+
   await renamed;
   assert.equal(await saved, true);
   assert.equal(await stored("b.do"), "edited a\n", "a do-file is written with no BOM");
@@ -289,10 +308,12 @@ test("a rename pressed before a Save decides the BOM by the new name, and the fo
 test("Save against a rename that retypes its clean tab (a.do to a.dta): nothing is written", async () => {
   await openWithText("a.do", "1"); // an edited tab keeps its text under the new name: no retype
   const open = await hold();
+
   const renamed = Ops.renameEntry("a.do", "a.dta");
   const saved = D.save("a.do");
   open();
   await renamed;
+
   assert.equal(await saved, false);
   assert.deepEqual(D.tabs.value, [{ path: "a.dta", kind: "dta", dirty: false }]);
   assert.equal(await stored("a.dta"), "1");
@@ -302,11 +323,13 @@ test("Save against a rename that retypes its clean tab (a.do to a.dta): nothing 
 test("Save against delete: a delete pressed before it closes the tab, and nothing is written", async () => {
   await openWithText("a.do", "1");
   edit("a.do");
+
   const open = await hold();
   const deleted = Ops.deleteEntries(["a.do"]);
   const saved = D.save("a.do");
   open();
   await deleted;
+
   assert.equal(await saved, false);
   assert.equal(await has("a.do"), false);
   assert.deepEqual(D.tabs.value, []);
@@ -318,15 +341,20 @@ test("Save against delete: a delete pressed before it closes the tab, and nothin
 test("Save rule: an upload's Replace of the tab whose turn comes before a pending Save cancels it: the store keeps the upload, the tab shows it clean", async () => {
   await openWithText("a.do", "mine");
   edit("a.do");
+
   const done = Up.upload([{ path: "a.do", data: bytes("uploaded") }]);
   await awaitClash();
+
   const open = await hold();
   S.closeDialog();
-  Up.answerClash({ replace: true, isForRest: false }); // the upload's write takes the turn after the held one
+
+  // the upload's write takes the turn after the held one
+  Up.answerClash({ replace: true, isForRest: false });
   await sleep(0);
   const saved = D.save("a.do"); // and the Save the one after that
   open();
   await done;
+
   assert.equal(await saved, false);
   assert.equal(await stored("a.do"), "uploaded");
   assert.equal(D.textOf("a.do"), "uploaded");
@@ -341,6 +369,7 @@ test("an upload's Replace answered while a Save of the tab waits: the Save write
   await awaitClash();
   const open = await hold();
   const edited = D.textOf("a.do");
+
   const saved = D.save("a.do");
   const { write } = store;
   const writes: string[] = [];
@@ -350,6 +379,7 @@ test("an upload's Replace answered while a Save of the tab waits: the Save write
     released = true;
     open();
   };
+
   // the held turn ends when the upload's write is issued, or after 50 ms when that write waits for its turn
   store.write = (...args: Parameters<typeof write>) => {
     writes.push(text(args[1]));
@@ -358,11 +388,15 @@ test("an upload's Replace answered while a Save of the tab waits: the Save write
     return w;
   };
   const timer = setTimeout(release, 50);
+
   const clashDialogs = new Set<unknown>();
   const stopCounting = effect(() => {
     if (S.dialog.value?.d === "clash") clashDialogs.add(S.dialog.value);
   });
-  const stop = answerClashes({ replace: true, isForRest: false }); // the open dialog, and any asked again
+
+  // the open dialog, and any asked again
+  const stop = answerClashes({ replace: true, isForRest: false });
+
   try {
     await done;
     await saved;
@@ -372,6 +406,7 @@ test("an upload's Replace answered while a Save of the tab waits: the Save write
     clearTimeout(timer);
     store.write = write;
   }
+
   assert.equal(writes[0], edited, "the Save writes first");
   assert.equal(writes.at(-1), "uploaded", "the upload's Replace writes last");
   assert.equal(clashDialogs.size, 2, "the upload asks again: the file changed while it was asked");
@@ -385,11 +420,13 @@ test('Save rule: "Reload from the run" whose turn comes before a pending Save of
   edit("out.log");
   await store.write("out.log", bytes("the run's")); // as the run wrote it
   S.addBanner({ b: "run-changed", path: "out.log" });
+
   const open = await hold();
   const reloaded = reloadFromStore("out.log", undefined);
   const saved = D.save("out.log");
   open();
   await reloaded;
+
   assert.equal(await saved, false);
   assert.equal(await stored("out.log"), "the run's");
   assert.equal(D.textOf("out.log"), "the run's");
@@ -399,12 +436,14 @@ test('Save rule: "Reload from the run" whose turn comes before a pending Save of
 
 test("Save rule: a run's text shown in the tab in a turn before a pending Save's cancels the Save: the store keeps the run's text", async () => {
   await openWithText("t.csv", "old");
+
   const open = await hold();
   await store.write("t.csv", bytes("the run's")); // the run's write, not a turn
   const ran = afterRun([{ name: "t.csv", status: "modified", bytes: 9 }]);
   const saved = D.save("t.csv"); // a clean tab: Save would write
   open();
   await ran;
+
   assert.equal(D.textOf("t.csv"), "the run's", "shown");
   assert.equal(await saved, false);
   assert.equal(await stored("t.csv"), "the run's");
@@ -414,15 +453,18 @@ test("Save rule: a run's text shown in the tab in a turn before a pending Save's
 test("a run against unsaved edits (afterRun keeps them): a Save pressed while it waits still writes, and replaces the run's version", async () => {
   await openWithText("out.log", "old");
   edit("out.log");
+
   const open = await hold();
   await store.write("out.log", bytes("the run's"));
   const ran = afterRun([{ name: "out.log", status: "modified", bytes: 9 }]);
+
   const { write } = store;
   let bannerAtWrite: boolean | null = null;
   store.write = (path, data) => {
     bannerAtWrite = S.banners.value.some((b) => b.b === "run-changed");
     return write.call(store, path, data);
   };
+
   let saved: Promise<boolean>;
   try {
     saved = D.save("out.log");
@@ -432,6 +474,7 @@ test("a run against unsaved edits (afterRun keeps them): a Save pressed while it
   } finally {
     store.write = write;
   }
+
   assert.equal(bannerAtWrite, true, "the run kept the edits and said so before the Save's turn wrote");
   assert.equal(D.textOf("out.log"), "edited old", "kept");
   assert.equal(await saved, true);
@@ -446,14 +489,17 @@ let readIssued: Promise<void> = Promise.resolve();
 function delayStore() {
   const { read, write } = store;
   let issued = () => {};
+
   readIssued = new Promise((resolve) => {
     issued = resolve;
   });
+
   store.read = (path) => {
     const x = read.call(store, path);
     issued();
     return sleep(10).then(() => x);
   };
+
   store.write = (path, data) => {
     const w = write.call(store, path, data);
     return sleep(30).then(() => w);
@@ -467,6 +513,7 @@ function delayStore() {
 test("Save against a run's read: a Save pressed while the run's read of its clean tab waits writes nothing; the run's text is shown, clean, and stays in the store", async () => {
   await openWithText("t.csv", "old");
   await store.write("t.csv", bytes("the run's"));
+
   const restore = delayStore();
   let saved: Promise<boolean>;
   try {
@@ -478,6 +525,7 @@ test("Save against a run's read: a Save pressed while the run's read of its clea
   } finally {
     restore();
   }
+
   assert.equal(await saved, false);
   assert.equal(await stored("t.csv"), "the run's");
   assert.equal(D.textOf("t.csv"), "the run's");
@@ -488,11 +536,13 @@ test("a Save whose turn comes before a reload's writes first: the reload then re
   await openWithText("out.log", "old");
   edit("out.log");
   await store.write("out.log", bytes("the run's"));
+
   const open = await hold();
   const saved = D.save("out.log");
   const reloaded = reloadFromStore("out.log", undefined);
   open();
   await reloaded;
+
   assert.equal(await saved, true);
   assert.equal(await stored("out.log"), "edited old");
   assert.equal(D.textOf("out.log"), "edited old");
@@ -503,6 +553,7 @@ test("Save rule: a Save pressed while a reload of the edited tab waits on its st
   await openWithText("out.log", "old");
   edit("out.log");
   await store.write("out.log", bytes("the run's"));
+
   const restore = delayStore();
   let saved: Promise<boolean>;
   try {
@@ -514,6 +565,7 @@ test("Save rule: a Save pressed while a reload of the edited tab waits on its st
   } finally {
     restore();
   }
+
   assert.equal(await saved, false);
   assert.equal(await stored("out.log"), "the run's");
   assert.equal(tab("out.log")?.dirty, false);
