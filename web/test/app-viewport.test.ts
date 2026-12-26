@@ -23,10 +23,12 @@ test("the phone keyboard: watchViewport sets data-keyboard and --vv-height while
     enabled: () => phone,
     later: () => {}, // the caret's timers: keyboardPage, below
   });
+
   const move = (height: number, offsetTop = 0, scale = 1) => {
     Object.assign(vv, { height, offsetTop, scale });
     vv.dispatchEvent(new Event("resize"));
   };
+
   assert.equal("keyboard" in root.dataset, false, "closed at the start");
   assert.equal(vars.size, 0);
 
@@ -41,6 +43,7 @@ test("the phone keyboard: watchViewport sets data-keyboard and --vv-height while
 
   move(422, 200, 2); // a pinch to 2x: smaller, but no keyboard
   assert.equal("keyboard" in root.dataset, false);
+
   move(508);
   phone = false;
   update(); // the layout is no longer the phone's
@@ -51,6 +54,7 @@ test("the phone keyboard: watchViewport sets data-keyboard and --vv-height while
   phone = true;
   move(508); // no longer listening
   assert.equal("keyboard" in root.dataset, false);
+
   assert.deepEqual(
     watchViewport({ vv: null, root: root as unknown as HTMLElement }).update(),
     undefined,
@@ -69,6 +73,7 @@ test("the phone keyboard where the browser shrinks the layout viewport: open whi
     dataset: {} as DOMStringMap,
     style: { setProperty: (k: string, v: string) => vars.set(k, v), removeProperty: (k: string) => vars.delete(k) },
   };
+
   const { stop } = watchViewport({
     vv: vv as VisualViewport,
     root: root as unknown as HTMLElement,
@@ -77,6 +82,7 @@ test("the phone keyboard where the browser shrinks the layout viewport: open whi
     typing: () => focused,
     later: () => {},
   });
+
   const resize = (height: number, width = w) => {
     h = height;
     w = width;
@@ -122,10 +128,12 @@ function keyboardPage({
     dataset: {} as DOMStringMap,
     style: { setProperty: (k: string, v: string) => vars.set(k, v), removeProperty: (k: string) => vars.delete(k) },
   });
+
   let clock = 0;
   let scrolled = false;
   const timers: { at: number; fn: () => void }[] = [];
   const seen = { phone, unpans: 0, reveals: 0, selected }; // what the page's callbacks read and count
+
   return {
     vars,
     seen,
@@ -177,39 +185,51 @@ function keyboardPage({
 
 test("the phone keyboard: Safari's pan is scrolled back while the keyboard is open and the page is panned, not otherwise; .app keeps its top", () => {
   const p = keyboardPage();
+
   p.pan(0, true); // no keyboard: a scroll is left alone
   assert.equal(p.seen.unpans, 0);
+
   p.pan(0);
   p.move(508); // the keyboard, no pan
   assert.equal(p.seen.unpans, 0);
   assert.deepEqual([...p.vars], [["--vv-height", "508px"]]);
+
   p.pan(120); // Safari pans the visible area to the field
   assert.equal(p.seen.unpans, 1);
+
   p.pan(0, true); // the page itself scrolled
   assert.equal(p.seen.unpans, 2);
+
   p.move(844);
   p.move(508, 189); // the pan in the keyboard's first resize (as on iOS 27): scrolled back at once
   assert.equal(p.seen.unpans, 3);
+
   p.move(422, 200, 2); // a pinch: no keyboard, nothing set, nothing scrolled
   assert.equal(p.open(), false);
   assert.equal(p.seen.unpans, 3);
+
   p.seen.phone = false;
   p.move(508, 120);
   assert.equal(p.seen.unpans, 3, "off the phone");
+
   p.stop();
 });
 
 test("the phone keyboard: a scroll of the page that no update has seen is scrolled back when the keyboard closes, so .app is not left short", () => {
   const p = keyboardPage();
+
   p.move(508);
   p.tick(); // the first update's own reveal
   assert.equal(p.seen.unpans, 0);
+
   p.scrollPage(); // a quick tap away: the field's scrollIntoView moved the page after the last update
   p.move(844); // the keyboard closes
   assert.equal(p.open(), false);
   assert.equal(p.seen.unpans, 1, "scrolled back at the close");
+
   p.move(844);
   assert.equal(p.seen.unpans, 1, "a page that is not panned is left alone");
+
   p.stop();
 });
 
@@ -222,9 +242,11 @@ test("the phone keyboard: the drag guard cancels a touchmove that no scroller un
   const top = { parentElement: page, room: [1] }; // at its start: it can only go on
   const line = { parentElement: pane }; // a touch on something inside a scroller: the walk up finds it
   const dead = { parentElement: bar };
+
   const touch = new EventTarget();
   const selected = new Set<unknown>();
   const p = keyboardPage({ touch, selected });
+
   // a touchstart at (x0, y0), then a touchmove to (x1, y1) with `touches` fingers; whether the touchmove was cancelled
   const drag = (target: unknown, [x0, y0, x1, y1]: number[], touches = 1) => {
     const send = (type: string, x: number, y: number) => {
@@ -234,9 +256,11 @@ test("the phone keyboard: the drag guard cancels a touchmove that no scroller un
       touch.dispatchEvent(e);
       return e;
     };
+
     send("touchstart", x0, y0);
     return send("touchmove", x1, y1).defaultPrevented;
   };
+
   const up = [100, 300, 100, 250]; // the finger moves up: dy > 0
   const down = [100, 250, 100, 300];
   const across = [200, 300, 150, 295]; // left, a little up: dx > 0
@@ -254,38 +278,48 @@ test("the phone keyboard: the drag guard cancels a touchmove that no scroller un
   assert.equal(drag({ parentElement: top }, down), true, "a child of a pane at its start, dragged further");
   assert.equal(drag(pane, across), true, "a pane that scrolls up and down, dragged sideways");
   assert.equal(drag(bar, up, 2), false, "a pinch (two touches)");
+
   selected.add(bar);
   assert.equal(drag(bar, up), false, "selected text (a selection handle)");
   selected.delete(bar);
+
   p.move(844); // closed
   assert.equal(drag(bar, up), false, "no longer guarded");
   p.move(508);
   assert.equal(drag(bar, up), true, "guarded again");
+
   p.stop();
   assert.equal(drag(bar, up), false, "stopped");
 });
 
 test("the phone keyboard: the editor's caret is revealed at once when the keyboard opens and again once it has settled, not after it closes", () => {
   const p = keyboardPage();
+
   p.move(508); // the keyboard opens
   assert.equal(p.seen.reveals, 1, "at the first resize");
+
   p.tick(SETTLE_MS - 10);
   p.pan(120); // Safari's pan: scrolled back; the settle timer starts again
   assert.equal(p.seen.unpans, 1);
+
   p.tick(SETTLE_MS - 1);
   assert.equal(p.seen.reveals, 1, "not settled yet");
   p.tick(1);
   assert.equal(p.seen.reveals, 2, "settled");
+
   p.pan(0); // a later event while open reveals again once settled, but not at once: the keyboard was already open
   assert.equal(p.seen.reveals, 2);
   p.tick(SETTLE_MS);
   assert.equal(p.seen.reveals, 3);
+
   p.move(844); // closed: a pending timer reveals nothing
   p.move(508);
   p.move(844);
+
   const before = p.seen.reveals;
   p.tick(SETTLE_MS);
   assert.equal(p.seen.reveals, before, "no reveal after the keyboard closed");
   assert.equal(p.vars.size, 0);
+
   p.stop();
 });

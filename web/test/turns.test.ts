@@ -24,19 +24,24 @@ beforeEach(async () => {
 
 test("a turn's body: each yield* io.<op> is one store call whose answer the body gets; a store error is thrown at its line, where the body can catch it", async () => {
   await store.write("a.do", bytes("1"));
+
   const seen = await fileTurn(function* (io) {
     const before = (yield* io.list()).map((f) => f.path);
     yield* io.write("b.do", bytes("2"));
+
     let refused = "";
     try {
       yield* io.read("none.do");
     } catch (e) {
       refused = (e as Error).message;
     }
+
     yield* io.rename("b.do", "c.do");
     return { before, text: text(yield* io.read("c.do")), refused };
   });
+
   assert.deepEqual(seen, { before: ["a.do"], text: "2", refused: "no such file: none.do" });
+
   await assert.rejects(
     fileTurn(function* (io) {
       yield* io.remove("a.do");
@@ -51,6 +56,7 @@ test("a store method that throws at once, not through its promise, is thrown at 
   t.mock.method(store, "list", () => {
     throw new Error("list broke");
   });
+
   const caught = await fileTurn(function* (io) {
     try {
       yield* io.list();
@@ -66,6 +72,7 @@ test("a turn's body that yields anything but a store operation is refused", asyn
   const body = function* () {
     yield Promise.resolve();
   };
+
   // @ts-expect-error a generator that yields a promise is not a turn's body
   await assert.rejects(fileTurn(body), /not a store operation/);
 });
@@ -79,6 +86,7 @@ test("a turn started inside a turn's body is refused: that call rejects, the out
     });
     return "done";
   });
+
   await assert.rejects(outer, /a turn cannot start inside another turn/);
   assert.ok(inner);
   await assert.rejects(inner, /a turn cannot start inside another turn/);
@@ -97,9 +105,11 @@ test("a store call that does not answer in time rejects its turn (TurnTimeout) a
     new Promise((resolve, reject) => {
       late = () => write.call(store, path, data).then(resolve, reject); // the store gets to it later
     });
+
   t.mock.timers.enable({ apis: ["setTimeout"] });
   let resumed = false;
   let ended = false;
+
   const turn = fileTurn(function* (io) {
     try {
       yield* io.write("late.do", bytes("late"));
@@ -108,16 +118,20 @@ test("a store call that does not answer in time rejects its turn (TurnTimeout) a
       ended = true;
     }
   });
+
   for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve)); // the turn reaches its write
   t.mock.timers.tick(10 * 60_000);
+
   try {
     await assert.rejects(turn, { name: "TurnTimeout", message: /did not answer write late\.do.*may still do it/ });
   } finally {
     t.mock.timers.reset();
     store.write = write;
   }
+
   assert.equal(resumed, false, "the body is not told the write was done");
   assert.equal(ended, true, "its finally block ran");
+
   late();
   const read = await fileTurn(function* (io) {
     return text(yield* io.read("late.do"));
@@ -128,11 +142,13 @@ test("a store call that does not answer in time rejects its turn (TurnTimeout) a
 test("the store applies and answers the page's calls in the order they are made", async () => {
   await store.write("a.do", bytes("1"));
   const order: string[] = [];
+
   const note = (name: string, call: Promise<unknown>) =>
     call.then(
       () => order.push(name),
       () => order.push(`${name} refused`),
     );
+
   await Promise.all([
     note("write a.do", store.write("a.do", bytes("2"))),
     note("rename a.do b.do", store.rename("a.do", "b.do")),
@@ -151,6 +167,7 @@ test("the store applies and answers the page's calls in the order they are made"
       store.read("a.do").then((b) => assert.equal(text(b), "3")),
     ),
   ]);
+
   assert.deepEqual(order, [
     "write a.do",
     "rename a.do b.do",

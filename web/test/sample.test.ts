@@ -115,6 +115,7 @@ test("a blocked store (another tab has the files) is not written", async () => {
 /** Answer the clash dialogs of a restore, in order; returns what each one showed. */
 function answering(answers: ClashAnswer[]) {
   const seen: { dialog: unknown; words: unknown }[] = [];
+
   const stop = effect(() => {
     const d = S.dialog.value;
     if (d?.d !== "clash") return;
@@ -129,15 +130,20 @@ function answering(answers: ClashAnswer[]) {
 
 test("Restore the sample: missing files are written with no question, other files are left alone, analysis.do opens", async () => {
   await store.write("mine.do", bytes("display 1"));
+
   await sample.restoreSample();
+
   assert.equal(S.dialog.value, null);
   assert.deepEqual(await names(), [...ALL, "mine.do"].sort());
   assert.equal(S.toast.value, "Sample restored");
   assert.equal(text(await store.read("mine.do")), "display 1");
   assert.equal(D.activeTab.value, "analysis.do");
+
   for (const t of D.tabs.value) D.close(t.path);
   S.showToast("sentinel");
+
   await sample.restoreSample();
+
   assert.equal(S.toast.value, "The sample is already here", "nothing to write, nothing asked");
   assert.equal(D.activeTab.value, "analysis.do", "opened even when nothing was written");
 });
@@ -147,19 +153,23 @@ test("Restore the sample asks about a file that differs, in the clash dialog wit
   await store.write("helpers.do", bytes("* mine"));
   await openFile("helpers.do"); // made active
   const mine = D.stateOf("helpers.do");
+
   const keepMine = answering([{ replace: false, isForRest: false }]);
   await sample.restoreSample();
   keepMine.stop();
+
   assert.deepEqual(keepMine.seen, [
     { dialog: { d: "clash", path: "helpers.do", index: 1, total: 1 }, words: Up.WORDS.sample },
   ]);
   assert.equal(text(await store.read("helpers.do")), "* mine", "kept");
   assert.equal(D.stateOf("helpers.do"), mine, "not reloaded");
   assert.equal(D.activeTab.value, "analysis.do", "the tab of analysis.do, which the visitor never changed");
+
   D.activate("helpers.do");
   const replace = answering([{ replace: true, isForRest: false }]);
   await sample.restoreSample();
   replace.stop();
+
   assert.equal(text(await store.read("helpers.do")), text(sample.sampleFiles()[1].bytes));
   assert.equal(D.textOf("helpers.do"), text(sample.sampleFiles()[1].bytes), "the open tab shows the restored text");
   assert.equal(S.toast.value, "Sample restored");
@@ -171,6 +181,7 @@ test("a seed whose write fails sets no mark, never rejects, and is tried again o
   (store as { write: unknown }).write = async () => {
     throw new Error("quota");
   };
+
   try {
     assert.equal(await sample.seedSample(), false);
   } finally {
@@ -178,6 +189,7 @@ test("a seed whose write fails sets no mark, never rejects, and is tried again o
   }
   assert.deepEqual(await names(), []);
   assert.equal(memory.get("dofile.sample"), undefined, "no mark: the sample is not there");
+
   assert.equal(await sample.seedSample(), true);
   assert.deepEqual(await names(), ALL);
   assert.equal(memory.get("dofile.sample"), "1");
@@ -193,11 +205,13 @@ test("a seed whose opening of analysis.do throws resolves (no unhandled rejectio
     dispatch() {},
     scrollSnapshot: () => null,
   });
+
   try {
     assert.equal(await sample.seedSample(), false);
   } finally {
     detach();
   }
+
   assert.deepEqual(await names(), ALL);
 });
 
@@ -205,14 +219,17 @@ test("Restore the sample asks about a sample file open with unsaved edits, even 
   await sample.seedSample();
   await openFile("analysis.do");
   D.update("analysis.do", { changes: { from: 0, insert: "* edited\n" } });
+
   const { seen, stop } = answering([{ replace: true, isForRest: false }]);
   await sample.restoreSample();
   stop();
+
   assert.deepEqual(
     seen.map((s) => s.dialog),
     [{ d: "clash", path: "analysis.do", index: 1, total: 1 }],
   );
   assert.equal(D.tabs.value[0].dirty, false, "the edits are dropped");
+
   // the editor is given the file's text as it reads a file: the sample's own form, "\n" and no BOM (its Save then keeps
   // it)
   const given = D.textOf("analysis.do")!;
@@ -224,9 +241,11 @@ test("Restore the sample over an open tab whose file has \\r\\n and a BOM: the e
   await sample.seedSample();
   await store.write("helpers.do", bytes("\uFEFF* mine\r\n"));
   await openFile("helpers.do");
+
   const { stop } = answering([{ replace: true, isForRest: false }]);
   await sample.restoreSample();
   stop();
+
   assert.equal(D.stateOf("helpers.do")!.doc.toString(), text(sample.sampleFiles()[1].bytes));
   assert.equal(D.textOf("helpers.do"), text(sample.sampleFiles()[1].bytes), "and Save writes the sample's form");
 });
@@ -239,6 +258,7 @@ async function seededWithoutStorage() {
   await sleep(0);
   for (let i = 0; i < 100 && (await names()).length < ALL.length; i++) await sleep(5);
   await sleep(20); // the seed's open and the persisted() answer
+
   assert.deepEqual(await names(), ALL);
   assert.equal(S.persisted.value, false);
   assert.equal(storageBanner(), false, "the sample's writes bring no banner");

@@ -70,6 +70,7 @@ export function nodeWorker({
     );
     channel.port1.unref();
   }
+
   const w = new Worker(new URL("./node-worker.ts", import.meta.url), {
     workerData: {
       script: new URL("../src/engine/worker.ts", import.meta.url).href,
@@ -84,6 +85,7 @@ export function nodeWorker({
     },
     transferList: channel ? [channel.port2] : [],
   });
+
   started.add(w);
   const asks: ((what: unknown) => void)[] = [];
   const port = {
@@ -100,6 +102,7 @@ export function nodeWorker({
         w.postMessage({ harness: what });
       }),
   };
+
   w.on("message", (data) => {
     if (data?.harness) asks.shift()!(data.harness);
     else if (data?.workerConsole) onConsole!(data.workerConsole);

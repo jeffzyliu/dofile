@@ -76,13 +76,16 @@ test("unpackNative and unpackAsync give the same bytes as brotli-wasm, and a dam
   assert.equal(Buffer.compare(Buffer.from(out.buffer, out.byteOffset, out.length), data), 0);
   await assert.rejects(unpackNative(packed.subarray(0, packed.length - 1000), data.length));
   await assert.rejects(unpackNative(packed, data.length - 1), /larger than the/);
+
   const file = { raw: data.length, size: packed.length };
   const [viaNative, nativeDecoder] = await unpackAsync(brotli, packed, file, true);
   assert.equal(nativeDecoder, "native");
   assert.equal(Buffer.compare(Buffer.from(viaNative), data), 0);
+
   const [viaWasm, wasmDecoder] = await unpackAsync(brotli, packed, file, false);
   assert.equal(wasmDecoder, "wasm");
   assert.equal(Buffer.compare(Buffer.from(viaWasm), data), 0);
+
   // a truncated file the manifest agrees with: the native decoder fails, then brotli-wasm gives the error
   const cut = packed.subarray(0, packed.length - 1000);
   await assert.rejects(unpackAsync(brotli, cut, { raw: data.length, size: cut.length }, true), /truncated or damaged/);
@@ -134,14 +137,17 @@ test("zeroLibraryCopies zeroes every handle's copy that equals its file, the unl
     "/a.so": new Uint8Array(100).fill(7),
     "/b.so": new Uint8Array(100).fill(9),
   };
+
   const handle = (at: number, path: string, ptr: number, size: number) => {
     u32[(at + 28) >> 2] = ptr;
     u32[(at + 32) >> 2] = size;
     heap.set(bytes(`${path}\0`), at + 36);
   };
+
   handle(256, "/a.so", 1024, 100); // identical to its file
   handle(512, "/b.so", 2048, 100); // differs from its file
   handle(768, "/a.so", 0, 0); // no buffer
+
   const py = fakePy({
     HEAPU8: heap,
     HEAPU32: u32,
@@ -149,6 +155,7 @@ test("zeroLibraryCopies zeroes every handle's copy that equals its file, the unl
     FS: { readFile: (path: string) => files[path] },
     UTF8ToString: (at: number) => text(heap.subarray(at, heap.indexOf(0, at))),
   });
+
   assert.deepEqual(zeroLibraryCopies(py), { zeroed: 1, bytes: 100, kept: 1 });
   assert.ok(heap.subarray(1024, 1124).every((b) => b === 0));
   assert.ok(heap.subarray(2048, 2148).every((b) => b === 7));
@@ -175,7 +182,9 @@ test("zeroFreeMemory zeroes the free blocks only, frees them all again, and lift
     },
   };
   const freed: number[] = [];
+
   const out = zeroFreeMemory(fakePy(mod));
+
   assert.ok(out.bytes >= 2_999_000 && out.bytes <= 3_000_000 && out.blocks > 0);
   assert.equal(freed.length, out.blocks);
   assert.equal(mod.dofileHeapMax, undefined);
@@ -195,6 +204,7 @@ test("the graphics part (a lazy snapshot): packGraphics, then writeGraphics puts
   const written = new Map<string, Uint8Array>();
   const dirs: string[] = [];
   const ran: string[] = [];
+
   const py = {
     FS: {
       mkdirTree: (d: string) => dirs.push(d),
@@ -202,13 +212,16 @@ test("the graphics part (a lazy snapshot): packGraphics, then writeGraphics puts
     },
     runPython: (code: string) => ran.push(code),
   } as unknown as Parameters<typeof writeGraphics>[0];
+
   const index = [
     { path: "/lib/site/a/x.py", size: 3 },
     { path: "/lib/site/a/b/y.so", size: 0 },
     { path: "/lib/site/z.pyc", size: 2 },
   ];
+
   const raw = packGraphics(index, new Uint8Array([1, 2, 3, 4, 5]));
   assert.equal(writeGraphics(py, raw), 3);
+
   assert.deepEqual([...written.get("/lib/site/a/x.py")!], [1, 2, 3]);
   assert.deepEqual([...written.get("/lib/site/a/b/y.so")!], []);
   assert.deepEqual([...written.get("/lib/site/z.pyc")!], [4, 5]);

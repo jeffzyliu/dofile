@@ -68,6 +68,7 @@ test("fetchBytes: a missing file and a failed fetch are a DownloadError naming t
     name: "DownloadError",
     message: "https://x.test/gone.bin: 404",
   });
+
   stubFetch(() => {
     throw new TypeError("network down");
   });
@@ -75,6 +76,7 @@ test("fetchBytes: a missing file and a failed fetch are a DownloadError naming t
     name: "DownloadError",
     message: "https://x.test/a.bin: network down",
   });
+
   const own = named("DownloadError", "said by watchFetch");
   stubFetch(() => {
     throw own;
@@ -87,12 +89,14 @@ test("watchFetch: GETs read the Cache first, a .wasm gets its Content-Type, rest
   const replaced = globalThis.fetch;
   const fetches = watchFetch({ cache: cacheOf({ "https://x.test/p.wasm": "wasm bytes" }) });
   assert.notEqual(globalThis.fetch, replaced);
+
   const hit = await fetch("https://x.test/p.wasm");
   assert.equal(await hit.text(), "wasm bytes");
   assert.equal(hit.headers.get("Content-Type"), "application/wasm");
   assert.equal(await (await fetch("https://x.test/other.js")).text(), "net");
   await fetch("https://x.test/p.wasm", { method: "POST" }); // not a GET: never from the Cache
   assert.deepEqual(asked, ["https://x.test/other.js", "https://x.test/p.wasm"]);
+
   fetches.restore();
   assert.equal(globalThis.fetch, replaced);
 });
@@ -106,6 +110,7 @@ test("watchFetch: a failed or missing fetch rejects `failed` with a DownloadErro
   assert.equal(res.status, 404); // the loader still gets its answer
   await assert.rejects(fetches.failed, { name: "DownloadError", message: "https://x.test/pyodide.asm.wasm: 404" });
   fetches.restore();
+
   stubFetch(() => {
     throw new TypeError("offline");
   });
@@ -135,6 +140,7 @@ test("watchFetch: a .wasm that breaks off, or that the browser will not instanti
         }),
       ),
   );
+
   fetches = watchFetch();
   await assert.rejects(WebAssembly.instantiateStreaming(fetch("https://x.test/p.wasm"), {}));
   await assert.rejects(fetches.failed, { name: "DownloadError" });
@@ -157,8 +163,10 @@ test("snapshotCache: no Cache API, or a refusal, is reported and gives no Cache"
   const seen: Error[] = [];
   setCaches(undefined);
   assert.equal(await snapshotCache(1, (e) => seen.push(e)), undefined);
+
   setCaches({ keys: async () => [], open: async () => Promise.reject(named("SecurityError")) });
   assert.equal(await snapshotCache(1, (e) => seen.push(e)), undefined);
+
   assert.deepEqual(
     seen.map((e) => e.name),
     ["NoCacheAPI", "SecurityError"],
@@ -182,10 +190,12 @@ test("startPython: a missing start file ends the snapshot start with a DownloadE
   const stages: Stage[] = [];
   const startup: Partial<Startup> = {};
   const before = globalThis.fetch;
+
   await assert.rejects(
     startPython(mountArgs, (s) => stages.push(s), startup),
     (e: Error) => e.name === "DownloadError" && e.message.endsWith(": 404"),
   );
+
   assert.deepEqual(stages, ["download"]);
   assert.ok(asked.includes(`${SNAP}snapshot.bin.br`));
   assert.equal(globalThis.fetch, before); // watchFetch restored
@@ -195,6 +205,7 @@ test("startPython: a missing start file ends the snapshot start with a DownloadE
 test("startPython: a refused Cache still fetches; a Cache that breaks otherwise ends the start with its own error", async () => {
   setCaches({ keys: async () => [], open: async () => Promise.reject(named("QuotaExceededError")) });
   const asked = stubFetch(() => new Response("no", { status: 404 }));
+
   await assert.rejects(
     startPython(mountArgs, () => {}, {}),
     { name: "DownloadError" },
@@ -204,10 +215,12 @@ test("startPython: a refused Cache still fetches; a Cache that breaks otherwise 
   setCaches({ keys: async () => Promise.reject(new TypeError("broken")), open: async () => cacheOf() });
   const asked2 = stubFetch(() => new Response("no", { status: 404 }));
   const stages: Stage[] = [];
+
   await assert.rejects(
     startPython(mountArgs, (s) => stages.push(s), {}),
     (e: Error) => e.name === "TypeError" && e.message === "broken", // the page's reason "unknown"
   );
+
   assert.deepEqual(stages, ["download"]);
   assert.deepEqual(asked2, []);
 });
@@ -215,10 +228,12 @@ test("startPython: a refused Cache still fetches; a Cache that breaks otherwise 
 test("startPython: the normal boot names its stage first; a memory cap needs indexURL", async () => {
   const stages: Stage[] = [];
   const before = globalThis.fetch;
+
   await assert.rejects(
     startPython({ memcap: 512 }, (s) => stages.push(s), {}),
     /needs the URL of Pyodide's runtime/,
   );
+
   assert.deepEqual(stages, ["python"]);
   assert.equal(globalThis.fetch, before);
 });
@@ -226,6 +241,7 @@ test("startPython: the normal boot names its stage first; a memory cap needs ind
 /** A stand-in Pyodide for `boot`: records what is called on it, in order. */
 function fakePy() {
   const calls: string[] = [];
+
   const browser = {
     start: (root: string) => {
       calls.push(`start ${root}`);
@@ -236,6 +252,7 @@ function fakePy() {
       putBack();
     },
   } as unknown as Browser;
+
   const py = {
     loadPackage: async (name: string) => void calls.push(`loadPackage ${name}`),
     FS: { writeFile: (path: string) => void calls.push(`write ${path}`) },
@@ -258,6 +275,7 @@ test("startEngine: the normal boot installs the wheels, then starts the engine i
   const part = { file: { name: "graphics.tar.br", raw: 1, size: 1 }, sab: new SharedArrayBuffer(16) };
   const source = { snapshotURL: "", built: 0, brotliWasm: null, brotliMode: undefined };
   const lazy: unknown[] = [];
+
   const out = await startEngine(
     py,
     {
@@ -278,6 +296,7 @@ test("startEngine: the normal boot installs the wheels, then starts the engine i
       },
     },
   );
+
   assert.deepEqual(stages, ["packages", "engine"]);
   assert.deepEqual(calls, [
     "loadPackage micropip",
@@ -298,6 +317,7 @@ test("startEngine: the normal boot installs the wheels, then starts the engine i
   const snap = fakePy();
   const snapStages: Stage[] = [];
   const snapStartup: Partial<Startup> = {};
+
   await startEngine(
     snap.py,
     { wheel: "https://x.test/dofile.whl" },
@@ -310,6 +330,7 @@ test("startEngine: the normal boot installs the wheels, then starts the engine i
       lazyGraphics: () => assert.fail("no part"),
     },
   );
+
   assert.deepEqual(snapStages, ["engine"]);
   assert.deepEqual(snap.calls, ["import dofile.browser", `start ${ROOT}`]); // no buffer: no keep_breaks
   assert.deepEqual(Object.keys(snapStartup), ["engineS"]);
@@ -354,6 +375,7 @@ test("startEngine without a shared buffer: a graphics part that will not unpack 
       ),
       (e) => e === error,
     );
+
     assert.deepEqual(asked, deleted, error.name);
   }
 });

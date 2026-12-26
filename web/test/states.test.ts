@@ -107,6 +107,7 @@ test("the running banner names the run", () => {
 test("each failed reason has its own first action, and Download all is always offered", () => {
   const reasons: FailReason[] = ["no-wasm", "download", "memory", "updated", "unknown"];
   const first = Object.fromEntries(reasons.map((r) => [r, failedActions(r)[0]]));
+
   assert.deepEqual(first, {
     "no-wasm": "browsers",
     download: "try-again",
@@ -114,6 +115,7 @@ test("each failed reason has its own first action, and Download all is always of
     updated: "reload",
     unknown: "try-again",
   });
+
   for (const r of reasons) assert.ok(failedActions(r).includes("download-all"), r);
   assert.ok(!failedActions("no-wasm").includes("try-again"), "Try again cannot help without WebAssembly");
   assert.match(twiceWords("memory").head, /out of memory/);
@@ -131,6 +133,7 @@ test("the two notes are chosen by the run's rc and error", () => {
 
 test("the engine-state predicates over all sixteen states", () => {
   const members = (p: (st: EngineState) => boolean) => ENGINE_STATE_NAMES.filter((s) => p({ s } as EngineState));
+
   assert.deepEqual(members(engineUp), ["ready", "running", "breaking", "waiting"]);
   assert.deepEqual(members(runOn), ["running", "breaking", "waiting"]);
   assert.deepEqual(members(breakAsked), ["breaking", "waiting"]);

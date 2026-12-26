@@ -20,12 +20,14 @@ const sources = (dir: string): string[] =>
 /** The files of src each file imports or re-exports from. */
 function graph(files: string[]): Map<string, string[]> {
   const known = new Set(files);
+
   return new Map(
     files.map((f) => {
       const text = readFileSync(f, "utf8");
       const specs = [...text.matchAll(/^\s*(?:import|export)\b(?:[^;'"]*?\sfrom)?\s*["']([.#][^"']*)["']/gm)].map(
         (m) => m[1],
       );
+
       const to = specs
         .filter((s) => !/\.(json|css)$/.test(s))
         .map((s) => {
@@ -46,16 +48,19 @@ function cycles(g: Map<string, string[]>): string[][] {
   const stack: string[] = [];
   const out: string[][] = [];
   let next = 0;
+
   const visit = (v: string) => {
     index.set(v, next);
     low.set(v, next++);
     stack.push(v);
+
     for (const w of g.get(v) ?? []) {
       if (!index.has(w)) {
         visit(w);
         low.set(v, Math.min(low.get(v)!, low.get(w)!));
       } else if (stack.includes(w)) low.set(v, Math.min(low.get(v)!, index.get(w)!));
     }
+
     if (low.get(v) === index.get(v)) {
       const group: string[] = [];
       let w: string | undefined;

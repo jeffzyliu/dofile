@@ -31,6 +31,7 @@ test("pasted lines: a line cut because another tab took the engine stops the res
   const { runOne } = await import("#app/views/log/paste-run.ts");
   const { runInTurn, inTurnWords } = await import("#app/views/log/paste.ts");
   await readyEngine();
+
   let ended: unknown = "not yet";
   const pasted = runInTurn(["display 1", "erase results.csv"], runOne).then((r) => {
     ended = r;
@@ -38,21 +39,25 @@ test("pasted lines: a line cut because another tab took the engine stops the res
   });
   state("running");
   assert.equal(client.latestRun.args.code, "display 1");
+
   // another tab takes the engine: the line's run is cut (rc 9998, kind "stopped"), and lastRun is not written
   engine.lost();
   state("other-tab-idle");
   await sleep(20);
+
   // "Use dofile in this tab", the engine starts again, and the visitor runs something
   engine.takeOver();
   await tick();
   await begin();
   client.worker.reply({ type: "started" });
   state("ready");
+
   const next = runCommand("display 2");
   assert.equal(next.how, "started");
   client.latestRun.done.resolve(result());
   await next.done;
   await sleep(20);
+
   const sent = client.workers.flatMap((w) => w.runs.map((r) => r.args.code));
   assert.deepEqual(sent, ["display 1", "display 2"], "the leftover pasted line is never sent");
   assert.deepEqual(ended, { total: 2, ran: 1, stop: { line: 1, why: "taken" } });
@@ -64,13 +69,16 @@ test("pasted lines: a line cut because another tab took the engine stops the res
 
 test("a paste is decided before anything changes (pastePlan): with no engine an ordinary paste (no line runs, no prompt, the machine hears nothing); with an engine that is not ready, refused whole with the toast's words; ready, the lines run; no line is put back into an off field", async () => {
   const { pastePlan, putBack, runOne } = await import("#app/views/log/paste-run.ts");
+
   const linesToRun = (before: string, pasted: string, after: string) => {
     const plan = pastePlan(before, pasted, after);
     return plan.do === "run" ? plan.lines : plan.do === "refused" ? plan.words : null;
   };
+
   const REFUSED = "3 of 3 pasted lines not run: the engine can't take a command now";
   const { runInTurn } = await import("#app/views/log/paste.ts");
   const TEXT = "use wages\nsummarize\nregress y x";
+
   await load(); // nothing cached: the prompt
   engine.decline();
   writable(S.history).value = [];
@@ -80,6 +88,7 @@ test("a paste is decided before anything changes (pastePlan): with no engine an 
   startEngine();
   assert.equal(linesToRun("", TEXT, ""), null, "asking: an ordinary paste");
   engine.start();
+
   // a download, then a start, in progress: refused whole, and one line alone is still an ordinary paste
   assert.deepEqual(pastePlan("", TEXT, ""), { do: "refused", words: REFUSED }, "downloading");
   assert.deepEqual(pastePlan("typed ", "one line\n", " after"), { do: "ordinary" });
@@ -101,6 +110,7 @@ test("a paste is decided before anything changes (pastePlan): with no engine an 
     "2 of 2 pasted lines not run: the engine can't take a command now",
   );
   assert.equal(client.worker.runs.length, 1, "the refused paste sent nothing");
+
   const r = await runInTurn(["a", "b"], runOne);
   assert.deepEqual(r, { total: 2, ran: 0, stop: { line: 1, why: "refused" } });
   assert.equal(putBack(["a", "b"], r, ""), "a");
@@ -115,6 +125,7 @@ test("a paste is decided before anything changes (pastePlan): with no engine an 
   client.dl.done.reject(failure("offline", { kind: "failed", reason: "download" }));
   await tick();
   state("failed");
+
   assert.equal(putBack(["a", "b"], r, ""), null, "not into a disabled field");
   assert.equal(linesToRun("", TEXT, ""), null, "failed: an ordinary paste");
 });
@@ -125,6 +136,7 @@ test("Start engine: what each engine state offers (start.ts startOffer), every s
   const stage = { stage: "download", t0: 0, done: {} } as const;
   const failed = (reason: "no-wasm" | "download" | "memory" | "updated" | "unknown") =>
     ({ s: "failed", reason, detail: "d", message: "m" }) as const;
+
   const table: [Parameters<typeof startOffer>[0], ReturnType<typeof startOffer>][] = [
     // not "no engine": the page load, a download or a start in progress, an engine that is up
     [{ s: "checking-lock" }, null],
@@ -149,10 +161,12 @@ test("Start engine: what each engine state offers (start.ts startOffer), every s
     [{ s: "other-tab-idle" }, "take-over"],
     [{ s: "other-tab-taking" }, "off"],
   ];
+
   for (const [st, offer] of table)
     assert.equal(startOffer(st), offer, `${st.s}${"reason" in st ? ` (${st.reason})` : ""}`);
   const names = new Set(table.map(([st]) => st.s));
   assert.deepEqual([...names].sort(), [...ENGINE_STATE_NAMES].sort(), "every state of the machine is in the table");
+
   // the off controls' toast: what to do where a start is offered; where none is, that the engine is not running
   for (const offer of ["prompt", "retry", "take-over"] as const) {
     assert.equal(startFirst(offer, "see help regress"), "Start the engine to see help regress");
@@ -161,6 +175,7 @@ test("Start engine: what each engine state offers (start.ts startOffer), every s
   assert.equal(startFirst("off", "see help regress"), "The engine isn't running: can't see help regress");
   assert.equal(startFirst("off", "load wages.dta"), "The engine isn't running: can't load wages.dta");
   assert.equal(startFirst("off", "import survey.csv"), "The engine isn't running: can't import survey.csv");
+
   assert.equal(startHint("prompt"), "Start the engine to run code");
   assert.equal(startHint("retry"), "Start the engine to run code");
   assert.equal(startHint("take-over"), "Start the engine to run code");
@@ -173,9 +188,11 @@ test("Start engine pressed (startEngine, the buttons' and Ctrl/Cmd+Enter's one a
   state("none");
   assert.equal(startEngine(), "prompt");
   assert.deepEqual([S.engine.value, S.dialog.value], [{ s: "asking" }, { d: "download" }]);
+
   S.closeDialog(); // another dialog took its place and closed
   assert.equal(startEngine(), "prompt");
   assert.deepEqual([S.engine.value, S.dialog.value], [{ s: "asking" }, { d: "download" }]);
+
   engine.decline();
   assert.equal(startEngine(), "prompt");
   assert.deepEqual([S.engine.value, S.dialog.value], [{ s: "asking" }, { d: "download" }]);
@@ -191,6 +208,7 @@ test("Start engine pressed (startEngine, the buttons' and Ctrl/Cmd+Enter's one a
   state("ready");
   assert.equal(startEngine(), null);
   assert.equal(client.worker.runs.length, 0, "nothing ran");
+
   const ran = runCode("display 1", FILE);
   assert.equal(startEngine(), null);
   state("running");
@@ -227,6 +245,7 @@ test("Start engine pressed (startEngine, the buttons' and Ctrl/Cmd+Enter's one a
   assert.deepEqual([S.engine.value, S.dialog.value], [{ s: "other-tab-idle" }, { d: "other-tab" }]);
   assert.equal(lock.asked.filter((o) => o.steal).length, 0, "the press took no lock");
   assert.deepEqual([client.downloads.length, client.workers.length], [0, 0], "and started nothing");
+
   engine.takeOver();
   state("other-tab-taking");
   assert.equal(startEngine(), "off", "the take-over is in progress");
