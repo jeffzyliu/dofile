@@ -327,10 +327,20 @@ export function resetState() {
   clearLog();
 }
 
-/** Each test starts from resetState() and ends with the drop record as it expected. Call it once at the top of a file. */
+/** The states whose `engine` value had a ticket key: view() (controllers/engine.ts) lists each field, so there are none. */
+const ticketed = new Set<EngineStateName>();
+S.engine.subscribe((st) => {
+  if ("ticket" in st) ticketed.add(st.s);
+});
+
+/** Each test starts from resetState() and ends with the drop record as it expected, and with no ticket on the `engine`
+ *  signal in any state it went through. Call it once at the top of a file. */
 export function useWiring() {
   beforeEach(resetState);
   afterEach(() => {
+    const leaked = [...ticketed];
+    ticketed.clear();
+    assert.deepEqual(leaked, [], "the engine signal's values that had a ticket key");
     checkDrops("at the end of the test");
   });
 }
