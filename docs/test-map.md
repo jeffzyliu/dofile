@@ -482,7 +482,7 @@ Specs:
 - `hook.ts` and `seed.ts` (no tests): the hook's type (`DofileHook`, from `src/app/dev/test-hook.ts`) and the named helpers that
   put the page's state in a shape (an engine state, a banner, log items, ...); the tabs' helpers (`markDirty`, `showTabs`,
   `seedEditorBox`) call the page's `src/app/dev/seeds.ts` through the hook's `documents`, so a seeded tab has a document; `fixtures.ts` holds the helpers shared by
-  several specs (`isPhone`, `ready`, `settled`, `settle`, `putFiles`, `storedText`, `SAMPLE`, and the locators `toastOf`, `bannerOf`, `statusBar`, `toolbarOf`).
+  several specs (`isPhone`, `ready`, `twoFrames`, `settle`, `putFiles`, `storedText`, `SAMPLE`, and the locators `toastOf`, `bannerOf`, `statusBar`, `toolbarOf`).
   `settle(page)` replaces a fixed sleep that asserts "nothing moved after this" (a late focus, a late write, a key's late
   effect): three frames, each followed by a task, and with `{ store: true }` a read of the store between them. Use it after
   the expected event, so the test still fails when the late move exists; a move from a timer longer than a few frames is

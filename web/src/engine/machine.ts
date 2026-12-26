@@ -147,7 +147,7 @@ type Happening =
   | { type: "list-failed"; ticket: Ticket; reason: FetchFailReason; detail: string }
   // the worker
   | { type: "stage"; ticket: Ticket; stage: Stage }
-  | { type: "started"; ticket: Ticket; storeFailure?: StoreCause } // storeFailure: the worker has no file store, and why
+  | { type: "started"; ticket: Ticket; storeFailure?: StoreCause } // storeFailure: why the worker has no file store
   | {
       type: "start-failed";
       ticket: Ticket;
