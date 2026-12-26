@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 
 import type { RunHead } from "#app/types.ts";
 
+import { isComposingKey } from "#app/lib/input/composing.ts";
 import { runheadWords } from "#app/lib/run/words.ts";
 
 import { isPhone, wrap } from "#app/state/layout.ts";
@@ -80,6 +81,8 @@ function FindBar({ total, pre }: { total: number; pre: RefObject<HTMLPreElement 
           findAt.value = 0;
         }}
         onKeyDown={(e) => {
+          if (isComposingKey(e)) return;
+
           if (e.key === "Escape") {
             e.preventDefault();
             close();

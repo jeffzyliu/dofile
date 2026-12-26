@@ -57,6 +57,12 @@ test("the commands in the page are the registry's: every name of commands.json, 
   assert.ok(list.includes(`<code>${whole[0]}</code>`));
 });
 
+test("the switched-off commands are joined as a list: two with 'and', three with commas", () => {
+  const joined = (denied: string[]) => fillCommands("{{denied}}", data, denied);
+  assert.equal(joined(["shell", "webuse"]), "<code>shell</code> and <code>webuse</code>");
+  assert.equal(joined(["cd", "shell", "webuse"]), "<code>cd</code>, <code>shell</code>, and <code>webuse</code>");
+});
+
 test("the commands the page switches off are commands.json's `denied` (browser.py's DENIED), and marked in the list", () => {
   const { denied } = data;
   assert.deepEqual(denied, ["shell", "webuse"]);

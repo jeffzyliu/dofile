@@ -54,30 +54,28 @@ const io: Io = {
   rename: (from, to) => op(`rename ${from}`, () => turns.store.rename(from, to)),
   remove: (path) => op(`remove ${path}`, () => turns.store.remove(path)),
   // in an object: as a bare promise, the runner would wait for it
-  issue: (path, data) => op(`issue ${path}`, async () => ({ answer: turns.store.write(path, data) })),
+  issue: (path, data, expect) => op(`issue ${path}`, async () => ({ answer: turns.store.write(path, data, expect) })),
 };
 
 const turnQueue = new SequentialPromiseQueue();
 
 class TurnTimeout extends Error {
   override name = "TurnTimeout";
+  declare late: Promise<unknown>;
 }
 
 async function callWithTimeout(request: StoreRequest): Promise<unknown> {
   const OP_TIMEOUT_MS = 30_000;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  // async, so that a store method that throws at once still clears the timer
+  const answer = (async () => request.run())();
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
-      reject(
-        new TurnTimeout(
-          `the store did not answer ${request.name} within ${OP_TIMEOUT_MS / 1000} s; it may still do it`,
-        ),
-      );
+      const message = `the store did not answer ${request.name} within ${OP_TIMEOUT_MS / 1000} s; it may still do it`;
+      reject(Object.assign(new TurnTimeout(message), { late: answer }));
     }, OP_TIMEOUT_MS);
   });
 
-  // async, so that a store method that throws at once still clears the timer
-  const answer = (async () => request.run())();
   return Promise.race([answer, late]).finally(() => clearTimeout(timer));
 }
 
@@ -142,8 +140,11 @@ export interface Io {
   /**
    * Starts a write without waiting, so a slow one holds up no other turn; the caller awaits `answer` after its turn.
    */
-  issue(path: string, data: Uint8Array): Turn<Issued>;
+  issue(path: string, data: Uint8Array, expect?: Expectation): Turn<Issued>;
 }
+
+/** What the store may still answer to the call that ended its turn at the time limit; null for another error. */
+export const lateAnswer = (e: unknown): Promise<unknown> | null => (e instanceof TurnTimeout ? e.late : null);
 
 export function turnsOn(s: Target): void {
   turns.store = s;

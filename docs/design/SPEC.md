@@ -1003,7 +1003,7 @@ type Dialog = null | { d: "download" } | { d: "clash"; path: string; index: numb
             | { d: "close-tab"; path: string } | { d: "other-tab" };
 type Banner = { b: "reset"; reason: string; kind: "break" | "crash" | "user"; cause: "error" | "storage" | "folder" | null; run: RunHead | null } | { b: "storage" }
             | { b: "store-failed"; cause: "open" | "copy" } | { b: "download-failed" } | { b: "not-text"; path: string } | { b: "save-failed"; path: string; message: string }
-            | { b: "run-changed"; path: string; by?: "other-tab" | "upload" | "sample" };
+            | { b: "run-changed"; path: string; by?: "other-tab" | "upload" | "sample" | "rename" };
 
 // A signal with one owner is a ReadonlySignal (step 3.5 C): a view that assigns one fails `npm run check`.
 export const engine: ReadonlySignal<EngineState>;        // the engine controller, from the state machine's state; starts as checking-lock
@@ -1177,7 +1177,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     allowed.", "That name is dofile's own."); the bar of a file whose name a command can't hold ("Its name has a character a command can't use: rename the file.", also the .dta tab's); a folder's delete ("Delete
     data/?" / "The folder and its files exist only in this browser. This can't be undone."); an upload with files
     the store refused ("2 files uploaded · 1 failed", the pattern "N files uploaded · M failed"); the live region's "survey.xlsx can't be opened in the
-    editor" and "Couldn't create the file", "Couldn't create the folder", "The upload failed". The rename's refusal from the store is "That name isn't allowed.", the same sentence as for `.` and `..` (`NAME_NOT_ALLOWED`).
+    editor"; the error toasts "Couldn't create the file", "Couldn't create the folder", "The upload failed". A rename the store fails keeps the field open with "Couldn't rename clean.do. Try again."; with no answer in time, "Renaming clean.do is taking too long. It may still be renamed."; without the files, "Couldn't rename clean.do: dofile is open in another tab." A file gone meanwhile closes the field with the error toast "Couldn't rename clean.do: it was moved or deleted.", and when another name field has been opened every one of these is an error toast. A rename that lands late over an open tab whose file was gone: the run-changed banner in the words "The rename changed b.do." / "Reload the renamed file".
   - **4b** `views/editor/Editor.tsx`, `controllers/editor-commands.ts` (fills `editorCommands`), `views/toolbar/RunControls.tsx`
     (built for the section 5 states, each button at one size, 3.4; 4b adds the timers, and the pill's time goes into
     its `Labels` with a sizer of its widest form), `views/status-bar/index.tsx` (built: draws the status bar; 4b adds the
@@ -1737,8 +1737,8 @@ questions" (`docs/phase2-history.md`); the first real deploy's checks are below,
 - **Words decided by the maintainer on 2026-11-12, in the review of all five draft lists** (the entries not named here were decided as written on 2026-11-13; "was" gives the old words, which the code no longer has). 4a: "Enter a name." (was "Type a name."); "A name can't
   contain a line break."; "Its name has a character a command can't use: rename the file."; the delete bodies "The folder
   and its files exist only in this browser. This can't be undone." / "It exists only in this browser. This can't be undone."
-  and Delete all's "This can't be undone."; "2 files uploaded · 1 failed"; the live region's "Couldn't create the file",
-  "Couldn't create the folder", "The upload failed"; "That name isn't allowed." for a refusal from the store too. 4b: "Run is
+  and Delete all's "This can't be undone."; "2 files uploaded · 1 failed"; "Couldn't create the file",
+  "Couldn't create the folder", "The upload failed" (toasts now; the live region alone at first). 4b: "Run is
   not available until the current run ends"; "The engine is starting. Try again when it is ready."; "Run is not available:
   the engine isn't running in this tab"; the status bar's "Loading"; the pasted-line toast "… line 2 can't be run from the
   command line; run it from the editor"; "Their folder was renamed or deleted during the run." (several files; "Its" for

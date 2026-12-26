@@ -31,6 +31,8 @@ import { wrap } from "#app/state/layout.ts";
 import { addBanner, banners, dismiss, openDialog, say, showToast } from "#app/state/notices.ts";
 import { lastRun } from "#app/state/run.ts";
 
+import { isConflict } from "#engine/store.ts";
+
 import { fileTurn } from "./file-turns.ts";
 
 interface TextPart {
@@ -49,6 +51,8 @@ interface Doc {
   content: Signal<TextPart | DtaPart>;
   scroll: StateEffect<unknown> | null; // null: the top
   marked: RunHead | null;
+  // its file is gone, and a rename that took too long may still put another there: Save must not write over that one
+  mayGetFile: boolean;
 }
 
 const records = signal<Doc[]>([]);
@@ -210,7 +214,7 @@ export function addText(path: string, file: string): void {
   if (find(path)) return;
   records.value = [
     ...records.peek(),
-    { path: signal(path), content: signal(textPart(path, file)), scroll: null, marked: null },
+    { path: signal(path), content: signal(textPart(path, file)), scroll: null, marked: null, mayGetFile: false },
   ];
 }
 
@@ -218,7 +222,13 @@ export function addDta(path: string): void {
   if (find(path)) return;
   records.value = [
     ...records.peek(),
-    { path: signal(path), content: signal<TextPart | DtaPart>({ kind: "dta" }), scroll: null, marked: null },
+    {
+      path: signal(path),
+      content: signal<TextPart | DtaPart>({ kind: "dta" }),
+      scroll: null,
+      marked: null,
+      mayGetFile: false,
+    },
   ];
 }
 
@@ -232,7 +242,7 @@ export function close(path: string): void {
 }
 
 /** Takes tabs out while a store call decides whether they close, so that nothing can be typed in them meanwhile. */
-export function setAside(paths: string[]): { close(): void; putBack(): void } {
+export function setAside(paths: string[]): { close(): void; putBack(o?: { mayGetFile: boolean }): void } {
   const before = records.peek();
   const docs = before.filter((d) => paths.includes(d.path.peek()));
   const activeBefore = active.peek();
@@ -259,7 +269,8 @@ export function setAside(paths: string[]): { close(): void; putBack(): void } {
           if ((b.b === "run-changed" || b.b === "save-failed") && b.path === path) dismiss(b);
       }
     },
-    putBack() {
+    putBack({ mayGetFile } = { mayGetFile: false }) {
+      for (const d of docs) d.mayGetFile ||= mayGetFile; // an earlier rename may still land
       const now = records.peek();
       batch(() => {
         records.value = [
@@ -343,6 +354,7 @@ export function reload(path: string, file: string): void {
   const d = find(path);
   if (!textOfDoc(d)) return;
   d!.content.value = textPart(path, file);
+  d!.mayGetFile = false;
   for (const b of banners.peek()) if ((b.b === "run-changed" || b.b === "save-failed") && b.path === path) dismiss(b);
 }
 
@@ -358,6 +370,7 @@ export function ranOver(
   const d = find(path);
   const part = textOfDoc(d);
   if (!d || !part) return "same";
+  d.mayGetFile = false;
 
   const r = followRun(part.state.peek().doc.toString(), part.saved.peek(), text);
   if (r.t === "same") return "same";
@@ -381,6 +394,16 @@ export function ranOver(
   if (!dirty) for (const b of banners.peek()) if (b.b === "run-changed" && b.path === path) dismiss(b);
   return r.t === "shown" ? "shown" : dirty ? "kept" : "same";
 }
+
+/** The file has come, but could not be read. */
+export function gotUnreadFile(path: string): void {
+  const d = find(path);
+  if (!d) return;
+  d.mayGetFile = false;
+  cancelSave(path);
+}
+
+export const mayGetFile = (path: string): boolean => find(path)?.mayGetFile === true;
 
 export const stateOf = (path: string): EditorState | undefined => textOfDoc(find(path))?.state.peek();
 
@@ -416,15 +439,23 @@ export async function save(path: string | undefined = activeTab.peek() ?? undefi
   const ours = () => isOpen(d) && d.content.peek() === part;
   let written = d.path.peek();
 
-  try {
+  const write = async () => {
     const issued = await fileTurn(function* (io) {
       if (!ours()) return null;
       written = d.path.peek();
-      return yield* io.issue(written, new TextEncoder().encode(fileText(text, part.form, written)));
+      const bytes = new TextEncoder().encode(fileText(text, part.form, written));
+      return yield* io.issue(written, bytes, d.mayGetFile ? "absent" : undefined);
     });
-    if (!issued) return false;
+    return (await issued?.answer) ?? null;
+  };
 
-    await issued.answer;
+  try {
+    const saved = await write().catch((e) => {
+      // an earlier Save wrote the file in the way: had the rename landed, the tab would still wait or have dropped this Save
+      if (isConflict(e) && !d.mayGetFile) return write();
+      throw e;
+    });
+    if (!saved) return false;
   } catch (e) {
     const message = (e as Error)?.message ?? String(e);
     if (ours()) addBanner({ b: "save-failed", path: d.path.peek(), message });
@@ -436,6 +467,7 @@ export async function save(path: string | undefined = activeTab.peek() ?? undefi
   if (now !== null) {
     part.saved.value = text;
     part.form = savedForm(part.form, written);
+    d.mayGetFile = false;
     for (const b of banners.peek()) if ((b.b === "save-failed" || b.b === "run-changed") && b.path === now) dismiss(b);
   }
 

@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 
 import {
   bannerOf,
+  composingKey,
   engineState,
   expect,
   isPhone,
@@ -845,6 +846,11 @@ test("Find in the log: every match counted and numbered in the log's order, Ente
     log.locator("mark.on").evaluate((m) => m.closest(".head, .runhead, .note, .echo")?.className ?? "out");
 
   await expect.poll(current).toBe("head");
+
+  await composingKey(field, "Enter");
+  await composingKey(field, "Escape");
+  await settle(page);
+  await expect(count).toHaveText("1 of 5");
 
   await field.press("Enter");
   await expect(count).toHaveText("2 of 5");
@@ -1971,6 +1977,9 @@ test("the command line: Enter runs and clears, ↑ recalls; a paste of lines run
   await expect(log).toContainText("42");
   await ready(page);
 
+  await composingKey(field, "ArrowUp");
+  await settle(page);
+  await expect(field).toHaveValue("");
   await field.press("ArrowUp");
   await expect(field).toHaveValue("display 6*7");
   await field.fill("");

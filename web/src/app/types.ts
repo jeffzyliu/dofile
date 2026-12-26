@@ -88,7 +88,7 @@ export type Banner =
   | { b: "download-failed" }
   | { b: "not-text"; path: string }
   | { b: "save-failed"; path: string; message: string }
-  | { b: "run-changed"; path: string; by?: "other-tab" | "upload" | "sample" };
+  | { b: "run-changed"; path: string; by?: "other-tab" | "upload" | "sample" | "rename" };
 export type BannerName = Banner["b"];
 export type BannerOf<K extends BannerName> = Extract<Banner, { b: K }>;
 export type Place = "files" | "editor" | "log" | "output";

@@ -3,6 +3,7 @@ import { useLayoutEffect } from "preact/hooks";
 import { formatSize } from "#app/lib/files/bytes.ts";
 import type { Row } from "#app/lib/files/tree.ts";
 import { parentOf } from "#app/lib/files/tree.ts";
+import { isComposingKey } from "#app/lib/input/composing.ts";
 
 import { fresh } from "#app/state/files.ts";
 import { openDialog } from "#app/state/notices.ts";
@@ -94,6 +95,8 @@ function RenameField({ field, row }: { field: Renaming; row: Row }) {
         ref={input}
         onInput={() => clearProblem(field)}
         onKeyDown={(e) => {
+          if (isComposingKey(e)) return;
+
           if (e.key === "Enter") {
             e.preventDefault();
             void endRename(e.currentTarget.value);

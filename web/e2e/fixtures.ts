@@ -77,6 +77,14 @@ export function retryFirstGoto(page: Page) {
   };
 }
 
+// Both shapes of a key that an input method takes: Safari sends the one that ends a composition after compositionend, so
+// only its keyCode tells.
+export const composingKey = (field: Locator, key: string) =>
+  field.evaluate((el, key) => {
+    for (const init of [{ isComposing: true }, { keyCode: 229 }])
+      el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }));
+  }, key);
+
 export const toastOf = (page: Page) => page.locator(".toast");
 export const bannerOf = (scope: Page | Locator, hasText?: string | RegExp) =>
   scope.locator(".banner", hasText === undefined ? undefined : { hasText });

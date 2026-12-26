@@ -2,6 +2,7 @@ import { signal } from "@preact/signals-core";
 import { useRef } from "preact/hooks";
 
 import { takesRun } from "#app/lib/engine/predicates.ts";
+import { isComposingKey } from "#app/lib/input/composing.ts";
 import { refusedRunWords } from "#app/lib/run/words.ts";
 import { isTypedInput, straightenInserted } from "#stata/straighten.ts";
 
@@ -57,17 +58,19 @@ export function CommandLine() {
   const busy = offer === null && !takesRun(engine.value);
 
   const onKey = (e: KeyboardEvent) => {
+    if (isComposingKey(e)) return;
+
     const list = history.value;
 
     if (offer !== null) {
-      if (e.key === "Enter" && !e.isComposing) {
+      if (e.key === "Enter") {
         e.preventDefault();
         if (!e.repeat) showToast(startHint(offer), "error");
       }
       return;
     }
 
-    if (e.key === "Enter" && !e.isComposing) {
+    if (e.key === "Enter") {
       e.preventDefault();
       if (!e.repeat) submit();
     } else if (e.key === "ArrowUp" && list.length) {

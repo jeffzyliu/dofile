@@ -169,6 +169,42 @@ test("a take-over reads the open text tabs again: a clean one shows the other ta
   assert.deepEqual(banners(), []);
 });
 
+test("a take-over whose store does not give an open file in time: the tab keeps its text and the console says why", async (t) => {
+  await load();
+  store.texts.set("a.do", "old");
+  D.addText("a.do", "old");
+  const { read } = store;
+  let isAsked = false;
+  store.read = () => {
+    isAsked = true;
+    return new Promise(() => {});
+  };
+  const warn = t.mock.method(console, "warn", () => {});
+  const unhandled = t.mock.fn();
+  process.on("unhandledRejection", unhandled);
+
+  engine.lost();
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    engine.takeOver();
+    for (let i = 0; i < 50 && !isAsked; i++) await new Promise((resolve) => setImmediate(resolve));
+    assert.ok(isAsked, "the open tab is read again");
+    t.mock.timers.tick(31_000);
+    for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve));
+  } finally {
+    t.mock.timers.reset();
+    store.read = read;
+    process.off("unhandledRejection", unhandled);
+  }
+
+  assert.equal(unhandled.mock.callCount(), 0);
+  assert.match(
+    warn.mock.calls.map((c) => String(c.arguments[0])).join("\n"),
+    /\[dofile\] follow a\.do: .*did not answer/,
+  );
+  assert.equal(D.textOf("a.do"), "old");
+});
+
 test("Download all with nothing to download (no files, or folders only) makes no zip, says nothing and resolves false", async () => {
   setUp();
   store.blocked = false;

@@ -458,7 +458,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   }
 
   async #fetchGraphics(part: GraphicsPart, fetch: PartFetch): Promise<void> {
-    const fresh = part.fresh;
+    let fresh = part.fresh;
     const t0 = performance.now();
 
     let cache: Cache | null = null;
@@ -475,18 +475,29 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       if (fresh) await cache?.delete(part.url).catch(() => {});
       hit = await cache?.match(part.url);
       if (hit) bytes = new Uint8Array(await hit.arrayBuffer());
-      else {
+
+      // the site once cached a download that had ended short
+      if (hit && bytes?.length !== part.file.size) {
+        await cache?.delete(part.url).catch(() => {});
+        hit = undefined;
+        bytes = null;
+        fresh = true;
+      }
+
+      if (!bytes) {
         fetch.downloading = true;
         this.#showGraphics(part);
         bytes = await this.#downloadGraphics(part, fetch, fresh);
-        // cached only beside start files that are cached already
-        if (cache && (await cache.match(part.heapURL)))
-          await cache
-            .put(part.url, new Response(bytes, { headers: { "Content-Type": "application/octet-stream" } }))
-            .catch((e: any) => console.warn(`[dofile] graphics part not cached: ${e?.name}: ${e?.message}`));
       }
+
       if (bytes.length !== part.file.size)
         throw new Error(`${part.url}: ${bytes.length} bytes arrived, the build's list says ${part.file.size}`);
+
+      // cached only beside start files that are cached already
+      if (!hit && cache && (await cache.match(part.heapURL)))
+        await cache
+          .put(part.url, new Response(bytes, { headers: { "Content-Type": "application/octet-stream" } }))
+          .catch((e: any) => console.warn(`[dofile] graphics part not cached: ${e?.name}: ${e?.message}`));
     } catch (e: any) {
       why = `the graphics files could not be downloaded (${e?.message ?? e}); they are fetched again when next needed`;
     }

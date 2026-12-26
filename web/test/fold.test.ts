@@ -21,7 +21,14 @@ const toggle = (rects = 1) => {
   return t;
 };
 const key = (k: string, defaultPrevented = false) => {
-  const e = { key: k, defaultPrevented, preventCount: 0, preventDefault: () => e.preventCount++ };
+  const e = {
+    key: k,
+    defaultPrevented,
+    isComposing: false,
+    keyCode: 0,
+    preventCount: 0,
+    preventDefault: () => e.preventCount++,
+  };
   return e;
 };
 const listFocus = () => (focusWanted.value ? [focusWanted.value.anywhere] : []);
@@ -65,13 +72,14 @@ test("Esc in the open, folded list folds it, takes the key and focuses the butto
   assert.deepEqual([filesOpen.value, e.preventCount, t.focusCount, listFocus()], [false, 1, 1, []]);
 });
 
-test("Esc does nothing for another key, a handler that used it, a closed list, an undrawn or missing button", () => {
+test("Esc does nothing for another key, a handler that used it, a closed list, an undrawn or missing button, an input method's own Esc", () => {
   const cases: [string, ReturnType<typeof key>, boolean, ReturnType<typeof toggle> | null][] = [
     ["another key", key("Enter"), true, toggle()],
     ["used already", key("Escape", true), true, toggle()],
     ["closed", key("Escape"), false, toggle()],
     ["button not drawn (a wide screen, a phone)", key("Escape"), true, toggle(0)],
     ["no button", key("Escape"), true, null],
+    ["an input method's", { ...key("Escape"), isComposing: true }, true, toggle()],
   ];
 
   for (const [why, e, open, t] of cases) {

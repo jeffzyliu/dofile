@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { TestContext } from "node:test";
 import { beforeEach, test } from "node:test";
 import "fake-indexeddb/auto";
 import { effect } from "@preact/signals-core";
@@ -99,6 +100,108 @@ test("Save writes the tab's text in the file's form and clears the dot and the b
   edit("win.csv", "");
   D.update("win.csv", { changes: { from: 0, to: 1, insert: "" } });
   assert.equal(tab("win.csv")?.dirty, false, "the saved text is what Save wrote");
+});
+
+// The rename's turn has ended at its time limit; land() lets the store do it. A later rename waits for it, as in IndexedDB.
+async function renameTooLong(t: TestContext, from: string, to: string) {
+  const { rename } = store;
+  let land = () => {};
+  const landing = new Promise<void>((resolve) => {
+    land = resolve;
+  });
+  let landed: Promise<void> | null = null;
+  store.rename = (...args) => {
+    landed = (landed ?? landing).then(() => rename.apply(store, args));
+    return landed;
+  };
+  t.after(() => {
+    store.rename = rename;
+  });
+
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const refused = assert.rejects(Ops.renameEntry(from, to), { name: "TurnTimeout" });
+    for (let i = 0; i < 50 && !landed; i++) await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(31_000);
+    await refused;
+  } finally {
+    t.mock.timers.reset();
+  }
+  return land;
+}
+const changedBanner = (path: string) =>
+  until(() => S.banners.value.some((b) => b.b === "run-changed" && b.path === path), "the banner", { tries: 400 });
+
+async function openOnGone(from: string, to: string) {
+  await openWithText(from, "theirs");
+  await openWithText(to, "old");
+  await store.remove(to);
+  await refresh();
+}
+
+for (const when of ["before", "after"] as const)
+  test(`a rename that lands after its time limit, onto an open tab whose file is gone: a Save pressed ${when} it lands does not write over the renamed file`, async (t) => {
+    await openOnGone("a.do", "b.do");
+    const land = await renameTooLong(t, "a.do", "b.do");
+
+    edit("b.do", "mine ");
+    land();
+    if (when === "before") assert.equal(await D.save("b.do"), false);
+    await changedBanner("b.do");
+    assert.equal(await stored("b.do"), "theirs");
+    assert.equal(D.textOf("b.do"), "mine old");
+
+    assert.equal(await D.save("b.do"), true, "with the banner shown, Save replaces it knowingly");
+    assert.equal(await stored("b.do"), "mine old");
+    assert.deepEqual(S.banners.value, []);
+  });
+
+test("a rename that lands late, and then cannot be read: the banner still comes, and Save works again", async (t) => {
+  await openOnGone("a.do", "b.do");
+  const land = await renameTooLong(t, "a.do", "b.do");
+  const { read } = store;
+  store.read = async () => {
+    throw new Error("the store failed");
+  };
+  try {
+    edit("b.do", "mine ");
+    land();
+    await changedBanner("b.do");
+  } finally {
+    store.read = read;
+  }
+
+  assert.equal(await D.save("b.do"), true);
+  assert.equal(await stored("b.do"), "mine old");
+});
+
+test("two quick Saves while a rename may still land: the newer text is the one saved", async (t) => {
+  await openOnGone("a.do", "b.do");
+  await renameTooLong(t, "a.do", "b.do");
+
+  edit("b.do", "1 ");
+  const first = D.save("b.do");
+  edit("b.do", "2 ");
+  assert.deepEqual(await Promise.all([first, D.save("b.do")]), [true, true]);
+  assert.equal(await stored("b.do"), "2 1 old");
+  assert.equal(tab("b.do")?.dirty, false);
+  assert.deepEqual(S.banners.value, []);
+});
+
+test("a rename that lands late in a folder being renamed: the tab, under its new path, has the banner and is not saved over the file", async (t) => {
+  await openOnGone("data/a.do", "data/b.do");
+  const land = await renameTooLong(t, "data/a.do", "data/b.do");
+
+  edit("data/b.do", "mine ");
+  const folder = Ops.renameEntry("data", "input");
+  await sleep(5);
+  land();
+  await folder;
+  await changedBanner("input/b.do");
+  assert.equal(await stored("input/b.do"), "theirs");
+  assert.equal(D.textOf("input/b.do"), "mine old");
+  assert.equal(await D.save("input/b.do"), true);
+  assert.equal(await stored("input/b.do"), "mine old");
 });
 
 test("Save: no tab, or a .dta tab, saves nothing; a store that refuses gives the save-failed banner, which a Save that works removes, and no other tab's", async () => {

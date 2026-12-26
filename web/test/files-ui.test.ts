@@ -1609,6 +1609,38 @@ test("rename to a text name: a file that is not text closes its tab with the not
   assert.deepEqual(S.banners.value, []);
 });
 
+test("rename to a text name that the store writes and then does not give in time: the rename stands, and the tab that cannot be read closes", async (t) => {
+  await reset({ "a.do": "1", "v.dta": "x" });
+  for (const p of ["a.do", "v.dta"]) await openFile(p);
+  const { read } = store;
+  let isAsked = false;
+  store.read = () => {
+    isAsked = true;
+    return new Promise(() => {});
+  };
+  const warn = t.mock.method(console, "warn", () => {});
+
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const renamed = Ops.renameEntry("v.dta", "v.csv");
+    renamed.catch(() => {}); // awaited below
+    for (let i = 0; i < 50 && !isAsked; i++) await new Promise((resolve) => setImmediate(resolve));
+    assert.ok(isAsked, "the store was read after the rename");
+    t.mock.timers.tick(10 * 60_000);
+    await renamed;
+  } finally {
+    t.mock.timers.reset();
+    store.read = read;
+  }
+
+  assert.deepEqual(
+    D.tabs.value.map((tab) => [tab.path, tab.kind]),
+    [["a.do", "text"]],
+  );
+  assert.equal(await textOf("v.csv"), "x");
+  assert.match(warn.mock.calls.map((c) => String(c.arguments[0])).join("\n"), /did not answer read v\.csv/);
+});
+
 test("rename to a text name: the new name opened while the store is read keeps one tab for it", async () => {
   await reset({ "a.do": "1", "w.dta": "a,b\n" });
   for (const p of ["a.do", "w.dta"]) await openFile(p);

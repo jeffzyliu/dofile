@@ -1322,7 +1322,7 @@ const LAZY = {
   snapshot: { ...LIST.snapshot, graphics: PART },
 };
 const PART_URL = `${BASE}snapshot/${PART.name}`;
-function partFetch(answers: (number | "offline")[]) {
+function partFetch(answers: (number | "offline" | "short")[]) {
   const files = fakeFetch();
   const modes: (RequestCache | undefined)[] = [];
   const gates: (() => void)[] = [];
@@ -1333,6 +1333,7 @@ function partFetch(answers: (number | "offline")[]) {
     const answer = answers.shift();
     await new Promise<void>((resolve) => gates.push(resolve));
     if (answer === undefined || answer === "offline") throw new TypeError("fetch failed");
+    if (answer === "short") return new Response(content(PART.size - 1, 1));
     return new Response(content(PART.size, answer));
   };
 
@@ -1404,6 +1405,41 @@ test("graphics part: the shared buffer is pending while the part is fetched, the
   assert.deepEqual(page.header(), [1, PART.size, 0], "still the landed copy: no retry");
   await sleep(20);
   assert.equal(f.modes.length, 1);
+});
+
+test("graphics part: a download that ends short fails the part and is not kept in the Cache; the next one lands", async () => {
+  const caches = fakeCaches();
+  const f = partFetch(["short", 1]);
+  const page = lazyPage(f.fetch, caches);
+
+  const done = await page.eng.download();
+  await startWorker(page.eng, done.build);
+  await f.release();
+  await until(() => page.states.at(-1) === "failed", "failed");
+  assert.ok(!(await cached(caches)).includes(`snapshot/${PART.name}`), "not kept");
+
+  page.say("again");
+  await f.release();
+  await until(() => page.states.at(-1) === "landed", "landed");
+  assert.deepEqual(partBytes(page.got.sab!), content(PART.size, 1));
+});
+
+test("graphics part: a cached copy of the wrong size is dropped and downloaded again, past the HTTP cache", async () => {
+  const caches = fakeCaches();
+  const f = partFetch([1]);
+  const page = lazyPage(f.fetch, caches);
+  const cache = await caches.open("dofile-snapshot-777");
+  await cache.put(PART_URL, new Response(content(PART.size - 1, 1)));
+
+  const done = await page.eng.download();
+  await startWorker(page.eng, done.build);
+  await until(() => f.modes.length > 0 || page.states.at(-1) === "failed", "a fetch of the part");
+  assert.deepEqual(f.modes, ["reload"]);
+  await f.release();
+  await until(() => page.states.at(-1) === "landed", "landed");
+
+  assert.ok(!page.states.includes("failed"));
+  assert.deepEqual(new Uint8Array(await (await cache.match(PART_URL))!.arrayBuffer()), content(PART.size, 1));
 });
 
 test("graphics part: the worker says it is damaged: dropped from the Cache, pending again (tries + 1), and fetched again with cache reload", async () => {
