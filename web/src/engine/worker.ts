@@ -94,6 +94,7 @@ const table: OpTable = {
       const python = await startPython(args, stage, startup);
       py = python.py;
       errnoCodes = py.ERRNO_CODES;
+
       // mount's `brotli`: "wasm" forces brotli-wasm
       graphics.mounted({
         snapshotURL: args.snapshot ?? "",
@@ -101,7 +102,9 @@ const table: OpTable = {
         brotliWasm: python.brotli,
         brotliMode: args.brotli,
       });
+
       mirror = new WorkMirror(py.FS, py.PATH, errorForPage);
+
       const tFiles = performance.now();
       stage("files");
       await mirror.copyStore(() => self.dofileStore ?? openStore());
@@ -147,6 +150,7 @@ const table: OpTable = {
       try {
         await booted;
         graphics.runStarts();
+
         // counted before the engine runs: a run whose op fails after it ran changed e() and r() too
         const resultsId = ++resultsRunId;
         const result = await runNow({ code, fresh_locals, plot_theme }, id);
@@ -243,10 +247,12 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
   {
     const before = mirror!.beforeRun();
     const t0 = performance.now();
+
     // Positional: a plain Pyodide call passes no keyword arguments; undefined (not null) is Python's None.
     // Python reads the buffer only during a run: a Break pressed while an op ahead of the run was answered waits there
     // for it (Python would take it as no run's and drop it), and the page clears it when it sends a run
     setInterruptBuffer(interrupt);
+
     let result: RunResult;
     try {
       let text: string;
@@ -257,12 +263,15 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
       } finally {
         if (!pythonDied()) setInterruptBuffer(null); // it would throw, in place of the error that ended Python
       }
+
       result = JSON.parse(text);
     } catch (e) {
       throw await saveFailedRun(before, e);
     }
+
     const t1 = performance.now();
     Object.assign(result, await mirror!.saveRun(before));
+
     // The Python side gave engine and encode; save is writing the run's files to the store.
     const k = result.timing;
     if (k)

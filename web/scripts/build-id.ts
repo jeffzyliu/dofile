@@ -111,6 +111,7 @@ function differences(what: string, record: Partial<BuildInputs>, current: BuildI
     why.push(
       `the dofile wheel differs (${what} ${record.wheelHash?.slice(0, 12)}, build ${current.wheelHash.slice(0, 12)})`,
     );
+
   if (!record.extraWheels) why.push(`the ${what} has no record of the extra wheels`);
   else {
     const names = [...new Set([...Object.keys(record.extraWheels), ...Object.keys(current.extraWheels)])].sort();
@@ -122,6 +123,7 @@ function differences(what: string, record: Partial<BuildInputs>, current: BuildI
       }
     }
   }
+
   if (record.pyodide !== current.pyodide)
     why.push(`the Pyodide version differs (${what} ${record.pyodide}, build ${current.pyodide})`);
   return why;
@@ -157,6 +159,7 @@ export function stageStaleness(current: BuildInputs, dir: string = publicDir): s
   } catch {
     return `nothing is staged in ${dir} (no readable stage.json). ${fix}`;
   }
+
   const why = differences("staged", record, current);
   for (const [path, size] of Object.entries(record.files ?? {})) {
     const have = existsSync(`${dir}/${path}`) ? statSync(`${dir}/${path}`).size : null;

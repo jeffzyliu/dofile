@@ -31,13 +31,16 @@ const here = new URL("..", import.meta.url);
 const OUT = process.env.SNAPSHOT_OUT
   ? `${process.env.SNAPSHOT_OUT.replace(/\/*$/, "")}/`
   : fileURLToPath(new URL("public/snapshot/", here));
+
 // PYTHONOPTIMIZE=2 by default: docstrings and `assert` statements are left out of everything imported or compiled, in
 // the snapshot and after the restore (the flag is part of the heap). Smaller heap. SNAPSHOT_STRIP_DOCS=0 builds without.
 // The settings come from knobs() (build-id.ts), and the manifest records them.
 const settings = knobs();
 const stripDocs = settings.optimize === 2;
+
 // what the snapshot is built from, with their hashes: the manifest records it
 const record = inputs();
+
 // The lazy graphics part (docs/lazy-matplotlib.md): matplotlib and what only it needs stay out of the heap and the
 // bundle, in a third file that the page fetches after the start files. SNAPSHOT_NO_MPL=0 builds one snapshot
 // with everything in it.
@@ -159,6 +162,7 @@ if (noMpl) {
     `dso log: ${gone.length} of ${log.length} entries point at removed files: ${gone.map((r) => r.libName).join(", ")}`,
   );
   py._module.__dsoLog = log.filter((r) => !gone.includes(r));
+
   const bad = py
     .runPython(`
 import sys
@@ -169,12 +173,15 @@ import sys
 }
 
 const saved = bundle(py, "/lib/python3.14/site-packages");
+
 const copies = zeroLibraryCopies(py);
 lap(
   `zeroed ${copies.zeroed} copies of native libraries in the heap (${(copies.bytes / 1e6).toFixed(1)} MB; ${copies.kept} left as they were)`,
 );
+
 const free = zeroFreeMemory(py);
 lap(`zeroed ${(free.bytes / 1e6).toFixed(1)} MB of free memory in the heap (${free.blocks} blocks)`);
+
 const heap = makeSnapshot(py);
 lap(
   `snapshot ${(heap.length / 1e6).toFixed(0)} MB, ${saved.index.length} files ${(saved.blob.length / 1e6).toFixed(0)} MB, ${saved.dso!.length} libraries`,
@@ -261,6 +268,7 @@ files.add(f"{site}/_dofile_graphics_warm.txt")
 json.dumps({"files": sorted(files), "pyc": pyc, "warm": len(warm)})
 `),
   );
+
   const index: BundleIndex = listed.files.map((path: string) => ({ path, size: py2.FS.stat(path).size }));
   const blob = new Uint8Array(index.reduce((n, f) => n + f.size, 0));
   let at = 0;
@@ -269,10 +277,12 @@ json.dumps({"files": sorted(files), "pyc": pyc, "warm": len(warm)})
     blob.set(data, at);
     at += data.length;
   }
+
   const raw = packGraphics(index, blob);
   const packed = await compress(raw);
   const back = unpackWasm(brotli, new Uint8Array(packed), raw.length);
   if (Buffer.compare(Buffer.from(back), Buffer.from(raw)) !== 0) throw new Error("the decoded graphics part differs");
+
   graphics = { name: "graphics.brotli.bin", raw: raw.length, size: packed.length, packed };
   lap(
     `graphics part: ${index.length} files (${(listed.pyc / 1e6).toFixed(1)} MB of .pyc, ${listed.warm} modules to warm), ${(raw.length / 1e6).toFixed(1)} MB, ` +

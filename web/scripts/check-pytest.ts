@@ -28,6 +28,7 @@ const REPO_TESTS = ["tests/test_engine.py"];
 
 if (hasFlag("--child")) {
   const file = arg("--child", "");
+
   // --ios: Pyodide's loader creates no WebAssembly trampoline function (getPyEMTrampolinePtr) for an iPhone/iPad
   // navigator.userAgent; this makes Node look like that, to run the suite the way an iPhone runs the engine
   if (hasFlag("--ios"))
@@ -39,16 +40,20 @@ if (hasFlag("--child")) {
         maxTouchPoints: 5,
       },
     });
+
   const py = (await loadPyodide({ stdout: (s) => console.log(s), stderr: (s) => console.log(s) })) as SnapshotPy;
   await py.loadPackage(["pytest", "numpy", "scipy", "matplotlib"], { messageCallback: () => {} });
   await installEngine(py);
+
   for (const d of ["tests_opendta", "tests"]) {
     py.FS.mkdirTree(`/repo/${d}`);
     py.FS.mount(py.FS.filesystems.NODEFS, { root: `${repo}/${d}` }, `/repo/${d}`);
   }
+
   py.FS.mkdirTree("/work");
   py.FS.writeFile("/tmp/pytest_report.py", readFileSync(`${repo}/web/scripts/pytest_report.py`));
   if (!hasFlag("--no-shim")) py.runPython("from dofile import linalgshim; linalgshim.install()");
+
   py.globals.set("FILE", file);
   py.globals.set("OUT", "/tmp/result.json");
   py.runPython(`
@@ -56,7 +61,9 @@ import os, sys
 os.chdir("/work"); sys.path.insert(0, "/tmp")
 import pytest_report
 pytest_report.run(OUT, ["/repo/" + FILE, "-q", "-p", "no:cacheprovider", "--rootdir=/repo", "-o", "addopts="])`);
+
   mkdirSync(out, { recursive: true });
+
   // the table is one entry shorter without the trampoline: proof of which mode ran
   const result = {
     ...JSON.parse(py.FS.readFile("/tmp/result.json", { encoding: "utf8" })),
@@ -78,18 +85,22 @@ const files = arg("--paths", null)?.split(",") ?? [
     .map((f) => `tests_opendta/tests/${f}`),
   ...REPO_TESTS,
 ];
+
 for (const f of files)
   if (!existsSync(`${repo}/${f}`)) {
     console.error(`no such file: ${f}`);
     process.exit(2);
   }
+
 mkdirSync(out, { recursive: true });
 const t0 = performance.now();
 const timeouts: string[] = [];
 const crashed: string[] = [];
+
 const runOne = async (file: string) => {
   const started = performance.now();
   rmSync(`${out}/${basename(file)}.json`, { force: true }); // a result left by an earlier run would hide a crash
+
   const { code, timedOut } = await runChild(
     fileURLToPath(import.meta.url),
     [
@@ -102,11 +113,13 @@ const runOne = async (file: string) => {
     ],
     { limitS: timeoutS },
   );
+
   if (timedOut) timeouts.push(file);
   const s = ((performance.now() - started) / 1000).toFixed(0);
   if (!timedOut && !existsSync(`${out}/${basename(file)}.json`)) crashed.push(file);
   console.log(`${timedOut ? "TIMEOUT" : code === 0 ? "done   " : `exit ${code}`} ${file} (${s} s)`);
 };
+
 await runShards(files, shards, runOne);
 console.log(
   `\n${((performance.now() - t0) / 1000).toFixed(0)} s: ${files.length} files, ${timeouts.length} timed out, ${crashed.length} without a result`,

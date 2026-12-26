@@ -172,12 +172,14 @@ export function restoreOptions(
 ): PyodideConfig {
   const e = new Uint32Array(heap.buffer, heap.byteOffset, 3);
   const image = heap.length - e[1];
+
   const createPyodideModule = async (cfg: Parameters<CreateModule>[0]) => {
     const m = await create(cfg);
     lap("start the wasm module");
     m.growMemory(image);
     writeFiles(m.FS, index, blob);
     lap("write site-packages");
+
     // The recorded addresses come from the original heap's malloc; here malloc doesn't know them, so a library's
     // start-up allocations could land on another library's range. Reserve the whole span first.
     const lo = Math.min(...dso.map((r) => r.memoryBase));
@@ -185,6 +187,7 @@ export function restoreOptions(
     const reserved = m._malloc(hi);
     if (reserved > lo) throw snapshotError(`snapshot: cannot reserve ${lo}..${hi}, malloc returned ${reserved}`);
     m.__dsoReplay = dso.map((r) => ({ ...r }));
+
     // Each dlopen needs a scope object (`global ? null : {}`) that collects the exports of its local dependencies;
     // without it a later call fails with "Dynamic linking error: cannot resolve symbol" (scipy's LAPACK wrapper needs
     // dsytrf_).
@@ -194,8 +197,10 @@ export function restoreOptions(
         { global: r.global, nodelete: r.nodelete, allowUndefined: r.allowUndefined },
         r.global ? null : {},
       );
+
     // Python holds the handle dlopen gave it for each library and dlsyms through it later
     for (const r of dso) if (r.handle) m.LDSO.loadedLibsByHandle[r.handle] = m.LDSO.loadedLibsByName[r.libName];
+
     m.__dsoReplay = null;
     m.__dsoLog = [];
     lap(`re-link ${dso.length} libraries`);
@@ -237,6 +242,7 @@ export function* unpackWasmSteps(
   const Code = brotli.BrotliStreamResultCode;
   let at = 0;
   let code: number | undefined;
+
   for (let inAt = 0; inAt < input.length || code === undefined; inAt += inStep) {
     const chunk = input.subarray(inAt, inAt + inStep);
     let used = 0;
@@ -248,10 +254,12 @@ export function* unpackWasmSteps(
       used += r.input_offset;
       code = r.code;
     } while (code === Code.NeedsMoreOutput);
+
     if (code !== Code.NeedsMoreInput && code !== Code.ResultSuccess)
       throw snapshotError(`snapshot: brotli decompression failed (code ${code})`);
     if (inAt + inStep < input.length) yield at;
   }
+
   if (code !== Code.ResultSuccess || at !== rawSize) throw truncated(at, rawSize);
   return out;
 }
@@ -274,6 +282,7 @@ export async function unpackNative(input: Uint8Array<ArrayBuffer>, rawSize: numb
     .stream()
     .pipeThrough(new DecompressionStream("brotli" as CompressionFormat))
     .getReader();
+
   let at = 0;
   for (;;) {
     const r = await reader.read();
@@ -282,6 +291,7 @@ export async function unpackNative(input: Uint8Array<ArrayBuffer>, rawSize: numb
     out.set(r.value, at);
     at += r.value.length;
   }
+
   if (at !== rawSize) throw truncated(at, rawSize);
   return out;
 }

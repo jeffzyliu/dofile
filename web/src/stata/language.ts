@@ -59,6 +59,7 @@ function macro(stream: StringStream): void {
 
 function isCommand(word: string): boolean {
   if (word in COMMANDS) return true;
+
   // an abbreviation: some command starts with it and allows this short a form
   let lo = 0;
   let hi = SORTED.length;
@@ -67,6 +68,7 @@ function isCommand(word: string): boolean {
     if (SORTED[mid] < word) lo = mid + 1;
     else hi = mid;
   }
+
   for (let i = lo; i < SORTED.length && SORTED[i].startsWith(word); i++)
     if (word.length >= COMMANDS[SORTED[i]]) return true;
   return false;
@@ -77,6 +79,7 @@ export const stata = StreamLanguage.define<State>({
   startState: () => ({ comment: 0, quote: 0, atCommand: true }),
   token(stream, state) {
     if (stream.sol() && !state.comment) state.atCommand = true;
+
     if (state.comment) {
       // inside /* */, which nests
       while (!stream.eol()) {
@@ -87,6 +90,7 @@ export const stata = StreamLanguage.define<State>({
       }
       return "comment";
     }
+
     if (state.quote) {
       // inside `"..."', which nests
       while (!stream.eol()) {
@@ -97,30 +101,36 @@ export const stata = StreamLanguage.define<State>({
       }
       return "string";
     }
+
     if (stream.eatSpace()) return null;
     if (state.atCommand && stream.match(/^\*.*/)) return "comment"; // * comments only where a command could start
     if (stream.match("/*")) {
       state.comment = 1;
       return "comment";
     }
+
     if (stream.match(/^\/\/.*/)) return "comment"; // also /// (continuation)
     if (stream.match('`"')) {
       state.quote = 1;
       return this.token!(stream, state);
     }
+
     if (stream.eat("`")) {
       macro(stream);
       return "variableName.special";
     }
+
     if (stream.match(/^\$\{[^}]*\}?/) || stream.match(/^\$\w+/)) return "variableName.special";
     if (stream.eat('"')) {
       while (!stream.eol() && stream.next() !== '"');
       return "string";
     }
+
     if (stream.match(/^(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i)) {
       state.atCommand = false;
       return "number";
     }
+
     const word = stream.match(/^[A-Za-z_][\w.]*/) as RegExpMatchArray | null;
     if (word) {
       const w = word[0];
@@ -132,6 +142,7 @@ export const stata = StreamLanguage.define<State>({
       }
       return KEYWORDS.has(w) ? "keyword" : null;
     }
+
     const c = stream.next();
     if (c === ":" || c === "{") state.atCommand = true; // by x: cmd, quietly: cmd, { cmd
     return c && "=<>!&|+-*/^".includes(c) ? "operator" : null;

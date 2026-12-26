@@ -30,6 +30,7 @@ export const runChild = (
     const child = spawn(process.execPath, [script, ...childArgs], {
       stdio: onLine ? ["ignore", "pipe", "inherit"] : "ignore",
     });
+
     let pending = "";
     let timedOut = false;
     const timer =
@@ -39,6 +40,7 @@ export const runChild = (
             child.kill("SIGKILL");
           }, limitS * 1000)
         : null;
+
     child.stdout?.on("data", (d) => {
       pending += d;
       for (;;) {
@@ -49,6 +51,7 @@ export const runChild = (
         onLine?.(line);
       }
     });
+
     child.on("exit", (code) => {
       if (timer) clearTimeout(timer);
       resolve({ code, timedOut });

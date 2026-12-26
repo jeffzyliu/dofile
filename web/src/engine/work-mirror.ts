@@ -77,6 +77,7 @@ export class WorkMirror {
   async copyStore(storeOf: () => MirrorStore): Promise<void> {
     this.#fs.mkdirTree(ROOT);
     let cause: StoreCause = "open";
+
     try {
       this.#store = storeOf();
       const copy = await this.#store.takeAll();
@@ -147,22 +148,27 @@ export class WorkMirror {
    */
   async saveRun(before: FileInfo[]): Promise<SavedRun> {
     const was = new Map(before.map((f) => [f.path, f]));
+
     const stored = (path: string): Stored => {
       const owed = this.#unsaved.get(path);
       return owed !== undefined ? owed : (was.get(path) ?? null);
     };
+
     const now = new Set<string>();
     const changes: RunChange[] = [];
     const unread: RunChange[] = [];
     let readError: unknown;
+
     for (const f of this.walk()) {
       now.add(f.path);
       const old = was.get(f.path);
       const touched = !old || old.dir !== f.dir || (!f.dir && (old.size !== f.size || old.mtime !== f.mtime));
       if (!touched && !this.#unsaved.has(f.path)) continue;
+
       const has = stored(f.path);
       if (f.dir && has?.dir) continue; // deleted and made again
       const status = has ? "modified" : "created";
+
       try {
         changes.push({ ...f, status, data: f.dir ? undefined : this.#fs.readFile(`${ROOT}/${f.path}`) });
       } catch (e) {
@@ -170,12 +176,15 @@ export class WorkMirror {
         readError = e;
       }
     }
+
     for (const path of new Set([...was.keys(), ...this.#unsaved.keys()])) {
       const has = stored(path); // null: the store never had it, so there is nothing to delete
       if (has && !now.has(path)) changes.push({ path, dir: has.dir, size: 0, mtime: 0, status: "removed" });
     }
+
     if (!changes.length && !unread.length) return { files: [], skipped: [] };
     if (!this.#store) return { files: [], skipped: [], store_error: this.#storeError!.message };
+
     let saved: AppliedRun;
     try {
       if (unread.length) throw readError;
@@ -186,6 +195,7 @@ export class WorkMirror {
       if (!unread.length && refusal.name !== QUOTA) return { files: [], skipped: [], store_error: refusal.message };
       return this.#saveApart(changes, unread, refusal);
     }
+
     this.#unsaved = new Map();
     this.#takeAfterRun(saved);
     return { files: saved.files, skipped: saved.skipped };
@@ -202,6 +212,7 @@ export class WorkMirror {
   async #saveApart(changes: RunChange[], unread: RunChange[], refusal: PageError): Promise<SavedRun> {
     const saved: SavedRun = { files: [], skipped: [] };
     let why = unread.length ? null : refusal; // the store's last refusal
+
     const removed = changes.filter((c) => c.status === "removed");
     const swapped = changes.filter(
       (c) => c.status !== "removed" && (c.dir ? c.status === "modified" : removed.some((r) => within(r.path, c.path))),
@@ -211,10 +222,12 @@ export class WorkMirror {
     const folders = free.filter((c) => c.dir);
     const growth = (c: RunChange) => c.size - (this.#unsaved.get(c.path)?.size ?? 0);
     const files = free.filter((c) => c.data).sort((a, b) => growth(a) - growth(b));
+
     const save = async (batch: RunChange[]) => {
       // an earlier batch took the journal: what the page replaced meanwhile is not owed any more
       const owed = batch.filter((c) => this.#unsaved.has(c.path));
       if (!owed.length) return true;
+
       let applied: AppliedRun;
       try {
         applied = await this.#store!.applyRun(owed, this.#refusedFiles());
@@ -222,11 +235,13 @@ export class WorkMirror {
         why = this.#errorOf(e);
         return false;
       }
+
       for (const c of owed) this.#unsaved.delete(c.path);
       const owedBefore = new Set(this.#unsaved.keys());
       this.#takeAfterRun(applied);
       saved.files.push(...applied.files);
       saved.skipped.push(...applied.skipped);
+
       // as applyRun lists them: files lost with a folder the page renamed or removed
       for (const { path, dir, status } of [...changes, ...unread])
         if (
@@ -242,9 +257,12 @@ export class WorkMirror {
 
     const above = (some: RunChange[]) => folders.filter((d) => some.some((f) => within(f.path, d.path)));
     const quotaOnly = () => !why || why.name === QUOTA;
+
     if (unread.length) await save([...above(files), ...files]);
+
     // the first one refused ends it: the rest needs more room (or the store has another fault)
     if (quotaOnly()) for (const f of files) if (!(await save([...above([f]), f]))) break;
+
     const owed = (c: RunChange) => this.#unsaved.has(c.path);
     const refused = [...files, ...unread].filter(owed);
     if (!refused.length) {
@@ -254,7 +272,9 @@ export class WorkMirror {
       const short = above(refused);
       await save(folders.filter((d) => !short.some((s) => within(d.path, s.path))));
     }
+
     if (!this.#unsaved.size) return saved;
+
     const left = [...changes.filter((c) => c.data), ...unread].filter(owed).map((c) => c.path);
     const names = (left.length ? left : [...this.#unsaved.keys()]).sort();
     const more = names.length > 3 ? ` and ${names.length - 3} more` : "";
@@ -262,6 +282,7 @@ export class WorkMirror {
     if (unread.some(owed)) reasons.add(refusal.message);
     if (why && changes.some((c) => c.data && owed(c))) reasons.add(why.message);
     const held = left.length && removed.some((r) => this.#unsaved.has(r.path));
+
     saved.store_error =
       `${names.slice(0, 3).join(", ")}${more} (${[...reasons].join("; ") || (why ?? refusal).message})` +
       (held ? "; the files it deleted stay stored until these are kept" : "");
@@ -307,13 +328,16 @@ export class WorkMirror {
     // rmdir refuses the current folder (EBUSY), which a do-file's `cd` may have left inside a folder that goes
     const cwd = this.#fs.cwd();
     if (within(cwd, ROOT)) this.#fs.chdir(ROOT);
+
     for (const path of resync.paths) {
       if (this.#exists(`${ROOT}/${path}`)) this.#removeTree(`${ROOT}/${path}`);
       this.#forget(path); // /work has the store's version there now: a run's refused write to it is not owed any more
     }
+
     // a run's deletion of a folder the page has something in, or made, is not owed any more
     for (const path of [...resync.infos.map((i) => i.path), ...resync.dirs])
       for (let p = path; p !== "."; p = this.#path.dirname(p)) this.#unsaved.delete(p);
+
     this.#putRecords(resync);
     for (const path of resync.dirs) this.#fs.mkdirTree(`${ROOT}/${path}`);
     if (within(cwd, ROOT)) this.#fs.chdir(this.#nearestFolder(cwd));

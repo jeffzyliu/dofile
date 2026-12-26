@@ -91,6 +91,7 @@ const editor = (dev: boolean): UserConfig => {
   const now = inputs();
   const unstaged = stageStaleness(now);
   if (unstaged) throw new Error(unstaged);
+
   const extraWheels = Object.keys(now.extraWheels);
   return {
     // No fallback to the editor for a path that is not a file: a missing page is a 404

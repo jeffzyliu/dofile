@@ -74,6 +74,7 @@ export function writeSeq(region: SeqRegion, write: (writer: SeqWriter) => undefi
   const staged = new Map<number, number>();
   let source: Uint8Array | null = null;
   let open = true;
+
   const writer: SeqWriter = {
     setWord(at, value) {
       if (!open) throw closed();
@@ -137,6 +138,7 @@ export function readSeq<T>(region: SeqRegion, read: (reader: SeqReader) => NotTh
         return bytes.slice(0, count > 0 ? Math.min(count, bytes.length) : 0);
       },
     };
+
     let value: T | undefined;
     let thrown: { error: unknown } | null = null;
     try {
@@ -154,6 +156,7 @@ export function readSeq<T>(region: SeqRegion, read: (reader: SeqReader) => NotTh
       if (performance.now() >= deadline) return { seq, busy: true };
       continue;
     }
+
     if (thrown) throw thrown.error;
     if (isThenable(value)) throw new TypeError("readSeq's callback must be synchronous");
     return { seq, value: value as T };

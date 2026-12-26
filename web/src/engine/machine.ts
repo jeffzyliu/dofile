@@ -352,6 +352,7 @@ function BREAK(m: In<"running">, at: number): Step {
       null,
     );
   }
+
   const { ticket, run, t0 } = m.state;
   return step({ ...m, state: { s: "breaking", ticket, run, t0, resetAt: at + m.env.graceMs } }, [
     { do: "interrupt", ticket },
@@ -386,8 +387,10 @@ function TWICE(m: In<"starting-worker">, reason: FailReason, cause: string): Ste
   const effects: Effect[] = [
     { do: "end-worker", ticket: m.state.ticket, ending: { kind: "failed-twice", reason: detail } },
   ];
+
   // the start files may be at fault (not for memory or WebAssembly): a reload then downloads them fresh
   if (reason !== "memory" && reason !== "no-wasm") effects.push({ do: "forget-download" });
+
   effects.push(
     { do: "close-dialog", dialog: "download", focusEditor: false },
     { do: "say", line: "failed-twice" },
@@ -409,17 +412,21 @@ function RESET(
   const next = issue(m);
   const effects: Effect[] = [];
   if (old.s === "breaking") effects.push({ do: "cancel-break-timer" });
+
   effects.push(
     { do: "end-worker", ticket: old.ticket, ending: { kind: "reset", reset: kind, reason: lost(reason) } },
     { do: "fetch-list", ticket: next },
   );
+
   if (isIn("engineUp", old))
     effects.push(
       { do: "add-reset-banner", reason, kind, cause, run: isIn("runOn", old) ? old.run : null },
       { do: "say", line: "reset" },
       { do: "engine-gone" },
     );
+
   if (isIn("runOn", old)) effects.push({ do: "end-run", result: cutResult(lost(reason), kind) });
+
   return step(
     {
       ...m,
@@ -435,6 +442,7 @@ function RESET(
 function LOST(m: In<Exclude<RowName, Grouped<"otherTab">>>): Step {
   const old = m.state;
   const effects: Effect[] = [];
+
   if (old.s === "downloading") effects.push({ do: "abort-download", ticket: old.ticket });
   if (old.s === "breaking") effects.push({ do: "cancel-break-timer" });
   if (isIn("workerReachable", old)) {
@@ -444,6 +452,7 @@ function LOST(m: In<Exclude<RowName, Grouped<"otherTab">>>): Step {
       ending: { kind: "stopped", reason: lost("another tab took over") },
     });
   }
+
   effects.push({ do: "block-store" }, { do: "engine-gone" }, { do: "show-dialog", dialog: "other-tab" });
   if (isIn("runOn", old)) effects.push({ do: "end-run", result: cutResult(lost("another tab took over"), "stopped") });
   return step({ ...m, crashes: 0, state: { s: "other-tab-idle" } }, effects);
@@ -499,6 +508,7 @@ const TABLE: { [R in RowName]: Row<R> } = {
     "download-done": (m, e) => {
       const next = issue(m);
       const stage = firstStage(m.env);
+
       return step(
         {
           ...m,
@@ -531,8 +541,10 @@ const TABLE: { [R in RowName]: Row<R> } = {
     "lock-lost": LOST,
     stage: (m, e) => {
       const { stage, t0, done } = m.state;
+
       // a stage seen twice (the snapshot start reads the cache after the download)
       if (e.stage === stage) return step(m);
+
       // a stage that comes back adds up its time
       return step(
         {

@@ -49,8 +49,10 @@ export const sitePagesDev = (editorURL: (host: string) => string): Plugin => ({
         res.statusCode = 404;
         return void res.end();
       }
+
       const page = sitePageFor(path);
       if (!page) return next();
+
       try {
         const html = readFileSync(fileURLToPath(new URL(`./${page}`, web)), "utf8");
         const filled = fillTokens(html, { editorURL: editorURL(req.headers.host ?? "localhost") });

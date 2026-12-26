@@ -11,6 +11,7 @@ const RETRY_MS = 10_000;
 /** What is wrong with the two addresses now (empty: nothing). `get` is fetch, or a test's stand-in. */
 export async function problems(site: string, editor: string, get: typeof fetch = fetch): Promise<string[]> {
   const out: string[] = [];
+
   // a redirect is not followed: a login page or another site in its place must not count as the page
   const load = async (url: string) => {
     try {
@@ -21,6 +22,7 @@ export async function problems(site: string, editor: string, get: typeof fetch =
       out.push(`${url}: ${e}`);
     }
   };
+
   const landing = await load(site);
   if (landing)
     try {
@@ -30,6 +32,7 @@ export async function problems(site: string, editor: string, get: typeof fetch =
     } catch (e) {
       out.push(`${site}: ${e}`);
     }
+
   const app = await load(editor);
   for (const [name, value] of [
     ["Cross-Origin-Opener-Policy", "same-origin"],
@@ -47,6 +50,7 @@ if (import.meta.main) {
   const [site = PRODUCTION_SITE_URL, editor = PRODUCTION_EDITOR_URL] = args;
   if (args.length % 2 || !(waitS >= 0))
     throw new Error("usage: node scripts/smoke.ts [<site URL> <editor URL>] [--wait <s>]");
+
   const until = Date.now() + waitS * 1000;
   for (;;) {
     const found = await problems(site, editor);
@@ -54,11 +58,13 @@ if (import.meta.main) {
       console.log(`ok: ${site} and ${editor}`);
       break;
     }
+
     if (Date.now() >= until) {
       const mark = process.env.GITHUB_ACTIONS === "true" ? "::error::" : "error: ";
       for (const p of found) console.log(`${mark}${p}`);
       process.exit(1);
     }
+
     console.log(`not yet (${found.join("; ")}); again in ${RETRY_MS / 1000} s`);
     await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
   }

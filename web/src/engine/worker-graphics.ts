@@ -117,10 +117,12 @@ export function graphicsWorker(env: GraphicsEnv) {
         longest: 0,
       };
     }
+
     const u = rec.unpack;
     const t = performance.now();
     const r = u.steps.next();
     u.longest = Math.max(u.longest, secondsSince(t));
+
     if (r.done) {
       rec.unpack = {
         phase: "unpacked",
@@ -151,6 +153,7 @@ export function graphicsWorker(env: GraphicsEnv) {
    */
   function waitGraphics(ms: number): string {
     if (written()) return "";
+
     const interrupt = env.interrupt();
     for (;;) {
       let read = { seq: 0, busy: true } as SeqRead<PartRead>; // set by waitStep's read
@@ -227,12 +230,15 @@ export function graphicsWorker(env: GraphicsEnv) {
       if (e instanceof ReadFailed) return void readFailed(e);
       throw e;
     }
+
     if (!landed) return;
+
     const { copy } = landed;
     rec.unpack = { phase: "native", copy };
     rec.nativeRunning = true;
     const still = () => rec.unpack.phase === "native" && rec.unpack.copy === copy;
     const t0 = performance.now();
+
     unpackNative(landed.bytes!, rec.part!.file.raw)
       .then(
         (raw) => {
@@ -265,6 +271,7 @@ export function graphicsWorker(env: GraphicsEnv) {
     rec.timer = 0;
     const t = performance.now();
     let read = { seq: 0, busy: true } as SeqRead<PartRead>; // set by idleStep's read
+
     try {
       const step = idleStep(
         { ...work(), runsInFlight: rec.runsInFlight, idleFor: t - rec.idleSince },
@@ -298,6 +305,7 @@ export function graphicsWorker(env: GraphicsEnv) {
       else dropDamaged(e);
       return;
     }
+
     idleSoon(0);
   }
 
@@ -307,6 +315,7 @@ export function graphicsWorker(env: GraphicsEnv) {
     const w =
       u.phase === "warming" ? u : { phase: "warming" as const, copy: u.copy, at: 0, t0: performance.now(), longest: 0 };
     rec.unpack = w;
+
     try {
       w.at = env.browser().warm_graphics(w.at, w.at < HEAVY_WARM_MODULES ? 1 : WARM_BATCH);
     } catch (e) {
@@ -315,6 +324,7 @@ export function graphicsWorker(env: GraphicsEnv) {
       rec.unpack = { phase: "warmed" };
       return;
     }
+
     w.longest = Math.max(w.longest, secondsSince(t));
     if (w.at < 0) {
       console.info(
@@ -368,6 +378,7 @@ export function graphicsWorker(env: GraphicsEnv) {
         );
         rec.run.writtenAt = 0;
       }
+
       rec.runsInFlight--; // counted as it arrived
       rec.idleSince = performance.now();
       nativeSoon();

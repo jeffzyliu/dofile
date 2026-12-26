@@ -22,13 +22,17 @@ function stored(): Theme {
 function themeButton() {
   const button = document.getElementById("theme") as HTMLButtonElement | null;
   if (!button) return;
+
   let theme = stored();
+
   const apply = () => {
     if (theme === "system") delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme;
+
     button.setAttribute("aria-label", ARIA[theme]);
     const word = button.querySelector(".label-text");
     if (word) word.textContent = WORD[theme];
+
     try {
       if (theme === "system") localStorage.removeItem(KEY);
       else localStorage.setItem(KEY, theme);
@@ -36,6 +40,7 @@ function themeButton() {
       /* storage refused: the choice lasts until the page closes */
     }
   };
+
   button.hidden = false;
   button.addEventListener("click", () => {
     theme = NEXT[theme];
@@ -55,6 +60,7 @@ async function copyText(text: string) {
     field.style.cssText = "position:fixed;opacity:0";
     document.body.append(field);
     field.select();
+
     const ok = document.execCommand("copy");
     field.remove();
     return ok;
@@ -66,16 +72,19 @@ function copyButtons() {
   for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-copy]")) {
     b.hidden = false; // hidden in the HTML: without this script it would do nothing
     let timer: ReturnType<typeof setTimeout> | undefined;
+
     b.addEventListener("click", async () => {
       if (!(await copyText(b.dataset.copy ?? ""))) {
         if (status) status.textContent = "Couldn't copy: select the text and copy it by hand";
         return;
       }
+
       b.classList.add("done"); // the button's face says Copied (site.css); its name stays "Copy …"
       if (status) status.textContent = ""; // so the same words are read again on a second press
       setTimeout(() => {
         if (status) status.textContent = "Copied to the clipboard";
       }, ANNOUNCE_DELAY_MS);
+
       clearTimeout(timer);
       timer = setTimeout(() => b.classList.remove("done"), COPIED_MS);
     });

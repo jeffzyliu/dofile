@@ -105,16 +105,19 @@ const server = createServer((req, res) => {
     res.writeHead(403).end();
     return;
   }
+
   if (existsSync(path) && statSync(path).isDirectory()) path = join(path, "index.html");
   if (!existsSync(path)) {
     res.writeHead(404).end();
     return;
   }
+
   const ext = extname(path);
   const { raw, br } = body(path);
   const useBr = br && /\bbr\b/.test(req.headers["accept-encoding"] ?? "");
   const payload = useBr ? br : raw;
   const hashed = url.pathname.includes("/assets/");
+
   res.writeHead(200, {
     "Content-Type": TYPES[ext] ?? "application/octet-stream",
     "Content-Length": payload.length,
@@ -128,6 +131,7 @@ const server = createServer((req, res) => {
     "Cross-Origin-Opener-Policy": "same-origin",
     "Cross-Origin-Embedder-Policy": "require-corp",
   });
+
   served.bytes += payload.length;
   res.end(payload);
 });
@@ -181,17 +185,21 @@ const CODES: Record<string, string> = { display: "display 1", graph: GRAPH };
 const runAndTime = (code: string) =>
   new Promise<Timed>((resolve) => {
     const imageLimitMs = 30_000; // declared here: the function is sent to the page as text
+
     const shown = () =>
       [...document.querySelectorAll("img")].filter(
         (i) => /^(data:image\/png|blob:)/.test(i.src) && i.complete && i.naturalWidth > 0,
       ).length;
+
     const before = shown();
     const t0 = performance.now();
+
     window.__dofile.run(code).then((r) => {
       const resultAt = performance.now();
       const n = r?.images?.length ?? 0;
       const out = { t0, resultAt, rc: r?.rc, images: n, newGraphs: r?.new_graphs ?? 0 };
       if (!n) return resolve(out);
+
       const poll = () => {
         if (shown() > before) resolve({ ...out, imageAt: performance.now() });
         else if (performance.now() - resultAt > imageLimitMs) resolve(out);
@@ -279,9 +287,11 @@ async function visit(
     // a profile on disk: Playwright's in-memory WebKit context drops the Cache API on a reload
     ctx = await webkit.launchPersistentContext(dir);
   } else ctx = await browser.newContext(); // a new context: nothing cached
+
   await ctx.addInitScript(watchEngine);
   await ctx.addInitScript(`window.__runAndTime = ${runAndTime.toString()};`);
   if (firstRun) await ctx.addInitScript(runAtReady, { code: CODES[firstRun], delayMs: firstRunDelayMs });
+
   // the graphics part's request: to see that the throttle reaches the worker's fetch
   const partRequests: PartRequest[] = [];
   ctx.on("requestfinished", async (req) => {
@@ -295,6 +305,7 @@ async function visit(
       fromServiceWorkerOrCache: (await req.response())?.fromServiceWorker() ?? null,
     });
   });
+
   const page = await ctx.newPage();
   if (net.mbps) {
     const cdp = await ctx.newCDPSession(page);
@@ -306,12 +317,14 @@ async function visit(
       uploadThroughput: net.mbps * BYTES_PER_S_PER_MBPS,
     });
   }
+
   const notes: string[] = []; // the snapshot start's own breakdown ("download 12.0s, decompress 0.6s, ..."), from the worker's console
   const partNotes: string[] = []; // a lazy build's "[dofile] graphics part: landed|written|warmed ..." lines
   page.on("console", (m) => {
     if (m.text().includes("[dofile] snapshot start")) notes.push(m.text().replace("[dofile] snapshot start: ", ""));
     if (m.text().includes("[dofile] graphics part")) partNotes.push(m.text().replace("[dofile] ", ""));
   });
+
   // waits for a "graphics part: <what>" line at or after index `from` of partNotes
   const partLine = async (what: string, from = 0, limitMs = WAIT_LIMIT_MS) => {
     const t = Date.now();
@@ -320,20 +333,25 @@ async function visit(
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
   };
+
   const url = `${base}/?test${mode === "snapshot" ? "" : "&snapshot=0"}`; // the snapshot is the page's default; ?test: its state, for a failure's message
   served.bytes = 0;
   await page.goto(url);
   const cold = await secondsToReady(page);
   const coldBytes = served.bytes; // at ready: a lazy build's part may not be in yet
+
   if (during) {
     if (!lazy) throw new Error("--during-import needs a lazy build (a graphics part in start-files.json)");
     await partLine("landed");
     const coldParts = partNotes.length;
+
     await page.reload();
     const warm = await secondsToReady(page);
+
     const t = Date.now();
     await partLine("written", coldParts); // the import's idle steps follow
     const writtenAtMs = Date.now() - t;
+
     await new Promise((resolve) => setTimeout(resolve, importDelayMs));
     const warmedBeforeSubmit = partNotes.slice(coldParts).some((n) => n.startsWith("graphics part: warmed"));
     const x = await page.evaluate((code) => window.__runAndTime(code), CODES[during]);
@@ -353,12 +371,15 @@ async function visit(
       partRequests,
     };
   }
+
   if (firstRun) {
     // the run submitted at ready (init script)
     await page.waitForFunction(() => window.__firstRun, null, { timeout: WAIT_LIMIT_MS });
     const r = (await page.evaluate(() => window.__firstRun))!;
+
     if (lazy) await partLine("landed");
     const coldParts = partNotes.length;
+
     // the return visit: the init script submits the same run again
     await page.reload();
     const warm = await secondsToReady(page);
@@ -366,6 +387,7 @@ async function visit(
     const w = (await page.evaluate(() => window.__firstRun))!;
     if (lazy) await partLine("warmed", coldParts); // only for its notes: the run above did not wait for it
     await ctx.close();
+
     const timed = (x: Timed, ready: number): FirstRunTimes => ({
       ready,
       result: sec(x.resultAt),
@@ -375,6 +397,7 @@ async function visit(
       rc: x.rc,
       images: x.images,
     });
+
     return {
       ...timed(r, cold),
       partNote: partNotes[0],
@@ -384,10 +407,13 @@ async function visit(
       warmPartNotes: partNotes.slice(coldParts),
     };
   }
+
   if (lazy) await partLine("landed");
   const coldParts = partNotes.length;
+
   await page.reload(); // the same context: its HTTP cache and Cache API are kept
   const warm = await secondsToReady(page);
+
   // the return visit's first graph: after the part is written and imported (lazy), or at ready
   if (lazy) await partLine("warmed", coldParts);
   const g = await page.evaluate((code) => window.__runAndTime(code), GRAPH);
@@ -446,6 +472,7 @@ for (let rep = 1; rep <= reps; rep++) {
             );
             continue;
           }
+
           const r = await visit(mode, net, job);
           jobResults[mode][net.key][job.key].push(r);
           console.log(
@@ -454,8 +481,10 @@ for (let rep = 1; rep <= reps; rep++) {
         }
         continue;
       }
+
       const r = await visit(mode, net);
       const cell = cells[mode][net.key];
+
       cell.cold.push(r.cold);
       cell.warm.push(r.warm);
       cell.coldBytesFromHost = r.coldBytesFromHost;
@@ -463,22 +492,26 @@ for (let rep = 1; rep <= reps; rep++) {
         cell.coldNotes.push(r.coldNote);
         cell.warmNotes.push(r.warmNote);
       }
+
       cell.visits.push({
         coldPartNotes: r.coldPartNotes,
         warmPartNotes: r.warmPartNotes,
         partRequests: r.partRequests,
         warmGraph: r.warmGraph,
       });
+
       console.log(
         `rep ${rep}  ${net.label.padEnd(16)} ${mode.padEnd(8)} cold ${r.cold.toFixed(2)} s  warm ${r.warm.toFixed(2)} s  (host sent ${(r.coldBytesFromHost / 1e6).toFixed(1)} MB on the cold visit)  warm graph ${JSON.stringify(r.warmGraph)}  part ${(r.coldPartNotes ?? []).join("; ")} | ${(r.warmPartNotes ?? []).join("; ")}  req ${JSON.stringify(r.partRequests)}`,
       );
     }
   }
 }
+
 const median = (a: number[]) => {
   const s = [...a].sort((x, y) => x - y);
   return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
 };
+
 for (const m of modes)
   for (const n of nets) {
     const c = cells[m][n.key];
@@ -486,6 +519,7 @@ for (const m of modes)
     c.medianCold = median(c.cold);
     c.medianWarm = median(c.warm);
   }
+
 const list = startList; // the snapshot's manifest.json is not deployed
 writeFileSync(
   out,
