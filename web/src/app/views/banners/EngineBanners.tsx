@@ -189,8 +189,8 @@ function StoppingBanner({ st }: { st: EngineStateOf<"breaking"> }) {
   const ref = useFocusOnLeave<HTMLDivElement>();
   return (
     <Banner kind="warn" ref={ref} actions={secondsSinceBreak(st) >= STOPPING_AFTER_S && <KeepWaitingButton />}>
-      <b>Stopping…</b> This command can't stop until it ends. <b>{resetIn(secondsToReset(st))}</b> the data in memory is lost;
-      your files are kept.
+      <b>Stopping…</b> This command can't stop until it ends. <b>{resetIn(secondsToReset(st))}</b> the data in memory is
+      lost; your files are kept.
     </Banner>
   );
 }

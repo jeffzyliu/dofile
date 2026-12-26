@@ -45,7 +45,8 @@ export function startClock(): () => void {
 export const secondsSince = (t0: number) => Math.max(0, (now.value - t0) / 1000);
 
 /** While Break waits for a command: the whole seconds left before the engine is reset ("resets in 4 s"). */
-export const secondsToReset = (st: EngineStateOf<"breaking">) => Math.max(0, Math.ceil((st.resetAt - now.value) / 1000));
+export const secondsToReset = (st: EngineStateOf<"breaking">) =>
+  Math.max(0, Math.ceil((st.resetAt - now.value) / 1000));
 
 /** While Break waits for a command: the seconds since Break was pressed (`resetAt` is that moment plus the grace). */
 export const secondsSinceBreak = (st: EngineStateOf<"breaking">) => (now.value - (st.resetAt - BREAK_GRACE_MS)) / 1000;
