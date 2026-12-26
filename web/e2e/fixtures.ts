@@ -6,7 +6,11 @@
 // A context the test makes itself (launchPersistentContext, browser.newContext) is not covered: call keepFiles(context).
 // Every page goto is retried once when a fresh page's first navigation stalls (retryFirstGoto, below). A page the test
 // makes itself (context.newPage()) is not covered: call retryFirstGoto(page).
-import type { BrowserContext, Locator, Page } from "@playwright/test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import type { BrowserContext, BrowserType, Locator, Page, TestInfo } from "@playwright/test";
 import { test as base, errors, expect } from "@playwright/test";
 
 export { expect };
@@ -40,6 +44,33 @@ export const keepFiles = (context: BrowserContext) =>
     storage.persist = async () => true;
   });
 
+/** Run `use` in a context on a profile on disk, as a real browser has, with storage kept, then close it and remove the
+ *  profile. Playwright's own context keeps storage in memory, and WebKit drops the whole Cache API when such a page is
+ *  reloaded. The options are the project's. A page `use` opens needs retryFirstGoto(page). */
+export async function withProfile(
+  type: BrowserType,
+  testInfo: TestInfo,
+  use: (context: BrowserContext) => Promise<void>,
+) {
+  const dir = mkdtempSync(join(tmpdir(), "dofile-e2e-"));
+  const u = testInfo.project.use;
+  const context = await type.launchPersistentContext(dir, {
+    baseURL: u.baseURL,
+    userAgent: u.userAgent,
+    viewport: u.viewport,
+    deviceScaleFactor: u.deviceScaleFactor,
+    isMobile: u.isMobile,
+    hasTouch: u.hasTouch,
+  });
+  try {
+    await keepFiles(context);
+    await use(context);
+  } finally {
+    await context.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /** Make `page.goto` retry once when it times out while the page is still at about:blank. On Linux, WebKit now and then
  *  cancels a fresh page's first navigation (WebKit bug 325840) and goto waits out its timeout with nothing loaded.
  *  Nothing else is retried: another error, a timeout on a page that has left about:blank, a second timeout. */
@@ -70,6 +101,14 @@ export const engineState = (page: Page) => page.evaluate(() => document.document
 
 /** Wait for the engine to be ready (a start can take minutes without a snapshot in the Cache). */
 export const ready = (page: Page) => expect.poll(() => engineState(page), { timeout: 300_000 }).toBe("ready");
+
+/** Run code through the page's run controller, and check its return code. */
+export async function run(page: Page, code: string, rc = 0) {
+  const r = await page.evaluate((code) => window.__dofile.run(code), code);
+  expect(r, "the engine was ready").not.toBeNull();
+  expect(r!.rc, r!.log.slice(-2000)).toBe(rc);
+  return r!;
+}
 
 /** Two animation frames: what a signal change renders has been laid out. */
 export const twoFrames = (page: Page) =>

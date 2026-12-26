@@ -309,14 +309,9 @@ test("rename in place: F2; a name in use keeps the field open with the reason; E
   expect(await storedText(page, "main.do")).toBe("1\n");
 });
 
-test("a renamed row drawn after the visitor clicked into the editor leaves the focus in the editor", async ({
-  page,
-}) => {
-  test.skip(isPhone(page), "a phone shows the tree and the editor in separate views: a hidden row takes no focus");
-  await setUp(page, { "a.do": "1\n" });
-  await row(page, /^a\.do/).click();
-  // the store's lists wait for the test, so the renamed row is drawn only when the test says
-  await page.evaluate(() => {
+/** Hold the store's lists, so a renamed row is drawn only when the test calls `window.__answer()`. */
+const holdLists = (page: Page) =>
+  page.evaluate(() => {
     const s = window.__dofile.store;
     const real = s.list;
     let answer!: () => void;
@@ -327,6 +322,14 @@ test("a renamed row drawn after the visitor clicked into the editor leaves the f
     };
     s.list = () => gate.then(() => real.call(s));
   });
+
+test("a renamed row drawn after the visitor clicked into the editor leaves the focus in the editor", async ({
+  page,
+}) => {
+  test.skip(isPhone(page), "a phone shows the tree and the editor in separate views: a hidden row takes no focus");
+  await setUp(page, { "a.do": "1\n" });
+  await row(page, /^a\.do/).click();
+  await holdLists(page);
   await row(page, /^a\.do/).focus();
   await page.keyboard.press("F2");
   await expect(page.getByRole("textbox", { name: "New name for a.do" })).toBeFocused();
@@ -351,18 +354,7 @@ test("a renamed row drawn after the visitor clicked another row leaves the focus
     "a phone shows the tree and the editor in separate views: a click on a row opens it and leaves",
   );
   await setUp(page, { "a.do": "1\n", "c.do": "3\n" });
-  // the store's lists wait for the test, so the renamed row is drawn only when the test says
-  await page.evaluate(() => {
-    const s = window.__dofile.store;
-    const real = s.list;
-    let answer!: () => void;
-    const gate = new Promise<void>((resolve) => (answer = resolve));
-    (window as any).__answer = () => {
-      s.list = real;
-      answer();
-    };
-    s.list = () => gate.then(() => real.call(s));
-  });
+  await holdLists(page);
   await row(page, /^a\.do/).focus();
   await page.keyboard.press("F2");
   await expect(page.getByRole("textbox", { name: "New name for a.do" })).toBeFocused();

@@ -5,14 +5,12 @@
 // a run at "ready" does not wait for its unpack or import. Without a SharedArrayBuffer (no cross-origin isolation)
 // the part is a start file instead: downloaded with the others and written before "ready", so no graph waits for it. The part's
 // request is held or refused with page.route (it sees the page's requests and its worker's).
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { inflateRawSync } from "node:zlib";
 
 import type { Page } from "@playwright/test";
 
-import { expect, keepFiles, putFiles, ready, retryFirstGoto, startEngine, test } from "./fixtures.ts";
+import { expect, putFiles, ready, retryFirstGoto, startEngine, test, unblocked, withProfile } from "./fixtures.ts";
 
 declare global {
   interface Window {
@@ -156,18 +154,7 @@ test("a return visit reads the part from the Cache before ready; a graph sent at
   playwright,
   browserName,
 }, testInfo) => {
-  const dir = mkdtempSync(join(tmpdir(), "dofile-e2e-"));
-  const u = testInfo.project.use;
-  const context = await playwright[browserName].launchPersistentContext(dir, {
-    baseURL: u.baseURL,
-    userAgent: u.userAgent,
-    viewport: u.viewport,
-    deviceScaleFactor: u.deviceScaleFactor,
-    isMobile: u.isMobile,
-    hasTouch: u.hasTouch,
-  });
-  try {
-    await keepFiles(context);
+  await withProfile(playwright[browserName], testInfo, async (context) => {
     await context.addInitScript(() => {
       const seen: Window["__partSeen"] = { ready: 0, lines: [] };
       window.__partSeen = seen;
@@ -226,10 +213,7 @@ test("a return visit reads the part from the Cache before ready; a graph sent at
     expect(seen.hits, "read from the Cache, not fetched again").toBe(1);
     await expect.poll(() => worker.length).toBe(1);
     expect(worker.length, "written once").toBe(1);
-  } finally {
-    await context.close();
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test("a graph submitted while the part downloads waits for it and draws", async ({ page }) => {
@@ -452,7 +436,7 @@ test("without a SharedArrayBuffer, a damaged part fails the start as a damaged h
   });
   await page.goto("?test=manual");
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(false);
-  await page.waitForFunction(() => window.__dofile && !window.__dofile.store.blocked); // the engine lock answered
+  await unblocked(page);
   const partCached = () =>
     page.evaluate(
       async ([name, built]) =>

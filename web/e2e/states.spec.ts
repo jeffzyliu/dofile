@@ -20,6 +20,9 @@ import {
   test,
   toastOf,
   toolbarOf,
+  ready,
+  twoFrames,
+  unblocked,
 } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
 import type { Banner, EngineSeed, PhoneView } from "./seed.ts";
 import {
@@ -41,6 +44,20 @@ test.beforeEach(async ({ page }) => {
   await page.goto("?test=manual");
   await expect.poll(() => engineState(page)).toBe("none");
 });
+
+/** A failed run's log, whose "help summarize" link is a control the engine's state turns off; a phone shows the log. */
+async function showLogWithHelp(page: Page) {
+  await seedLog(page, [
+    { t: "head" },
+    {
+      t: "text",
+      runId: 1,
+      text: '. summarize sex\nsex not found\n  → "sex" is not a variable.\n    Learn more: help summarize\nr(111);\n',
+      end: { kind: "command", fresh_locals: false, rc: 111, line: null, seconds: 0.1 },
+    },
+  ]);
+  if (isPhone(page)) await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Log" }).click();
+}
 
 test("no engine: the banner brings the prompt back; Not now leads to the banner again", async ({ page }) => {
   await showEngine(page, { s: "declined" });
@@ -149,16 +166,7 @@ test("a second tab: Start engine goes into the take-over dialog, never straight 
 test("where nothing can start the engine from the page (a failed start that needs a reload or another browser, failed twice, a take-over in progress): the command line and its Start engine are off, and say so; the help link's toast says the engine isn't running", async ({
   page,
 }) => {
-  await seedLog(page, [
-    { t: "head" },
-    {
-      t: "text",
-      runId: 1,
-      text: '. summarize sex\nsex not found\n  → "sex" is not a variable.\n    Learn more: help summarize\nr(111);\n',
-      end: { kind: "command", fresh_locals: false, rc: 111, line: null, seconds: 0.1 },
-    },
-  ]);
-  if (isPhone(page)) await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Log" }).click();
+  await showLogWithHelp(page);
   const field = page.getByRole("textbox", { name: "Command" });
   const start = page.locator(".cmdline").getByRole("button", { name: "Start engine" });
   const help = page.getByRole("log", { name: "Log" }).getByRole("button", { name: "help summarize" });
@@ -269,7 +277,7 @@ test("Download all in the failure banner is off while the store has no file, and
   page,
 }) => {
   // the store answers once the engine lock has (own-files lists it); a new context's store is empty
-  await page.waitForFunction(() => window.__dofile.store.blocked === false);
+  await unblocked(page);
   expect(await page.evaluate(() => window.__dofile.state.files.value.length)).toBe(0);
   await showEngine(page, { s: "failed", reason: "download", detail: "", message: "x" });
   const button = bannerOf(page).getByRole("button", { name: "Download all (.zip)" });
@@ -410,7 +418,7 @@ test("with a .dta tab active, a banner that goes with the focus hands it to that
   page,
 }) => {
   test.skip(isPhone(page), "a phone's banner sits on the Log view, where the Editor view's tab is hidden");
-  await page.waitForFunction(() => window.__dofile.store.blocked === false);
+  await unblocked(page);
   await page.evaluate(() => window.__dofile.store.write("d.dta", new TextEncoder().encode("not read here")));
   await page
     .getByRole("tree", { name: "Files" })
@@ -458,7 +466,7 @@ test("from the stopping banner to the waiting banner the focus goes straight acr
   await showEngine(page, { s: "waiting", run, t0: Date.now() - 9000 }); // "Don't reset: wait for it" was pressed
   const waiting = bannerOf(page, "Waiting for this command to end.");
   await expect(waiting).toBeFocused();
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await twoFrames(page);
   await expect(waiting).toBeFocused();
   expect(await page.evaluate(() => (window as any).__focused)).toEqual(["banner"]);
 });
@@ -606,7 +614,7 @@ test("Reset asks once anything has run on the engine (data, a global, a scalar);
 }) => {
   await page.goto("?test");
   await startEngine(page);
-  await expect.poll(() => engineState(page), { timeout: 300_000 }).toBe("ready");
+  await ready(page);
   const more = async () => {
     await page.getByRole("button", { name: "More actions" }).click();
     await page.getByRole("menuitem", { name: "Reset the engine…" }).click();
@@ -629,7 +637,7 @@ test("Reset asks once anything has run on the engine (data, a global, a scalar);
   if (isPhone(page)) await showPhoneView(page, "log");
   const banner = bannerOf(page, "You reset the engine.");
   await expect(banner).toBeVisible();
-  await expect.poll(() => engineState(page), { timeout: 300_000 }).toBe("ready");
+  await ready(page);
   expect(
     await page.evaluate(() => {
       const data = window.__dofile.state.data.value;
@@ -644,7 +652,7 @@ test("Reset asks once anything has run on the engine (data, a global, a scalar);
   await expect(bannerOf(page, "You reset the engine.")).toBeVisible();
 
   // anything a run leaves counts, not only data and e() or r() results: a run that made only a global and a Stata scalar asks
-  await expect.poll(() => engineState(page), { timeout: 300_000 }).toBe("ready");
+  await ready(page);
   expect(await page.evaluate(() => window.__dofile.state.engineRuns.value)).toBe(0); // a new engine: nothing has run
   expect((await page.evaluate(() => window.__dofile.run("global g hello\nscalar k = 3")))?.rc).toBe(0);
   expect(
@@ -724,16 +732,7 @@ test("Reset asks once anything has run on the engine (data, a global, a scalar);
 test("a hint's help link pressed while a run is on or a start is on its way says why in a toast, and runs nothing", async ({
   page,
 }) => {
-  await seedLog(page, [
-    { t: "head" },
-    {
-      t: "text",
-      runId: 1,
-      text: '. summarize sex\nsex not found\n  → "sex" is not a variable.\n    Learn more: help summarize\nr(111);\n',
-      end: { kind: "command", fresh_locals: false, rc: 111, line: null, seconds: 0.1 },
-    },
-  ]);
-  if (isPhone(page)) await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Log" }).click();
+  await showLogWithHelp(page);
   const help = page.getByRole("log", { name: "Log" }).getByRole("button", { name: "help summarize" });
   const toast = toastOf(page);
   const cases: [string, EngineSeed, string][] = [

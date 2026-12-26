@@ -4,7 +4,18 @@
 // `?sample` (every other spec starts from an empty store). One test runs the sample in the real engine.
 import type { Page } from "@playwright/test";
 
-import { expect, isPhone, settle, startEngine, storedText, test, toastOf, unblocked } from "./fixtures.ts";
+import {
+  expect,
+  isPhone,
+  putFiles,
+  ready,
+  settle,
+  startEngine,
+  storedText,
+  test,
+  toastOf,
+  unblocked,
+} from "./fixtures.ts";
 
 /** The files in the store (not folders), by path. */
 const stored = (page: Page) =>
@@ -14,8 +25,6 @@ const stored = (page: Page) =>
       .map((f) => f.path)
       .sort(),
   );
-const put = (page: Page, path: string, text: string) =>
-  page.evaluate(([p, t]) => window.__dofile.store.write(p, new TextEncoder().encode(t)), [path, text]);
 
 async function menu(page: Page) {
   if (isPhone(page)) {
@@ -58,7 +67,7 @@ test("never over a visitor's own files, and not under ?test alone", async ({ pag
   await unblocked(page);
   await settle(page, { store: true });
   expect(await stored(page)).toEqual([]);
-  await put(page, "mine.do", "display 1\n");
+  await putFiles(page, { "mine.do": "display 1\n" });
   await page.goto("?test=manual&sample"); // not empty: the sample stays out
   await unblocked(page);
   await settle(page, { store: true });
@@ -72,7 +81,7 @@ test("Restore the sample is an upload of the sample: what is missing comes back 
   await unblocked(page);
   await expect.poll(() => stored(page)).toEqual(ALL);
   const active = () => page.evaluate(() => window.__dofile.state.activeTab.value);
-  await put(page, "mine.do", "display 1\n");
+  await putFiles(page, { "mine.do": "display 1\n" });
   await page.evaluate(() => window.__dofile.store.remove("helpers.do"));
   await expect.poll(() => stored(page)).toEqual(["analysis.do", "data/wages.dta", "mine.do"]);
   const restore = async () => (await menu(page)).getByRole("menuitem", { name: "Restore the sample" }).click();
@@ -100,7 +109,7 @@ test("Restore the sample is an upload of the sample: what is missing comes back 
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
 
   // a file of the sample the visitor changed: asked first, in the clash dialog with the sample's words
-  await put(page, "helpers.do", "* mine\n");
+  await putFiles(page, { "helpers.do": "* mine\n" });
   await restore();
   const dlg = page.getByRole("alertdialog", { name: "helpers.do differs from the sample" });
   await expect(dlg).toContainText("clash 1 of 1");
@@ -122,9 +131,7 @@ test("the sample runs in the real engine to a table and a graph", async ({ page 
   await unblocked(page);
   await expect.poll(() => stored(page)).toEqual(ALL);
   await startEngine(page);
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.dataset.engine), { timeout: 300_000 })
-    .toBe("ready");
+  await ready(page);
   const r = await page.evaluate(async () => {
     const w = window.__dofile;
     const text = new TextDecoder().decode(await w.store.read("analysis.do"));
@@ -146,7 +153,7 @@ test.describe("where the browser does not keep storage", () => {
     await settle(page, { store: true }); // the seed has written its last file: a banner would be drawn by now
     const banner = page.getByText("This browser may clear your files");
     await expect(banner).toHaveCount(0);
-    await put(page, "mine.do", "display 1\n");
+    await putFiles(page, { "mine.do": "display 1\n" });
     await expect(banner).toBeVisible();
   });
 });

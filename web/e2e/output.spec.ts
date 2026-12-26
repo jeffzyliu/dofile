@@ -9,7 +9,18 @@
 //    show in the log), so only the full-size view is checked there, opened through `showFullSize`.
 import type { Page } from "@playwright/test";
 
-import { engineState, expect, isPhone, putFiles, ready, startEngine, test, toastOf } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+import {
+  engineState,
+  expect,
+  isPhone,
+  putFiles,
+  ready,
+  run,
+  startEngine,
+  test,
+  toastOf,
+  unblocked,
+} from "./fixtures.ts"; // storage kept by default (fixtures.ts)
 import type { PhoneView } from "./seed.ts";
 import {
   addBanner,
@@ -55,15 +66,10 @@ async function showOutputTab(page: Page, outputTab: "graph" | "data" | "results"
 }
 const copied = (page: Page) => page.evaluate(() => window.__copied);
 const logLength = (page: Page) => page.evaluate(() => window.__dofile.state.log.value.length);
-async function run(page: Page, code: string) {
-  const r = await page.evaluate((code) => window.__dofile.run(code), code);
-  expect(r, "the engine was ready").not.toBeNull();
-  expect(r!.rc, r!.log.slice(-1500)).toBe(0);
-}
 
 test("the empty states, and the reset wording of the Data tab", async ({ page }) => {
   await page.goto("?test=manual");
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
+  await expect.poll(() => engineState(page)).toBe("none");
   if (!isPhone(page)) {
     await showOutputTab(page, "graph");
     await expect(page.getByText("No graphs yet")).toBeVisible();
@@ -83,7 +89,7 @@ test("the empty states, and the reset wording of the Data tab", async ({ page })
 test("Copy image twice in the full-size view: the first 'Copied' timer does not clear the second", async ({ page }) => {
   await page.clock.install({ time: 1_900_000_000_000 });
   await page.goto("?test=manual");
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
+  await expect.poll(() => engineState(page)).toBe("none");
   const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
   await seedGraphs(page, [{ n: 1, png, theme: "light", from: "run", command: "scatter y x" }], { full: true });
   const viewer = page.getByRole("dialog", { name: "Full-size graph" });
@@ -195,7 +201,7 @@ test("a dialog over the full-size view has the keys: Esc and the arrows leave th
 
 test("a .png from the files is on the light card in the dark theme: its colors are its own", async ({ page }) => {
   await page.goto("?test=manual");
-  await expect.poll(() => page.evaluate(() => window.__dofile.store.blocked)).toBe(false);
+  await unblocked(page);
   await showTheme(page, "dark");
   await page.evaluate(async () => {
     await window.__dofile.store.write("g.png", Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]));
@@ -212,7 +218,7 @@ test("a .png from the files is on the light card in the dark theme: its colors a
 
 test("a .dta tab whose name a command can't hold says so, and Load and Copy are off", async ({ page }) => {
   await page.goto("?test=manual");
-  await expect.poll(() => page.evaluate(() => window.__dofile.store.blocked)).toBe(false);
+  await unblocked(page);
   await putFiles(page, { "a`b'.dta": new Array(16).fill(0) });
   await showTabs(page, [{ path: "a`b'.dta", kind: "dta", dirty: false }], "a`b'.dta", "editor");
   const view = page.locator(".dta-view");
@@ -226,8 +232,8 @@ test("a .dta tab with no engine shows its two bars, copies the use command, and 
   page,
 }) => {
   await page.goto("?test=manual");
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
-  await expect.poll(() => page.evaluate(() => window.__dofile.store.blocked)).toBe(false);
+  await expect.poll(() => engineState(page)).toBe("none");
+  await unblocked(page);
   await page.evaluate(() => window.__dofile.store.write("data/wages.dta", new Uint8Array(2048)));
   await expect
     .poll(() =>
@@ -249,7 +255,7 @@ test("a .dta tab with no engine shows its two bars, copies the use command, and 
   await load.click({ force: true }); // force: Playwright treats an aria-disabled button as not clickable
   await expect(toastOf(page)).toHaveText("Start the engine to load wages.dta");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
+  expect(await engineState(page)).toBe("none");
   expect(await page.evaluate(() => window.__dofile.drops())).toEqual([]);
   expect(await page.evaluate(() => window.__dofile.state.history.value)).toEqual([]);
   await expect(view.locator("table")).toHaveCount(0);

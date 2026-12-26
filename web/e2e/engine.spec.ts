@@ -1,13 +1,11 @@
 // The engine in real browsers, through the page's test hook (app/dev/test-hook.ts). Files go in with store.write, code runs through
 // the run controller (window.__dofile.run), Break and Reset through the engine controller (breakRun, reset).
 
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 
 import type { Page } from "@playwright/test";
 
-import { engineState, expect, keepFiles, ready, retryFirstGoto, SAMPLE, startEngine, test } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+import { engineState, expect, ready, retryFirstGoto, run, SAMPLE, startEngine, test, withProfile } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
 import { seedLog } from "./seed.ts";
 
 const data = new URL("../../tests/conformance/data/", import.meta.url);
@@ -23,12 +21,6 @@ async function upload(page: Page, name: string) {
       ),
     [name, b64] as const,
   );
-}
-async function run(page: Page, code: string, rc = 0) {
-  const r = await page.evaluate((code) => window.__dofile.run(code), code);
-  expect(r, "the engine was ready").not.toBeNull();
-  expect(r!.rc, r!.log.slice(-2000)).toBe(rc);
-  return r!;
 }
 
 test("runs .do code on stored files, breaks at a safe point with the data kept, and keeps the files across a reload and a reset", async ({
@@ -128,18 +120,7 @@ test("the default start: from the memory snapshot, runs native code and a graph,
 }, testInfo) => {
   // A persistent profile on disk, as a real browser has. Playwright's default context keeps storage in memory, and WebKit
   // drops the whole Cache API when such a page is reloaded, so "read from cache" after a reload could never hold there.
-  const dir = mkdtempSync(join(tmpdir(), "dofile-e2e-"));
-  const u = testInfo.project.use;
-  const context = await playwright[browserName].launchPersistentContext(dir, {
-    baseURL: u.baseURL,
-    userAgent: u.userAgent,
-    viewport: u.viewport,
-    deviceScaleFactor: u.deviceScaleFactor,
-    isMobile: u.isMobile,
-    hasTouch: u.hasTouch,
-  });
-  try {
-    await keepFiles(context); // the fixture covers only the test's own context
+  await withProfile(playwright[browserName], testInfo, async (context) => {
     const page = await context.newPage();
     retryFirstGoto(page);
     const notes: string[] = [];
@@ -189,10 +170,7 @@ test("the default start: from the memory snapshot, runs native code and a graph,
     await page.reload();
     await expect(page.getByRole("dialog", { name: "Download the engine?" })).toBeVisible({ timeout: 30_000 });
     expect(await engineState(page)).toBe("asking");
-  } finally {
-    await context.close();
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 // The cap on the engine's heap (engine/memcap.ts, snapshot.ts HEAP_MAX_PATCH): the page passes ?memcap=<MB> to the worker, a

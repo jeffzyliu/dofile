@@ -11,7 +11,7 @@ import { AxeBuilder } from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
 import { LOCAL_EDITOR_URL, LOCAL_SITE_URL as SITE } from "../scripts/urls.ts";
-import { expect, isPhone, test } from "./fixtures.ts";
+import { expect, isPhone, test, engineState } from "./fixtures.ts";
 import { showEngine } from "./seed.ts";
 
 const PACKAGE_VERSION = /^version = "(.+)"$/m.exec(
@@ -86,7 +86,7 @@ test("Open the editor leads to the editor; its wordmark (or, on a phone, About d
 
 test("the other-tab dialog's Close editor leaves for the landing page", async ({ page }) => {
   await page.goto("?test=manual");
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
+  await expect.poll(() => engineState(page)).toBe("none");
   await showEngine(page, { s: "other-tab-idle" }, { d: "other-tab" });
   await page
     .getByRole("alertdialog", { name: "dofile is open in another tab" })
@@ -101,7 +101,7 @@ test("the failed-start banner's Browsers that work opens the landing page's sect
   context,
 }) => {
   await page.goto("?test=manual");
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
+  await expect.poll(() => engineState(page)).toBe("none");
   await showEngine(page, {
     s: "failed",
     reason: "no-wasm",

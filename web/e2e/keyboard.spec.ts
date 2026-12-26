@@ -109,6 +109,20 @@ test("?kblog: the overlay lists the events, takes no taps, and is not there with
   expect(await page.evaluate(() => document.activeElement?.id)).not.toBe(KBLOG_ID);
 });
 
+/** Before the page loads: a stand-in visualViewport, which plays the keyboard when resizeViewport changes its height. */
+const standInViewport = (page: Page) =>
+  page.addInitScript((height) => {
+    const vv = Object.assign(new EventTarget(), { height, width: 390, offsetTop: 0, offsetLeft: 0, scale: 1 });
+    Object.defineProperty(window, "visualViewport", { value: vv, configurable: true });
+    (window as any).__vv = vv;
+  }, PHONE.height);
+const resizeViewport = (page: Page, height: number) =>
+  page.evaluate((height) => {
+    const vv = (window as any).__vv;
+    vv.height = height;
+    vv.dispatchEvent(new Event("resize"));
+  }, height);
+
 // With the keyboard open, the editor's caret is scrolled above it, at once when the keyboard is first seen (and again
 // once it has settled). A stand-in visualViewport (set before the page loads) plays the keyboard: its height drops to
 // 400 px and it fires a resize. Three taps under the coming keyboard: a line of text, an empty line (a DOM range has no
@@ -117,11 +131,7 @@ for (const tap of ["a low line", "an empty line", "the last line"] as const)
   test(`the editor's caret on ${tap}, under the keyboard, is scrolled above it when the keyboard opens`, async ({
     page,
   }) => {
-    await page.addInitScript((height) => {
-      const vv = Object.assign(new EventTarget(), { height, width: 390, offsetTop: 0, offsetLeft: 0, scale: 1 });
-      Object.defineProperty(window, "visualViewport", { value: vv, configurable: true });
-      (window as any).__vv = vv;
-    }, PHONE.height);
+    await standInViewport(page);
     await open(page, "&sample");
     const content = page.locator(".cm-content");
     await expect(content).toContainText("summarize");
@@ -154,11 +164,7 @@ for (const tap of ["a low line", "an empty line", "the last line"] as const)
         return { bottom, shown: bottom <= 400 - 20 || (atEnd && bottom <= scroller.getBoundingClientRect().bottom) };
       });
     expect((await caret()).bottom).toBeGreaterThan(400); // under the coming keyboard
-    await page.evaluate(() => {
-      const vv = (window as any).__vv;
-      vv.height = 400;
-      vv.dispatchEvent(new Event("resize"));
-    });
+    await resizeViewport(page, 400);
     expect(await page.evaluate(() => "keyboard" in document.documentElement.dataset)).toBe(true);
     await twoFrames(page); // CodeMirror scrolls in its next measure
     expect((await caret()).shown).toBe(true);
@@ -170,11 +176,7 @@ for (const tap of ["a low line", "an empty line", "the last line"] as const)
 test("a new file's name field and its reason line are inside the list's visible part when the keyboard opens", async ({
   page,
 }) => {
-  await page.addInitScript((height) => {
-    const vv = Object.assign(new EventTarget(), { height, width: 390, offsetTop: 0, offsetLeft: 0, scale: 1 });
-    Object.defineProperty(window, "visualViewport", { value: vv, configurable: true });
-    (window as any).__vv = vv;
-  }, PHONE.height);
+  await standInViewport(page);
   await open(page);
   await unblocked(page);
   await page.evaluate(async () => {
@@ -190,11 +192,7 @@ test("a new file's name field and its reason line are inside the list's visible 
   await page.keyboard.type("a00.do");
   await page.keyboard.press("Enter"); // a name in use: the reason line shows under the field
   await expect(page.locator(".rename-problem")).toBeVisible();
-  await page.evaluate(() => {
-    const vv = (window as any).__vv;
-    vv.height = 400;
-    vv.dispatchEvent(new Event("resize"));
-  });
+  await resizeViewport(page, 400);
   expect(await page.evaluate(() => "keyboard" in document.documentElement.dataset)).toBe(true);
   await twoFrames(page);
   const inside = (sel: string) =>
@@ -214,11 +212,7 @@ test("a new file's name field and its reason line are inside the list's visible 
 test("with the keyboard open a touchmove is cancelled unless a scroller under the finger can follow it, and not after it closes", async ({
   page,
 }) => {
-  await page.addInitScript((height) => {
-    const vv = Object.assign(new EventTarget(), { height, width: 390, offsetTop: 0, offsetLeft: 0, scale: 1 });
-    Object.defineProperty(window, "visualViewport", { value: vv, configurable: true });
-    (window as any).__vv = vv;
-  }, PHONE.height);
+  await standInViewport(page);
   await open(page);
   await page.evaluate(() => {
     const box = document.createElement("div"); // a scroller with room, over a bar's place
@@ -247,11 +241,7 @@ test("with the keyboard open a touchmove is cancelled unless a scroller under th
       [sel, dy, dx],
     );
   expect(await cancelled(".topbar", 40)).toBe(false); // no keyboard yet
-  await page.evaluate(() => {
-    const vv = (window as any).__vv;
-    vv.height = 400;
-    vv.dispatchEvent(new Event("resize"));
-  });
+  await resizeViewport(page, 400);
   expect(await page.evaluate(() => "keyboard" in document.documentElement.dataset)).toBe(true);
   expect(await cancelled(".topbar", 40)).toBe(true); // a bar cannot scroll
   expect(await cancelled("html", -40)).toBe(true); // nor the page's edge
@@ -288,11 +278,7 @@ test("with the keyboard open a touchmove is cancelled unless a scroller under th
   expect(await cancelled("#field", 40)).toBe(false);
   await page.evaluate(() => (document.getElementById("field") as HTMLInputElement).setSelectionRange(3, 3));
   expect(await cancelled("#field", 40)).toBe(true);
-  await page.evaluate(() => {
-    const vv = (window as any).__vv;
-    vv.height = 844;
-    vv.dispatchEvent(new Event("resize"));
-  });
+  await resizeViewport(page, PHONE.height);
   expect(await page.evaluate(() => "keyboard" in document.documentElement.dataset)).toBe(false);
   expect(await cancelled(".topbar", 40)).toBe(false);
 });

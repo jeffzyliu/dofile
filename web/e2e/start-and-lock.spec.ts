@@ -18,6 +18,9 @@ import {
   storedText,
   test,
   toolbarOf,
+  engineState,
+  ready,
+  unblocked,
 } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
 import { activateTab, markDirty, showPhoneView } from "./seed.ts";
 
@@ -40,8 +43,6 @@ declare global {
   }
 }
 
-const state = (page: Page) => page.evaluate(() => document.documentElement.dataset.engine);
-const ready = (page: Page) => expect.poll(() => state(page), { timeout: 300_000 }).toBe("ready");
 const paths = (page: Page) => page.evaluate(() => window.__dofile.state.files.value.map((f) => f.path).sort());
 
 // every request the pages of this context make, their workers' included
@@ -168,7 +169,7 @@ test("without ?test the page has no hook, no tab seeds and no data-engine, and n
   await page.goto("?test=manual");
   await expect.poll(() => page.evaluate(() => typeof window.__dofile)).toBe("object");
   expect(await page.evaluate(() => typeof window.__dofile.documents.showTabs)).toBe("function");
-  expect(await page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
+  expect(await engineState(page)).toBe("none");
   expect(loaded.filter((p) => p.includes("test-hook")).length).toBe(1);
 });
 
@@ -196,7 +197,7 @@ test("download: the counts reach the total, abort keeps the finished files, and 
   const urls = requests(context);
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
   await page.goto("?test=manual");
-  await page.waitForFunction(() => window.__dofile && !window.__dofile.store.blocked); // the engine lock answered
+  await unblocked(page);
 
   // files work with no engine at all, and are in the folder the engine later runs in
   await page.evaluate(() =>
@@ -204,7 +205,7 @@ test("download: the counts reach the total, abort keeps the finished files, and 
   );
   await expect.poll(() => paths(page)).toContain("early.do");
   expect(await page.evaluate(() => window.__dofile.engine.worker)).toBeNull();
-  expect(await state(page)).toBe("none");
+  expect(await engineState(page)).toBe("none");
 
   // a first try, stopped a third of the way in
   const first = await page.evaluate(async () => {
@@ -299,7 +300,7 @@ test("a damaged file in the cache fails the start once and is fetched again by t
   const heap = list.files.find((f) => f.path.startsWith("snapshot/heap"))!.path;
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
   await page.goto("?test=manual");
-  await page.waitForFunction(() => window.__dofile && !window.__dofile.store.blocked); // the engine lock answered
+  await unblocked(page);
   const cached = () =>
     page.evaluate(
       async ([path, built]) =>
@@ -362,7 +363,7 @@ test("a worker that crashes twice while it starts: out of memory is named and ke
     });
   const failedTwice = async () => {
     await startEngine(page);
-    await expect.poll(() => state(page), { timeout: 120_000 }).toBe("failed-twice");
+    await expect.poll(() => engineState(page), { timeout: 120_000 }).toBe("failed-twice");
     return page.evaluate(() => {
       const st = window.__dofile.state.engine.value;
       return "reason" in st ? st.reason : undefined;
@@ -391,7 +392,7 @@ test("a worker that crashes twice while it starts: out of memory is named and ke
 test("a restart whose files are no longer in the Cache works and writes nothing to it", async ({ page }) => {
   page.on("pageerror", (e) => console.log(`page error: ${e.message}`));
   await page.goto("?test=manual");
-  await page.waitForFunction(() => window.__dofile && !window.__dofile.store.blocked); // the engine lock answered
+  await unblocked(page);
   await page.evaluate(() => {
     window.__dofile.start();
   });
@@ -400,7 +401,7 @@ test("a restart whose files are no longer in the Cache works and writes nothing 
     for (const name of await caches.keys()) await caches.delete(name);
     window.__dofile.reset();
   });
-  expect(await state(page), "a reset goes to starting-list at once").toMatch(/^starting-(list|worker)$/);
+  expect(await engineState(page), "a reset goes to starting-list at once").toMatch(/^starting-(list|worker)$/);
   await ready(page);
   const kept = await page.evaluate(async () => {
     const urls: string[] = [];
@@ -430,7 +431,7 @@ test("engine lock: a second tab gets no engine and writes nothing; taking over e
   await second.goto("?test");
   const otherTabDialog = (p: Page) => p.getByRole("alertdialog", { name: "dofile is open in another tab" });
   await expect(otherTabDialog(second)).toBeVisible();
-  expect(await state(second)).toBe("other-tab-idle");
+  expect(await engineState(second)).toBe("other-tab-idle");
   // two buttons; "Close editor" has the first focus, so a stray Enter does not take over
   await expect(otherTabDialog(second).getByRole("button")).toHaveText(["Close editor", "Use dofile in this tab"]);
   await expect(otherTabDialog(second)).toContainText("The other tab keeps its data until you take over here.");
@@ -454,9 +455,9 @@ test("engine lock: a second tab gets no engine and writes nothing; taking over e
   // "Use dofile in this tab": the second tab takes the lock; the first one ends its worker and shows the same dialog
   await otherTabDialog(second).getByRole("button", { name: "Use dofile in this tab" }).click();
   await expect(otherTabDialog(page)).toBeVisible({ timeout: 30_000 });
-  expect(await state(page)).toBe("other-tab-idle");
+  expect(await engineState(page)).toBe("other-tab-idle");
   expect(await page.evaluate(() => window.__dofile.engine.worker)).toBeNull();
-  await expect.poll(() => state(second)).not.toMatch(/^(other-tab|checking)/); // it has taken over and decided
+  await expect.poll(() => engineState(second)).not.toMatch(/^(other-tab|checking)/); // it has taken over and decided
   await startEngine(second); // the first tab filled the Cache, so it starts; a browser that kept nothing asks
   await ready(second);
   await expect(otherTabDialog(second)).toBeHidden();

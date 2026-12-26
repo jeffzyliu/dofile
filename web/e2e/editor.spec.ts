@@ -19,6 +19,7 @@ import {
   test,
   toastOf,
   toolbarOf,
+  engineState,
 } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
 import type { LastRun } from "./seed.ts";
 import {
@@ -1300,7 +1301,7 @@ test("the command line: no autocorrect, capitals or suggestions, one Run button 
   browserName,
 }) => {
   await page.goto("?test=manual");
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
+  await expect.poll(() => engineState(page)).toBe("none");
   // the field is off with no engine: the `engine` signal is set to show `ready` (the machine stays in `none`; nothing is
   // run here)
   await showEngine(page, { s: "ready" });
@@ -1667,7 +1668,7 @@ test("Break: the run stops before a line, with a note, Go to line and no error m
   await ready(page);
   await open(page, "loop.do");
   await page.getByRole("button", { name: "Run", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.engine)).toBe("running");
+  await expect.poll(() => engineState(page)).toBe("running");
   if (isPhone(page)) {
     const pill = page.locator(".btn.stop.pill .label:not([aria-hidden]) .pill-time");
     await expect(pill).toHaveText(/^\d+(\.\d)? s$/);
@@ -1907,7 +1908,7 @@ test("the command line with no engine: disabled, with the hint while it is empty
   page,
 }) => {
   await page.goto("?test=manual");
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
+  await expect.poll(() => engineState(page)).toBe("none");
   if (isPhone(page)) await view(page, "Log");
   const field = page.getByRole("textbox", { name: "Command" });
   const line = page.locator(".cmdline");
@@ -1957,7 +1958,7 @@ test("the command line with no engine: disabled, with the hint while it is empty
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(toastOf(page)).toHaveCount(0);
   await expect(field).toHaveValue("");
-  expect(await page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
+  expect(await engineState(page)).toBe("none");
   expect(await page.evaluate(() => window.__dofile.drops())).toEqual([]);
   expect(await page.evaluate(() => window.__dofile.state.history.value)).toEqual([]);
 
@@ -2005,7 +2006,7 @@ test("with no engine nothing offers to run: Run is Start engine and Ctrl/Cmd+Ent
   page,
 }) => {
   await setUp(page, { "a.do": "display 1\ndisplay 2\n" });
-  expect(await page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
+  expect(await engineState(page)).toBe("none");
   await open(page, "a.do");
   const bar = toolbarOf(page);
   const content = page.locator(".cm-content");
@@ -2035,12 +2036,12 @@ test("with no engine nothing offers to run: Run is Start engine and Ctrl/Cmd+Ent
   await page.keyboard.up("Enter");
   await page.keyboard.up(mod);
   await page.waitForTimeout(200);
-  expect(await page.evaluate(() => document.documentElement.dataset.engine)).toBe("asking");
+  expect(await engineState(page)).toBe("asking");
   await expect(prompt).toBeVisible();
   await expect(toastOf(page)).toHaveCount(0);
   await prompt.getByRole("button", { name: "Not now" }).click();
   await expect(prompt).toBeHidden();
-  expect(await page.evaluate(() => document.documentElement.dataset.engine)).toBe("declined");
+  expect(await engineState(page)).toBe("declined");
 
   // the button does the same; the engine starts, and nothing runs by itself
   await start.click();
@@ -2079,7 +2080,6 @@ test("while the engine starts, a command is refused with words and the draft sta
   });
   await setUp(page, { "a.do": "display 1\n" });
   await open(page, "a.do");
-  const engineIs = () => page.evaluate(() => document.documentElement.dataset.engine);
   const toast = toastOf(page);
   const clear = () => clearToast(page);
   const focused = () =>
@@ -2089,6 +2089,7 @@ test("while the engine starts, a command is refused with words and the draft sta
         ? "the page"
         : `${a.tagName.toLowerCase()} ${a.getAttribute("aria-label") ?? a.textContent?.trim()}`;
     });
+  const engineIs = () => engineState(page);
   /** The download fails: the gate opens, and a new one is set for the next try. */
   const fail = async () => {
     const open = release;
@@ -2209,7 +2210,7 @@ test("with no engine Import and the log's help links are off: aria-disabled and 
   const toast = toastOf(page);
   const quiet = async () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    expect(await page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
+    expect(await engineState(page)).toBe("none");
     expect(await page.evaluate(() => window.__dofile.drops())).toEqual([]);
     expect(await page.evaluate(() => window.__dofile.state.history.value)).toEqual([]);
   };
@@ -2543,12 +2544,12 @@ test("Ctrl/Cmd+Enter that the engine does not take says why in a toast and start
   // during a run (a loop with no end, through the hook): refused, with the toast, and no run started. The run's promise
   // is kept and awaited after Break (as engine.spec.ts does), so it settles before the test ends
   const loop = page.evaluate(() => window.__dofile.run("while 1 {\n  quietly display 1\n}"));
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.engine)).toBe("running");
+  await expect.poll(() => engineState(page)).toBe("running");
   await toEditor();
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(toast).toHaveText("Run is not available until the current run ends");
   expect(await runCount()).toBe(2);
-  expect(await page.evaluate(() => document.documentElement.dataset.engine)).toBe("running");
+  expect(await engineState(page)).toBe("running");
   await page.evaluate(() => window.__dofile.breakRun());
   // Break stops it (rc 1), or resets the engine when the loop has not stopped within the grace (rc 9998: seen once in 20
   // Firefox runs with six workers); either way the run has ended, and its promise has settled
