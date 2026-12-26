@@ -582,7 +582,7 @@ r(198) "invalid syntax". Windows editors (Notepad's "UTF-8 with BOM") and some e
   same (`web/e2e/editor.spec.ts`). `import delimited` is fine: `io/delimited.py` `read_delimited` tries `utf-8-sig` first.
 - Expected in Stata: **unverified.** Stata 14 reads do-files as UTF-8; whether it skips a BOM needs a Stata run.
 - Not patched. The web demo's editor never holds a BOM, and Save drops a `.do` or `.ado` file's BOM
-  (`web/src/app/lib/editor/ran-over.ts` `dropsBom`); a data file keeps its BOM. An engine fix would read with `utf-8-sig` in
+  (`web/src/app/lib/editor/ran-over.ts` `savedForm`); a data file keeps its BOM. An engine fix would read with `utf-8-sig` in
   `_run_file` (shared with `include`).
 
 ### ODT-35: `set linesize abc` is accepted and every later command is rc 9999

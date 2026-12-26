@@ -599,3 +599,91 @@ failed once on #203 and passed on the next run: the check cleared its list of to
 now waits for it to go.
 
 Next: the sweeps W1 to W7 (`web-audit-plan.md`, section 4, phase 3).
+
+## Session 5, phase 3: the sweeps (2026-12-25)
+
+Built as `web-audit-plan.md`, section 4, phase 3. Each pull request goes to `main` by merge commit. The three source sweeps
+start from 6b1c85f; 3.4 follows them in three parts. One thing the page does was meant to change, the toast for a file
+that does not open (#208).
+
+### The pull requests
+
+In the order they were merged. Each was reviewed in a fresh context before its merge.
+
+| PR | Item | Merge commit | Review and verdict |
+|---|---|---|---|
+| #206 | 3.2 (W3, W4): the views, `ui/`, `lib/`'s editor, log, files and output groups, `src/stata/` | ed0d14e | accept (0 must-fix, 0 should-fix) |
+| #207 | 3.3 (W6, W7): the stylesheets, `scripts/`, `tools/`, the config, `src/site/`, the sample, the HTML pages | 38e2448 | accept after fixes (0 must-fix; should-fix: leftovers in `make-snapshot.ts` and `snapshot-node.ts`) |
+| #208 | 3.1 (W1, W2): `src/engine/`, the Python files the page runs, the controllers and the state modules | 5b727a4 | accept (0 must-fix, 0 should-fix) |
+| #209 | 3.4, first part: renames across two sweeps' regions, one set of test helpers, `noFloatingPromises` on | 596de57 | accept after fixes (0 must-fix; should-fix: a helper's old name in the test map) |
+| #210 | 3.4, second part (W5): `web/test/` | 7a5abaf | accept after fixes (0 must-fix; should-fix: a reuse test that did not reuse, two Save faults no test caught) |
+| #211 | 3.4, third part (W5): `web/e2e/`, `web/phone/`, `web/screenshots/` | 5f63773 | accept (0 must-fix; should-fix: the test map's list of sleeps) |
+
+What they did, besides names, units, unused code and copies:
+- **#208.** The machine's `State` and the views' `EngineState` are composed of the same members, each written once in
+  `machine.ts`. `engine/snapshot-build.ts` is the build half of `snapshot.ts` (02-F13). When the store does not answer in
+  30 s, opening a file says "Couldn't open wages.do. Try again."; it said nothing before.
+- **#210.** The list of deliberate breakages of Save was lost, so it was made again: 34 ways, of which the old unit tests
+  caught 21. The new ones catch the other 13, and two more that the review found.
+- **Comments.** Each sweep's comment pass is a commit of its own that changes only comments.
+
+Last results: `npm test` 707 passed (#210); the e2e suite in its four projects 828 passed, 64 skipped (#211); 81 shots, no
+pixel changed, in #206, #207, #208 and #211; `npm run phone` passed (#211).
+
+### The maintainer's decisions of this session (2026-12-25)
+
+- The comment pass, and the five choices under "Decided for the sweeps", are in `web-audit-plan.md`, phase 3.
+- `.dofile/` is only for the installed MCP server's own files. Scratch work goes in `.claude/scratch/` (root `CLAUDE.md`).
+
+### Flaky tests seen
+
+All fixed in #211.
+- "Never mounted again" (`shell.spec.ts`) could look before the panes were drawn: 1 failure in 80 runs before, none in 200
+  after.
+- The copy toast (`output.spec.ts`) lasts 4 s and was read again after many steps. The test now records every toast.
+- "The toolbar does not move" (`shell.spec.ts`) measured while a font was still loading. The failure was not seen again
+  before the fix, so its cause rests on a probe that gave the same widths.
+- A dialog test failed every time on macOS WebKit, where plain Tab skips buttons. It presses Alt+Tab there.
+
+### Found and left
+
+**What a visitor can see.** Most were found by reading and not reproduced; the two about layout were measured.
+- A graphics part that arrives too short is put in the browser's cache before its size is checked. Graphs then fail until the
+  site's data is cleared or a new build comes.
+- After a page reload, the first retry of a damaged start file can get the same bytes again.
+- Enter in a name field, or leaving it, does nothing while another rename is still being written.
+- The Enter that confirms a word in an input method (Japanese, Chinese, ...) also commits a rename; in Find it also acts as
+  Enter.
+- A rename that times out says that the name is not allowed.
+- A new file or folder that cannot be created shows no message; only a screen reader hears one.
+- On the landing and commands pages, Copy's fallback for browsers with no clipboard access loses the keyboard's place on
+  the page.
+- On the first load, the arrow on Run's key hint changes font when its face arrives, and Run selection and the buttons
+  after it move by about 2 px (Chromium).
+- In WebKit, the first time the window widens to the desktop layout, the wordmark is about 1.8 px wider while its font
+  loads, or keeps the fallback font (seen in iPhone emulation).
+
+**Save faults the unit tests miss.** Four narrow ones, put into the code on purpose by #210's review; the code has none of
+them:
+- the noted form (line break, byte order mark) taken from the tab's name when the answer comes, not from the name written;
+- a late answer applied to a tab whose text a reload or a run replaced while the write was out;
+- a late refusal applied to such a tab;
+- `save()` with no argument taking the first tab, not the active one.
+
+**In the code and the tests.**
+- `DownloadDialog.tsx` spells a set of state names (`asking`, `none`, `declined`); `test/imports.test.ts` does not list
+  those three and lets it pass.
+- `FileSwitcher.tsx` tells that its menu is open by the label "Open files".
+- `tests/test_engine_web.py` is in neither list of `check-pytest.ts`.
+- `check-snapshot --timeout 0` means no limit, and a limit of 0 in `scripts/lib/shards.ts` ends a case at once.
+- The denied commands on the commands page are joined with " and ", which is wrong from three names on (two today).
+- The reset of the echoes kept in `run-parts.ts` has no test.
+- The long ordered tests in `files.test.ts` and `engine.test.ts` are not split: their parts share one store or one worker.
+
+### Still to come in this phase
+
+<!-- To fill in: one entry each when it is merged. -->
+- 3.7, the spacing pass: (to be written)
+- 3.5, the doc sync: (to be written)
+- 3.6, the whole-diff review and the census: (to be written)
+- The end gate: (to be written)

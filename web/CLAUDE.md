@@ -68,8 +68,10 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
 - **One state machine decides the engine's state: `src/engine/machine.ts`.** `transition(machine, event)` is pure (type
   imports only, no clock, timer, console or top-level `let`/`var`; the time comes in the event) and returns the next state
   and the effects. Its state names are the `engine` signal's, `<html data-engine>`'s and SPEC section 5's. **Nothing
-  outside it decides a state**: no counter, flag or comparison of state names in the transport or the controllers, and
-  a view asks `src/app/lib/engine/predicates.ts` (`engineUp`, `runOn`, `takesRun`, ...) rather than spell or compare names.
+  outside it decides a state**: no counter or flag in the transport or the controllers. A view asks
+  `src/app/lib/engine/predicates.ts` (`engineUp`, `runOn`, `takesRun`, ...) about a group of states rather than spell the set
+  (`test/imports.test.ts` finds most such sets); it may compare one state's name to choose what it draws (`RunControls.tsx`,
+  `EngineBanners.tsx`, `DownloadDialog.tsx`).
   The groups are written once, in `machine.ts`'s `GROUPS`; `predicates.ts` and `app/controllers/engine.ts` are the only files in `src/app/` that
   import machine values. A control that exists to send an event asks `accepts(state, type)` (`takesRun`). To add a
   state, event or effect, change its tables (and place the state in SPEC section 5's states x groups table); the compiler and
@@ -79,9 +81,12 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   `src/engine/client.ts`) and the engine lock and calls `connectFiles`, `connectRun`, `connectEngine` and `open()`. The
   transport decides nothing. The controller `src/app/controllers/engine.ts` feeds events in, performs effects, and writes the
   `engine` signal from the machine's state. A new failure path that needs a decision becomes an event, not a flag.
-- **Tickets.** Each asynchronous request gets a `Ticket` from the machine, and the machine drops an answer whose ticket
-  is not current. Performers never write a ticket: they answer through the `reply` bound to their effect. Every event
-  that changed nothing is recorded (`drops()`).
+- **Tickets.** The machine issues a `Ticket` for the engine lock, the cache check, the download, a restart's list fetch and
+  each worker's start (after a list fetch the worker keeps the fetch's ticket), and drops an answer whose ticket is not the
+  state's. A worker keeps its ticket for life: its stages, runs, Break and crash answer under it, and a run has none of its
+  own. `TicketedState` is a state with a ticket, `RestingState` and `FailedState` have none, and `EngineState`
+  (`src/app/types.ts`), what views read, is composed of the three without the ticket. Performers never write a ticket: they
+  answer through the `reply` bound to their effect. Every event that changed nothing is recorded (`drops()`).
 - **Architecture rules are Biome rules, a type check and tests**: `biome.json` (imports by folder),
   `biome/architecture.grit` (a Biome plugin: each rule's files are a regex on `$filename`), `test/signals.types.ts`,
   `test/imports.test.ts` and `test/cycles.test.ts`. `biome.json` matches the path as written, so another folder's code is

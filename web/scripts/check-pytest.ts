@@ -21,7 +21,7 @@ import { arg, hasFlag } from "./lib/args.ts";
 import { repo } from "./lib/paths.ts";
 import { runChild, runShards } from "./lib/shards.ts";
 
-const out = resolve(arg("--out", `${repo}/.dofile/pytest-wasm`));
+const out = resolve(arg("--out", `${repo}/.claude/scratch/pytest-wasm`));
 // The repo's dofile tests that make sense in the page's Python. Left out: those that start subprocesses or need the `mcp`
 // package or the repo's src/ tree, and those web/test covers.
 const REPO_TESTS = ["tests/test_engine.py"];

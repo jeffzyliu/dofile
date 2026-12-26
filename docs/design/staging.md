@@ -43,7 +43,7 @@ current inputs. Wheel = a wheel in the root `dist/` (`npm run wheel`, `package.j
 | `snapshot` | `wheel`, `make-snapshot.ts` | nothing: it reads W, X from `dist/`, `web/wheels/` (via `install-engine.ts`) and P from `node_modules` | S | the only writer of `public/snapshot/` |
 | `check-snapshot` | `wheel`, `check-snapshot.ts` | S, fresh (`:168-174`, rc 2 if stale); W, X from `dist/` | none | never reads staged W, X, P |
 | `check-pytest`, `check-numeric` | `wheel`, the script | nothing | none | `installEngine` reads `web/.wheel/`, `web/wheels/` |
-| `pretest` / `test` | `wheel`; `node --test` | nothing staged; one test loads the config: `test/site.test.ts:304-309` spawns `vite build` and `vite build --mode site` with no URLs and expects "Say which addresses ..." (`:398`), on a checkout where nothing is staged (the CI `unit` job runs `npm test` before any build), so `staged()` must not run at module load or before the URLs check. `test/harness.ts:15-23` reads `dist/`, `web/wheels/`; `engine.test.ts:350`, `snapshot-native.test.ts` read `public/snapshot` and skip when it is missing or stale | none | 5 tests skip with no snapshot (G0's baseline) |
+| `pretest` / `test` | `wheel`; `node --test` | nothing staged; one test loads the config: `test/site.test.ts:304-309` spawns `vite build` and `vite build --mode site` with no URLs and expects "Say which addresses ..." (`:398`), on a checkout where nothing is staged (the CI `unit` job runs `npm test` before any build), so `stageStaleness()` must not run at module load or before the URLs check. `test/harness.ts:15-23` reads `dist/`, `web/wheels/`; `engine.test.ts:350`, `snapshot-native.test.ts` read `public/snapshot` and skip when it is missing or stale | none | 5 tests skip with no snapshot (G0's baseline) |
 | `dev` | `wheel`, `build-id.ts --warn`, `together.ts dev`: two `vite` | W, X, P, S (S missing: the page says so; stale: a warning, the page "updated") | W, X, P (twice, racing) | serves `public/` at `/`; `devStartFiles()` (`:85`) lists `public/` and reads its manifest on every request |
 | `build` | `wheel`, `vite build`, `vite build --mode site` | W, X, P, S fresh: the editor build copies all of `public/` into `dist/app/`, and `writeStartFiles` (`:362`) throws on a stale S; with no S it builds and the page fails "no snapshot in this build" | W, X, P (twice) | the site build needs only the wheel's file name (the landing page's version, `:138`) and `dist/app/start-files.json` |
 | `build:local` | `DOFILE_URLS=local npm run build` | as `build` | as `build` | |
@@ -86,7 +86,7 @@ depends on.
 wheels' hashes, Pyodide version). That file follows the precedent of S's `manifest.json`: Vite copies it, and the build
 removes it from `dist/app/` in the same `closeBundle` that removes the manifest (`start-files.ts:105`).
 
-**The config only reads.** A `staged()` function, next to `staleness()` in `build-id.ts`, compares `stage.json` with
+**The config only reads.** A `stageStaleness()` function, next to `staleness()` in `build-id.ts`, compares `stage.json` with
 `inputs()` **and checks that every file the record names exists with the recorded size** (the wheels and the three Pyodide
 files; the wasm is about 9 MB, so a size check is cheap and a hash is not needed), and returns the reason or null, in the
 words `staleness()` uses ("the staged files are stale: the dofile wheel differs ...; run `npm run stage`"). A unit test
@@ -95,7 +95,7 @@ file under a matching record would ship, which the config's copy-at-every-load n
 
 Which consumer reads what, since the config today calls `readInputs()` at module load (`:47`), which throws without a
 wheel (`build-id.ts:33`): **`inputs()` becomes lazy**, called where it is used, not at module load. The editor (`build`
-and `serve`) needs it for the defines (`__WHEEL__`, `__BUILD_ID__`, `__ABOUT__`, `:299-303`) and calls `staged()`, **inside
+and `serve`) needs it for the defines (`__WHEEL__`, `__BUILD_ID__`, `__ABOUT__`, `:299-303`) and calls `stageStaleness()`, **inside
 `editor()`, after the URLs check** (`:398`), never at module load. The editor preview (`editorPreview()`) needs neither: it
 serves `dist/`. The site build needs only the wheel's version (`about(inputs).dofile`, `:138`), so it calls `inputs()` in
 `fillSite`, and **still needs a wheel in `dist/`**; it does not read `public/` (the site has `publicDir: false`).
@@ -122,7 +122,7 @@ names and effects, but compose raw steps, so `wheel` runs once:
 **Answer to report 10's worry** (it "would break the one command feel of `npm run dev` unless `dev` and `build` call
 `stage` first"). They do, as they call `wheel` today, and it costs the same: a person types `npm run dev` or `npm run build`
 and gets what they got. What changes is bare `vite`, `npx vite preview` and Playwright's `webServer`: they no longer write
-`public/`; a bare `vite` that needs a stage fails fast with the `staged()` message instead of silently staging. A bare `vite`
+`public/`; a bare `vite` that needs a stage fails fast with the `stageStaleness()` message instead of silently staging. A bare `vite`
 is not a documented path (`web/CLAUDE.md` lists the npm scripts). Cost the other way: `dev` stages once per start, not per
 config load, so a wheel rebuilt by hand while `dev` runs is not picked up until `npm run stage` and a restart.
 
@@ -144,7 +144,7 @@ Against: `hashFiles` is what GitHub documents for keys and a shell hash of track
 more exact (tracked files only: a file the runner generates cannot change it). The `web.yml:57` "code" pattern and
 `preview.yml`'s `paths` list are different questions (what needs the tests; what changes the build) and stay as they are.
 
-**Staleness afterwards.** One function per record, one message each. Today only S is told. After R5: `staged()` (the new
+**Staleness afterwards.** One function per record, one message each. Today only S is told. After R5: `stageStaleness()` (the new
 `stage.json`) and `staleness()` (S's manifest) both compare with `inputs()`; build-web's step 3 can only fail with a reason that
 names its fix. S9 puts the snapshot's other knobs (quality, no-mpl, ...) in the manifest; that stays S9's and the plan's
 (`web-audit-plan.md` section 4), not here.
@@ -155,8 +155,8 @@ This note reads pre-S9 code (S9 comes first: `scripts/lib`, the config split int
 wheels). R5's builder re-maps every `vite.config.ts`, `build-id.ts` and `wheel` line reference below at the start. `wheel`
 now builds into `web/.wheel/` (S9a), so `scripts/lib/wheels.ts` reads only that folder and the newest there is the one just built.
 
-`scripts/stage.ts` (new), `snapshot-inputs.txt` (new) with its test; `build-id.ts` (`staged()`); `vite.config.ts` loses
-the copies (`:54-68`), makes `inputs()` lazy (`:47-49`) and the editor's `build` and `serve` check `staged()` instead; `package.json` (table in section 3); `web.yml:50` (the `.md` filter at `:56` stays unless the new `git diff -- <pathspecs>` replaces it; while it stays, a README-only change does not run the snapshot job though README goes into the wheel: say which, and drop README.md from the drift claim if it stays) and
+`scripts/stage.ts` (new), `snapshot-inputs.txt` (new) with its test; `build-id.ts` (`stageStaleness()`); `vite.config.ts` loses
+the copies (`:54-68`), makes `inputs()` lazy (`:47-49`) and the editor's `build` and `serve` check `stageStaleness()` instead; `package.json` (table in section 3); `web.yml:50` (the `.md` filter at `:56` stays unless the new `git diff -- <pathspecs>` replaces it; while it stays, a README-only change does not run the snapshot job though README goes into the wheel: say which, and drop README.md from the drift claim if it stays) and
 `action.yml:28-44,53` (read the table; the action runs `stage`, then (the cache-hit check with `build-id.ts`, else) `snapshot:make`, then `build:vite` and `check-sizes.ts`: the wheel is built once, by `stage`, never again); `.gitignore` (`public/stage.json`);
 `web/CLAUDE.md`, `web/README.md` (scripts table; `public/` row; the ENGINE description at `README.md:164`), `docs/deploying.md` (the build-web line),
 `docs/test-map.md` if a test file is added. Checked by: `npm test`, `npm run e2e` (all four projects: one build per job now), and
@@ -174,7 +174,7 @@ two `npm run wheel`; build-web's cache-hit path already relies on it, see sectio
 | 4 | `preview` and the site build stop reading `public/` and `dist/` | **yes** | a preview of a folder no build wrote fails on the missing folder, not on the wheel: the clearer failure |
 | 5 | `deploy` and `cf:dev` | **keep**, rebuilt on the same pieces | a third copy of the chain (build-web, `deploy`, `cf:dev`) remains; deleting `npm run deploy` is out of R5's scope (no workflow runs it; the docs name it) |
 
-**Approved 2026-11-17** (the maintainer: "approve R5 recommendations with warn-only for 2a"): choices 1, 2, 4 and 5 as recommended. **Choice 3 is amended:** `dev` stages at start and also re-runs the read-only `staged()` check on each page load; a stale stage warns "restart npm run dev". No watcher, and no writer in the config.
+**Approved 2026-11-17** (the maintainer: "approve R5 recommendations with warn-only for 2a"): choices 1, 2, 4 and 5 as recommended. **Choice 3 is amended:** `dev` stages at start and also re-runs the read-only `stageStaleness()` check on each page load; a stale stage warns "restart npm run dev". No watcher, and no writer in the config.
 
 Not verified: no build, snapshot or e2e was run for this note (G0 runs them elsewhere); the wheel's byte-identity (section 4);
 that a bare `vite` is used by no one (only `web/CLAUDE.md` and `README.md` were read for it); `docs/deploying.md` beyond
