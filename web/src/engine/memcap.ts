@@ -41,6 +41,7 @@ export function chooseCap({ userAgent, maxTouchPoints, mobile, deviceMemory }: D
     if (/^\d+$/.test(flag)) return { mib: Number(flag), why: `?memcap=${flag}` };
     ignored = ` (?memcap=${flag} ignored: it must be a number of MB, 0 for none)`;
   }
+
   // every iOS browser is WebKit; an iPad asks for the desktop site and says Macintosh, but a Mac has no touch screen
   const ios = /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
   if (ios) return { mib: PHONE_CAP_MIB, why: `iOS or iPadOS${ignored}` };

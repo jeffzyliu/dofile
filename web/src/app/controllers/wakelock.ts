@@ -52,6 +52,7 @@ export function watchWakeLock({
   engine?: ReadonlySignal<EngineState>;
 } = {}): { stop: () => void } {
   if (!wakeLock || !doc) return { stop: () => {} };
+
   let held: WakeLockSentinel | null = null;
   let pending = false; // a request is in flight
   let stopped = false;
@@ -60,6 +61,7 @@ export function watchWakeLock({
   const drop = (sentinel: WakeLockSentinel) => {
     sentinel.release().catch(() => {}); // already released: nothing to do
   };
+
   const sync = () => {
     if (!wanted()) {
       if (held) {
@@ -70,6 +72,7 @@ export function watchWakeLock({
       return; // a request still in flight is let go when it arrives
     }
     if (held || pending || doc.visibilityState !== "visible") return;
+
     pending = true;
     wakeLock.request("screen").then(
       (sentinel) => {
@@ -89,7 +92,10 @@ export function watchWakeLock({
   };
 
   doc.addEventListener("visibilitychange", sync);
-  const unsubscribe = engine.subscribe(sync); // calls back at once with the current state, then after each change
+
+  // calls back at once with the current state, then after each change
+  const unsubscribe = engine.subscribe(sync);
+
   return {
     stop: () => {
       stopped = true;

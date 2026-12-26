@@ -41,6 +41,7 @@ export function entriesOf(dt: DataTransfer): (Entry | File)[] {
 
 export async function fromDrop(entries: (Entry | File)[]): Promise<Incoming[]> {
   const out: Incoming[] = [];
+
   const walk = async (e: Entry, dir: string): Promise<void> => {
     const path = joinPath(dir, e.name);
     if (e.isFile && e.file) {
@@ -49,12 +50,14 @@ export async function fromDrop(entries: (Entry | File)[]): Promise<Incoming[]> {
     } else if (e.isDirectory && e.createReader) {
       const reader = e.createReader();
       for (;;) {
-        const batch = await new Promise<Entry[]>((resolve, reject) => reader.readEntries(resolve, reject)); // at most 100 at a time
+        // at most 100 at a time
+        const batch = await new Promise<Entry[]>((resolve, reject) => reader.readEntries(resolve, reject));
         if (!batch.length) break;
         for (const child of batch) await walk(child, path);
       }
     }
   };
+
   for (const e of entries) {
     if (e instanceof File) out.push(...(await fromFileList([e])));
     else await walk(e, "");

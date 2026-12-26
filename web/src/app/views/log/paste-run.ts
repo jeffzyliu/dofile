@@ -25,6 +25,7 @@ async function whenEnds(before: unknown, done: Promise<RunResult>): Promise<numb
   return new Promise((resolve) => {
     let stop = () => {};
     let over = false;
+
     const end = (rc: number | "taken") => {
       if (over) return;
       over = true;
@@ -33,10 +34,12 @@ async function whenEnds(before: unknown, done: Promise<RunResult>): Promise<numb
         resolve(rc);
       });
     };
+
     stop = effect(() => {
       const r = lastRun.value;
       if (r && r !== before) end(r.rc);
     });
+
     void done.then((r) => end(r.kind === "stopped" ? "taken" : r.rc));
   });
 }

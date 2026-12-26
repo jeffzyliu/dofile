@@ -100,17 +100,21 @@ function setup(start: EngineStateName = "ready") {
 test("a run takes the lock and its end lets it go; an idle engine asks for none", async () => {
   const { lock, go } = setup();
   assert.equal(lock.calls, 0, "ready: nothing asked");
+
   go("running");
   assert.equal(lock.calls, 1);
   lock.grant();
   await tick();
   assert.equal(lock.held, 1);
+
   go("breaking");
   go("waiting");
   assert.equal(lock.calls, 1, "Break's states keep the one lock");
   assert.equal(lock.held, 1);
+
   go("ready");
   assert.equal(lock.held, 0);
+
   go("running");
   lock.grant();
   await tick();
@@ -131,19 +135,23 @@ test("hidden then shown: the browser's release is answered by a new request when
   go("running");
   const first = lock.grant();
   await tick();
+
   // the browser lets the lock go as the page is hidden
   page.show(false);
   await first.release();
   assert.equal(lock.calls, 1, "hidden: no new request");
   assert.equal(lock.held, 0);
+
   page.show(true);
   assert.equal(lock.calls, 2);
   lock.grant();
   await tick();
   assert.equal(lock.held, 1);
+
   // shown again with the lock still held: no second one
   page.show(true);
   assert.equal(lock.calls, 2);
+
   // hidden and shown after the run ended: nothing wanted, nothing asked
   go("ready");
   page.show(false);
@@ -166,6 +174,7 @@ test("a refused request is silent, and a later change of state still works", asy
   lock.refuse();
   await tick(); // an unhandled rejection would fail the test
   assert.equal(lock.held, 0);
+
   go("ready");
   go("running");
   assert.equal(lock.calls, 2);
@@ -182,6 +191,7 @@ test("a request still pending when the run ends is let go when it arrives; one t
   await tick();
   assert.equal(late.released, true);
   assert.equal(lock.held, 0);
+
   // wanted, not wanted, wanted again before the answer: one request, one lock
   go("running");
   go("ready");
@@ -210,6 +220,7 @@ test("stop() lets the lock go, takes the listeners off, and later changes ask fo
   lock.grant();
   await tick();
   assert.equal(lock.held, 1);
+
   watcher.stop();
   assert.equal(lock.held, 0);
   go("ready");
@@ -217,6 +228,7 @@ test("stop() lets the lock go, takes the listeners off, and later changes ask fo
   page.show(false);
   page.show(true);
   assert.equal(lock.calls, 1);
+
   // a request in flight at stop() is let go on arrival
   const b = setup("running");
   b.watcher.stop();

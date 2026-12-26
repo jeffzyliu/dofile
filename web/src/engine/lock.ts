@@ -24,11 +24,14 @@ export function engineLock({
   const take = ({ steal = false } = {}) =>
     new Promise<boolean>((resolve) => {
       if (!locks) return resolve(true);
+
       let held = false;
+
       const refused = (e: any) => {
         console.warn(`[dofile] no engine lock: ${e?.message ?? e}`);
         resolve(true);
       };
+
       try {
         locks
           .request(name, steal ? { steal: true } : { ifAvailable: true }, (lock) => {
@@ -37,7 +40,8 @@ export function engineLock({
             resolve(true);
             return new Promise(() => {}); // never released by this tab
           })
-          .catch((e) => (held ? onLost(e) : refused(e))); // a stolen lock rejects the holder's request with AbortError
+          // a stolen lock rejects the holder's request with AbortError
+          .catch((e) => (held ? onLost(e) : refused(e)));
       } catch (e) {
         refused(e);
       }
@@ -59,12 +63,15 @@ export async function keepFiles(
     onAnswer(null);
     return null;
   }
+
   const state = () =>
     Promise.resolve()
       .then(() => storage.persisted())
       .then(Boolean, () => null); // an error: not known
+
   const now = await state();
   onAnswer(now);
+
   if (!asked.has(storage)) {
     asked.add(storage);
     Promise.resolve()

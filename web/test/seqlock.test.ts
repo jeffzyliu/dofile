@@ -103,6 +103,7 @@ test("a page write between the reader's two counter reads: the copy is read agai
           write(2);
         }
       };
+
       const read = readSeq(
         region,
         (reader) => {
@@ -117,6 +118,7 @@ test("a page write between the reader's two counter reads: the copy is read agai
         },
         waitMs,
       );
+
       assert.ok(wrote, `the write was made after step ${after}`);
       if (waitMs === 0) assert.ok("busy" in read, `after step ${after}, no time left: busy`);
       else assert.deepEqual("value" in read && read.value, { words: [2, 2, 2], bytes: [2, 2] }, `after step ${after}`);
@@ -126,6 +128,7 @@ test("a page write between the reader's two counter reads: the copy is read agai
 
 test("a busy read after a write moved the count gives the count its copy began at, so a waitSeq on it returns at once", () => {
   const { region } = fresh();
+
   let wrote = false;
   const read = readSeq(
     region,
@@ -142,6 +145,7 @@ test("a busy read after a write moved the count gives the count its copy began a
     },
     0,
   );
+
   assert.deepEqual(read, { seq: 0, busy: true });
 
   const t0 = performance.now();
@@ -253,6 +257,7 @@ import(workerData.url).then(({ seqRegion, writeSeq }) => {
     });
   }
 });`;
+
   const writer = new Worker(code, { eval: true, workerData: { url: SEQLOCK_URL, sab, words, stop: stop.buffer } });
   await new Promise((resolve) => writer.once("message", resolve));
 
@@ -274,6 +279,7 @@ import(workerData.url).then(({ seqRegion, writeSeq }) => {
     const k = read.value.all[0];
     if (read.value.all.some((word) => word !== k) || read.value.bytes.some((b) => b !== (k & 255))) torn++;
   }
+
   Atomics.store(stop, 0, 1);
   await ended(writer);
 

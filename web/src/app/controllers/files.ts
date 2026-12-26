@@ -51,14 +51,18 @@ function changed(row?: PendingRow) {
 async function followOpen(path: string, by: Writer) {
   const textTab = () => tabs.value.some((t) => t.path === path && t.kind === "text");
   if (!textTab() || !connection) return;
+
   await fileTurn(function* (io) {
     if (!textTab()) return; // closed (or renamed) before the turn
+
     let bytes: Uint8Array;
     try {
       bytes = yield* io.read(path);
     } catch {
-      return; // the store cannot give it now (or the other tab deleted it): nothing is known of a new version
+      // the store cannot give it now (or the other tab deleted it): nothing is known of a new version
+      return;
     }
+
     if (!textTab()) return; // closed meanwhile
     followStored(path, bytes, by);
   });
@@ -82,6 +86,7 @@ export function connectFiles(
 export function own() {
   const mine = connection;
   if (!mine) return;
+
   mine.store.blocked = false;
   void keep(mine.storage);
   void refresh();
@@ -138,6 +143,7 @@ export function afterRun(changes: FileChange[] | undefined) {
 export async function reloadFromStore(path: string, by: Writer): Promise<boolean> {
   const seen = seenText(path); // now, not when the turn comes
   if (!connection || !seen) return true;
+
   try {
     return await fileTurn(function* (io) {
       return replaceStored(path, yield* io.read(path), seen, { by, notText: "keep" });
@@ -158,8 +164,10 @@ export async function reloadFromStore(path: string, by: Writer): Promise<boolean
 export async function downloadAll(): Promise<boolean> {
   const store = connection?.store;
   if (!store) return false;
+
   try {
-    if (!(await store.list()).some((f) => !f.dir)) return false; // nothing to download: no empty zip
+    // nothing to download: no empty zip
+    if (!(await store.list()).some((f) => !f.dir)) return false;
     saveAs(await store.zip());
     Notices.dismiss({ b: "download-failed" });
     return true;

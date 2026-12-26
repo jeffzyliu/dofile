@@ -64,6 +64,7 @@ export function growText(growing: GrowingText, text: string): number {
   const out = growing.lines;
   const last = out.pop();
   let changedFrom = out.length;
+
   if (growing.messageAt >= 0) {
     out[growing.messageAt].kind = "out";
     changedFrom = growing.messageAt;
@@ -77,6 +78,7 @@ export function growText(growing: GrowingText, text: string): number {
     const t = lines[k];
     const i = out.length;
     const prev = out[i - 1];
+
     let kind: LineKind = "out";
     if (ECHO.test(t)) kind = "echo";
     else if ((BODY.test(t) || MORE.test(t)) && prev?.kind === "echo") kind = "echo";
@@ -85,8 +87,10 @@ export function growText(growing: GrowingText, text: string): number {
     else if (hintFrom >= 0 && /^ {4}/.test(t)) kind = "hint";
     else if (NOTE.some((re) => re.test(t))) kind = "note";
     else if (!echoed && (HEADER.test(t) || RULE.test(t))) kind = "note"; // a log file's head
+
     if (kind === "echo") echoed = true;
     if (kind === "hint" && hintFrom < 0) hintFrom = i;
+
     messageAt = -1;
     if (kind !== "hint") {
       // an error's r(N); (or a hint block, which only comes under an error): its message is the line right above

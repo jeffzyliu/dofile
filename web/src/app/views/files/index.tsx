@@ -22,21 +22,27 @@ import { TreeRow } from "./TreeRow.tsx";
 function FilesBody() {
   const ref = useDrop<HTMLDivElement>();
   const draft = renaming.value?.draft ? renaming.value : null;
+
   // a draft is a row of its own before anything is written; a real file at its path hides it (treeRows keeps the last)
   const rows = treeRows(
     draft ? [{ path: draft.path, dir: draft.draft === "folder", size: 0, mtime: 0 }, ...files.value] : files.value,
     folded.value,
   );
+
   const paths = rows.map((r) => r.path);
-  const here = newFileDir(); // the current folder, as the "+" takes it: one that has gone is its nearest folder above
+
+  // the current folder, as the "+" takes it: one that has gone is its nearest folder above
+  const here = newFileDir();
   const tabbable =
     [rovingPath.value, activeTab.value].find((p) => p !== null && paths.includes(p)) ?? rows[0]?.path ?? null;
+
   const picked = (e: Event) => {
     const input = e.currentTarget as HTMLInputElement;
     const list = [...(input.files ?? [])];
     input.value = "";
     if (list.length) send(fromFileList(list));
   };
+
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: a tap on the empty space (not the pickers' hidden inputs, whose synthetic click bubbles here) makes the top the current folder; the keyboard has no such stop (Left on a top-level folder does it)
     <div

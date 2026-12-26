@@ -23,6 +23,7 @@ type Props = {
 export function CommandBar({ made, row, code, button, verb, copyLabel, what, run }: Props) {
   const command = "command" in made ? made.command : null;
   const { offer, off, disabled } = barOf(engine.value, command);
+
   return (
     <div class={row}>
       {command !== null ? (

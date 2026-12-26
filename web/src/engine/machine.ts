@@ -28,7 +28,8 @@ const issue = (m: Machine): Ticket => mint(m.issued + 1);
 
 /** Fixed at load; given once to initial(). */
 export interface Env {
-  snapshotStart: boolean; // the snapshot start: the first stage is "download" (a cache read), else "python"
+  // the snapshot start: the first stage is "download" (a cache read), else "python"
+  snapshotStart: boolean;
   canInterrupt: boolean; // SharedArrayBuffer exists; without it Break resets at once
   graceMs: number; // 5000: how long Break waits before the engine is reset
   engineBytes: number | null; // the total shown before the first progress event
@@ -109,7 +110,8 @@ export const accepts = (s: RowName, type: MachineEvent["type"]): boolean => TABL
 export interface Machine {
   readonly env: Env;
   readonly state: State;
-  readonly issued: Ticket; // the last ticket issued; a Ticket itself, so it cannot be written as a literal
+  // the last ticket issued; a Ticket itself, so it cannot be written as a literal
+  readonly issued: Ticket;
   readonly crashes: 0 | 1; // worker crashes since an engine was last ready
 }
 /** One step: the machine after it, what the caller must do, and whether the event did anything. */
@@ -147,7 +149,8 @@ type Happening =
   | { type: "list-failed"; ticket: Ticket; reason: FetchFailReason; detail: string }
   // the worker
   | { type: "stage"; ticket: Ticket; stage: Stage }
-  | { type: "started"; ticket: Ticket; storeFailure?: StoreCause } // storeFailure: why the worker has no file store
+  // storeFailure: why the worker has no file store
+  | { type: "started"; ticket: Ticket; storeFailure?: StoreCause }
   | {
       type: "start-failed";
       ticket: Ticket;
@@ -163,7 +166,8 @@ type Happening =
     }
   // a run's answer, and the Break timer
   | { type: "run-ended"; ticket: Ticket; result: RunResult }
-  | { type: "run-failed"; ticket: Ticket; message: string; saved?: SavedRun } // saved: of the run's files, all the same
+  // saved: of the run's files, all the same
+  | { type: "run-failed"; ticket: Ticket; message: string; saved?: SavedRun }
   | { type: "break-timeout"; ticket: Ticket };
 /** at: Date.now(), stamped once, where the controller queues the event. */
 export type MachineEvent = Happening & { at: number };
@@ -200,7 +204,8 @@ export type Effect =
   | { do: "engine-gone" }
   | { do: "show-dialog"; dialog: "download" | "other-tab" }
   | { do: "close-dialog"; dialog: "download" | "other-tab"; focusEditor: boolean }
-  | { do: "add-reset-banner"; reason: string; kind: ResetKind; cause: CrashCause | null; run: RunHead | null } // run: the run this reset cut
+  // run: the run this reset cut
+  | { do: "add-reset-banner"; reason: string; kind: ResetKind; cause: CrashCause | null; run: RunHead | null }
   | { do: "add-store-banner"; cause: StoreCause }
   | { do: "say"; line: Line }
   | { do: "warn"; text: string };
@@ -352,6 +357,7 @@ function BREAK(m: In<"running">, at: number): Step {
       null,
     );
   }
+
   const { ticket, run, t0 } = m.state;
   return step({ ...m, state: { s: "breaking", ticket, run, t0, resetAt: at + m.env.graceMs } }, [
     { do: "interrupt", ticket },
@@ -386,8 +392,10 @@ function TWICE(m: In<"starting-worker">, reason: FailReason, cause: string): Ste
   const effects: Effect[] = [
     { do: "end-worker", ticket: m.state.ticket, ending: { kind: "failed-twice", reason: detail } },
   ];
+
   // the start files may be at fault (not for memory or WebAssembly): a reload then downloads them fresh
   if (reason !== "memory" && reason !== "no-wasm") effects.push({ do: "forget-download" });
+
   effects.push(
     { do: "close-dialog", dialog: "download", focusEditor: false },
     { do: "say", line: "failed-twice" },
@@ -409,17 +417,21 @@ function RESET(
   const next = issue(m);
   const effects: Effect[] = [];
   if (old.s === "breaking") effects.push({ do: "cancel-break-timer" });
+
   effects.push(
     { do: "end-worker", ticket: old.ticket, ending: { kind: "reset", reset: kind, reason: lost(reason) } },
     { do: "fetch-list", ticket: next },
   );
+
   if (isIn("engineUp", old))
     effects.push(
       { do: "add-reset-banner", reason, kind, cause, run: isIn("runOn", old) ? old.run : null },
       { do: "say", line: "reset" },
       { do: "engine-gone" },
     );
+
   if (isIn("runOn", old)) effects.push({ do: "end-run", result: cutResult(lost(reason), kind) });
+
   return step(
     {
       ...m,
@@ -435,6 +447,7 @@ function RESET(
 function LOST(m: In<Exclude<RowName, Grouped<"otherTab">>>): Step {
   const old = m.state;
   const effects: Effect[] = [];
+
   if (old.s === "downloading") effects.push({ do: "abort-download", ticket: old.ticket });
   if (old.s === "breaking") effects.push({ do: "cancel-break-timer" });
   if (isIn("workerReachable", old)) {
@@ -444,6 +457,7 @@ function LOST(m: In<Exclude<RowName, Grouped<"otherTab">>>): Step {
       ending: { kind: "stopped", reason: lost("another tab took over") },
     });
   }
+
   effects.push({ do: "block-store" }, { do: "engine-gone" }, { do: "show-dialog", dialog: "other-tab" });
   if (isIn("runOn", old)) effects.push({ do: "end-run", result: cutResult(lost("another tab took over"), "stopped") });
   return step({ ...m, crashes: 0, state: { s: "other-tab-idle" } }, effects);
@@ -499,6 +513,7 @@ const TABLE: { [R in RowName]: Row<R> } = {
     "download-done": (m, e) => {
       const next = issue(m);
       const stage = firstStage(m.env);
+
       return step(
         {
           ...m,
@@ -531,8 +546,10 @@ const TABLE: { [R in RowName]: Row<R> } = {
     "lock-lost": LOST,
     stage: (m, e) => {
       const { stage, t0, done } = m.state;
+
       // a stage seen twice (the snapshot start reads the cache after the download)
       if (e.stage === stage) return step(m);
+
       // a stage that comes back adds up its time
       return step(
         {

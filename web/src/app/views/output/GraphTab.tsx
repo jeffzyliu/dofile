@@ -25,6 +25,7 @@ const EmptyGraph = () => (
 export function GraphTab() {
   const list = graphs.value;
   if (!list.length) return <EmptyGraph />;
+
   const at = graphIndex.value;
   const g = list[at];
   return (

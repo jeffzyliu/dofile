@@ -33,21 +33,25 @@ const take = (flag: string) => {
   return i < 0 ? undefined : rest.splice(i, 2)[1];
 };
 const dir = resolve(web, take("--dir") ?? `.shots/${port}/baseline`);
-const diffs = resolve(dir, "..", "diffs.jsonl"); // one line for each shot of the compare (spec: SHOTS_DIFFS)
+// one line for each shot of the compare (spec: SHOTS_DIFFS)
+const diffs = resolve(dir, "..", "diffs.jsonl");
 const nearMisses = resolve(dir, "..", "near-misses.txt");
 
 /** The states whose diff is 1 to its allowance: they passed, and a small real change is among them. */
 function printNearMisses() {
   if (!existsSync(diffs)) return;
+
   const rows = readFileSync(diffs, "utf8")
     .trim()
     .split("\n")
     .filter(Boolean)
     .map((l) => JSON.parse(l) as { project: string; name: string; diff: number; allow: number });
+
   const near = rows.filter((r) => r.diff >= 1 && r.diff <= r.allow);
   const text = near.length
     ? `near-misses (passed with 1 to the allowance pixels changed; check each is noise, not a change):\n${near.map((r) => `  ${r.project}/${r.name}: ${r.diff} of ${r.allow} pixels`).join("\n")}\n`
     : `no near-misses (${rows.length} shots, none passed with a pixel changed)\n`;
+
   writeFileSync(nearMisses, text);
   console.log(`${text}(also in ${nearMisses}; every shot's count in ${diffs})`);
 }
@@ -79,10 +83,12 @@ if (command === "baseline") {
   const commit = rest.shift();
   if (!commit) throw new Error("usage: npm run shots:baseline -- <commit> [--dir <folder>]");
   const sha = out("git", ["rev-parse", "--verify", `${commit}^{commit}`]);
+
   try {
     if (existsSync(worktree)) out("git", ["checkout", "--detach", sha], worktree);
     else out("git", ["worktree", "add", "--detach", worktree, sha]);
     const wtWeb = resolve(worktree, "web");
+
     // npm ci again only when the commit's lockfile is not the one node_modules was installed from
     const stamp = resolve(wtWeb, "node_modules/.shots-lock");
     const lock = resolve(wtWeb, "package-lock.json");
@@ -90,6 +96,7 @@ if (command === "baseline") {
       sh("npm ci", wtWeb);
       copyFileSync(lock, stamp);
     }
+
     sh(BUILD, wtWeb); // the wheel goes to the worktree's own web/.wheel/
     rmSync(dir, { recursive: true, force: true });
     takeScreenshots(wtWeb, true);
@@ -99,6 +106,7 @@ if (command === "baseline") {
     );
     throw e;
   }
+
   console.log(`baseline of ${sha} in ${dir}`);
 } else if (command === "compare") {
   let app = take("--app");

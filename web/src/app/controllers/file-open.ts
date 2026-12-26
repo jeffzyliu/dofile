@@ -40,11 +40,13 @@ export function toBase64(bytes: Uint8Array): string {
  *  text, .dta or .png gets no tab but the not-text banner (one at a time: an earlier file's goes). */
 export async function openFile(path: string): Promise<void> {
   if (tabs.value.some((t) => t.path === path)) return show(path);
+
   const ext = extOf(path);
   if (ext === ".dta") {
     addDta(path);
     return show(path);
   }
+
   // the read and the tab in one turn: an upload's Replace of the file comes wholly before it or after it (and reloads
   // the tab), so the tab never keeps bytes the store has replaced
   return fileTurn(function* (io) {
@@ -56,16 +58,20 @@ export async function openFile(path: string): Promise<void> {
       showToast(`Couldn't open ${baseName(path)}: the file is gone.`, "error");
       return;
     }
+
     if (ext === ".png") {
       addFileGraph(path, toBase64(bytes));
       if (isPhone.value) showFullSize();
       else outputTab.value = "graph";
       return;
     }
+
     const text = decodeText(bytes, true);
     noteNotText(path, text);
     if (text === null) return;
-    if (tabs.value.some((t) => t.path === path)) return show(path); // opened twice at once: the first one won
+
+    // opened twice at once: the first one won
+    if (tabs.value.some((t) => t.path === path)) return show(path);
     addText(path, text);
     show(path);
   }).catch((e) => {
@@ -82,6 +88,7 @@ export function noteNotText(path: string, text: string | null): void {
   for (const b of banners.value) if (b.b === "not-text") dismiss(b);
   if (text === null) {
     addBanner({ b: "not-text", path });
-    say(`${baseName(path)} can't be opened in the editor`); // the banner has no role: the focus stays in the tree
+    // the banner has no role: the focus stays in the tree
+    say(`${baseName(path)} can't be opened in the editor`);
   }
 }

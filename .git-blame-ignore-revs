@@ -6,3 +6,10 @@
 c94936eca891cac36cd75386e7e995acee5a7ee3
 # ruff reformat of dofile's own Python (width 120)
 f0e2d9ae7fa106605443f48c97b7b68dd4e64ce7
+# the spacing pass over web/: blank lines only (pull request 3.7 of the web audit)
+5c048e6ddd583d9773f7f13cb230574328e30bfa
+7cb8037ac84493b3c2c025a1cec6f836fb780aaf
+a4567afcef6474aae818e36d7d5b98b9a06c40e3
+0c3b57e0b21a8579c75871fe510c984f0d5827fc
+f4e4fd26f58a9ce021dbb54cda5345f0571be2a1
+490157cfc0fe552bc2d52547b2ee771775a902d6

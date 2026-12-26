@@ -30,12 +30,15 @@ export const RunChangedBanner = ({ banner }: { banner: BannerOf<"run-changed"> }
   const name = baseName(banner.path);
   const text = savedIsText(banner.path);
   const { who, theirFile, button } = CHANGED_BY[banner.by ?? "run"];
+
   const reload = async () => {
     if (await reloadFromStore(banner.path, banner.by)) dismiss(banner);
   };
+
   return (
     <DismissibleBanner
-      key={String(text)} // its Reload goes when the file is no longer text: a new banner hands the focus on
+      // its Reload goes when the file is no longer text: a new banner hands the focus on
+      key={String(text)}
       banner={banner}
       kind="warn"
       actions={
@@ -63,10 +66,12 @@ export const RunChangedBanner = ({ banner }: { banner: BannerOf<"run-changed"> }
 
 export const SaveFailedBanner = ({ banner }: { banner: BannerOf<"save-failed"> }) => {
   const name = baseName(banner.path);
+
   const download = () => {
     const text = textOf(banner.path);
     if (text !== null) saveAs(new Blob([text], { type: "text/plain" }), name);
   };
+
   return (
     <DismissibleBanner
       banner={banner}

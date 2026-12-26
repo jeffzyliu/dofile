@@ -31,17 +31,25 @@ const progress: { lastRunId: number; current: Current | null } = { lastRunId: 0,
 /** A run started: its items go into the log. `theme` is what the run is sent as plot_theme. */
 function began(head: RunHead, theme: "light" | "dark") {
   const runId = ++progress.lastRunId; // the run's items carry it
-  if (head.kind !== "command" && layout.value === "phone") showPhone("log"); // Run opens the Log tab
+
+  // Run opens the Log tab
+  if (head.kind !== "command" && layout.value === "phone") showPhone("log");
+
   const add: LogItem[] = head.kind === "command" ? [] : [{ t: "runhead", run: head, first: W.engineRuns.value === 0 }];
+
   // now, not after the run: a reset that cuts it starts the count again, and the next run is first
   W.engineRuns.value++;
-  const unsaved = tabs.value.filter((t) => t.dirty).map((t) => t.path); // for the note under a nested do
+
+  // for the note under a nested do
+  const unsaved = tabs.value.filter((t) => t.dirty).map((t) => t.path);
   W.log.value = [...W.log.value, ...add, { t: "text", text: "", runId, streaming: true, unsaved }];
   say("Run started");
+
   let done!: (result: RunResult) => void;
   const promise = new Promise<RunResult>((resolve) => {
     done = resolve;
   });
+
   progress.current = { runId, head, theme, t0: performance.now(), streamed: "", promise, done };
 }
 
@@ -59,10 +67,13 @@ function ended(r: RunResult) {
   const run = progress.current;
   if (!run) return;
   progress.current = null;
+
   const { runId } = run;
   const seconds = (performance.now() - run.t0) / 1000;
   const own = engine.isMachineResult(r); // no log of its own
-  const reset = own && r.kind !== "run-failed"; // the engine is gone (or another tab has it); run-failed keeps it
+
+  // the engine is gone (or another tab has it); run-failed keeps it
+  const reset = own && r.kind !== "run-failed";
 
   // a rename during the run moved the log's run head (state/run.ts runMoved), not `run.head`
   const at = W.log.value.findIndex((i) => i.t === "text" && i.runId === runId);
@@ -73,16 +84,19 @@ function ended(r: RunResult) {
   const end: LastRun = { ...head, rc: r.rc, line, seconds };
   if (r.skipped?.length) end.skipped = r.skipped;
   if (r.store_error) end.store_error = r.store_error;
+
   // The result's log replaces what streamed, never adds to it: the stream can stop short of the log with no marker (the
   // log cap, the sandbox notes added after the run). A result the machine made has no log of its own: what streamed in
   // stays, with the reason as a note.
   setText(runId, own ? run.streamed : r.log, end);
   if (own && r.error) W.log.value = [...W.log.value, { t: "note", text: r.error }];
   addGraphs(r, runId, run.theme);
+
   // a run cut because another tab took the lock (kind "stopped") is not this tab's last run: engine-gone cleared
   // lastRun, and a quick take-over may already have started a new engine
   if (!(own && r.kind === "stopped")) W.lastRun.value = end;
   if (r.results) W.results.value = r.results;
+
   say(
     r.rc === 0
       ? "Run finished"
@@ -96,6 +110,7 @@ function ended(r: RunResult) {
             ? "Run failed: the engine could not finish it"
             : `Run finished: error r(${r.rc})${line ? ` at line ${line}` : ""}`,
   );
+
   // the run's promise settles once the after-run work is over, even when some of it failed (its cause to the console)
   void Promise.allSettled([afterRun(r.files), reset ? null : refreshData()]).then((after) => {
     for (const a of after)
@@ -139,6 +154,7 @@ function setText(runId: number, text: string, end: LastRun | undefined = undefin
 
 function addGraphs(r: RunResult, runId: number, theme: "light" | "dark") {
   if (!r.images.length) return;
+
   const added: Graph[] = r.images.map((png, i) => ({
     n: nextGraphNumber(),
     png,
@@ -148,6 +164,7 @@ function addGraphs(r: RunResult, runId: number, theme: "light" | "dark") {
     command: r.graph_commands[i],
     line: r.graph_lines[i] ?? null,
   }));
+
   W.log.value = [...W.log.value, ...added.map((g): LogItem => ({ t: "graph", n: g.n }))];
   keepGraphs(added);
 }
@@ -212,6 +229,7 @@ export async function refreshData() {
 export async function moreRows(count = BROWSE_ROWS): Promise<boolean> {
   const from = W.rows.value;
   if (!from || "error" in from || from.more <= 0) return false;
+
   let next: BrowseRows;
   try {
     next = await engine.call("browse", { offset: from.offset + from.rows.length, limit: count });
@@ -219,7 +237,9 @@ export async function moreRows(count = BROWSE_ROWS): Promise<boolean> {
     unlessGone(e); // no engine, or it was reset meanwhile
     return false;
   }
+
   if (W.rows.value !== from || "error" in next || !next.rows.length) return false;
+
   // rows of other data (a run ended, and its refreshData() has not answered yet) do not continue these
   if (next.offset !== from.offset + from.rows.length || next.vars.join(" ") !== from.vars.join(" ")) return false;
   W.rows.value = { ...from, rows: [...from.rows, ...next.rows], more: next.more };

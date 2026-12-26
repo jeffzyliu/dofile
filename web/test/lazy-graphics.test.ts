@@ -14,7 +14,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { format } from "node:util";
 
 import { EngineClient } from "#engine/client.ts";
-import { IDLE_MS } from "#engine/lazy-part.ts"; // how long the engine is idle before the part's next step
+// how long the engine is idle before the part's next step
+import { IDLE_MS } from "#engine/lazy-part.ts";
 
 import { buildId, inputs, readManifest, staleness } from "../scripts/build-id.ts";
 import type { ConsoleLine } from "./harness.ts";
@@ -97,13 +98,16 @@ function client(
   posted?: unknown[],
 ) {
   const served = fetch && { url: snapshot, dir: pathToFileURL(snapshotDir).href };
+
   const onConsole = (l: ConsoleLine) => {
     if (l.text.includes("[dofile]")) lines.push({ ...l, from: "worker" });
   };
+
   return new EngineClient({
     createWorker: () => {
       const w = nodeWorker({ onConsole, served, waits });
       if (!posted) return w;
+
       // what the worker posts goes to `posted` too, as the page reads it
       let read: ((e: { data: unknown }) => void) | null = null;
       Object.defineProperty(w, "onmessage", {
@@ -138,11 +142,13 @@ async function served(t: TestContext): Promise<string> {
     if (!names.includes(name)) res.writeHead(404).end();
     else createReadStream(join(snapshotDir, name)).pipe(res.writeHead(200));
   });
+
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => {
     server.closeAllConnections();
     server.close();
   });
+
   return `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
 }
 
@@ -190,6 +196,7 @@ for (const brotli of [undefined, "wasm"] as const)
     skip,
   }, async (t) => {
     const lines = dofileLines(t);
+
     // the snapshot's files without manifest.json, as the page has them (engine.test.ts)
     const bare = mkdtempSync(join(tmpdir(), "dofile-lazy-"));
     t.after(() => rmSync(bare, { recursive: true, force: true }));
@@ -220,6 +227,7 @@ for (const brotli of [undefined, "wasm"] as const)
 
     eng.end(live(eng), { kind: "reset", reset: "user", reason: "session reset: test." });
     await startWorker(eng, await eng.build());
+
     // runs IDLE_MS / 5 apart for 1.5 s (room for a slow machine): no step of the part's comes between them (the
     // browser's decoder may run)
     let lastSent = 0;
@@ -230,6 +238,7 @@ for (const brotli of [undefined, "wasm"] as const)
       lastAnswered = now();
       assert.equal(r.rc, 0, r.log);
     }
+
     const written = await line(lines, /written while idle/, 2);
     await line(lines, /warmed/, 3);
     const restarted = lines.slice(first);
@@ -239,10 +248,12 @@ for (const brotli of [undefined, "wasm"] as const)
     assert.match(shown(restarted), /(worker: .*written while idle[\s\S]*worker: .*warmed[\s\S]*){2}/);
     assert.equal(matching(restarted, /written in a run/).length, 0, shown(restarted));
     assert.ok(written.at > lastAnswered, `written after the last run's answer:\n${shown(third)}`);
+
     // the written line's own work: the write, and a brotli-wasm unpack in idle steps (the browser's decoder unpacks off
     // the thread from the start)
     const [, decoder, unpackS, writeS] = written.text.match(/unpack \((\w+)\) ([\d.]+)s.*write \d+ files ([\d.]+)s/)!;
     const firstStep = written.at - 1000 * (Number(writeS) + (decoder === "wasm" ? Number(unpackS) : 0));
+
     assert.ok(
       firstStep - lastSent > IDLE_MS - 20, // 20 ms: the line's seconds are rounded to 10 ms
       `the first step ${(firstStep - lastSent).toFixed(0)} ms after the last run was sent:\n${shown(third)}`,
@@ -271,14 +282,17 @@ test("a Break while a graph waits for a part held on its way is rc 1 within seco
     () => log.includes("(waiting for the graphics files to download)"),
     () => log,
   );
+
   const timedOut = new Int32Array(waits);
   const waitsBefore = Atomics.load(timedOut, 0);
   await sleep(1000);
   const pauseCount = Atomics.load(timedOut, 0) - waitsBefore;
+
   eng.interrupt(live(eng));
   const pressed = now();
   const broken = await within(running, () => `${log}\n${shown(lines)}`);
   const breakMs = now() - pressed;
+
   const kept = await runOn(eng, "summarize x");
   release();
   await line(lines, /landed \(network\)/);
@@ -287,7 +301,9 @@ test("a Break while a graph waits for a part held on its way is rc 1 within seco
   // each pause a 100 ms slice; a graph that answers "pending" without waiting spins through browser.py's loop instead
   assert.ok(pauseCount >= 3, `a graph waiting for a held part paused ${pauseCount} times in 1 s`);
   assert.equal(broken.rc, 1, broken.log);
-  assert.ok(breakMs < 5000, `the Break took ${breakMs.toFixed(0)} ms`); // the graph waits in slices of 100 ms
+
+  // the graph waits in slices of 100 ms
+  assert.ok(breakMs < 5000, `the Break took ${breakMs.toFixed(0)} ms`);
   assert.equal(broken.images.length, 0);
   assert.equal(kept.nobs, 10, kept.log);
   assert.equal(drawn.rc, 0, drawn.log);
@@ -330,15 +346,18 @@ test("without a SharedArrayBuffer (no cross-origin isolation): boot fetches, unp
   const bare = mkdtempSync(join(tmpdir(), "dofile-lazy-"));
   t.after(() => rmSync(bare, { recursive: true, force: true }));
   for (const f of readdirSync(snapshotDir)) if (f !== "manifest.json") symlinkSync(join(snapshotDir, f), join(bare, f));
+
   // gone from the page's thread only, as on a page without cross-origin isolation; the worker thread keeps its own
   const shared = globalThis.SharedArrayBuffer;
   Reflect.deleteProperty(globalThis, "SharedArrayBuffer");
   t.after(() => {
     globalThis.SharedArrayBuffer = shared;
   });
+
   const posted: unknown[] = [];
   const eng = client(`${pathToFileURL(bare).href}/`, lines, undefined, undefined, undefined, posted);
   await startWorker(eng, await eng.build());
+
   // the worker's lines come on the port its answers come on, in order: this one came before boot's answer
   assert.match(shown(lines), /worker: .*graphics part: written at the start/);
 

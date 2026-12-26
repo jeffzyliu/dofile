@@ -34,13 +34,16 @@ test("the sample's do-files run with rc 0 in the page's engine, draw a graph, an
   await starting;
 
   const main = SAMPLE.find((f) => f.path === "analysis.do")!.text!;
+
   // the whole file, as the editor's Run sends it (the text, no locals), and the second file by itself
   const r = await runOn(eng, main, { fresh_locals: true });
+
   assert.equal(r.rc, 0, `analysis.do: rc ${r.rc} ${r.error}\n${r.log}`);
   assert.equal(r.new_graphs, 1, "the scatter draws one graph");
   assert.equal(r.images.length, 1);
   assert.match(r.log, /difference:\s+-1\.17/, "the program from helpers.do ran");
   assert.match(r.log, /wage and educ: correlation 0\.665/, "the loop ran");
+
   const h = await runOn(eng, "do helpers.do", { fresh_locals: true });
   assert.equal(h.rc, 0, h.log);
 
@@ -51,9 +54,11 @@ test("the sample's do-files run with rc 0 in the page's engine, draw a graph, an
     .replace(/<[^>]+>/g, "")
     .replaceAll("&gt;", ">")
     .replaceAll("&lt;", "<");
+
   const log = new Set(r.log.split("\n").map((l) => l.trimEnd()));
   for (const line of text.split("\n").filter((l) => l.trim() && !l.startsWith(". "))) {
     assert.ok(log.has(line.trimEnd()), `the landing page shows a line the sample's run does not make: ${line}`);
   }
+
   eng.worker!.terminate();
 });

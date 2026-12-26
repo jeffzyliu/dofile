@@ -148,12 +148,14 @@ export function statusParts(i: StatusInput, form: StatusForm): StatusPart[] {
     parts.push({ t: "state", state: st.s, busy: st.s !== "ready", bold, rest });
     if (timer) parts.push({ t: "timer", text: timer });
     if (run) parts.push(lastRunFull(run));
+
     parts.push(
       graphs,
       memory,
       { t: "spacer" },
       { t: "affiliation", short: "Not affiliated with StataCorp", full: AFFILIATION },
     );
+
     if (engineLoading(st)) parts.push({ t: "note", text: "You can edit and upload while it starts" });
     else if (i.persisted !== null) {
       parts.push({
@@ -161,6 +163,7 @@ export function statusParts(i: StatusInput, form: StatusForm): StatusPart[] {
         text: i.persisted ? "Files are kept in this browser" : "Files may be cleared by this browser",
       });
     }
+
     return parts.filter((p) => p !== null);
   }
 
@@ -178,6 +181,7 @@ export function statusParts(i: StatusInput, form: StatusForm): StatusPart[] {
       memory,
     );
   }
+
   parts.push(graphs);
   return parts.filter((p) => p !== null);
 }

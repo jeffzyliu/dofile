@@ -11,14 +11,17 @@ import { extraWheelsDir, wheelDir, wheels } from "./lib/wheels.ts";
 
 export async function installEngine(py: PyodideAPI, { pandas = false, mock = [] as string[] } = {}): Promise<string> {
   await py.loadPackage(pandas ? ["micropip", "pandas"] : "micropip", { messageCallback: () => {} });
+
   const names: string[] = [];
   const put = (dir: string, name: string) => {
     py.FS.writeFile(`/tmp/${name}`, readFileSync(`${dir}/${name}`));
     names.push(name);
   };
+
   const { dofile: wheel, extras } = wheels();
   put(wheelDir, wheel);
   for (const f of extras) put(extraWheelsDir, f);
+
   await py.runPythonAsync(
     `import micropip
 for n in ${JSON.stringify(mock)}: micropip.add_mock_package(n, "999")

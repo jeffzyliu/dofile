@@ -147,7 +147,8 @@ export interface FileInfo {
   mtime: number;
 } // path inside the working folder
 
-export type Value = number | string | null; // null: missing "." (or infinity); ".a" to ".z": extended missing
+// null: missing "." (or infinity); ".a" to ".z": extended missing
+export type Value = number | string | null;
 export interface ResultSet {
   scalars: Record<string, Value>;
   macros: Record<string, string>;
@@ -193,9 +194,10 @@ export interface RunResult {
   nvars: number;
   new_graphs: number;
   images: string[]; // base64 PNG, the last 5 at most
-  timing?: { engine: number; encode: number; parse: number; save: number }; // seconds; absent for rc 9998
-  error_line: number | null; // 1-based line of the failed command in the text sent; null inside a
-  // nested do-file, or rc 0
+  // seconds; absent for rc 9998
+  timing?: { engine: number; encode: number; parse: number; save: number };
+  // 1-based line of the failed command in the text sent; null inside a nested do-file, or rc 0
+  error_line: number | null;
   graph_commands: string[]; // the command that drew each entry of `images`, same order
   graph_lines: (number | null)[]; // 1-based line of that command in the text sent; same order
   files?: FileChange[]; // what the after-run difference wrote to the store
@@ -222,7 +224,8 @@ export type DataSummary =
       filename: string | null;
     }
   | { error: string };
-export type Matrix = { rows: string[]; cols: string[]; data: Value[][] } | { error: string }; // names as "eq:name"
+// names as "eq:name"
+export type Matrix = { rows: string[]; cols: string[]; data: Value[][] } | { error: string };
 /** `changed`: a later run than `runId` has made the results since, so the matrix is not the one the page showed. */
 export type MatrixAnswer = Matrix | { changed: true };
 export interface Macros {

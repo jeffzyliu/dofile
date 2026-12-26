@@ -14,7 +14,8 @@ import { ask, cancel, focusRequest, fromAnywhere, fromNothing, shownElement } fr
 const fromTree: From = (at) => fromNothing(at) || !!at?.closest('[role="tree"]');
 
 export const folded = signal<ReadonlySet<string>>(new Set());
-export const rovingPath = signal<string | null>(null); // the row in the tab order, once one was focused
+// the row in the tab order, once one was focused
+export const rovingPath = signal<string | null>(null);
 // the current folder ("" is the top): where the "+", New .do file and New folder make their file
 export const currentDir = signal("");
 // the waiting request when it is for the tree, as the test hook reads it: the row of `path`, or with no path the row in

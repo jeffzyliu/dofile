@@ -32,12 +32,14 @@ export function zeroLibraryCopies(py: SnapshotPy): { zeroed: number; bytes: numb
   let zeroed = 0;
   let bytes = 0;
   let kept = 0;
+
   for (const key of Object.keys(m.LDSO.loadedLibsByHandle)) {
     const handle = Number(key); // handle 0 is the main module, which has no C struct
     if (!handle) continue;
     const ptr = m.HEAPU32[(handle + 28) >> 2];
     const size = m.HEAPU32[(handle + 32) >> 2];
     if (!ptr || !size) continue;
+
     const file = m.FS.readFile(m.UTF8ToString(handle + 36, 4096));
     const copy = m.HEAPU8.subarray(ptr, ptr + size);
     let same = file.length === size;
@@ -63,6 +65,7 @@ export function zeroFreeMemory(py: SnapshotPy): { bytes: number; blocks: number 
   const len = m.HEAPU8.length;
   const got: [number, number][] = [];
   let bytes = 0;
+
   m.dofileHeapMax = len;
   try {
     for (let size = 1 << 20; size >= 16; size >>= 1)
@@ -77,11 +80,13 @@ export function zeroFreeMemory(py: SnapshotPy): { bytes: number; blocks: number 
         got.push([p, size]);
         bytes += size;
       }
+
     for (const [p, size] of got) m.HEAPU8.fill(0, p, p + size);
     for (const [p] of got) m._free(p);
   } finally {
     delete m.dofileHeapMax;
   }
+
   if (m.HEAPU8.length !== len) throw new Error(`zeroFreeMemory grew the heap ${len} -> ${m.HEAPU8.length}`);
   return { bytes, blocks: got.length };
 }
@@ -101,6 +106,7 @@ export function bundle(
   site: string,
 ): { dso: DsoRecord[] | undefined; index: BundleIndex; blob: Uint8Array } {
   const files: string[] = [];
+
   const walk = (dir: string) => {
     for (const name of py.FS.readdir(dir)) {
       if (name === "." || name === "..") continue;
@@ -110,6 +116,7 @@ export function bundle(
       else if (py.FS.isFile(st.mode) && !isDeadWeight(full.slice(site.length + 1))) files.push(full);
     }
   };
+
   walk(site);
   const index: BundleIndex = [];
   const parts: Uint8Array[] = [];
@@ -118,6 +125,7 @@ export function bundle(
     index.push({ path, size: data.length });
     parts.push(data);
   }
+
   const blob = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
   for (const p of parts) {

@@ -25,6 +25,7 @@ test("stage: the wheels and Pyodide's runtime are copied, the record is written 
   writeFileSync(`${dir}/snapshot/manifest.json`, "{}");
 
   const record = stage(dir, now);
+
   assert.equal(stageStaleness(now, dir), null, "a fresh stage is current");
   assert.deepEqual(
     Object.keys(record.files).sort(),

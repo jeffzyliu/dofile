@@ -25,16 +25,19 @@ export function stage(dir: string = publicDir, current: BuildInputs = inputs()):
   for (const f of readdirSync(dir)) if (f.endsWith(".whl")) rmSync(`${dir}/${f}`);
   rmSync(`${dir}/pyodide`, { recursive: true, force: true });
   mkdirSync(`${dir}/pyodide`);
+
   const copies: [from: string, path: string][] = [
     [`${wheelDir}/${current.wheel}`, current.wheel],
     ...Object.keys(current.extraWheels).map((f): [string, string] => [`${extraWheelsDir}/${f}`, f]),
     ...RUNTIME_FILES.map((f): [string, string] => [`${web}/node_modules/pyodide/${f}`, `pyodide/${f}`]),
   ];
+
   const files: Record<string, number> = {};
   for (const [from, path] of copies) {
     copyFileSync(from, `${dir}/${path}`);
     files[path] = statSync(`${dir}/${path}`).size;
   }
+
   const record = { ...current, files };
   writeFileSync(`${dir}/stage.json`, JSON.stringify(record));
   return record;
