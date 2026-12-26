@@ -14,7 +14,7 @@ import { effect } from "@preact/signals-core";
 import type { ClashAnswer } from "#app/controllers/file-upload.ts";
 
 import { moduleText } from "../scripts/make-sample.ts";
-import { bytes, text } from "./helpers.ts";
+import { bytes, sleep, text } from "./helpers.ts";
 
 // localStorage and a page's location, which Node lacks: state/saved.ts reads the first at load, sample.ts the second when
 // called
@@ -236,9 +236,9 @@ test("Restore the sample over an open tab whose file has \\r\\n and a BOM: the e
 async function seededWithoutStorage() {
   connectFiles(store, notKept);
   own();
-  await new Promise((r) => setTimeout(r, 0));
-  for (let i = 0; i < 100 && (await names()).length < ALL.length; i++) await new Promise((r) => setTimeout(r, 5));
-  await new Promise((r) => setTimeout(r, 20)); // the seed's open and the persisted() answer
+  await sleep(0);
+  for (let i = 0; i < 100 && (await names()).length < ALL.length; i++) await sleep(5);
+  await sleep(20); // the seed's open and the persisted() answer
   assert.deepEqual(await names(), ALL);
   assert.equal(S.persisted.value, false);
   assert.equal(storageBanner(), false, "the sample's writes bring no banner");
@@ -269,7 +269,7 @@ test("a change of the visitor's made while the first visit's sample is being wri
     await store.write("mine.do", bytes("display 1")); // the visitor's upload, while the seed is in progress
     assert.equal(storageBanner(), true);
   } finally {
-    await new Promise((r) => setTimeout(r, 50));
+    await sleep(50);
     connectFiles(store, kept);
     store.blocked = false;
   }

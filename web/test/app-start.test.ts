@@ -50,7 +50,7 @@ test("J1: pasted lines: a line cut because another tab took the engine stops the
   state("ready");
   const next = runCommand("display 2");
   assert.equal(next.how, "started");
-  client.run1.done.ok(result());
+  client.run1.done.resolve(result());
   await next.done;
   await sleep(20);
   const sent = client.workers.flatMap((w) => w.runs.map((r) => r.args.code));
@@ -105,14 +105,14 @@ test("a paste is decided before anything changes (pastePlan): with no engine an 
   assert.deepEqual(r, { total: 2, ran: 0, stop: { line: 1, why: "refused" } });
   assert.equal(putBack(["a", "b"], r, ""), "a");
   assert.equal(putBack(["a", "b"], r, "typed since"), null);
-  client.run1.done.ok(result());
+  client.run1.done.resolve(result());
   await first.done;
   expectDrops([{ type: "run", row: "running", why: "not-valid" }]);
 
   // the engine fails meanwhile (no engine: the field is disabled): nothing is put back
   await load();
   engine.start();
-  client.dl.done.no(failure("offline", { kind: "failed", reason: "download" }));
+  client.dl.done.reject(failure("offline", { kind: "failed", reason: "download" }));
   await tick();
   state("failed");
   assert.equal(putBack(["a", "b"], r, ""), null, "not into a disabled field");
@@ -194,14 +194,14 @@ test("Start engine pressed (startEngine, the buttons' and Ctrl/Cmd+Enter's one a
   const ran = runCode("display 1", FILE);
   assert.equal(startEngine(), null);
   state("running");
-  client.run1.done.ok(result());
+  client.run1.done.resolve(result());
   await ran;
   assert.deepEqual(engine.drops(), [], "no event reached the machine where the press does nothing");
 
   // failed for a reason whose banner has "Try again": the same new try
   await load();
   engine.start();
-  client.dl.done.no(failure("offline", { kind: "failed", reason: "download" }));
+  client.dl.done.reject(failure("offline", { kind: "failed", reason: "download" }));
   await tick();
   assert.equal(S.engine.value.s === "failed" && S.engine.value.reason, "download");
   assert.equal(startEngine(), "retry");
@@ -211,7 +211,7 @@ test("Start engine pressed (startEngine, the buttons' and Ctrl/Cmd+Enter's one a
   // failed for "updated" (the banner says to reload), and failed twice: off
   await load();
   engine.start();
-  client.dl.done.no(failure("dofile was updated: reload the page", { kind: "updated" }));
+  client.dl.done.reject(failure("dofile was updated: reload the page", { kind: "updated" }));
   await tick();
   assert.equal(S.engine.value.s === "failed" && S.engine.value.reason, "updated");
   assert.equal(startEngine(), "off");

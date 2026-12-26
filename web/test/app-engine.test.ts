@@ -68,7 +68,7 @@ test("with nothing cached the page asks; Download counts bytes, the stages come 
   state("downloading");
   client.dl.progress({ received: 10, total: 100 });
   assert.deepEqual([state("downloading").received, state("downloading").total], [10, 100]);
-  client.dl.done.ok(DONE);
+  client.dl.done.resolve(DONE);
   await tick();
   assert.equal(state("starting-worker").stage, "download");
   assert.ok(state("starting-worker").done.download! >= 0, "the download's time is the first stage's");
@@ -95,7 +95,7 @@ test("the machine's close-dialog closes its own dialog only: a dialog that repla
   await tick();
   engine.start();
   state("downloading");
-  client.dl.done.ok(DONE);
+  client.dl.done.resolve(DONE);
   await tick();
   S.openDialog({ d: "other-tab" }); // took the place of the download dialog
   const before = focusRequest.value;
@@ -113,7 +113,7 @@ test("start files all cached: the page starts with no dialog; ?snapshot=0 has no
   client.worker.reply({ type: "started" });
   state("ready");
   await load({ cached: true, snapshotStart: false });
-  client.dl.done.ok({ cached: false, why: "the normal start loads from the CDN", build: null });
+  client.dl.done.resolve({ cached: false, why: "the normal start loads from the CDN", build: null });
   await tick();
   assert.deepEqual([state("starting-worker").stage, client.worker.build], ["python", null]);
 });
@@ -139,7 +139,7 @@ test("an answer given while its effect is being performed waits for the step's o
   const off = S.engine.subscribe((st) => {
     seen.push(st.s);
   });
-  client.dl.done.ok(DONE);
+  client.dl.done.resolve(DONE);
   await tick();
   off();
   assert.deepEqual(seen, ["downloading", "starting-worker", "failed"], "one step after the other");
@@ -345,14 +345,14 @@ test("Stop download declines; a run then is refused and opens no prompt; Start e
   assert.equal(client.worker.runs.length, 1);
   assert.deepEqual([client.run1.args.code, client.run1.args.fresh_locals], ["display 1", true]);
   assert.equal(logItems().find((i) => i.t === "runhead")!.first, true);
-  client.run1.done.ok(result());
+  client.run1.done.resolve(result());
   assert.equal((await ran)?.rc, 0);
 });
 
 test("a failed download is `failed` (reason download) with no worker; a failed start is `failed` with its cause; a second crash is `failed-twice`", async () => {
   await load();
   engine.start();
-  client.dl.done.no(failure("https://dofile.test/snapshot/heap.bin: 503", { kind: "failed", reason: "download" }));
+  client.dl.done.reject(failure("https://dofile.test/snapshot/heap.bin: 503", { kind: "failed", reason: "download" }));
   await tick();
   const failed = state("failed"); // no offline start: a failed download ends there
   assert.deepEqual(
@@ -363,7 +363,7 @@ test("a failed download is `failed` (reason download) with no worker; a failed s
   assert.equal(client.workers.length, 0, "no worker is made");
   // the reason is the error's own, as for the list: a Cache that breaks is "unknown", not a failed download
   engine.start();
-  client.dl.done.no(failure("the cache is broken", { kind: "failed", reason: "unknown" }));
+  client.dl.done.reject(failure("the cache is broken", { kind: "failed", reason: "unknown" }));
   await tick();
   assert.deepEqual([state("failed").reason, client.workers.length], ["unknown", 0]);
   assert.equal(state("failed").message, FAILED.unknown);
@@ -436,7 +436,7 @@ test("an empty or partial cache asks; the lock lost while the cache check is pen
   assert.equal(runCommand("display 1").how, "refused");
   assert.deepEqual(S.engine.value, { s: "checking-cache" });
   engine.lost(); // another tab takes the lock while the cache is checked
-  answer.ok(true);
+  answer.resolve(true);
   await tick();
   assert.deepEqual(S.engine.value, { s: "other-tab-idle" });
   assert.deepEqual(
@@ -497,7 +497,7 @@ test("a run: the streamed log grows one item and the result's log replaces it; g
     graph_lines: [2],
     files: [{ name: "out.png", status: "created", bytes: 3 }],
   });
-  answer.ok(ended);
+  answer.resolve(ended);
   assert.equal(await done, ended, "runCode resolves with the engine's result itself");
   assert.equal(texts()[0].text, ". display 1\n1\n(the complete log)\n", "replaced, not appended");
   assert.equal(texts()[0].streaming, false);
@@ -526,7 +526,7 @@ test("a run: the streamed log grows one item and the result's log replaces it; g
       .at(-1)!.first,
     false,
   );
-  client.run1.done.ok(result());
+  client.run1.done.resolve(result());
 });
 
 test("a crash cuts a run: the new state first, then engine-gone, then the cut run's result; the banner; the cut run keeps what streamed and says why", async () => {
@@ -585,7 +585,7 @@ test("a crash cuts a run: the new state first, then engine-gone, then the cut ru
       .at(-1)!.first,
     true,
   );
-  client.run1.done.ok(result());
+  client.run1.done.resolve(result());
 });
 
 test("Break: `breaking` with the deadline, then `waiting` on Don't reset; the run's end makes it `ready`, with the engine's own rc", async () => {
@@ -602,7 +602,7 @@ test("Break: `breaking` with the deadline, then `waiting` on Don't reset; the ru
   state("waiting");
   // the run had ended before a safe point: its own rc
   const ended = result({ rc: 0, log: "the last command finished\n" });
-  client.run1.done.ok(ended);
+  client.run1.done.resolve(ended);
   assert.equal(await done, ended, "not rewritten");
   state("ready");
   assert.equal(S.lastRun.value!.rc, 0);
@@ -637,7 +637,7 @@ test("the Break timer across two runs on one worker (a simulated clock): the fir
     assert.equal(state("breaking").resetAt, Date.now() + 5000);
     mock.timers.tick(2000);
     // the engine takes the Break, before the deadline
-    client.run1.done.ok(result({ rc: 1, log: "--Break--\nr(1);\n" }));
+    client.run1.done.resolve(result({ rc: 1, log: "--Break--\nr(1);\n" }));
     await micro();
     state("ready");
     assert.equal(S.lastRun.value!.rc, 1);
@@ -671,7 +671,7 @@ test("the Break timer across two runs on one worker (a simulated clock): the fir
       [9998, SENTENCE("the code did not stop at Break")],
     );
     // "Don't reset" cancels it too
-    client.list.ok(BUILD);
+    client.list.resolve(BUILD);
     await micro();
     client.worker.reply({ type: "started" });
     runCode("third", FILE);
@@ -688,7 +688,7 @@ test("the Break timer across two runs on one worker (a simulated clock): the fir
 test("losing the engine lock clears what the old engine left; after a take-over the new engine starts with none of it", async () => {
   await readyEngine();
   const done = runCode("x", FILE);
-  client.run1.done.ok(result({ results: { e: {}, r: {}, e_changed: true, r_changed: false } }));
+  client.run1.done.resolve(result({ results: { e: {}, r: {}, e_changed: true, r_changed: false } }));
   await done;
   const left = ["results", "macros", "data", "rows", "memory", "lastRun"] as const;
   for (const k of left) assert.notEqual(S[k].value, null, k);
@@ -758,7 +758,7 @@ test("start() acts only in none, asking, declined and failed; a second take-over
 test('an updated site fails with reason "updated", from download() at once or from the list a restart fetches, in plain words; the reason is never read from the text', async () => {
   await load();
   engine.start();
-  client.dl.done.no(failure("dofile was updated: reload the page", { kind: "updated" }));
+  client.dl.done.reject(failure("dofile was updated: reload the page", { kind: "updated" }));
   await tick();
   assert.deepEqual(
     [state("failed").reason, state("failed").message],
@@ -774,7 +774,7 @@ test('an updated site fails with reason "updated", from download() at once or fr
   await readyEngine();
   const cut = runCode("x", FILE);
   engine.reset();
-  client.list.no(failure(stale, { kind: "updated" }));
+  client.list.reject(failure(stale, { kind: "updated" }));
   await tick();
   assert.deepEqual(S.engine.value, { s: "failed", reason: "updated", message: UPDATED, detail: stale });
   assert.deepEqual([client.workers.length, client.live], [1, null], "the old worker is ended, and no new one is made");
@@ -792,7 +792,7 @@ test('an updated site fails with reason "updated", from download() at once or fr
   ] as const) {
     await readyEngine();
     engine.reset();
-    client.list.no(failure("dofile has a newer version (not from the text)", error));
+    client.list.reject(failure("dofile has a newer version (not from the text)", error));
     await tick();
     assert.equal(state("failed").reason, reason);
   }
@@ -811,7 +811,7 @@ test('an updated site fails with reason "updated", from download() at once or fr
   // and a download that fails with such words is reason unknown: the error's reason, not its text
   await load();
   engine.start();
-  client.dl.done.no(failure("dofile was updated (not from the text)", { kind: "failed", reason: "unknown" }));
+  client.dl.done.reject(failure("dofile was updated (not from the text)", { kind: "failed", reason: "unknown" }));
   await tick();
   assert.equal(state("failed").reason, "unknown");
 });
@@ -889,7 +889,7 @@ test("runCode while a run is on does nothing; with no engine a run is refused, s
   const first = runCode("a", FILE);
   assert.equal(await runCode("b", FILE), null);
   assert.equal(client.worker.runs.length, 1);
-  client.run1.done.ok(result());
+  client.run1.done.resolve(result());
   await first;
   expectDrops([{ type: "run", row: "running", why: "not-valid" }]);
 
@@ -945,7 +945,7 @@ test("run() called while a step is in progress throws before it queues anything"
     },
   });
   const done = runCode("display 1", FILE);
-  client.run1.done.ok(result());
+  client.run1.done.resolve(result());
   await done;
   assert.equal(thrown.length, 1);
   assert.match(
@@ -959,7 +959,7 @@ test("run() called while a step is in progress throws before it queues anything"
   assert.deepEqual(engine.drops(), []);
   // after the step (the run's promise has resolved) it is an ordinary run
   assert.equal(engine.run("the next one", FILE), true);
-  client.run1.done.ok(result());
+  client.run1.done.resolve(result());
 });
 
 // Every machine counts its tickets from 1 along the same path, so a late answer of an earlier wiring would present a
@@ -973,7 +973,7 @@ test("a reply of an earlier wiring does nothing: the first wiring's download com
   engine.start();
   state("downloading"); // the new machine's download has ticket 3, as the first one's had
   first.dl.progress({ received: 99, total: 100 });
-  first.dl.done.ok(DONE);
+  first.dl.done.resolve(DONE);
   await tick();
   assert.deepEqual(
     [state("downloading").received, client.workers.length, first.workers.length],
@@ -1012,7 +1012,7 @@ test("an older download still talking: its progress and its end are dropped as s
   assert.deepEqual(engine.drops(), [{ type: "download-progress", ticket: 3, row: "downloading", why: "stale" }]);
   client.dl.progress({ received: 7, total: 100 });
   assert.equal(state("downloading").received, 7);
-  old.done.ok(DONE);
+  old.done.resolve(DONE);
   await tick();
   assert.equal(client.workers.length, 0, "the old download's end starts no worker");
   expectDrops([
@@ -1050,11 +1050,11 @@ test("call(): a read op with no worker is rejected (no-engine); one that waits b
     answer = a;
   });
   client.hold = false;
-  client.run1.done.ok(result());
+  client.run1.done.resolve(result());
   await done;
   state("ready");
   assert.equal(answer, "pending", "the run's end did not settle it");
-  client.waiting[0].ok({ nobs: 60 }); // the worker reaches it in its queue
+  client.waiting[0].resolve({ nobs: 60 }); // the worker reaches it in its queue
   await tick();
   assert.deepEqual(answer, { nobs: 60 });
 });
@@ -1068,7 +1068,7 @@ test('A1: a tab that loses the lock while the files are still being listed: the 
   state("downloading"); // the cache check does not wait for the list
   const first = client.dl;
   engine.lost(); // another tab takes the lock
-  listed.ok([]);
+  listed.resolve([]);
   await tick();
   assert.deepEqual(S.engine.value, { s: "other-tab-idle" });
   assert.deepEqual(S.dialog.value, { d: "other-tab" });
@@ -1096,7 +1096,7 @@ test("A1: a take-over whose lock is taken back while it waits for the lock start
   engine.takeOver();
   await tick();
   engine.lost(); // the other tab steals it back
-  granted.ok(true);
+  granted.resolve(true);
   await tick();
   assert.deepEqual(S.engine.value, { s: "other-tab-idle" });
   assert.deepEqual(S.dialog.value, { d: "other-tab" }, "the dialog stays");
@@ -1190,7 +1190,7 @@ test('C2: "Not now" during the download aborts it: no start follows, also when t
   engine.decline();
   assert.equal(client.dl.signal.aborted, true);
   assert.deepEqual(S.engine.value, { s: "declined" });
-  client.dl.done.ok(DONE); // too late
+  client.dl.done.resolve(DONE); // too late
   await tick();
   assert.deepEqual(S.engine.value, { s: "declined" });
   assert.equal(client.workers.length, 0);
@@ -1251,7 +1251,7 @@ test("the reset banner carries the crash's cause (storage, folder, error), and n
 test("a run that rejects with a kind other than op is not swallowed: no-engine ends the run (run-failed); an ending's kind says nothing, the machine cut the run", async () => {
   await readyEngine();
   const run = runCode("x", FILE);
-  client.run1.done.no(failure("the engine is not running", { kind: "no-engine" }));
+  client.run1.done.reject(failure("the engine is not running", { kind: "no-engine" }));
   await tick();
   state("ready"); // not left in `running` for ever
   const r = (await run)!;

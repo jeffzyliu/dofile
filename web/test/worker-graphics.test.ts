@@ -158,7 +158,7 @@ function heldDecoder(t: TestContext) {
     get readable() {
       held.started++;
       held.most = Math.max(held.most, ++held.running);
-      const gate = new Promise<void>((ok) => gates.push(ok));
+      const gate = new Promise<void>((resolve) => gates.push(resolve));
       return this.#out.pipeThrough(
         new TransformStream<Uint8Array, Uint8Array>({
           async transform(chunk, out) {

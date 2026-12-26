@@ -9,6 +9,8 @@ import type { Op, ToWorker } from "#engine/types.ts";
 import type { DispatchHooks, OpEntry, OpTable } from "#engine/worker-dispatch.ts";
 import { dispatcher, errorForPage } from "#engine/worker-dispatch.ts";
 
+import { tick } from "./helpers.ts";
+
 const OPS: Op[] = [
   "mount",
   "boot",
@@ -52,11 +54,10 @@ function setup(entries: Partial<Record<Op, Stand>> = {}, hooks: Partial<Dispatch
   const send = (id: number, op: string, args?: unknown) => dispatch({ id, op, args } as ToWorker);
   return { posted, events, send, messages: () => posted.map((p) => p.message) };
 }
-const tick = () => new Promise((ok) => setTimeout(ok, 0));
 function later() {
   let open!: (v?: unknown) => void;
-  const p = new Promise((ok) => {
-    open = ok;
+  const p = new Promise((resolve) => {
+    open = resolve;
   });
   return { p, open };
 }

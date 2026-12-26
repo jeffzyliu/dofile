@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 
 export const text = (bytes: AllowSharedBufferSource) => new TextDecoder().decode(bytes);
 export const bytes = (string: string) => new TextEncoder().encode(string);
-export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Lets what is queued run: a task later. */
+export const tick = () => sleep(0);
 
 /** How long until() keeps looking: a number of looks (a slow machine gets more time), or a time on the clock. */
 export type Budget = { tries: number } | { ms: number };

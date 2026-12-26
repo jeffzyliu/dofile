@@ -95,8 +95,8 @@ export function nodeWorker({
       return w.terminate();
     },
     harness: (what: string) =>
-      new Promise<any>((ok) => {
-        asks.push(ok);
+      new Promise<any>((resolve) => {
+        asks.push(resolve);
         w.postMessage({ harness: what });
       }),
   };
@@ -129,11 +129,11 @@ export async function startWorker(
 ): Promise<void> {
   const n = live(client) + 1;
   numbers.set(client, n);
-  return new Promise((ok, no) =>
+  return new Promise((resolve, reject) =>
     client.start(n, build, (answer) => {
       said.push(answer);
-      if (answer.type === "started") ok();
-      else if (answer.type !== "stage") no(answer);
+      if (answer.type === "started") resolve();
+      else if (answer.type !== "stage") reject(answer);
     }),
   );
 }
@@ -187,9 +187,9 @@ export const pendingRows = (store: FileStore) =>
     ["pending"],
     "readonly",
     (t) =>
-      new Promise<PendingRow[]>((ok) => {
+      new Promise<PendingRow[]>((resolve) => {
         const r = t.objectStore("pending").getAll();
-        r.onsuccess = () => ok(r.result);
+        r.onsuccess = () => resolve(r.result);
       }),
   );
 

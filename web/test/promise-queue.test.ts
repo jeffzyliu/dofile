@@ -5,22 +5,24 @@ import { test } from "node:test";
 
 import { SequentialPromiseQueue } from "#app/lib/async/promise-queue.ts";
 
+import { sleep } from "./helpers.ts";
+
 test("tasks run one at a time in the order enqueued; each call resolves with its task's value", async () => {
   const queue = new SequentialPromiseQueue();
   const seen: string[] = [];
   let release = () => {};
   const first = queue.enqueue(
     () =>
-      new Promise<string>((ok) => {
+      new Promise<string>((resolve) => {
         seen.push("first starts");
-        release = () => ok("a");
+        release = () => resolve("a");
       }),
   );
   const second = queue.enqueue(async () => {
     seen.push("second starts");
     return "b";
   });
-  await new Promise((r) => setTimeout(r, 10));
+  await sleep(10);
   assert.deepEqual(seen, ["first starts"], "the second waits while the first is on");
   release();
   assert.deepEqual(await Promise.all([first, second]), ["a", "b"]);

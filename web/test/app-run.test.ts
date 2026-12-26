@@ -85,7 +85,9 @@ test("Clear log during a run keeps the run's text item, so its log still arrives
     logItems().map((i) => i.t),
     ["text"],
   );
-  client.run1.done.ok(result({ log: "1\n2\n", images: ["PNG"], graph_commands: ["scatter y x"], graph_lines: [1] }));
+  client.run1.done.resolve(
+    result({ log: "1\n2\n", images: ["PNG"], graph_commands: ["scatter y x"], graph_lines: [1] }),
+  );
   await done;
   assert.equal(logItems()[0].text, "1\n2\n");
   assert.equal(S.graphs.value[0].n, 1);
@@ -98,7 +100,7 @@ test("a run whose op failed in the worker (run-failed) is not a reset: rc 9998 w
   const before = client.calls.length;
   const done = runCode("x", FILE);
   client.run1.onLog("partial\n");
-  client.run1.done.no(failure("no memory for the result", { kind: "op", name: "PythonError" }));
+  client.run1.done.reject(failure("no memory for the result", { kind: "op", name: "PythonError" }));
   const r = (await done)!;
   assert.deepEqual([r.rc, r.kind, r.error], [9998, "run-failed", "no memory for the result"]);
   state("ready");
@@ -125,7 +127,7 @@ test("a run whose op failed but whose files were kept is followed as any run: th
     skipped: ["d/lost.txt"],
     store_error: "big.dta (no room)",
   };
-  client.run1.done.no(failure("no memory for the result", { kind: "op", name: "PythonError", saved }));
+  client.run1.done.reject(failure("no memory for the result", { kind: "op", name: "PythonError", saved }));
   const r = (await done)!;
   assert.deepEqual([r.rc, r.kind, r.error], [9998, "run-failed", "no memory for the result"]);
   assert.deepEqual(["clean.txt", "edited.txt"].map(D.textOf), ["the run's", "mine old"]);
@@ -141,7 +143,7 @@ test("a run's graphs keep the theme the run was sent, not the one at its end", a
   const done = runCode("x", FILE);
   assert.equal(client.run1.args.plot_theme, "light");
   S.setTheme("dark");
-  client.run1.done.ok(result({ images: ["PNG"], graph_commands: ["scatter y x"], graph_lines: [1] }));
+  client.run1.done.resolve(result({ images: ["PNG"], graph_commands: ["scatter y x"], graph_lines: [1] }));
   await done;
   assert.equal(S.graphs.value.at(-1)!.theme, "light");
 });
@@ -150,7 +152,7 @@ test("a rename during a run: the run's end and the last run carry the new path",
   await readyEngine();
   const done = runCode("x", FILE);
   S.runMoved("a.do", "b.do");
-  client.run1.done.ok(result({ rc: 111, error_line: 1 }));
+  client.run1.done.resolve(result({ rc: 111, error_line: 1 }));
   await done;
   assert.equal(S.lastRun.value?.path, "b.do");
   assert.equal(logItems().find((i) => i.t === "text")!.end!.path, "b.do");
@@ -164,7 +166,7 @@ test("each run's text item keeps how it ended (rc, line, skipped, store_error) a
   const head: RunHead = { kind: "selection", path: "a.do", lines: [5, 9], fresh_locals: false };
   const done = runCode("x", head);
   assert.deepEqual(logItems().find((i) => i.t === "text")!.unsaved, ["clean.do"]);
-  client.run1.done.ok(result({ rc: 1, error_line: 2, skipped: ["gone/out.csv"], store_error: "quota" }));
+  client.run1.done.resolve(result({ rc: 1, error_line: 2, skipped: ["gone/out.csv"], store_error: "quota" }));
   await done;
   const end = logItems().find((i) => i.t === "text")!.end;
   assert.deepEqual(
@@ -174,7 +176,7 @@ test("each run's text item keeps how it ended (rc, line, skipped, store_error) a
   assert.equal(S.lastRun.value, end, "lastRun is the same record");
   runCode("y", FILE);
   assert.equal(logItems().filter((i) => i.t === "text")[0].end!.rc, 1, "an older run keeps its own");
-  client.run1.done.ok(result());
+  client.run1.done.resolve(result());
 });
 
 test("runCommand: added to history (not twice in a row), run as a command with the locals kept, no run-head", async () => {
@@ -184,11 +186,11 @@ test("runCommand: added to history (not twice in a row), run as a command with t
   assert.deepEqual(S.history.value, ["summarize"]);
   assert.deepEqual([client.run1.args.code, client.run1.args.fresh_locals], ["summarize", false]);
   assert.equal(logItems().filter((i) => i.t === "runhead").length, heads);
-  client.run1.done.ok(result());
+  client.run1.done.resolve(result());
   await sleep(5);
   const again = runCommand("summarize");
   assert.deepEqual(S.history.value, ["summarize"]);
-  client.run1.done.ok(result());
+  client.run1.done.resolve(result());
   assert.equal((await again.done)!.rc, 0, "done resolves with the result");
   const empty = runCommand("   ");
   assert.equal(empty.how, "refused");
@@ -211,7 +213,7 @@ test("runCommand: a command that does not run is not in history (so the field ke
   assert.equal(await busy.done, null);
   assert.equal(client.worker.runs.length, 1);
   assert.deepEqual(S.history.value, ["regress y x"]);
-  client.run1.done.ok(result({ rc: 111, log: "r(111);\n" }));
+  client.run1.done.resolve(result({ rc: 111, log: "r(111);\n" }));
   await first.done;
   assert.deepEqual(S.history.value, ["regress y x"], "a command that ran and failed stays in history");
 
@@ -255,7 +257,7 @@ test("runCommand: a command that does not run is not in history (so the field ke
   const again = runCommand("use wages");
   assert.equal(again.how, "started");
   assert.deepEqual(S.history.value, ["use wages"]);
-  client.run1.done.ok(result());
+  client.run1.done.resolve(result());
   assert.equal((await again.done)?.rc, 0);
 });
 
@@ -280,7 +282,7 @@ test('moreRows(): "Show 50 more" appends the next rows to `rows`; nothing is app
   }) as typeof client.query;
   const more = moreRows();
   assert.deepEqual(client.calls.at(-1), ["browse", { offset: 50, limit: 50 }], "from the next offset");
-  answers[0].ok(page(50, 50, 20));
+  answers[0].resolve(page(50, 50, 20));
   assert.equal(await more, true);
   assert.deepEqual(
     [
@@ -295,13 +297,13 @@ test('moreRows(): "Show 50 more" appends the next rows to `rows`; nothing is app
   const late = moreRows(20);
   assert.deepEqual(client.calls.at(-1), ["browse", { offset: 100, limit: 20 }]);
   writable(S.rows).value = page(0, 50, 70); // refreshData(), after a run
-  answers[1].ok(page(100, 20, 0));
+  answers[1].resolve(page(100, 20, 0));
   assert.equal(await late, false);
   assert.notEqual(S.rows.value, second);
   assert.equal((S.rows.value as typeof first).rows.length, 50);
   // the engine was reset meanwhile: the call rejects, and nothing is written
   const cut = moreRows();
-  answers[2].no(failure("session reset", { kind: "reset" }));
+  answers[2].reject(failure("session reset", { kind: "reset" }));
   assert.equal(await cut, false);
   writable(S.rows).value = page(100, 20, 0);
   assert.equal(await moreRows(), false, "no more rows: nothing is asked");
@@ -331,7 +333,7 @@ test("a run's graphs take the run's theme, whatever colors their commands name",
   await readyEngine();
   S.setTheme("dark");
   const done = runCode("x", FILE);
-  client.run1.done.ok(
+  client.run1.done.resolve(
     result({
       images: ["A", "B"],
       graph_commands: ["scatter y x", "scatter y x, mcolor(black)"],
@@ -349,7 +351,7 @@ test("a run's graphs take the run's theme, whatever colors their commands name",
 test("addFileGraph: a .png gets the next number after the run's graphs; graphs keep the last 20, so look one up by n", async () => {
   await readyEngine();
   const done = runCode("x", FILE);
-  client.run1.done.ok(result({ images: ["A", "B"], graph_commands: ["a", "b"], graph_lines: [1, 2] }));
+  client.run1.done.resolve(result({ images: ["A", "B"], graph_commands: ["a", "b"], graph_lines: [1, 2] }));
   await done;
   const g = addFileGraph("plots/p.png", "PNG");
   assert.deepEqual([g.n, g.from, g.path], [3, "file", "plots/p.png"]);
@@ -430,7 +432,7 @@ test("J5: a run's promise settles even when the after-run work throws (an open t
     D.activate("t.csv");
     store.texts.set("t.csv", "new");
     const done = runCode("x", FILE);
-    client.run1.done.ok(result({ files: [{ name: "t.csv", status: "modified", bytes: 3 }] }));
+    client.run1.done.resolve(result({ files: [{ name: "t.csv", status: "modified", bytes: 3 }] }));
     const settled = await Promise.race([done.then(() => "settled"), sleep(100).then(() => "pending")]);
     assert.equal(settled, "settled");
     state("ready");
@@ -510,7 +512,9 @@ test("Clear log: no graphs, and the numbers that start again from 1 do not meet 
   assert.equal(S.graphs.value.length, 0);
   assert.equal(S.graphIndex.value, 0);
   const done = runCode("x", FILE);
-  client.run1.done.ok(result({ images: ["A", "B", "C"], graph_commands: ["a", "b", "c"], graph_lines: [1, 2, 3] }));
+  client.run1.done.resolve(
+    result({ images: ["A", "B", "C"], graph_commands: ["a", "b", "c"], graph_lines: [1, 2, 3] }),
+  );
   await done;
   assert.deepEqual(
     S.graphs.value.map((g) => g.n),

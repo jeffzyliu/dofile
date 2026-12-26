@@ -30,7 +30,7 @@ import type { Ending, Reply } from "#engine/machine.ts";
 
 import type { Builds, Lifecycle, Reader } from "#engine/client.ts";
 
-import { sleep } from "./helpers.ts";
+import { sleep, tick } from "./helpers.ts";
 
 // A log item and a banner with every member's fields, for reading in assertions: a test reads the fields of the member
 // it expects.
@@ -90,18 +90,21 @@ export const banners = (): AnyBanner[] => S.banners.value;
 /** A read-only signal, to set up or clear in a test what only its owner writes in the page. */
 export const writable = <T>(signal: ReadonlySignal<T>) => signal as Signal<T>;
 
-export const tick = () => sleep(0);
-/** A promise the test settles: ok(value), no(error). A rejection nobody waits for is not an error. */
-export type Later<T = unknown> = Promise<T> & { ok(value?: T | PromiseLike<T>): void; no(error: unknown): void };
+export { tick };
+/** A promise the test settles: resolve(value), reject(error). A rejection nobody waits for is not an error. */
+export type Later<T = unknown> = Promise<T> & {
+  resolve(value?: T | PromiseLike<T>): void;
+  reject(error: unknown): void;
+};
 export const later = <T = unknown>(): Later<T> => {
-  let ok!: (value: T | PromiseLike<T>) => void;
-  let no!: (error: unknown) => void;
-  const p = new Promise<T>((a, b) => {
-    ok = a;
-    no = b;
+  let resolveIt!: (value: T | PromiseLike<T>) => void;
+  let rejectIt!: (error: unknown) => void;
+  const p = new Promise<T>((resolve, reject) => {
+    resolveIt = resolve;
+    rejectIt = reject;
   });
   p.catch(() => {});
-  return Object.assign(p, { ok, no }) as Later<T>;
+  return Object.assign(p, { resolve: resolveIt, reject: rejectIt }) as Later<T>;
 };
 export const result = (more: object = {}) =>
   ({
@@ -180,7 +183,7 @@ export class FakeTransport implements Reader, Lifecycle, Builds {
   }
   download({ signal, onProgress }: { signal?: AbortSignal; onProgress?: (progress: Progress) => void }) {
     const done = later<Downloaded>();
-    if (!this.deaf) signal!.addEventListener("abort", () => done.no(new DOMException("stopped", "AbortError")));
+    if (!this.deaf) signal!.addEventListener("abort", () => done.reject(new DOMException("stopped", "AbortError")));
     this.downloads.push({ signal: signal!, progress: onProgress!, done });
     return done;
   }
@@ -202,13 +205,13 @@ export class FakeTransport implements Reader, Lifecycle, Builds {
     this.live = null;
     worker.ended = ending;
     const error = failure(ending.reason, { kind: ending.kind });
-    for (const run of worker.runs) run.done.no(error);
-    for (const call of this.waiting.splice(0)) call.no(error);
+    for (const run of worker.runs) run.done.reject(error);
+    for (const call of this.waiting.splice(0)) call.reject(error);
   }
   run(ticket: number, args: Ops["run"]["args"], onLog: (text: string) => void) {
     const done = later<RunResult>();
     if (this.live?.ticket === ticket) this.live.runs.push({ args, onLog, done });
-    else done.no(failure("the engine is not running", { kind: "no-engine" }));
+    else done.reject(failure("the engine is not running", { kind: "no-engine" }));
     return done;
   }
   interrupt(ticket: number) {
@@ -358,8 +361,8 @@ export async function load(opts?: Wiring) {
 }
 /** A worker that starts: from `downloading`, the download completes; from `starting-list`, the list arrives. */
 export async function begin() {
-  if (S.engine.value.s === "downloading") client.dl.done.ok(DONE);
-  else client.list.ok(BUILD);
+  if (S.engine.value.s === "downloading") client.dl.done.resolve(DONE);
+  else client.list.resolve(BUILD);
   await tick();
   state("starting-worker");
 }

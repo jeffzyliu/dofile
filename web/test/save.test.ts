@@ -9,7 +9,7 @@ import { effect } from "@preact/signals-core";
 
 import type { ClashAnswer } from "#app/controllers/file-upload.ts";
 
-import { bytes, text, until } from "./helpers.ts";
+import { bytes, sleep, text, until } from "./helpers.ts";
 
 const { S } = await import("./state-all.ts");
 const { store } = await import("#app/controllers/store.ts");
@@ -49,12 +49,12 @@ async function opened(path: string, text: string) {
 async function hold() {
   const { read } = store;
   let open = () => {};
-  const held = new Promise<Uint8Array<ArrayBuffer>>((r) => {
-    open = () => r(new Uint8Array(0));
+  const held = new Promise<Uint8Array<ArrayBuffer>>((resolve) => {
+    open = () => resolve(new Uint8Array(0));
   });
   let started = () => {};
-  const asked = new Promise<void>((r) => {
-    started = r;
+  const asked = new Promise<void>((resolve) => {
+    started = resolve;
   });
   store.read = (path) => {
     if (path !== "held") return read.call(store, path);
@@ -73,7 +73,7 @@ async function hold() {
 
 /** Resolves once the clash dialog is open. */
 async function asked() {
-  for (let i = 0; i < 200 && S.dialog.value?.d !== "clash"; i++) await new Promise((r) => setTimeout(r, 5));
+  for (let i = 0; i < 200 && S.dialog.value?.d !== "clash"; i++) await sleep(5);
   assert.equal(S.dialog.value?.d, "clash");
 }
 
@@ -320,7 +320,7 @@ test("Save rule: an upload's Replace of the tab whose turn comes before a pendin
   const open = await hold();
   S.closeDialog();
   Up.answerClash({ replace: true, isForRest: false }); // the upload's write takes the turn after the held one
-  await new Promise((r) => setTimeout(r, 0));
+  await sleep(0);
   const saved = D.save("a.do"); // and the Save the one after that
   open();
   await done;
@@ -443,17 +443,17 @@ let readIssued: Promise<void> = Promise.resolve();
 function slow() {
   const { read, write } = store;
   let issued = () => {};
-  readIssued = new Promise((r) => {
-    issued = r;
+  readIssued = new Promise((resolve) => {
+    issued = resolve;
   });
   store.read = (path) => {
     const x = read.call(store, path);
     issued();
-    return new Promise((r) => setTimeout(r, 10)).then(() => x);
+    return sleep(10).then(() => x);
   };
   store.write = (path, data) => {
     const w = write.call(store, path, data);
-    return new Promise((r) => setTimeout(r, 30)).then(() => w);
+    return sleep(30).then(() => w);
   };
   return () => {
     store.read = read;

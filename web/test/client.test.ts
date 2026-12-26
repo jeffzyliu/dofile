@@ -664,7 +664,9 @@ test("start() with a worker still live throws; end() of another worker than the 
   eng.end(1, { kind: "stopped", reason: "another tab took over" });
   eng.end(1, { kind: "stopped", reason: "again" }); // no live worker: nothing to do
   assert.deepEqual(said, [], "a start that was ended says nothing");
-  await new Promise<void>((ok, no) => eng.start(2, null, (a) => (a.type === "started" ? ok() : no(a))));
+  await new Promise<void>((resolve, reject) =>
+    eng.start(2, null, (a) => (a.type === "started" ? resolve() : reject(a))),
+  );
   assert.deepEqual(
     workers.map((w) => w.terminated),
     [true, false],
@@ -1181,7 +1183,9 @@ test("a start that is ended while it waits for `startup` says nothing more, and 
   await sleep(20); // mount and boot are answered; startup waits
   assert.equal(eng.about, null, "the facts are written when the start is complete");
   eng.end(1, { kind: "reset", reset: "user", reason: "reset by you" });
-  await new Promise<void>((ok, no) => eng.start(2, null, (a) => (a.type === "started" ? ok() : no(a))));
+  await new Promise<void>((resolve, reject) =>
+    eng.start(2, null, (a) => (a.type === "started" ? resolve() : reject(a))),
+  );
   await sleep(10);
   assert.deepEqual(first, [], "the first start said nothing: not started, and not start-failed");
   assert.deepEqual(eng.startup, { mode: "normal", worker: 1 });
@@ -1199,7 +1203,9 @@ test("the facts are the live worker's: a reset leaves none, and a second start s
       else answer = said; // the second waits until the test says
     }
   });
-  await new Promise<void>((ok, no) => eng.start(1, null, (a) => (a.type === "started" ? ok() : no(a))));
+  await new Promise<void>((resolve, reject) =>
+    eng.start(1, null, (a) => (a.type === "started" ? resolve() : reject(a))),
+  );
   assert.deepEqual(
     [eng.about, eng.startup, eng.storeError],
     [{ dofile: "worker 0" }, { mode: "normal", worker: 0 }, null],
@@ -1235,7 +1241,7 @@ function partFetch(answers: (number | "offline")[]) {
     if (url !== PART_URL) return files.fetch(url, init);
     modes.push(init.cache);
     const answer = answers.shift();
-    await new Promise<void>((ok) => gates.push(ok));
+    await new Promise<void>((resolve) => gates.push(resolve));
     if (answer === undefined || answer === "offline") throw new TypeError("fetch failed");
     return new Response(content(PART.size, answer));
   };

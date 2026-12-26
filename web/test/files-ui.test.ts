@@ -656,8 +656,8 @@ test("a clash over unsaved edits: text typed after its Replace and before the wr
   let release = () => {};
   const { read } = store;
   store.read = () =>
-    new Promise((ok) => {
-      release = () => ok(new Uint8Array(0));
+    new Promise((resolve) => {
+      release = () => resolve(new Uint8Array(0));
     });
   const other = fileTurn(function* (io) {
     yield* io.read("held");
@@ -852,7 +852,7 @@ test("rename onto a tab whose file is gone, when the store does not answer in ti
   try {
     const refused = assert.rejects(Ops.renameEntry("a.do", "left.do"), { name: "TurnTimeout" });
     refused.catch(() => {}); // awaited below
-    for (let i = 0; i < 50 && D.tabs.value.length > 1; i++) await new Promise((r) => setImmediate(r));
+    for (let i = 0; i < 50 && D.tabs.value.length > 1; i++) await new Promise((resolve) => setImmediate(resolve));
     assert.equal(D.tabs.value.length, 1, "set aside while the rename is written");
     t.mock.timers.tick(10 * 60_000);
     await refused;
@@ -902,7 +902,7 @@ test("a banner's Reload that the store does not answer in time says so, and the 
   t.mock.timers.enable({ apis: ["setTimeout"] });
   try {
     const done = reloadFromStore("a.do", undefined);
-    for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); // the turn reaches its read
+    for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve)); // the turn reaches its read
     t.mock.timers.tick(10 * 60_000);
     assert.equal(await done, false);
   } finally {
@@ -922,7 +922,7 @@ test("openFile that the store does not answer in time says so in a toast, not th
   try {
     const done = openFile("a.do");
     done.catch(() => {}); // awaited below
-    for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); // the turn reaches its read
+    for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve)); // the turn reaches its read
     t.mock.timers.tick(10 * 60_000);
     await done;
   } finally {
@@ -1134,8 +1134,8 @@ test("upload: a name with a control character is refused and counted", async () 
 test("a new file and an upload of the same name: the new file's turn comes first and the upload asks, so neither replaces the other unasked", async () => {
   const { list, write } = store;
   let wrote = () => {};
-  const uploadWrote = new Promise<void>((ok) => {
-    wrote = ok;
+  const uploadWrote = new Promise<void>((resolve) => {
+    wrote = resolve;
   });
   store.write = (...args: Parameters<typeof write>) => {
     const w = write.apply(store, args);
@@ -1220,8 +1220,8 @@ test("after Do the same with Replace, a clash over an open file edited before it
   await openFile("b.do");
   const { write, read } = store;
   let release = () => {};
-  const held = new Promise<Uint8Array<ArrayBuffer>>((ok) => {
-    release = () => ok(new Uint8Array(0));
+  const held = new Promise<Uint8Array<ArrayBuffer>>((resolve) => {
+    release = () => resolve(new Uint8Array(0));
   });
   store.read = (path) => (path === "held" ? held : read.call(store, path));
   store.write = (...args: Parameters<typeof write>) => {
@@ -1352,8 +1352,8 @@ test("a clash waits again for a dialog opened while its file was read: it never 
   await until(() => clashOf() === "a.do", "a is asked");
   const { read } = store;
   let release = () => {};
-  const held = new Promise<Uint8Array<ArrayBuffer>>((ok) => {
-    release = () => ok(new Uint8Array(0));
+  const held = new Promise<Uint8Array<ArrayBuffer>>((resolve) => {
+    release = () => resolve(new Uint8Array(0));
   });
   store.read = (path) => (path === "held" ? held : read.call(store, path));
   fileTurn(function* (io) {

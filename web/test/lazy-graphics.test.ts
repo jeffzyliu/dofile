@@ -65,8 +65,8 @@ const until = (check: () => boolean, said: () => string, ms = 60_000) => waitUnt
 /** Waits for `promise`; fails after `ms` with what `said()` gives (a hang would otherwise end only at the test's timeout). */
 async function within<T>(promise: Promise<T>, said: () => string, ms = 60_000): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, no) => {
-    timer = setTimeout(() => no(new Error(`not within ${ms} ms:\n${said()}`)), ms);
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`not within ${ms} ms:\n${said()}`)), ms);
   });
   try {
     return await Promise.race([promise, late]);
@@ -136,7 +136,7 @@ async function served(t: TestContext): Promise<string> {
     if (!names.includes(name)) res.writeHead(404).end();
     else createReadStream(join(snapshotDir, name)).pipe(res.writeHead(200));
   });
-  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => {
     server.closeAllConnections();
     server.close();
@@ -169,8 +169,8 @@ function partFetch() {
     modes,
     hold() {
       let release = () => {};
-      held = new Promise((ok) => {
-        release = ok;
+      held = new Promise((resolve) => {
+        release = resolve;
       });
       return release;
     },

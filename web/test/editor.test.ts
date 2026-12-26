@@ -44,6 +44,8 @@ import { commandEnd, echoLines, echoText, inBlocks, nestedTarget, unsavedTarget 
 import type { RunOne } from "#app/views/log/paste.ts";
 import { inTurnWords, opensBlock, pastedLines, runInTurn } from "#app/views/log/paste.ts";
 
+import { sleep } from "./helpers.ts";
+
 // a log as the engine writes it (the engine's own text: hints on, as browser.py runs it)
 const LOG = `. clear
 
@@ -695,10 +697,10 @@ test("pasted lines: the next starts only once the one before has ended", async (
     order.push(`start ${line}`);
     return {
       how: "started",
-      done: new Promise<number>((ok) => {
+      done: new Promise<number>((resolve) => {
         finish = (rc) => {
           order.push(`end ${line}`);
-          ok(rc);
+          resolve(rc);
         };
       }),
     };
@@ -707,7 +709,7 @@ test("pasted lines: the next starts only once the one before has ended", async (
   await Promise.resolve();
   assert.deepEqual(order, ["start a"]);
   finish(0);
-  await new Promise((r) => setTimeout(r));
+  await sleep(0);
   assert.deepEqual(order, ["start a", "end a", "start b"]);
   finish(0);
   assert.equal((await all).ran, 2);

@@ -93,8 +93,8 @@ test("a store call that does not answer in time rejects its turn (TurnTimeout) a
   const { write } = store;
   let late = () => {};
   store.write = (path, data) =>
-    new Promise((ok, no) => {
-      late = () => write.call(store, path, data).then(ok, no); // the store gets to it later
+    new Promise((resolve, reject) => {
+      late = () => write.call(store, path, data).then(resolve, reject); // the store gets to it later
     });
   t.mock.timers.enable({ apis: ["setTimeout"] });
   let after = false;
@@ -107,7 +107,7 @@ test("a store call that does not answer in time rejects its turn (TurnTimeout) a
       ended = true;
     }
   });
-  for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); // the turn reaches its write
+  for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve)); // the turn reaches its write
   t.mock.timers.tick(10 * 60_000);
   try {
     await assert.rejects(turn, { name: "TurnTimeout", message: /did not answer write late\.do.*may still do it/ });

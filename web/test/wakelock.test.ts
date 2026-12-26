@@ -9,6 +9,8 @@ import type { EngineState, EngineStateName } from "#app/types.ts";
 
 import { WAKE_LOCK, wantsWakeLock, watchWakeLock } from "#app/controllers/wakelock.ts";
 
+import { tick } from "./helpers.ts";
+
 /** Every engine state name. A name missing here does not compile (the check below), and the table must have the
  *  same. */
 const NAMES = [
@@ -110,7 +112,6 @@ function fakeDocument() {
 }
 
 const at = (s: EngineStateName) => ({ s }) as EngineState;
-const settle = () => new Promise((r) => setTimeout(r));
 
 function setup(start: EngineStateName = "ready") {
   const engine = signal<EngineState>(at(start));
@@ -126,7 +127,7 @@ test("a run takes the lock and its end lets it go; an idle engine asks for none"
   go("running");
   assert.equal(lock.calls, 1);
   lock.grant();
-  await settle();
+  await tick();
   assert.equal(lock.held, 1);
   go("breaking");
   go("waiting");
@@ -136,7 +137,7 @@ test("a run takes the lock and its end lets it go; an idle engine asks for none"
   assert.equal(lock.held, 0);
   go("running");
   lock.grant();
-  await settle();
+  await tick();
   assert.equal(lock.calls, 2);
   assert.equal(lock.held, 1);
 });
@@ -145,7 +146,7 @@ test("a page that starts in a working state asks at once", async () => {
   const { lock } = setup("downloading");
   assert.equal(lock.calls, 1);
   lock.grant();
-  await settle();
+  await tick();
   assert.equal(lock.held, 1);
 });
 
@@ -153,7 +154,7 @@ test("hidden then shown: the browser's release is answered by a new request when
   const { lock, page, go } = setup("ready");
   go("running");
   const first = lock.grant();
-  await settle();
+  await tick();
   // the browser lets the lock go as the page is hidden
   page.show(false);
   await first.release();
@@ -162,7 +163,7 @@ test("hidden then shown: the browser's release is answered by a new request when
   page.show(true);
   assert.equal(lock.calls, 2);
   lock.grant();
-  await settle();
+  await tick();
   assert.equal(lock.held, 1);
   // shown again with the lock still held: no second one
   page.show(true);
@@ -187,13 +188,13 @@ test("a refused request is silent, and a later change of state still works", asy
   const { lock, go } = setup("ready");
   go("running");
   lock.refuse();
-  await settle(); // an unhandled rejection would fail the test
+  await tick(); // an unhandled rejection would fail the test
   assert.equal(lock.held, 0);
   go("ready");
   go("running");
   assert.equal(lock.calls, 2);
   lock.grant();
-  await settle();
+  await tick();
   assert.equal(lock.held, 1);
 });
 
@@ -202,7 +203,7 @@ test("a request still pending when the run ends is let go when it arrives; one t
   go("running");
   go("ready");
   const late = lock.grant();
-  await settle();
+  await tick();
   assert.equal(late.released, true);
   assert.equal(lock.held, 0);
   // wanted, not wanted, wanted again before the answer: one request, one lock
@@ -211,7 +212,7 @@ test("a request still pending when the run ends is let go when it arrives; one t
   go("running");
   assert.equal(lock.calls, 2, "the pending request is reused");
   const kept = lock.grant();
-  await settle();
+  await tick();
   assert.equal(kept.released, false);
   assert.equal(lock.held, 1);
 });
@@ -231,7 +232,7 @@ test("stop() lets the lock go, takes the listeners off, and later changes ask fo
   const { lock, page, watcher, go } = setup("ready");
   go("running");
   lock.grant();
-  await settle();
+  await tick();
   assert.equal(lock.held, 1);
   watcher.stop();
   assert.equal(lock.held, 0);
@@ -244,6 +245,6 @@ test("stop() lets the lock go, takes the listeners off, and later changes ask fo
   const b = setup("running");
   b.watcher.stop();
   const late = b.lock.grant();
-  await settle();
+  await tick();
   assert.equal(late.released, true);
 });

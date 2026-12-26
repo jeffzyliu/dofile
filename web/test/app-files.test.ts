@@ -31,7 +31,7 @@ test("a false persisted() reaches the `persisted` signal, and persist()'s answer
   await keep(storage);
   assert.equal(S.persisted.value, false);
   storage.persisted = async () => true;
-  asked.ok(true);
+  asked.resolve(true);
   await sleep(5);
   assert.equal(S.persisted.value, true);
 });
@@ -146,7 +146,7 @@ test("a take-over reads the open text tabs again: a clean one shows the other ta
   await tick();
   assert.equal(store.blocked, false);
   const early = D.save("edited.do");
-  mayRead.ok();
+  mayRead.resolve();
   await sleep(5);
 
   assert.deepEqual(

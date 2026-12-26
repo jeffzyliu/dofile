@@ -500,9 +500,9 @@ async function overStore(quota: number, files: Record<string, number> = {}) {
     tx.call(store, stores, mode, async (t) => {
       const out = await fn(t);
       if (mode === "readwrite") {
-        const used = await new Promise<number>((ok) => {
+        const used = await new Promise<number>((resolve) => {
           const r = t.objectStore("info").getAll();
-          r.onsuccess = () => ok(r.result.reduce((n: number, i: { size: number }) => n + i.size, 0));
+          r.onsuccess = () => resolve(r.result.reduce((n: number, i: { size: number }) => n + i.size, 0));
         });
         if (used > now.quota) throw Object.assign(new Error("quota"), { name: "QuotaExceededError" });
       }

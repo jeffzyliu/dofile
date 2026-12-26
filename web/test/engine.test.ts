@@ -24,6 +24,7 @@ import { openStore } from "#engine/store.ts";
 
 import { about, buildId, inputs, readManifest, staleness } from "../scripts/build-id.ts";
 import { endWorkers, extraWheels, live, runOn, startWorker, nodeWorker as storeWorker, wheel } from "./harness.ts";
+import { sleep } from "./helpers.ts";
 
 /** An op's answer that is not `{ error }` (the tests read the fields of one they expect to succeed). */
 type Ok<T> = Exclude<T, { error: string }>;
@@ -356,7 +357,7 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
     "end() during a run: the run's call fails with the ending's kind, and a new worker answers",
     async () => {
       const running = runOn(eng, "while 1 {\n}");
-      await new Promise((r) => setTimeout(r, 300));
+      await sleep(300);
       const old = eng.worker;
       eng.end(live(eng), { kind: "reset", reset: "user", reason: "session reset: test." });
       await assert.rejects(running, { kind: "reset", reset: "user", message: "session reset: test." });

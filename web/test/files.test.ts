@@ -58,8 +58,8 @@ const writes = (path: string, content: string) =>
 function untilGo(eng: EngineClient, code: string) {
   let log = "";
   let go!: () => void;
-  const going = new Promise<void>((ok) => {
-    go = ok;
+  const going = new Promise<void>((resolve) => {
+    go = resolve;
   });
   const running = runOn(eng, code, {
     onLog: (c) => {
@@ -76,21 +76,21 @@ const setMtime = (store: FileStore, path: string, mtime: number) =>
     ["info"],
     "readwrite",
     (t) =>
-      new Promise<void>((ok, err) => {
+      new Promise<void>((resolve, reject) => {
         const info = t.objectStore("info");
         const r = info.get(path);
         r.onsuccess = () => {
           info.put({ ...r.result, mtime });
-          ok();
+          resolve();
         };
-        r.onerror = () => err(r.error);
+        r.onerror = () => reject(r.error);
       }),
   );
 const deleteDatabase = (factory: IDBFactory) =>
-  new Promise((ok, err) => {
+  new Promise((resolve, reject) => {
     const r = factory.deleteDatabase("dofile");
-    r.onsuccess = ok;
-    r.onerror = () => err(r.error);
+    r.onsuccess = resolve;
+    r.onerror = () => reject(r.error);
   });
 
 test("the store and the engine: the start copy, the after-run difference, page changes during a run, a refused write, end() and a new worker", {
