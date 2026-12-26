@@ -120,6 +120,7 @@ function deepFreeze<T>(value: T): T {
     Object.freeze(value);
     for (const v of Object.values(value)) deepFreeze(v);
   }
+
   return value;
 }
 
@@ -127,6 +128,7 @@ function deepFreeze<T>(value: T): T {
 function pure(m: Machine, e: MachineEvent): Step {
   deepFreeze(m);
   deepFreeze(e);
+
   const step = transition(m, e);
   assert.deepEqual(transition(m, e), step, `${m.state.s} x ${e.type}: the same call twice gives the same step`);
   return step;
@@ -312,6 +314,7 @@ const wantReset =
   (kind: ResetKind, reason: string, cause: CrashCause | null = null) =>
   ({ old, at, issued }: Ctx): Want => {
     const was = inRow(old, "starting-worker", "ready", "running", "breaking", "waiting");
+
     const all: Partial<Record<Effect["do"], Effect>> = {
       "cancel-break-timer": { do: "cancel-break-timer" },
       "end-worker": {
@@ -325,6 +328,7 @@ const wantReset =
       "engine-gone": { do: "engine-gone" },
       "end-run": { do: "end-run", result: CUT(SENTENCE(reason), kind) },
     };
+
     return {
       issues: true,
       crashes: kind === "crash" ? 1 : 0,
@@ -353,6 +357,7 @@ const LOST_DOES: Record<Exclude<RowName, "other-tab-idle" | "other-tab-taking">,
 const wantLost = ({ old }: Ctx): Want => {
   const was = old.state;
   const held = ticketOf(was);
+
   const all: Partial<Record<Effect["do"], Effect>> = {
     "abort-download": held === null ? undefined : { do: "abort-download", ticket: held },
     "cancel-break-timer": { do: "cancel-break-timer" },
@@ -365,6 +370,7 @@ const wantLost = ({ old }: Ctx): Want => {
     "show-dialog": { do: "show-dialog", dialog: "other-tab" },
     "end-run": { do: "end-run", result: CUT(SENTENCE("another tab took over"), "stopped") },
   };
+
   return {
     crashes: 0,
     state: { s: "other-tab-idle" },
@@ -392,6 +398,7 @@ const wantEnd =
   (ended: RunResult) =>
   ({ old }: Ctx): Want => {
     const was = inRow(old, "running", "breaking", "waiting");
+
     return {
       state: { s: "ready", ticket: was.ticket },
       effects: [
@@ -563,6 +570,7 @@ const CELLS = {
       { name: KEPT, o: { crashed: true } },
     ].map(({ name, o }: { name: string; o: Options }) => {
       const build = o.env?.snapshotStart === false ? null : BUILD;
+
       return {
         name,
         from: row(r, o),
@@ -570,6 +578,7 @@ const CELLS = {
         want: ({ old, at, issued }: Ctx): Want => {
           const was = inRow(old, "downloading");
           const stage = firstStage(old);
+
           return {
             issues: true,
             state: {
@@ -629,6 +638,7 @@ const CELLS = {
   STAGE: (r) => {
     const start = row(r);
     const unpack = go(start, { type: "stage", stage: "unpack" }, { at: start.clock + 700 });
+
     return [
       {
         name: "the same stage: no change, no effects",
@@ -644,6 +654,7 @@ const CELLS = {
         want: ({ old, at }) => {
           const was = inRow(old, "starting-worker");
           assert.ok(was.done.download! > 0, "the path has the download's time");
+
           return {
             state: { ...was, stage: "unpack", t0: at, done: { download: was.done.download! + (at - was.t0) / 1000 } },
             effects: [{ do: "say", line: { stage: "unpack" } }],
@@ -671,6 +682,7 @@ const CELLS = {
       state: { s: "ready", ticket: inRow(old, "starting-worker").ticket },
       effects: up,
     });
+
     return [
       { name: "ready, and nothing runs", from: row(r), feed: { type: "started" }, want: ready },
       {
@@ -704,6 +716,7 @@ const CELLS = {
     const twice = (reason: "download" | "memory" | "unknown", cause: "error" | "storage" | "folder"): Variant => {
       const what = { error: "boom", storage: "the browser closed the file storage", folder: "ENOTDIR" }[cause];
       const detail = `the engine's worker failed twice (${what}); reload the page`;
+
       return {
         name: `the second crash, ${reason}, ${cause}`,
         from: row(r, { crashed: true }),
@@ -725,6 +738,7 @@ const CELLS = {
         }),
       };
     };
+
     return [
       {
         name: "the first crash",
@@ -1115,6 +1129,7 @@ function casesOf(r: RowName, t: EventType): Case[] {
   const here = row(r);
   const held = ticketOf(here.m.state);
   const answer = t in ASKED_BY;
+
   const made = (
     name: string,
     from: Path,
@@ -1131,10 +1146,12 @@ function casesOf(r: RowName, t: EventType): Case[] {
     want,
     also,
   });
+
   if (cell === "STALE") {
     assert.ok(answer && held === null, `${r} x ${t}: STALE is for an event with a ticket in a state that holds none`);
     return [made("", here, SAMPLE[t], staleTicket(r, here), "stale")];
   }
+
   if (cell === "·") {
     if (!answer) return [made("", here, SAMPLE[t], null, "not-valid")];
     assert.ok(held !== null, `${r} x ${t}: a state that holds no ticket drops every event with one (STALE)`);
@@ -1143,10 +1160,12 @@ function casesOf(r: RowName, t: EventType): Case[] {
       made("with another ticket", here, SAMPLE[t], staleTicket(r, here), "stale"),
     ];
   }
+
   const variants: Variant[] = CELLS[cell](r, t);
   const cases = variants.map((v) =>
     made(v.name, v.from, v.feed, answer ? ticketOf(v.from.m.state) : null, v.want, v.also),
   );
+
   // the guard runs first: the same event with a ticket that is not the state's changes nothing
   if (answer) cases.push(made("with another ticket", here, variants[0].feed, staleTicket(r, here), "stale"));
   return cases;
@@ -1156,17 +1175,21 @@ const label = (c: Case) => `${c.row} x ${c.type}${c.name ? ` (${c.name})` : ""}`
 
 test("the table: every row by every event, 16 by 24, with every variant of the cells that depend on a payload or on the machine", () => {
   assert.deepEqual([ROWS.length, TYPES.length, new Set(TYPES).size], [16, 24, 24]);
+
   for (const c of CASES) {
     const old = c.from.m;
     const step = pure(old, c.event);
     const what = label(c);
+
     if (typeof c.want === "string") {
       assert.equal(step.outcome, c.want, what);
       assert.equal(step.machine, old, `${what}: the machine itself, unchanged`);
       assert.deepEqual(step.effects, [], what);
       continue;
     }
+
     assert.equal(step.outcome, "taken", what);
+
     const want = c.want({ old, at: c.event.at, issued: step.machine.issued });
     assert.deepEqual(step.machine.state, want.state, `${what}: the state`);
     assert.deepEqual(step.effects, want.effects, `${what}: the effects, in order`);
@@ -1184,11 +1207,13 @@ test("the table: every row by every event, 16 by 24, with every variant of the c
 test("the table's cells: every named cell is used, a state with no ticket has STALE under every event with one, and the others have none", () => {
   const used = new Set(ROWS.flatMap((r) => Object.values(gridRow(r))));
   for (const name of Object.keys(CELLS)) assert.ok(used.has(name as CellName), `${name} is in no cell`);
+
   for (const r of ROWS) {
     const held = ticketOf(row(r).m.state) !== null;
     assert.equal(held, !["none", "asking", "declined", "failed", "failed-twice", "other-tab-idle"].includes(r), r);
     for (const t of TYPES) assert.equal(gridRow(r)[t] === "STALE", !held && t in ASKED_BY, `${r} x ${t}`);
   }
+
   assert.equal(TYPES.filter((t) => t in ASKED_BY).length, 14, "fourteen events present a ticket");
 });
 
@@ -1206,6 +1231,7 @@ test("each group of states is what the table does with them", () => {
     CASES.filter((c) => c.row === r && c.type === "lock-lost").some((c) =>
       pure(c.from.m, c.event).effects.some((e) => e.do === "block-store"),
     );
+
   // a Record: a group added to GROUPS does not compile until it is tied to the table here
   const want: Record<GroupName, RowName[]> = {
     engineUp: taking("run", "run-ended"),
@@ -1216,6 +1242,7 @@ test("each group of states is what the table does with them", () => {
     workerReachable: taking("crashed"),
     otherTab: ROWS.filter((r) => !blocksStore(r)), // losing the lock blocks nothing: the store is blocked already
   };
+
   for (const [group, rows] of Object.entries(want) as [GroupName, RowName[]][])
     assert.deepEqual(
       ROWS.filter((r) => isIn(group, { s: r })),
@@ -1233,6 +1260,7 @@ function matrix(): Record<RowName, Record<EventType, string>> {
     if (steps.every((s) => s.outcome !== "taken")) return steps[0].outcome === "stale" ? "STALE" : "·";
     return [...new Set(steps.map((s) => s.machine.state.s))].join(" | ");
   };
+
   return Object.fromEntries(ROWS.map((r) => [r, Object.fromEntries(TYPES.map((t) => [t, cell(r, t)]))])) as Record<
     RowName,
     Record<EventType, string>
@@ -1241,6 +1269,7 @@ function matrix(): Record<RowName, Record<EventType, string>> {
 
 test("the matrix built from transition() has the grid's cells: not valid, stale, or the states the event leads to", () => {
   const fromCode = matrix();
+
   for (const r of ROWS) {
     for (const t of TYPES) {
       const name = gridRow(r)[t];
@@ -1248,6 +1277,7 @@ test("the matrix built from transition() has the grid's cells: not valid, stale,
       else assert.match(fromCode[r][t], /^[a-z-]+( \| [a-z-]+)*$/, `${r} x ${t}`);
     }
   }
+
   // a few cells, written out
   assert.equal(fromCode["checking-lock"]["lock-answered"], "checking-cache | none | other-tab-idle");
   assert.equal(fromCode["starting-worker"].crashed, "starting-list | failed-twice");
@@ -1291,9 +1321,11 @@ function specMatrix(): { cells: Map<string, string>; twice: string[] } {
   const section = text.slice(text.indexOf("\n## 5. "), text.indexOf("\n## 6. "));
   const at = section.indexOf("\n### Transition matrix");
   assert.ok(at >= 0, 'SPEC section 5 has no "### Transition matrix"');
+
   const cells = new Map<string, string>();
   const twice: string[] = [];
   let events: string[] | null = null;
+
   for (const line of section
     .slice(at + 1)
     .split("\n")
@@ -1302,6 +1334,7 @@ function specMatrix(): { cells: Map<string, string>; twice: string[] } {
       events = null;
       continue;
     }
+
     const parts = line
       .split("|")
       .slice(1, -1)
@@ -1310,6 +1343,7 @@ function specMatrix(): { cells: Map<string, string>; twice: string[] } {
       events = parts.slice(1);
       continue;
     }
+
     if (!events || parts[0].startsWith("---")) continue;
     assert.equal(
       parts.length,
@@ -1334,10 +1368,12 @@ const asSet = (cell: string) =>
 
 test("SPEC section 5's transition matrix is the matrix built from transition(): every cell, none missing, none extra", () => {
   if (process.env.PRINT_SPEC_MATRIX) console.log(specTables());
+
   const fromCode = matrix();
   const spec = specMatrix();
   const problems: string[] = spec.twice.map((k) => `${k}: in SPEC twice`);
   const known = new Set<string>();
+
   for (const r of ROWS) {
     for (const t of TYPES) {
       const key = `${r} x ${t}`;
@@ -1348,8 +1384,10 @@ test("SPEC section 5's transition matrix is the matrix built from transition(): 
         problems.push(`${key}: SPEC says "${got}", transition() gives "${fromCode[r][t]}"`);
     }
   }
+
   for (const key of spec.cells.keys())
     if (!known.has(key)) problems.push(`${key}: in SPEC, but not a state and an event of the machine`);
+
   assert.equal(
     problems.length,
     0,
@@ -1386,6 +1424,7 @@ function play(start: Path) {
     go(f: Feed, state: Looks, effects: Plain<Effect>[], o: { at?: number; crashes?: 0 | 1; ticket?: number } = {}) {
       at = go(at, f, { at: o.at, ticket: o.ticket === undefined ? undefined : numbered(at, o.ticket) });
       const { step } = at.trail.at(-1)!;
+
       assert.partialDeepStrictEqual(step.machine.state, state, `${f.type}: the state`);
       assert.equal(step.machine.state.s, state.s);
       assert.deepEqual(step.effects, effects, `${f.type}: the effects, in order`);
@@ -1397,6 +1436,7 @@ function play(start: Path) {
       const before = at.m;
       at = feed(at, f, ticket === undefined ? {} : { ticket: numbered(at, ticket) });
       const { step } = at.trail.at(-1)!;
+
       assert.equal(step.outcome, why, `${f.type}${ticket === undefined ? "" : ` {${ticket}}`}`);
       assert.equal(step.machine, before);
       assert.deepEqual(step.effects, []);
@@ -1437,6 +1477,7 @@ const SCENARIOS: Record<string, () => Path[]> = {
   "1. a reset, then a crash of the new start, with late answers: ready once, on the last worker": () => {
     const p = play(row("ready"));
     assert.deepEqual(p.at.m.state, { s: "ready", ticket: 4 });
+
     p.go(
       { type: "reset" },
       { s: "starting-list", ticket: 5, done: {} },
@@ -1456,19 +1497,23 @@ const SCENARIOS: Record<string, () => Path[]> = {
         { do: "start-worker", ticket: 6, build: BUILD },
       ])
       .go({ type: "started" }, { s: "ready", ticket: 6 }, up, { crashes: 0 });
+
     const said = p.at.trail.flatMap((t) => t.step.effects).filter((e) => e.do === "say" && e.line === "ready");
     assert.equal(said.length, 2, '"Engine ready" once for the first start (the path) and once after the reset');
+
     return [p.at];
   },
   "2. the lock lost during a download: no worker is ever started": () => {
     const p = play(row("asking"));
     assert.deepEqual([p.at.m.state, p.at.m.issued], [{ s: "asking" }, 2]);
+
     p.go({ type: "start" }, { s: "downloading", ticket: 3 }, [{ do: "start-download", ticket: 3 }])
       .go({ type: "lock-lost" }, { s: "other-tab-idle" }, [{ do: "abort-download", ticket: 3 }, ...blocked], {
         crashes: 0,
       })
       .drop({ type: "download-progress", received: 5, total: 9 }, "stale", 3)
       .drop({ type: "download-done", build: BUILD }, "stale", 3);
+
     assert.ok(!p.at.trail.some((t) => t.step.effects.some((e) => e.do === "start-worker")), "no start-worker");
     return [p.at];
   },
@@ -1479,6 +1524,7 @@ const SCENARIOS: Record<string, () => Path[]> = {
       { do: "say", line: { stage: "download" } },
     ]);
     assert.deepEqual(Object.keys(inRow(p.at.m, "starting-worker").done), ["download"]);
+
     p.go(
       CRASH,
       { s: "starting-list", ticket: 5, done: {} },
@@ -1491,11 +1537,13 @@ const SCENARIOS: Record<string, () => Path[]> = {
         { do: "start-worker", ticket: 5, build: BUILD },
       ])
       .go({ type: "started" }, { s: "ready", ticket: 5 }, up, { crashes: 0 });
+
     return [p.at];
   },
   "4. two take-overs: one steal at a time, and a take-over the lock is taken back from changes nothing": () => {
     const p = play(row("other-tab-idle"));
     assert.equal(p.at.m.issued, 1);
+
     p.go({ type: "take-over" }, { s: "other-tab-taking", ticket: 2 }, [{ do: "take-lock", ticket: 2, steal: true }])
       .drop({ type: "take-over" }, "not-valid")
       .go({ type: "lock-lost" }, { s: "other-tab-idle" }, []) // the dialog stays
@@ -1506,6 +1554,7 @@ const SCENARIOS: Record<string, () => Path[]> = {
         { do: "own-files" },
         { do: "check-cache", ticket: 4 },
       ]);
+
     return [p.at];
   },
   "5. Break and its endings: rc 1, the run's own rc, the timer first (rc 9998), and \"Don't reset\"": () => {
@@ -1521,6 +1570,7 @@ const SCENARIOS: Record<string, () => Path[]> = {
           { at: 1000 },
         )
         .drop({ type: "break" }, "not-valid"); // the first deadline stays
+
     const ends = [1, 0, 111].map((rc) => {
       const ended = result(rc);
       const p = broken().go({ type: "run-ended", result: ended }, { s: "ready", ticket: 4 }, [
@@ -1534,6 +1584,7 @@ const SCENARIOS: Record<string, () => Path[]> = {
       );
       return p.drop({ type: "break-timeout" }, "not-valid", 4).at; // a timer that fires anyway
     });
+
     const timer = broken()
       .go(
         { type: "break-timeout" },
@@ -1548,16 +1599,19 @@ const SCENARIOS: Record<string, () => Path[]> = {
         { crashes: 0 },
       )
       .drop({ type: "run-ended", result: result(1) }, "stale", 4).at;
+
     const kept = result(1);
     const waited = broken()
       .go({ type: "keep-waiting" }, { s: "waiting", ticket: 4 }, [{ do: "cancel-break-timer" }])
       .go({ type: "run-ended", result: kept }, { s: "ready", ticket: 4 }, [{ do: "end-run", result: kept }]).at;
+
     return [...ends, timer, waited];
   },
   "6. a second crash: failed-twice, which nothing but losing the lock leaves; the count survives a failed start":
     () => {
       const crash = (reason: "memory" | "unknown" | "download") =>
         ({ type: "crashed", cause: "error", reason, detail: "boom" }) as const;
+
       const twice = (reason: "memory" | "unknown" | "download") => {
         const detail = "the engine's worker failed twice (boom); reload the page";
         const p = play(row("ready"))
@@ -1587,6 +1641,7 @@ const SCENARIOS: Record<string, () => Path[]> = {
           .drop({ type: "reset" }, "not-valid");
         return p.at;
       };
+
       // the variant: a crash, then a start that fails, then "Try again" and a crash: failed twice at once
       const p = play(row("ready"))
         .go(
@@ -1617,6 +1672,7 @@ const SCENARIOS: Record<string, () => Path[]> = {
           ],
           { crashes: 1 },
         );
+
       p.go(
         CRASH,
         { s: "failed-twice", reason: "unknown" },
@@ -1636,6 +1692,7 @@ const SCENARIOS: Record<string, () => Path[]> = {
         ],
         { crashes: 0 },
       );
+
       return [twice("memory"), twice("unknown"), twice("download"), p.at];
     },
   "7. the lock lost while the cache check is pending: no download, no worker": () => [
@@ -1715,21 +1772,26 @@ const SCENARIOS: Record<string, () => Path[]> = {
           { do: "start-worker", ticket: 5, build: BUILD },
         ])
         .go({ type: "started" }, { s: "ready", ticket: 5 }, up, { crashes: 0 }); // ready, and nothing was sent
+
       assert.ok(
         p.at.trail.every((t) => !t.step.effects.some((f) => f.do === "send-run")),
         "nothing is sent before the visitor runs again",
       );
+
       p.go(RUN, { s: "running", ticket: 5, run: HEAD }, [{ do: "send-run", ticket: 5, code: "display 1", head: HEAD }]);
+
       // "Not now" after Start engine: the prompt closes, and nothing is left to drop
       const notNow = play(row("none"))
         .drop(RUN, "not-valid")
         .go({ type: "ask" }, { s: "asking" }, [{ do: "show-dialog", dialog: "download" }])
         .go({ type: "decline" }, { s: "declined" }, [closed]).at;
+
       // after a failed start a run is not valid either, and Start engine there is `start` (the banner's "Try again")
       const failed = play(row("failed"))
         .drop(RUN, "not-valid")
         .drop({ type: "ask" }, "not-valid")
         .go({ type: "start" }, { s: "downloading", ticket: 4, received: 0 }, [{ do: "start-download", ticket: 4 }]).at;
+
       // another tab has the engine: Start engine goes into the take-over dialog, never to a start; the visitor's
       // choice there takes the lock
       const other = play(row("other-tab-idle"))
@@ -1738,6 +1800,7 @@ const SCENARIOS: Record<string, () => Path[]> = {
         .go({ type: "ask" }, { s: "other-tab-idle" }, [{ do: "show-dialog", dialog: "other-tab" }])
         .go({ type: "take-over" }, { s: "other-tab-taking", ticket: 2 }, [{ do: "take-lock", ticket: 2, steal: true }])
         .drop({ type: "ask" }, "not-valid").at; // the take-over is in progress: the button is off
+
       return [p.at, notNow, failed, other];
     },
   "13. Download or Run pressed at load, before the lock or the cache check answers: refused": () => [
@@ -1758,12 +1821,14 @@ const SCENARIOS: Record<string, () => Path[]> = {
         { do: "fetch-list", ticket: 5 },
         ...banner("user", "reset by you"),
       ]);
+
     const updated = restart().go(
       { type: "list-failed", reason: "updated", detail: "dofile was updated: reload the page" },
       { s: "failed", reason: "updated" },
       failedWith("updated", "dofile was updated: reload the page"),
       { crashes: 0 },
     ).at;
+
     const offline = restart()
       .go(
         { type: "list-failed", reason: "download", detail: "Failed to fetch" },
@@ -1771,9 +1836,11 @@ const SCENARIOS: Record<string, () => Path[]> = {
         failedWith("download", "Failed to fetch"),
       )
       .go({ type: "start" }, { s: "downloading", ticket: 6 }, [{ do: "start-download", ticket: 6 }]).at;
+
     const lostLock = restart()
       .go({ type: "lock-lost" }, { s: "other-tab-idle" }, blocked)
       .drop({ type: "list-checked", build: BUILD }, "stale", 5).at;
+
     for (const at of [updated, offline, lostLock]) {
       const after = at.trail.slice(row("ready").trail.length).flatMap((t) => t.step.effects);
       assert.equal(
@@ -1832,6 +1899,7 @@ const ticketsOf = (step: Step): Ticket[] =>
 test("property: an event that is stale or not valid changes nothing: the same machine, no effects", () => {
   const moves = everyMove();
   assert.ok(moves.length > 600, `${moves.length} steps`);
+
   for (const m of moves) {
     if (m.step.outcome === "taken") continue;
     assert.equal(m.step.machine, m.before, says(m));
@@ -1854,6 +1922,7 @@ test("property: a transition from running, breaking or waiting to a state that i
 
 test("property: no run is held: send-run comes only from a run in ready, with that run's code and head, and no state keeps a run's code", () => {
   let sent = 0;
+
   for (const m of everyMove()) {
     const sends = m.step.effects.filter((e) => e.do === "send-run");
     if (m.event.type === "run" && m.before.state.s === "ready") {
@@ -1866,6 +1935,7 @@ test("property: no run is held: send-run comes only from a run in ready, with th
     } else assert.equal(sends.length, 0, says(m));
     assert.ok(!JSON.stringify(m.step.machine.state).includes('"code"'), `${says(m)}: a state with a run's code`);
   }
+
   assert.ok(sent > 0);
 });
 
@@ -1887,6 +1957,7 @@ test("property: a ticket is issued once: no state holds one above `issued`, `iss
       assert.ok(n <= now, `${says(m)}: ticket ${n} above issued ${now}`);
       if (n > was) assert.equal(n, was + 1, says(m));
     }
+
     assert.ok((ticketOf(m.before.state) ?? 0) <= was);
   }
 });
@@ -1894,6 +1965,7 @@ test("property: a ticket is issued once: no state holds one above `issued`, `iss
 test("property: the machine only asks for answers it can accept: an answered effect carries the ticket the new state holds", () => {
   const answered = new Set<string>(Object.values(ASKED_BY));
   let seen = 0;
+
   for (const m of everyMove()) {
     for (const e of m.step.effects) {
       if (!("ticket" in e) || !answered.has(e.do)) continue;
@@ -1901,6 +1973,7 @@ test("property: the machine only asks for answers it can accept: an answered eff
       assert.equal(e.ticket, ticketOf(m.step.machine.state), `${says(m)}: ${e.do}`);
     }
   }
+
   assert.ok(seen > 100);
 });
 
@@ -1916,12 +1989,14 @@ test("property: every exit from breaking cancels the Break timer, before any end
     } else {
       assert.equal(count(m.step, "cancel-break-timer"), 0, says(m));
     }
+
     assert.equal(count(m.step, "start-break-timer"), a === "running" && b === "breaking" ? 1 : 0, says(m));
   }
 });
 
 test("property: every exit from downloading that is not that download's own end aborts it, once, with the state's ticket; no other transition aborts", () => {
   const exits = new Set<string>(); // event and crash count
+
   for (const m of everyMove()) {
     const a = m.before.state;
     const aborts = m.step.effects.filter((e) => e.do === "abort-download");
@@ -1933,6 +2008,7 @@ test("property: every exit from downloading that is not that download's own end 
       assert.deepEqual(aborts, [], says(m));
     }
   }
+
   assert.ok(exits.size >= 4, "decline, stop-download and lock-lost, with the crash count at 0 and at 1");
   for (const exit of ["decline", "stop-download", "lock-lost"].flatMap((e) => [`${e} 0`, `${e} 1`]))
     assert.ok(exits.has(exit), `${exit}: among ${[...exits].join(", ")}`);
@@ -1945,11 +2021,13 @@ test("property: one live worker: start-worker only from downloading and starting
     const was = liveWorker(a);
     const starts = m.step.effects.filter((e) => e.do === "start-worker");
     const ends = m.step.effects.filter((e) => e.do === "end-worker");
+
     if (starts.length) {
       assert.ok(a.s === "downloading" || a.s === "starting-list", says(m));
       assert.equal(starts.length, 1, says(m));
       assert.deepEqual([b.s, liveWorker(b)], ["starting-worker", starts[0].ticket], says(m));
     }
+
     if (was !== null && liveWorker(b) !== was)
       assert.deepEqual(
         ends.map((e) => e.ticket),
@@ -1965,17 +2043,20 @@ test("property: over every path, the effects never make a second worker while on
   for (const at of paths) {
     let live: Ticket | null = null;
     let made = 0;
+
     for (const e of stepsOf(at).flatMap((s) => s.effects)) {
       if (e.do === "start-worker") {
         assert.equal(live, null, "a worker is still live");
         live = e.ticket;
         made++;
       }
+
       if (e.do === "end-worker") {
         assert.equal(e.ticket, live, "the worker that is ended is the live one");
         live = null;
       }
     }
+
     assert.equal(live, liveWorker(at.m.state), `at the end of the path (${made} workers)`);
   }
 });
@@ -2038,15 +2119,18 @@ function groupsTable(): string {
 
 test("SPEC section 5's states x groups table is the groups machine.ts writes", () => {
   if (process.env.PRINT_SPEC_MATRIX) console.log(groupsTable());
+
   const text = readFileSync(fileURLToPath(new URL("../../docs/design/SPEC.md", import.meta.url)), "utf8");
   const section = text.slice(text.indexOf("\n## 5. "), text.indexOf("\n## 6. "));
   const at = section.indexOf("\n### States and groups");
   assert.ok(at >= 0, 'SPEC section 5 has no "### States and groups"');
+
   const end = section.indexOf("\n### ", at + 1);
   const rows = section
     .slice(at, end < 0 ? undefined : end)
     .split("\n")
     .filter((l) => l.startsWith("|"))
     .join("\n");
+
   assert.equal(rows, groupsTable());
 });

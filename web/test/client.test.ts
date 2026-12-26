@@ -101,18 +101,22 @@ function fakeFetch({
   const calls: string[] = [];
   const modes: (RequestCache | undefined)[] = [];
   const signals = new Map<string, AbortSignal | null | undefined>(); // by path
+
   const fetch = async (url: string, { signal, cache }: RequestInit = {}) => {
     signals.set(url.slice(BASE.length), signal);
     calls.push(url);
     modes.push(cache);
     signal?.throwIfAborted();
+
     const path = url.slice(BASE.length);
     if (path === "start-files.json") return Response.json(LIST);
     if (path === offline) throw new TypeError("fetch failed");
     if (path === missing || !FILES[path]) return new Response("no", { status: 404 });
+
     const [whole, type] = FILES[path];
     const data = path === short ? whole.subarray(0, whole.length - 100) : whole;
     let at = 0;
+
     const body = new ReadableStream({
       async pull(controller) {
         if (at >= data.length) return controller.close();
@@ -121,12 +125,14 @@ function fakeFetch({
             signal?.addEventListener("abort", () => controller.error(signal!.reason));
           });
         }
+
         await sleep(1);
         const from = at;
         at += 1000;
         controller.enqueue(data.subarray(from, at));
       },
     });
+
     signal?.addEventListener("abort", () => {
       try {
         body.cancel(signal!.reason).catch(() => {});
@@ -161,7 +167,9 @@ test("download: every start file goes into the Cache, the counts rise to the tot
   const { fetch, calls, modes } = fakeFetch();
   await (await caches.open("dofile-snapshot-1")).put(`${BASE}snapshot/heap.bin`, new Response("an older build"));
   const seen: { received: number; total: number }[] = [];
+
   const done = await client(fetch, caches).download({ onProgress: (p) => seen.push(p) });
+
   assert.deepEqual(
     done,
     { cached: true, received: 13_100, total: 13_100, build: BUILD },
@@ -180,14 +188,18 @@ test("download: every start file goes into the Cache, the counts rise to the tot
     "snapshot/dso.json",
     "snapshot/heap.bin",
   ]);
+
   assert.deepEqual([...caches.all.keys()], ["dofile-snapshot-777"], "the older build's cache is dropped");
+
   const cache = await caches.open("dofile-snapshot-777");
   for (const [path, [data, type]] of Object.entries(FILES)) {
     const kept = await cache.match(BASE + path);
     assert.deepEqual(new Uint8Array(await kept!.arrayBuffer()), data, path);
+
     // a .wasm is compiled from the cached answer only with this type, whatever the host sent
     assert.equal(kept!.headers.get("Content-Type"), path.endsWith(".wasm") ? "application/wasm" : type);
   }
+
   assert.deepEqual(
     modes,
     ["no-cache", "no-cache", "no-cache"],
@@ -198,12 +210,15 @@ test("download: every start file goes into the Cache, the counts rise to the tot
 test("download: an entry of the build's Cache that the list does not name (the same build at an older address) is dropped; the list's own are kept and not fetched again", async () => {
   const caches = fakeCaches();
   const { fetch, calls } = fakeFetch();
+
   // the same build, cached when the editor was at the site's root
   const cache = await caches.open("dofile-snapshot-777");
   const old = ["https://dofile.test/snapshot/heap.bin", "https://dofile.test/pyodide/pyodide.asm.wasm"];
   for (const url of old) await cache.put(url, new Response("the same build, at the old address"));
   await cache.put(`${BASE}snapshot/dso.json`, new Response(FILES["snapshot/dso.json"][0])); // from an earlier try
+
   const done = await client(fetch, caches).download();
+
   assert.equal(done.cached, true);
   assert.deepEqual(await cached(caches), ["pyodide/pyodide.asm.wasm", "snapshot/dso.json", "snapshot/heap.bin"]);
   for (const url of old) assert.equal(await cache.match(url), undefined, `${url} is gone`);
@@ -215,12 +230,14 @@ test("download: with a worker live, which may be reading the Cache, nothing is d
   const { fetch } = fakeFetch();
   const cache = await caches.open("dofile-snapshot-777");
   await cache.put("https://dofile.test/snapshot/heap.bin", new Response("the same build, at the old address"));
+
   const { eng } = scripted(starts, {
     snapshotURL: `${BASE}snapshot/`,
     startFiles: { base: `${BASE}start-files.json`, ...LIST } as StartFiles & { base: string },
     fetch: fetch as typeof globalThis.fetch,
     caches: caches as unknown as CacheStorage,
   });
+
   await startWorker(eng);
   assert.equal((await eng.download()).cached, true);
   assert.ok(await cache.match("https://dofile.test/snapshot/heap.bin"), "kept while a worker is live");
@@ -231,6 +248,7 @@ test("download: the list can be a URL (start-files.json), fetched fresh, and its
   const caches = fakeCaches();
   const { fetch, calls } = fakeFetch();
   const eng = client(fetch, caches, { startFiles: `${BASE}start-files.json` });
+
   assert.equal((await eng.download()).cached, true);
   assert.equal(calls[0], `${BASE}start-files.json`);
   assert.deepEqual(await cached(caches), ["pyodide/pyodide.asm.wasm", "snapshot/dso.json", "snapshot/heap.bin"]);
@@ -241,6 +259,7 @@ test("download: abort stops the fetches and rejects; a second try keeps the fini
   const first = fakeFetch({ hold: "snapshot/heap.bin" });
   const eng = client(first.fetch, caches);
   const stop = new AbortController();
+
   const seen: number[] = [];
   const downloading = eng.download({
     signal: stop.signal,
@@ -248,9 +267,11 @@ test("download: abort stops the fetches and rejects; a second try keeps the fini
       seen.push(p.received);
     },
   });
+
   while ((await cached(caches)).length < 2) await sleep(5); // the two small files are in; the big one waits
   stop.abort();
   await assert.rejects(downloading, { name: "AbortError" });
+
   assert.deepEqual(
     await cached(caches),
     ["pyodide/pyodide.asm.wasm", "snapshot/dso.json"],
@@ -262,7 +283,9 @@ test("download: abort stops the fetches and rejects; a second try keeps the fini
   const second = fakeFetch();
   const again: number[] = [];
   eng.fetch = second.fetch as typeof globalThis.fetch;
+
   const done = await eng.download({ onProgress: (p) => again.push(p.received) });
+
   assert.deepEqual(second.calls, [`${BASE}snapshot/heap.bin`], "only the unfinished file is fetched, from its start");
   assert.equal(again[0], 0);
   assert.ok(again.includes(3_100), "the kept files count at once");
@@ -275,6 +298,7 @@ test("download: abort stops the fetches and rejects; a second try keeps the fini
   aborted.abort();
   caches.all.clear();
   eng.fetch = third.fetch as typeof globalThis.fetch;
+
   await assert.rejects(eng.download({ signal: aborted.signal }), { name: "AbortError" });
   assert.deepEqual(await cached(caches), []);
 });
@@ -285,6 +309,7 @@ test("download: after a start that failed, a file missing from the Cache is fetc
   const eng = client(fetch, caches, {
     createWorker: () => fakeWorker((m, post) => post({ id: m.id, error: "brotli: corrupt input", name: "Error" })),
   });
+
   const done = await eng.download();
   assert.deepEqual(modes, ["no-cache", "no-cache", "no-cache"]);
 
@@ -301,6 +326,7 @@ test("download: after a start that failed, a file missing from the Cache is fetc
 test("download: a failed fetch rejects (kind failed, reason download) and stops the others", async () => {
   const caches = fakeCaches();
   const { fetch, signals } = fakeFetch({ missing: "pyodide/pyodide.asm.wasm", hold: "snapshot/heap.bin" });
+
   await assert.rejects(client(fetch, caches).download(), {
     kind: "failed",
     reason: "download",
@@ -308,6 +334,7 @@ test("download: a failed fetch rejects (kind failed, reason download) and stops 
   });
   assert.equal(signals.get("snapshot/heap.bin")?.aborted, true, "the fetch still going is aborted");
   assert.ok(!(await cached(caches)).includes("snapshot/heap.bin"));
+
   // no network
   const offline = fakeFetch({ offline: "snapshot/dso.json", hold: "snapshot/heap.bin" });
   await assert.rejects(client(offline.fetch, fakeCaches()).download(), {
@@ -321,12 +348,14 @@ test("download: a file that is not the size the build's list says is refused and
   // a short answer with status 200 (a cut connection, an error page, a file of another build)
   const caches = fakeCaches();
   const { fetch } = fakeFetch({ short: "snapshot/dso.json" });
+
   await assert.rejects(client(fetch, caches).download(), {
     kind: "failed",
     reason: "download",
     message: /dso\.json: 500 bytes arrived, the build's list says 600/,
   });
   assert.ok(!(await cached(caches)).includes("snapshot/dso.json"), "the wrong bytes are not kept");
+
   // the next try, with the right file, finishes
   const good = fakeFetch();
   const eng = client(good.fetch, caches);
@@ -337,25 +366,31 @@ test("download: a file that is not the size the build's list says is refused and
 test("cached(): true only when every download file of the list's build is in its Cache; it writes nothing", async () => {
   const caches = fakeCaches();
   const { fetch } = fakeFetch();
+
   assert.equal(await client(fetch, caches).cached(), false, "an empty Cache Storage");
   assert.deepEqual([...caches.all.keys()], [], "no empty cache was made");
+
   // another build's complete cache does not count, and is not deleted
   const other = await caches.open("dofile-snapshot-1");
   for (const path of Object.keys(FILES)) await other.put(BASE + path, new Response("x"));
   assert.equal(await client(fetch, caches).cached(), false, "another build's cache");
   assert.deepEqual([...caches.all.keys()], ["dofile-snapshot-1"]);
+
   // partly filled (a stopped download): false; complete: true
   const mine = await caches.open("dofile-snapshot-777");
   await mine.put(`${BASE}snapshot/heap.bin`, new Response("x"));
   assert.equal(await client(fetch, caches).cached(), false, "a partial cache");
   await client(fetch, caches).download();
   assert.equal(await client(fetch, caches).cached(), true, "a complete cache");
+
   // the list as a URL, fetched; when it cannot be fetched (offline): false
   assert.equal(await client(fetch, caches, { startFiles: `${BASE}start-files.json` }).cached(), true);
   const offline = async () => {
     throw new TypeError("fetch failed");
   };
+
   assert.equal(await client(offline, caches, { startFiles: `${BASE}start-files.json` }).cached(), false, "offline");
+
   // no Cache API, or no snapshot start (?snapshot=0)
   assert.equal(await client(fetch, null).cached(), false, "no Cache API");
   assert.equal(await client(fetch, caches, { snapshotURL: undefined }).cached(), false, "no snapshot start");
@@ -364,19 +399,24 @@ test("cached(): true only when every download file of the list's build is in its
 test("forgetDownload(): every dofile-snapshot-* Cache is deleted, nothing else; it never rejects", async () => {
   const caches = fakeCaches();
   const { fetch } = fakeFetch();
+
   await client(fetch, caches).download();
   await caches.open("dofile-snapshot-1");
   await caches.open("someone-else");
+
   await client(fetch, caches).forgetDownload();
   assert.deepEqual([...caches.all.keys()], ["someone-else"]);
   assert.equal(await client(fetch, caches).cached(), false);
+
   await client(fetch, null).forgetDownload(); // no Cache API: nothing to do
+
   const broken = {
     ...caches,
     keys: async () => {
       throw new DOMException("damaged", "UnknownError");
     },
   };
+
   const warn = console.warn;
   console.warn = () => {};
   try {
@@ -393,12 +433,14 @@ test("download: a list from another build than the page says so before anything 
     buildId: "the page's build",
     startFiles: { base: `${BASE}start-files.json`, ...LIST, buildId: "a newer build" },
   });
+
   await assert.rejects(eng.download(), {
     kind: "updated",
     message: /^dofile was updated: reload the page \(.*npm run snapshot/,
   });
   assert.deepEqual(calls, []);
   assert.deepEqual(await cached(caches), []);
+
   // the same build: fine
   const same = client(fetch, caches, {
     buildId: "w",
@@ -415,13 +457,16 @@ test('checkBuild: a list of another stamp, extra wheel, Pyodide version or dofil
     extraWheels: { "pyreadstat.whl": "b".repeat(64), "other.whl": "d".repeat(64) },
     pyodide: "314.0.7",
   };
+
   const page = client(fakeFetch().fetch, fakeCaches(), { buildId: buildId("stamp 1", inputs) });
   const list = (stamp: string, record: typeof inputs) =>
     ({ ...LIST, buildId: buildId(stamp, record) }) as unknown as StartFiles;
+
   // equal inputs, the extra wheels in another order (as a manifest read back may have them): the same id
   page.checkBuild(
     list("stamp 1", { ...inputs, extraWheels: { "other.whl": "d".repeat(64), "pyreadstat.whl": "b".repeat(64) } }),
   );
+
   const others: [string, StartFiles][] = [
     ["another stamp (another build run, or a restarted dev server)", list("stamp 2", inputs)],
     [
@@ -432,6 +477,7 @@ test('checkBuild: a list of another stamp, extra wheel, Pyodide version or dofil
     ["another Pyodide version", list("stamp 1", { ...inputs, pyodide: "314.0.8" })],
     ["another dofile wheel", list("stamp 1", { ...inputs, wheelHash: "e".repeat(64) })],
   ];
+
   for (const [what, other] of others) {
     assert.throws(
       () => page.checkBuild(other),
@@ -447,11 +493,13 @@ test('checkBuild: a list of another stamp, extra wheel, Pyodide version or dofil
 
 test("download: with nowhere to keep the files it resolves with the reason; a build with no snapshot rejects", async () => {
   const { fetch, calls } = fakeFetch();
+
   assert.deepEqual(await client(fetch, undefined).download(), {
     cached: false,
     why: "there is no Cache API here (not a secure context?)",
     build: BUILD,
   });
+
   const refused = await client(fetch, fakeCaches({ refuse: true })).download();
   assert.equal(refused.cached, false);
   assert.match((refused as { why: string }).why, /QuotaExceededError/);
@@ -460,6 +508,7 @@ test("download: with nowhere to keep the files it resolves with the reason; a bu
     BUILD,
     "the list was checked all the same: the start that follows needs no second fetch",
   );
+
   calls.length = 0;
   assert.deepEqual(
     await client(fetch, fakeCaches(), { snapshotURL: undefined }).download(),
@@ -467,6 +516,7 @@ test("download: with nowhere to keep the files it resolves with the reason; a bu
     "the normal start (?snapshot=0) has nothing to download here, and no list",
   );
   assert.deepEqual(calls, []);
+
   await assert.rejects(
     client(fetch, fakeCaches(), { startFiles: { ...LIST, built: null } as unknown as StartFiles }).download(),
     /no snapshot in this build: run `npm run snapshot`/,
@@ -480,6 +530,7 @@ type Said = Answer<"start-worker">[];
 
 test("a {id, log} message goes to the run's onLog and never settles the call; the result does", async () => {
   let finish!: () => void;
+
   const eng = new EngineClient({
     wheel: "dofile.whl",
     createWorker: () =>
@@ -493,6 +544,7 @@ test("a {id, log} message goes to the run's onLog and never settles the call; th
             post({ id: m.id, log: "late\n" });
             post({ id: m.id, result: { rc: 0, log: ". display 1\n1\nlate\n" } });
           };
+
           if (m.args.code === "quick") finish();
         } else if (m.op === "describe") {
           post({ id: m.id, log: "not a run" }); // a chunk for a call with no onLog is dropped, and settles nothing
@@ -500,21 +552,26 @@ test("a {id, log} message goes to the run's onLog and never settles the call; th
         }
       }),
   });
+
   await startWorker(eng);
+
   assert.deepEqual(
     [eng.about, eng.startup, eng.storeError],
     [{ dofile: "test" }, { mode: "normal" }, null],
     "the facts of the start",
   );
+
   const chunks: string[] = [];
   let settled = false;
   const running = runOn(eng, "display 1", { onLog: (c) => chunks.push(c), fresh_locals: true, plot_theme: "dark" });
   void running.then(() => {
     settled = true;
   });
+
   await sleep(20);
   assert.deepEqual(chunks, [". display 1\n", "", "1\n"]);
   assert.equal(settled, false, "three log messages with the call's id, and the call is still pending");
+
   finish();
   assert.deepEqual(await running, { rc: 0, log: ". display 1\n1\nlate\n" });
   assert.deepEqual(chunks, [". display 1\n", "", "1\n", "late\n"]);
@@ -525,6 +582,7 @@ test("a {id, log} message goes to the run's onLog and never settles the call; th
 test("run sends its options; what an ended worker still says settles no call of the next worker, and its stage goes to its own reply", async () => {
   const sent: Message[] = [];
   const workers: FakePort[] = [];
+
   const eng = new EngineClient({
     wheel: "dofile.whl",
     createWorker: () => {
@@ -536,17 +594,22 @@ test("run sends its options; what an ended worker still says settles no call of 
       return w;
     },
   });
+
   const first: Said = [];
   const second: Said = [];
+
   await startWorker(eng, null, first);
   const running = runOn(eng, "while 1 {\n}", { fresh_locals: true, plot_theme: "dark" });
   await sleep(10);
   assert.deepEqual(sent.at(-1)!.args, { code: "while 1 {\n}", fresh_locals: true, plot_theme: "dark" });
+
   eng.end(1, { kind: "reset", reset: "break", reason: "the code did not stop" });
   await assert.rejects(running, { kind: "reset", reset: "break", message: "the code did not stop" });
   assert.equal(workers[0].terminated, true);
+
   await startWorker(eng, null, second);
   assert.equal(workers.length, 2);
+
   // the new worker's run has the next id; the old worker answers it, and names a stage
   const next = runOn(eng, "display 1");
   let settled = false;
@@ -558,9 +621,11 @@ test("run sends its options; what an ended worker still says settles no call of 
       settled = true;
     },
   );
+
   workers[0].onmessage!({ data: { id: eng.lastId, result: "from the old worker" } });
   workers[0].onmessage!({ data: { stage: "engine" } });
   await sleep(10);
+
   assert.equal(settled, false, "the old worker's answer is not taken for the new worker's call");
   assert.deepEqual(
     first.at(-1),
@@ -568,6 +633,7 @@ test("run sends its options; what an ended worker still says settles no call of 
     "said through the first worker's reply: its ticket is out of date, and the machine drops it",
   );
   assert.deepEqual(second, [{ type: "started" }]);
+
   workers[1].onmessage!({ data: { id: eng.lastId, result: { rc: 0 } } });
   assert.deepEqual(await next, { rc: 0 });
 });
@@ -586,6 +652,7 @@ function scripted(
   more: Partial<ClientOptions> = {},
 ) {
   const workers: FakePort[] = [];
+
   const eng = new EngineClient({
     wheel: "dofile.whl",
     createWorker: () => {
@@ -615,6 +682,7 @@ test("a start that fails at mount or boot says start-failed with the reason; the
     ],
   ]) {
     const store = fakeStore();
+
     const { eng, workers } = scripted(
       (m, post) => {
         if (m.op === op) post({ id: m.id, error: message, name, type });
@@ -622,15 +690,18 @@ test("a start that fails at mount or boot says start-failed with the reason; the
       },
       { store },
     );
+
     const starting = startWorker(eng);
     const files = eng.query("files"); // a call made while it starts: never answered by this worker
     await assert.rejects(starting, { type: "start-failed", reason, detail: message });
+
     assert.equal(workers.length, 1, "no second try by itself");
     assert.deepEqual(
       [workers[0].terminated, eng.worker, typeof store.sync],
       [false, workers[0], "function"],
       "the transport ends nothing by itself",
     );
+
     eng.end(1, { kind: "failed", reason: message }); // the machine's FAIL
     await assert.rejects(files, { kind: "failed", message });
     assert.equal(workers[0].terminated, true, "the worker that could not start is ended");
@@ -645,6 +716,7 @@ test("no WebAssembly: start-failed with reason no-wasm, and no worker is made", 
   await assert.rejects(startWorker(eng), { type: "start-failed", reason: "no-wasm" });
   assert.equal(workers.length, 0);
   assert.equal(eng.worker, null);
+
   // the machine's FAIL ends a worker that never was: nothing to do
   eng.end(1, { kind: "failed", reason: "no WebAssembly" });
 });
@@ -657,16 +729,20 @@ test("start() with a worker still live throws; end() of another worker than the 
     },
     { store },
   ); // the first worker never answers
+
   const said: Said = [];
   eng.start(1, null, (a) => said.push(a));
   await sleep(5);
+
   assert.throws(() => eng.start(2, null, (a) => said.push(a)), /start\(2\): worker 1 is still live/);
   assert.equal(workers.length, 1, "no second worker was made");
   assert.throws(() => eng.end(2, { kind: "stopped", reason: "x" }), /end\(2\): the live worker is 1/);
   assert.equal(workers[0].terminated, false);
+
   eng.end(1, { kind: "stopped", reason: "another tab took over" });
   eng.end(1, { kind: "stopped", reason: "again" }); // no live worker: nothing to do
   assert.deepEqual(said, [], "a start that was ended says nothing");
+
   await new Promise<void>((resolve, reject) =>
     eng.start(2, null, (a) => (a.type === "started" ? resolve() : reject(a))),
   );
@@ -682,6 +758,7 @@ test("error kinds: an op's error keeps the worker's name; end() fails the pendin
     if (starts(m, post)) return;
     if (m.op === "matrix") post({ id: m.id, error: "file system error ENOENT", name: "ErrnoError" });
   });
+
   await startWorker(eng);
   await assert.rejects(eng.query("matrix", { name: "e(b)", runId: 1 }), {
     kind: "op",
@@ -704,10 +781,12 @@ test("error kinds: an op's error keeps the worker's name; end() fails the pendin
     ],
     [{ kind: "failed-twice", reason: "the engine's worker failed twice" }, { kind: "failed-twice" }],
   ] as const;
+
   for (const [ending, error] of endings) {
     const running = runOn(eng, "while 1 {\n}");
     const waiting = eng.query("describe");
     eng.end(live(eng), ending);
+
     // the machine has cut the run already: its performer says nothing
     await assert.rejects(running, error, `${ending.kind}: the run`);
     await assert.rejects(waiting, error, `${ending.kind}: a query`);
@@ -716,6 +795,7 @@ test("error kinds: an op's error keeps the worker's name; end() fails the pendin
     await assert.rejects(eng.query("describe"), { kind: "no-engine" });
     await startWorker(eng);
   }
+
   assert.equal(workers.length, endings.length + 1, "one worker for each start, and none the transport made by itself");
   await assert.rejects(
     eng.run(live(eng) - 1, { code: "display 1" }, () => {}),
@@ -742,6 +822,7 @@ test("a worker's error is said as `crashed`, with the reason; the transport neit
     };
     return port as unknown as Worker;
   };
+
   const eng = new EngineClient({ wheel: "dofile.whl", createWorker: failing });
   await assert.rejects(startWorker(eng), {
     type: "crashed",
@@ -749,8 +830,10 @@ test("a worker's error is said as `crashed`, with the reason; the transport neit
     reason: "memory",
     detail: "RangeError: Out of memory",
   });
+
   assert.equal(made, 1, "no restart: that is the machine's to say (RESET, then TWICE)");
   assert.notEqual(eng.worker, null, "and it is not ended until the machine says so");
+
   // what a browser gives the page when the worker did not say it itself: no name, `error` null, and the text decides
   // nothing
   const { eng: quiet, workers: quietWorkers } = scripted(starts);
@@ -763,6 +846,7 @@ test("a worker's error is said as `crashed`, with the reason; the transport neit
     reason: "unknown",
     detail: "Uncaught RangeError: Out of memory",
   });
+
   // a crash of a worker that is up, with another error
   const { eng: other, workers } = scripted(starts);
   const said: Said = [];
@@ -774,6 +858,7 @@ test("a worker's error is said as `crashed`, with the reason; the transport neit
     reason: "unknown",
     detail: "Error: the script stopped",
   });
+
   workers[0].onmessage!({ data: { uncaught: { message: "", name: "RangeError" } } });
   assert.deepEqual(said.at(-1), { type: "crashed", cause: "error", reason: "memory", detail: "RangeError" });
 
@@ -793,13 +878,16 @@ test("interrupt(ticket) puts SIGINT into the buffer the live worker was given at
     if (m.op === "boot") buffer = m.args.interruptBuffer;
     starts(m, post);
   });
+
   eng.interrupt(1); // no worker yet
   await startWorker(eng);
   assert.equal(buffer[0], 0);
+
   eng.interrupt(2);
   assert.equal(buffer[0], 0, "not the live worker's number");
   eng.interrupt(1);
   assert.equal(Atomics.load(buffer, 0), 2, "SIGINT");
+
   eng.end(1, { kind: "stopped", reason: "x" });
   buffer[0] = 0;
   eng.interrupt(1);
@@ -812,10 +900,13 @@ test("run() clears the buffer as it posts the run: a Break from before belongs t
     if (m.op === "boot") buffer = m.args.interruptBuffer;
     starts(m, post);
   });
+
   await startWorker(eng);
+
   eng.interrupt(1); // pressed while the run before was ending
   const running = eng.run(1, { code: "display 1" }, () => {});
   assert.equal(Atomics.load(buffer, 0), 0, "cleared when the run was posted");
+
   eng.interrupt(1);
   assert.equal(Atomics.load(buffer, 0), 2, "nothing on the page clears it again before the worker takes the run");
   eng.end(1, { kind: "stopped", reason: "x" });
@@ -825,11 +916,13 @@ test("run() clears the buffer as it posts the run: a Break from before belongs t
 test("Break: a SIGINT the worker's Pyodide wrote 0 over (its read and its clear are two steps) is written again while the run is on, and not once it has answered", async () => {
   let buffer!: Int32Array;
   let answer!: () => void;
+
   const { eng } = scripted((m, post) => {
     if (m.op === "boot") buffer = m.args.interruptBuffer;
     if (m.op === "run") answer = () => post({ id: m.id, result: { rc: 1 } });
     starts(m, post);
   });
+
   await startWorker(eng);
   const running = eng.run(1, { code: "while 1 {\n}" }, () => {});
   await sleep(10);
@@ -837,6 +930,7 @@ test("Break: a SIGINT the worker's Pyodide wrote 0 over (its read and its clear 
   Atomics.store(buffer, 0, 0); // lost: Pyodide read 0 just before the store and cleared just after it
   await sleep(250);
   assert.equal(Atomics.load(buffer, 0), 2, "written again");
+
   answer();
   await running;
   Atomics.store(buffer, 0, 0); // taken
@@ -852,12 +946,14 @@ test("Break: a repeat for a run that has ended does not reach the next run", asy
     if (m.op === "run") answer = () => post({ id: m.id, result: { rc: 0 } });
     starts(m, post);
   });
+
   await startWorker(eng);
   const first = eng.run(1, { code: "display 1" }, () => {});
   await sleep(10);
   eng.interrupt(1); // the run ends on its own before Python reads it
   answer();
   await first;
+
   void eng.run(1, { code: "display 2" }, () => {}).catch(() => {});
   assert.equal(Atomics.load(buffer, 0), 0, "cleared as the next run is posted");
   await sleep(250);
@@ -874,7 +970,9 @@ test("the store's sync posts `sync`, with nothing in it, to the live worker; a s
       store.onClosed = o.onClosed ?? null;
     },
   };
+
   const syncs: Message[] = [];
+
   const { eng } = scripted(
     (m, post) => {
       if (starts(m, post)) return;
@@ -885,13 +983,16 @@ test("the store's sync posts `sync`, with nothing in it, to the live worker; a s
     },
     { store },
   );
+
   const said: Said = [];
   await startWorker(eng, null, said);
+
   const warn = console.warn;
   const warned: unknown[] = [];
   console.warn = (...a: unknown[]) => {
     warned.push(a.join(" "));
   };
+
   try {
     store.sync!(); // the worker answers it with an error: /work may be out of step with the store
     await sleep(20);
@@ -900,6 +1001,7 @@ test("the store's sync posts `sync`, with nothing in it, to the live worker; a s
       [["sync", undefined]],
       "one op, with no arguments",
     );
+
     assert.deepEqual(said.at(-1), {
       type: "crashed",
       cause: "folder",
@@ -907,6 +1009,7 @@ test("the store's sync posts `sync`, with nothing in it, to the live worker; a s
       detail: "file system error ENOTDIR",
     });
     assert.deepEqual(warned, []);
+
     store.onClosed!(); // the browser closed the database under the page
     assert.deepEqual(said.at(-1), {
       type: "crashed",
@@ -914,10 +1017,12 @@ test("the store's sync posts `sync`, with nothing in it, to the live worker; a s
       reason: "unknown",
       detail: "the browser closed the file storage",
     });
+
     store.sync!(); // never answered: cut by the end
     await sleep(5);
     eng.end(1, { kind: "reset", reset: "crash", reason: "x" });
     await sleep(10);
+
     assert.equal(syncs.length, 2);
     assert.equal(said.at(-1)!.type, "crashed");
     assert.equal(said.filter((a) => a.type === "crashed").length, 2, "a sync cut by end() says nothing");
@@ -925,6 +1030,7 @@ test("the store's sync posts `sync`, with nothing in it, to the live worker; a s
   } finally {
     console.warn = warn;
   }
+
   assert.deepEqual(
     [store.sync, store.onClosed],
     [null, null],
@@ -945,6 +1051,7 @@ test("a run whose op fails in the worker rejects with kind op; the worker stays 
       );
   });
   await startWorker(eng);
+
   // the performer then says run-failed
   await assert.rejects(runOn(eng, "bad"), { kind: "op", name: "PythonError", message: "MemoryError" });
   assert.equal(eng.worker, workers[0], "the worker is the same");
@@ -959,13 +1066,17 @@ test("download: no network for the list, an HTML page for the list, a Cache that
     fakeCaches(),
     { startFiles: `${BASE}start-files.json` },
   );
+
   await assert.rejects(offline.download(), { kind: "failed", reason: "download", message: /Failed to fetch/ });
+
   const html = client(
     async () => new Response("<!doctype html><title>dofile</title>", { headers: { "Content-Type": "text/html" } }),
     fakeCaches(),
     { startFiles: `${BASE}start-files.json` },
   );
+
   await assert.rejects(html.download(), { kind: "failed", reason: "download" });
+
   const broken = {
     keys: async () => [],
     delete: async () => true,
@@ -985,10 +1096,12 @@ test("download: an abort with a reason of the caller's own still rejects as an A
     const caches = fakeCaches();
     const { fetch } = fakeFetch({ hold: "snapshot/heap.bin" });
     const stop = new AbortController();
+
     const downloading = client(fetch, caches).download({ signal: stop.signal });
     while ((await cached(caches)).length < 2) await sleep(5);
     reason === undefined ? stop.abort() : stop.abort(reason);
     await assert.rejects(downloading, (e: any) => e?.name === "AbortError" && !e.kind, String(reason));
+
     // aborted before it starts
     const early = new AbortController();
     early.abort(reason);
@@ -1049,6 +1162,7 @@ test("build(): the list, fetched fresh, gives what mount needs; start() puts it 
       memcap: 900,
     },
   );
+
   const build = await eng.build();
   assert.deepEqual(build, BUILD);
   assert.deepEqual(
@@ -1057,6 +1171,7 @@ test("build(): the list, fetched fresh, gives what mount needs; start() puts it 
     "the page fetches the list, fresh, and nothing else",
   );
   assert.equal(workers.length, 0, "build() makes no worker");
+
   await startWorker(eng, build);
   assert.equal(workers.length, 1);
   assert.deepEqual(sent.find((m) => m.op === "mount")!.args, {
@@ -1068,6 +1183,7 @@ test("build(): the list, fetched fresh, gives what mount needs; start() puts it 
     files: LIST.snapshot,
   });
   assert.equal(calls.length, 1, "start() fetches nothing: the list came in as `build`");
+
   // ?snapshot=0: no list, no snapshot arguments
   const other = listFetch();
   const normal = scripted(
@@ -1077,6 +1193,7 @@ test("build(): the list, fetched fresh, gives what mount needs; start() puts it 
     },
     { fetch: other.fetch, indexURL: "https://cdn.test/" },
   );
+
   assert.equal(await normal.eng.build(), null);
   assert.deepEqual(other.calls, [], "the normal start has no list");
   await startWorker(normal.eng, null);
@@ -1090,11 +1207,14 @@ test("build(): the list, fetched fresh, gives what mount needs; start() puts it 
 test("build(): a list of another build rejects with kind updated; one that does not arrive with kind failed, reason download; a build with no snapshot, reason unknown", async () => {
   const { eng, workers } = snapshotClient(listFetch({ buildId: "a newer build" }).fetch);
   await assert.rejects(eng.build(), { kind: "updated", message: /^dofile was updated: reload the page/ });
+
   const offline = snapshotClient(listFetch({ offline: true }).fetch);
   await assert.rejects(offline.eng.build(), { kind: "failed", reason: "download" });
+
   // a snapshot start with no list
   const none = scripted(starts, { snapshotURL: `${BASE}snapshot/`, fetch: listFetch().fetch });
   await assert.rejects(none.eng.build(), { kind: "failed", reason: "unknown", message: /no snapshot in this build/ });
+
   // a list of another build that also lacks the snapshot is "updated": the comparison comes first
   const both = scripted(starts, {
     snapshotURL: `${BASE}snapshot/`,
@@ -1102,6 +1222,7 @@ test("build(): a list of another build rejects with kind updated; one that does 
     startFiles: { ...LIST, buildId: "newer", snapshot: undefined } as unknown as StartFiles,
   });
   await assert.rejects(both.eng.build(), { kind: "updated" });
+
   assert.deepEqual(
     [workers.length, offline.workers.length, none.workers.length, both.workers.length],
     [0, 0, 0, 0],
@@ -1111,6 +1232,7 @@ test("build(): a list of another build rejects with kind updated; one that does 
 
 test("start: a worker that cannot be made is start-failed, reason unknown; the store is not attached", async () => {
   const store = fakeStore();
+
   const eng = new EngineClient({
     wheel: "dofile.whl",
     store,
@@ -1118,6 +1240,7 @@ test("start: a worker that cannot be made is start-failed, reason unknown; the s
       throw new SyntaxError("the worker script is broken");
     },
   });
+
   await assert.rejects(startWorker(eng), {
     type: "start-failed",
     reason: "unknown",
@@ -1136,6 +1259,7 @@ test("a start whose step is answered in the same tick as end(): nothing more is 
     const sent: Message[] = [];
     const held: Message[] = [];
     const said: Said = [];
+
     const { eng, workers } = scripted(
       (m) => {
         sent.push(m);
@@ -1145,8 +1269,10 @@ test("a start whose step is answered in the same tick as end(): nothing more is 
       },
       { store },
     );
+
     eng.start(1, null, (a) => said.push(a));
     while (!held.length) await sleep(1);
+
     // the worker's answer and the machine's end-worker, one after the other with nothing between
     workers[0].onmessage!({
       data: {
@@ -1157,8 +1283,10 @@ test("a start whose step is answered in the same tick as end(): nothing more is 
             : undefined,
       },
     });
+
     eng.end(1, { kind: "stopped", reason: "another tab took over" });
     await sleep(20);
+
     assert.deepEqual(said, [], `${heldOp}: not started, and not start-failed`);
     assert.deepEqual(
       sent.map((m) => m.op),
@@ -1182,15 +1310,18 @@ test("a start that is ended while it waits for `startup` says nothing more, and 
     // the first never answers
     else if (m.op === "startup" && index > 0) post({ id: m.id, result: { mode: "normal", worker: index } });
   });
+
   const first: Said = [];
   eng.start(1, null, (a) => first.push(a));
   await sleep(20); // mount and boot are answered; startup waits
   assert.equal(eng.about, null, "the facts are written when the start is complete");
   eng.end(1, { kind: "reset", reset: "user", reason: "reset by you" });
+
   await new Promise<void>((resolve, reject) =>
     eng.start(2, null, (a) => (a.type === "started" ? resolve() : reject(a))),
   );
   await sleep(10);
+
   assert.deepEqual(first, [], "the first start said nothing: not started, and not start-failed");
   assert.deepEqual(eng.startup, { mode: "normal", worker: 1 });
   assert.equal(eng.about!.dofile, "worker 1");
@@ -1207,6 +1338,7 @@ test("the facts are the live worker's: a reset leaves none, and a second start s
       else answer = said; // the second waits until the test says
     }
   });
+
   await new Promise<void>((resolve, reject) =>
     eng.start(1, null, (a) => (a.type === "started" ? resolve() : reject(a))),
   );
@@ -1214,12 +1346,15 @@ test("the facts are the live worker's: a reset leaves none, and a second start s
     [eng.about, eng.startup, eng.storeError],
     [{ dofile: "worker 0" }, { mode: "normal", worker: 0 }, null],
   );
+
   eng.end(1, { kind: "reset", reset: "user", reason: "reset by you" });
   assert.deepEqual([eng.about, eng.startup, eng.storeError], [null, null, null], "after a reset: no worker, no facts");
+
   const second: Said = [];
   eng.start(2, null, (a) => second.push(a));
   while (!answer) await sleep(1);
   assert.deepEqual([eng.about, eng.startup], [null, null], "the second start, not complete: none of the first's");
+
   (answer as () => void)();
   await sleep(10);
   assert.deepEqual(second, [{ type: "started" }]);
@@ -1241,6 +1376,7 @@ function partFetch(answers: (number | "offline")[]) {
   const files = fakeFetch();
   const modes: (RequestCache | undefined)[] = [];
   const gates: (() => void)[] = [];
+
   const fetch = async (url: string, init: RequestInit = {}) => {
     if (url !== PART_URL) return files.fetch(url, init);
     modes.push(init.cache);
@@ -1249,6 +1385,7 @@ function partFetch(answers: (number | "offline")[]) {
     if (answer === undefined || answer === "offline") throw new TypeError("fetch failed");
     return new Response(content(PART.size, answer));
   };
+
   const release = async () => {
     await until(() => gates.length > 0, "a fetch of the part");
     gates.shift()!();
@@ -1261,6 +1398,7 @@ const until = (ok: () => boolean, what: string) => waitUntil(ok, `waited for ${w
 function lazyPage(fetch: Fetch, caches: ReturnType<typeof fakeCaches>) {
   const told: number[] = [];
   const got: { sab: SharedArrayBuffer | null; port: FakePort | null } = { sab: null, port: null };
+
   const eng = client(fetch, caches, {
     startFiles: { base: `${BASE}start-files.json`, ...LAZY } as StartFiles & { base: string },
     createWorker: () => {
@@ -1270,19 +1408,23 @@ function lazyPage(fetch: Fetch, caches: ReturnType<typeof fakeCaches>) {
           told.push(m.id);
           return post({ id: m.id, result: undefined });
         }
+
         starts(m, post);
       });
       got.port = w;
       return w;
     },
   });
+
   const states: string[] = [];
   const seen: GraphicsProgress[] = [];
   eng.onGraphics((p) => {
     states.push(p.state);
     seen.push(p);
   });
+
   const header = () => [...new Int32Array(got.sab!, 0, 3)]; // [state, bytes, tries]
+
   // the worker's again or damaged, about the region's copy unless another is named
   const say = (graphics: string, copy = header()[2]) => got.port!.onmessage!({ data: { graphics, copy } });
   return { eng, got, told, states, seen, header, say };
@@ -1293,19 +1435,24 @@ test("graphics part: the shared buffer is pending while the part is fetched, the
   const caches = fakeCaches();
   const f = partFetch([1]);
   const page = lazyPage(f.fetch, caches);
+
   const done = await page.eng.download();
   assert.equal(done.cached, true);
   await startWorker(page.eng, done.build);
+
   assert.ok(page.got.sab, "the worker was booted with the shared buffer");
   assert.deepEqual(page.header(), [0, 0, 0], "pending");
   assert.equal(await page.eng.cached(), true, "the part follows the start: it is not waited for");
+
   await f.release();
   await until(() => page.states.at(-1) === "landed", "landed");
   assert.deepEqual(page.header(), [1, PART.size, 0], "landed, its byte count, the first try");
   assert.deepEqual(partBytes(page.got.sab!), content(PART.size, 1));
   assert.deepEqual(f.modes, ["no-cache"]);
+
   assert.ok((await cached(caches)).includes(`snapshot/${PART.name}`), "kept beside the start files");
   await until(() => page.told.length > 0, "the op graphics");
+
   page.say("again"); // a part that landed is not fetched again
   assert.deepEqual(page.header(), [1, PART.size, 0], "still the landed copy: no retry");
   await sleep(20);
@@ -1316,19 +1463,23 @@ test("graphics part: the worker says it is damaged: dropped from the Cache, pend
   const caches = fakeCaches();
   const f = partFetch([1, 2]);
   const page = lazyPage(f.fetch, caches);
+
   const done = await page.eng.download();
   await startWorker(page.eng, done.build);
   await f.release();
   await until(() => page.states.at(-1) === "landed", "landed");
+
   page.say("damaged");
   assert.deepEqual(page.header(), [0, 0, 1], "pending at once, one more try");
   await until(() => f.modes.length === 2, "the second fetch");
   assert.deepEqual(f.modes, ["no-cache", "reload"], "not the HTTP cache's copy, revalidated or not");
   assert.ok(!(await cached(caches)).includes(`snapshot/${PART.name}`), "the damaged copy is out of the Cache");
+
   await f.release();
   await until(() => page.states.at(-1) === "landed", "landed again");
   assert.deepEqual(page.header(), [1, PART.size, 1]);
   assert.deepEqual(partBytes(page.got.sab!), content(PART.size, 2), "the fresh copy");
+
   const cache = await caches.open("dofile-snapshot-777");
   assert.deepEqual(new Uint8Array(await (await cache.match(PART_URL))!.arrayBuffer()), content(PART.size, 2));
 });
@@ -1337,18 +1488,22 @@ test("graphics part: after a damaged copy, a re-fetch that fails is retried with
   const caches = fakeCaches();
   const f = partFetch([1, "offline", 2]);
   const page = lazyPage(f.fetch, caches);
+
   const done = await page.eng.download();
   await startWorker(page.eng, done.build);
   await f.release();
   await until(() => page.states.at(-1) === "landed", "landed");
+
   await sleep(5);
   page.say("damaged");
   await f.release();
   await until(() => page.states.at(-1) === "failed", "the re-fetch failed");
+
   await sleep(5);
   page.say("again");
   await f.release();
   await until(() => page.states.at(-1) === "landed", "landed again");
+
   assert.deepEqual(partBytes(page.got.sab!), content(PART.size, 2), "the fresh copy");
   assert.deepEqual(f.modes, ["no-cache", "reload", "reload"], "a 304 would hand back the damaged copy");
 });
@@ -1357,14 +1512,18 @@ test("graphics part: a second damaged copy in a row starts no fetch without a gr
   const caches = fakeCaches();
   const f = partFetch([1, 2, 3]);
   const page = lazyPage(f.fetch, caches);
+
   const done = await page.eng.download();
   await startWorker(page.eng, done.build);
+
   const landings = () => page.states.filter((s) => s === "landed").length;
   await f.release();
   await until(() => landings() === 1, "landed");
+
   page.say("damaged"); // copy 0
   await f.release();
   await until(() => landings() === 2, "copy 1 landed");
+
   await sleep(5);
   page.say("damaged"); // copy 1, fetched right after the damaged copy 0
   await sleep(20);
@@ -1373,6 +1532,7 @@ test("graphics part: a second damaged copy in a row starts no fetch without a gr
   const [state, , tries] = page.header();
   assert.deepEqual([state, tries], [PART_FAILED, 1], "failed, on the same copy");
   assert.ok(!(await cached(caches)).includes(`snapshot/${PART.name}`), "copy 1 is out of the Cache: a reload fetches");
+
   page.say("again"); // a graph asks
   await f.release();
   await until(() => landings() === 3, "copy 2 landed");
@@ -1384,11 +1544,13 @@ test("graphics part: a second damaged copy in a row starts no fetch without a gr
 function fakeOnline(t: { after(f: () => void): void }) {
   const online: (() => void)[] = [];
   const had = Object.getOwnPropertyDescriptor(globalThis, "addEventListener");
+
   Object.defineProperty(globalThis, "addEventListener", {
     configurable: true,
     writable: true,
     value: (type: string, f: () => void) => type === "online" && online.push(f),
   });
+
   t.after(() => {
     if (had) Object.defineProperty(globalThis, "addEventListener", had);
     else delete (globalThis as { addEventListener?: unknown }).addEventListener;
@@ -1403,6 +1565,7 @@ test("graphics part: one `online` listener per part: a failure sets it, and agai
   const page = lazyPage(f.fetch, caches);
   const done = await page.eng.download();
   await startWorker(page.eng, done.build);
+
   const ended = (state: string, n: number) =>
     until(() => page.states.at(-1) === state && f.modes.length === n, `fetch ${n} ${state}`);
 
@@ -1416,9 +1579,11 @@ test("graphics part: one `online` listener per part: a failure sets it, and agai
   online.shift()!(); // back online
   await f.release();
   await ended("landed", 3);
+
   page.say("damaged"); // copy 2
   await f.release();
   await ended("landed", 4);
+
   page.say("damaged"); // copy 3, fetched right after a damaged copy: the part fails
   assert.equal(page.states.at(-1), "failed");
   assert.equal(online.length, 1, "a failed copy waits for the browser too");
@@ -1436,16 +1601,20 @@ test("graphics part: a failed fetch writes the reason with state failed; the wor
   const page = lazyPage(f.fetch, caches);
   const done = await page.eng.download();
   await startWorker(page.eng, done.build);
+
   await f.release();
   await until(() => page.states.at(-1) === "failed", "failed");
+
   const reason = () => {
     const [state, n] = page.header();
     assert.equal(state, 2);
     return text(new Uint8Array(page.got.sab!, PART_HEADER, n).slice());
   };
+
   assert.match(reason(), /^the graphics files could not be downloaded \(fetch failed\)/);
   assert.equal(online.length, 1, "a retry waits for the browser to be back online");
   assert.ok(!(await cached(caches)).includes(`snapshot/${PART.name}`));
+
   page.say("again");
   assert.deepEqual(page.header(), [0, 0, 1], "pending at once, one more try");
   await f.release();
@@ -1453,6 +1622,7 @@ test("graphics part: a failed fetch writes the reason with state failed; the wor
   assert.equal(page.header()[2], 1, "the try a waiting graph asked for has failed: tries moved on from its askedOn");
   assert.match(reason(), /could not be downloaded/);
   await sleep(5);
+
   online.shift()!(); // back online
   assert.deepEqual(page.header(), [0, 0, 2]);
   await f.release();
@@ -1468,6 +1638,7 @@ test("graphics part: an `again` or `damaged` from a worker that has ended is dro
   const page = lazyPage(f.fetch, caches);
   const done = await page.eng.download();
   await startWorker(page.eng, done.build);
+
   await f.release();
   await until(() => page.states.at(-1) === "failed", "failed");
   const ended = page.got.port!;
@@ -1495,12 +1666,15 @@ test("graphics part: an older build's part that failed is not fetched again when
   const page = lazyPage(f.fetch, caches);
   const done = await page.eng.download();
   await startWorker(page.eng, done.build);
+
   await f.release();
   await until(() => page.states.at(-1) === "failed", "the old build's part failed");
+
   page.eng.end(live(page.eng), { kind: "reset", reset: "user", reason: "session reset: reset by you." });
   await startWorker(page.eng, { ...done.build!, built: 778 });
   await f.release();
   await until(() => page.states.at(-1) === "failed" && f.modes.length === 2, "the new build's part failed");
+
   assert.equal(online.length, 2, "each part has its listener");
 
   for (const back of online.splice(0)) back(); // back online
@@ -1516,6 +1690,7 @@ test("graphics part: an `again` or `damaged` naming a copy the page has replaced
   const page = lazyPage(f.fetch, caches);
   const done = await page.eng.download();
   await startWorker(page.eng, done.build);
+
   await f.release();
   await until(() => page.states.at(-1) === "landed", "copy 0 landed");
 
@@ -1535,6 +1710,7 @@ test("graphics part: an `again` or `damaged` naming a copy the page has replaced
   page.say("again", 1); // late: copy 2's failure is for the next graph to find
   await sleep(20);
   assert.equal(f.modes.length, 3);
+
   assert.equal(page.header()[0], PART_FAILED);
   assert.equal(page.header()[2], 2);
 });
@@ -1549,6 +1725,7 @@ test("graphics part: the progress the listeners see, for a miss with its bytes, 
   const page = lazyPage(f.fetch, caches);
   const done = await page.eng.download();
   await startWorker(page.eng, done.build);
+
   await f.release();
   await until(() => page.states.at(-1) === "landed", "landed");
   page.say("damaged");
@@ -1557,6 +1734,7 @@ test("graphics part: the progress the listeners see, for a miss with its bytes, 
   page.say("again");
   await f.release();
   await until(() => page.states.at(-1) === "landed", "landed again");
+
   const n = String(PART.size);
   assert.deepEqual(progressLines(page.seen), [
     `pending 0/${n}`, // download(): the dialog shows the part's size
@@ -1571,6 +1749,7 @@ test("graphics part: the progress the listeners see, for a miss with its bytes, 
     `fetching ${n}/${n}`,
     `landed ${n}/${n}`,
   ]);
+
   // the next page finds copy 3 in the Cache: pending until it is read, then landed, never fetching
   const next = lazyPage(f.fetch, caches);
   await startWorker(next.eng, (await next.eng.download()).build);
@@ -1585,14 +1764,17 @@ test("graphics part: a new build's part takes over the listeners; the old build'
   const page = lazyPage(f.fetch, caches);
   const done = await page.eng.download();
   await startWorker(page.eng, done.build);
+
   await until(() => f.modes.length === 1, "the old build's fetch");
   page.eng.end(live(page.eng), { kind: "reset", reset: "user", reason: "session reset: reset by you." });
   await startWorker(page.eng, { ...done.build!, built: 778 });
   await until(() => f.modes.length === 2, "the new build's fetch");
+
   const before = page.seen.length;
   await f.release(); // the old build's copy arrives
   await sleep(20);
   assert.deepEqual(progressLines(page.seen.slice(before)), [], "nothing of the old part");
+
   await f.release();
   await until(() => page.states.at(-1) === "landed", "the new part landed");
 });
@@ -1604,17 +1786,20 @@ test("graphics part without a shared buffer (no cross-origin isolation): downloa
   t.after(() => {
     globalThis.SharedArrayBuffer = shared;
   });
+
   const caches = fakeCaches();
   const f = partFetch([1]);
   const eng = client(f.fetch, caches, {
     startFiles: { base: `${BASE}start-files.json`, ...LAZY } as StartFiles & { base: string },
   });
+
   const seen: { received: number; total: number }[] = [];
   const said: string[] = [];
   eng.onGraphics((p) => said.push(p.state));
   const downloading = eng.download({ onProgress: (p) => seen.push(p) });
   await f.release();
   const done = await downloading;
+
   assert.deepEqual(said, [], 'no "after the start" line: nothing follows the start');
   assert.deepEqual(
     { ...done, build: null },
@@ -1625,6 +1810,7 @@ test("graphics part without a shared buffer (no cross-origin isolation): downloa
   assert.deepEqual(f.modes, ["no-cache"], "fetched once, with the start files");
   assert.ok((await cached(caches)).includes(`snapshot/${PART.name}`), "kept with the start files");
   assert.equal(await eng.cached(), true);
+
   // a start whose unpack of the part threw deleted it from the Cache: the next start downloads it again
   await (await caches.open("dofile-snapshot-777")).delete(PART_URL);
   assert.equal(await eng.cached(), false, "the part is a start file");
@@ -1649,6 +1835,7 @@ test("a worker that could not open the file store: `started` says so, the store 
       },
       { store },
     );
+
     const said: Said = [];
     await startWorker(eng, null, said).catch(() => {});
     assert.deepEqual(said.at(-1), wanted, name);
@@ -1662,6 +1849,7 @@ test("the worker says its folder fell out of step after a run: `crashed`, cause 
   const { eng, workers } = scripted(starts);
   const said: Said = [];
   await startWorker(eng, null, said);
+
   workers[0].onmessage!({ data: { folderError: "file system error EISDIR" } });
   assert.deepEqual(said.at(-1), {
     type: "crashed",
