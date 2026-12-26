@@ -1,5 +1,7 @@
-// The engine's state machine: transition(machine, event) gives the machine after the event and the effects the caller
-// must perform. Pure; its tables mirror SPEC section 5 (web/CLAUDE.md has the rules).
+// The engine's state machine: one pure function, transition(machine, event), that returns the next machine and the
+// effects for the caller to perform. The machine never acts, waits or reads a clock itself. Work goes out as an effect
+// and its answer comes back as an event, so every rule about the engine is here, and a test can play any order of
+// events.
 // biome-ignore-all lint/style/useExportsLast: this file is meant to be read from top to bottom, to learn the machine: states, events, effects, then the transition table in SPEC section 5's order, with each helper beside what it serves
 
 import type {
@@ -15,86 +17,77 @@ import type {
   StoreCause,
 } from "./types.ts";
 
-/** The rc of a run the machine cut (the session was reset: the data in memory is gone), or whose op failed. */
 export const RC_RESET = 9998;
 
 // ---- State ----
 
 declare const brand: unique symbol;
-/** The number of one asynchronous request. A state holds at most one; an answer presents it. Only mint() makes one. */
+/**
+ * The number of one request. The state holds the ticket of the request it depends on, and every answer carries its own,
+ * so an answer that comes too late (from a stopped download, or a worker that was replaced) is recognised and dropped.
+ * The brand keeps other files from making one.
+ */
 export type Ticket = number & { readonly [brand]: true };
 const mint = (n: number): Ticket => n as Ticket;
 const issue = (m: Machine): Ticket => mint(m.issued + 1);
 
-/** Fixed at load; given once to initial(). */
 export interface Env {
-  // the snapshot start: the first stage is "download" (a cache read), else "python"
   snapshotStart: boolean;
-  canInterrupt: boolean; // SharedArrayBuffer exists; without it Break resets at once
-  graceMs: number; // 5000: how long Break waits before the engine is reset
-  engineBytes: number | null; // the total shown before the first progress event
-  manual: boolean; // ?test=manual: no start until start() is called
+  canInterrupt: boolean; // false without SharedArrayBuffer
+  graceMs: number; // from Break until the engine is reset
+  engineBytes: number | null; // the download's size, until its first progress event
+  manual: boolean; // ?test=manual: no start until a test asks
 }
-// Each member is written once, without its ticket: State adds it, and the views' EngineState (app/types.ts) leaves it out.
 
-/** The states that hold a ticket. */
+/** The states with a request out, or a worker. */
 export type TicketedState =
-  | { s: "checking-lock" } // the page load: waiting for the engine lock
-  | { s: "checking-cache" } // then for the cache check
+  | { s: "checking-lock" } // one browser tab at a time owns the engine
+  | { s: "checking-cache" }
   | { s: "downloading"; received: number; total: number; t0: number }
-  // a restart fetches the build's list; no worker yet
+  // a restart asks which build the site has now; `done`: seconds per finished stage
   | { s: "starting-list"; stage: Stage; t0: number; done: Partial<Record<Stage, number>> }
-  // done: seconds per finished stage
   | { s: "starting-worker"; stage: Stage; t0: number; done: Partial<Record<Stage, number>> }
   | { s: "ready" }
   | { s: "running"; run: RunHead; t0: number }
-  | { s: "breaking"; run: RunHead; t0: number; resetAt: number }
-  | { s: "waiting"; run: RunHead; t0: number }
-  | { s: "other-tab-taking" }; // a take-over is in progress
-/** The states with no request out. */
+  | { s: "breaking"; run: RunHead; t0: number; resetAt: number } // Break was asked for, with a deadline
+  | { s: "waiting"; run: RunHead; t0: number } // Break was asked for, and the visitor chose to wait
+  | { s: "other-tab-taking" };
+/** The states that wait only for the visitor. */
 export type RestingState =
   | { s: "none" } // only with ?test=manual
   | { s: "asking" } // the download prompt is open
   | { s: "declined" }
-  | { s: "other-tab-idle" };
-/** A start that failed. `detail` is the cause, for a developer: logged to the console, not shown. */
+  | { s: "other-tab-idle" }; // another browser tab owns the engine
+/** `detail` is for a developer: it goes to the console, never to the visitor. */
 export type FailedState =
   | { s: "failed"; reason: FailReason; detail: string }
   | { s: "failed-twice"; reason: FailReason; detail: string };
-/** One member per row of the transition table. */
 export type State = (TicketedState & { ticket: Ticket }) | RestingState | FailedState;
 
 export type RowName = State["s"];
-/** One member of State, by its tag. */
 export type StateOf<R extends RowName> = Extract<State, { s: R }>;
 
 // ---- groups: rows by what they mean (SPEC section 5) ----
 
-// checks each name against RowName, and keeps the literals (so `Grouped` knows which states a group has)
+// checks the names, and keeps them as literals for `Grouped`
 const groups = <const G extends Record<string, readonly RowName[]>>(table: G): G => table;
-/** Each group is written here once. The views ask by the same names (app/lib/engine/predicates.ts); test/machine.test.ts
- *  ties each group to what the table does. */
+/**
+ * States by what they mean: code asks `isIn("runOn", state)` rather than list the states, so a new state is placed
+ * once.
+ */
 export const GROUPS = groups({
-  /** An engine exists: it takes a run, or has one on. The graphics part is fetched for it. */
   engineUp: ["ready", "running", "breaking", "waiting"],
-  /** A run is on: running, or Break asked for and not yet over. */
   runOn: ["running", "breaking", "waiting"],
-  /** Break was asked for: the countdown, or the reset offered once it ran out. */
   breakAsked: ["breaking", "waiting"],
-  /** The engine is on its way: the download, or one of the two stages after it. */
   engineStarting: ["downloading", "starting-list", "starting-worker"],
-  /** The start has the engine's files (no download left): "You can edit and upload while it starts". */
-  engineLoading: ["starting-list", "starting-worker"],
-  /** A worker is there, or on its way, to answer a read (the client queues a call while the worker starts). */
+  engineLoading: ["starting-list", "starting-worker"], // nothing left to download
+  // a call made during the start waits its turn
   workerReachable: ["starting-worker", "ready", "running", "breaking", "waiting"],
-  /** Another tab holds the engine: the toolbar's run controls keep their place, unseen. */
   otherTab: ["other-tab-idle", "other-tab-taking"],
 });
 export type GroupName = keyof typeof GROUPS;
-/** The names of the states in group G. */
 export type Grouped<G extends GroupName> = (typeof GROUPS)[G][number];
 
-/** Whether `st` is in the group. Narrows `st` within its own union: the machine's State, or a view's EngineState. */
 export function isIn<G extends GroupName, S extends { s: RowName }>(
   group: G,
   st: S,
@@ -103,31 +96,27 @@ export function isIn<G extends GroupName, S extends { s: RowName }>(
   return names.includes(st.s);
 }
 
-/** Whether the row of `s` has a cell for an event of this type: the event is valid there. A control that exists to send
- *  an event asks this, rather than spell the states that take it. */
 export const accepts = (s: RowName, type: MachineEvent["type"]): boolean => TABLE[s][type] !== undefined;
 
 export interface Machine {
   readonly env: Env;
   readonly state: State;
-  // the last ticket issued; a Ticket itself, so it cannot be written as a literal
   readonly issued: Ticket;
-  readonly crashes: 0 | 1; // worker crashes since an engine was last ready
+  readonly crashes: 0 | 1; // since an engine was last ready
 }
-/** One step: the machine after it, what the caller must do, and whether the event did anything. */
 export interface Step {
   machine: Machine;
   effects: Effect[];
+  // stale: a late answer; not-valid: the state has no cell for the event
   outcome: "taken" | "stale" | "not-valid";
 }
 
 // ---- Event ----
 
-/** Why a download or a fetch of the build's list failed. */
 export type FetchFailReason = Extract<FailReason, "download" | "updated" | "unknown">;
 
 type Happening =
-  // the visitor's actions (no ticket)
+  // the visitor
   | { type: "start" }
   | { type: "ask" }
   | { type: "decline" }
@@ -141,7 +130,7 @@ type Happening =
   | { type: "lock-answered"; ticket: Ticket; owned: boolean }
   | { type: "lock-lost" }
   | { type: "cache-checked"; ticket: Ticket; cached: boolean }
-  // the download and the build's list
+  // the download, and the build's list on a restart
   | { type: "download-progress"; ticket: Ticket; received: number; total: number }
   | { type: "download-done"; ticket: Ticket; build: Build | null }
   | { type: "download-failed"; ticket: Ticket; reason: FetchFailReason; detail: string }
@@ -149,7 +138,6 @@ type Happening =
   | { type: "list-failed"; ticket: Ticket; reason: FetchFailReason; detail: string }
   // the worker
   | { type: "stage"; ticket: Ticket; stage: Stage }
-  // storeFailure: why the worker has no file store
   | { type: "started"; ticket: Ticket; storeFailure?: StoreCause }
   | {
       type: "start-failed";
@@ -164,25 +152,23 @@ type Happening =
       reason: "download" | "memory" | "unknown";
       detail: string;
     }
-  // a run's answer, and the Break timer
+  // a run: an error in the visitor's code is a `run-ended`; `run-failed` is the engine failing to run it
   | { type: "run-ended"; ticket: Ticket; result: RunResult }
-  // saved: of the run's files, all the same
   | { type: "run-failed"; ticket: Ticket; message: string; saved?: SavedRun }
   | { type: "break-timeout"; ticket: Ticket };
-/** at: Date.now(), stamped once, where the controller queues the event. */
+/** `at` is Date.now(): the machine has no clock, so each event brings the time. */
 export type MachineEvent = Happening & { at: number };
 
-/** The events that present a ticket, and those that do not. */
 export type TicketedEvent = Extract<Happening, { ticket: Ticket }>;
 export type PlainEvent = Exclude<Happening, { ticket: Ticket }>;
 
 // ---- Effect ----
 
-/** Why a worker is ended: what its pending queries reject with (ClientError's kind, and `reason` as its message). */
+/** What the ended worker's unanswered calls reject with. */
 export type Ending =
   | { kind: "reset"; reset: ResetKind; reason: string }
   | { kind: "stopped" | "failed" | "failed-twice"; reason: string };
-/** What the live region says: one of the fixed lines, or a start-up stage. The words are the controller's. */
+/** What a screen reader is told; the controller has the words. */
 export type Line = "ready" | "reset" | "download-stopped" | "failed" | "failed-twice" | { stage: Stage };
 export type Effect =
   | { do: "take-lock"; ticket: Ticket; steal: boolean }
@@ -204,7 +190,6 @@ export type Effect =
   | { do: "engine-gone" }
   | { do: "show-dialog"; dialog: "download" | "other-tab" }
   | { do: "close-dialog"; dialog: "download" | "other-tab"; focusEditor: boolean }
-  // run: the run this reset cut
   | { do: "add-reset-banner"; reason: string; kind: ResetKind; cause: CrashCause | null; run: RunHead | null }
   | { do: "add-store-banner"; cause: StoreCause }
   | { do: "say"; line: Line }
@@ -212,7 +197,10 @@ export type Effect =
 
 export type TicketedEffect = Extract<Effect, { ticket: Ticket }>;
 
-/** The events each effect with a ticket may be answered with; `never`: it is not answered. */
+/**
+ * Which events may answer each effect that carries a ticket (`never`: it is not answered). The checks below fail to
+ * compile when an effect or an event is missing here, or an event answers two effects.
+ */
 export interface Answers {
   "take-lock": "lock-answered";
   "check-cache": "cache-checked";
@@ -226,25 +214,18 @@ export interface Answers {
   interrupt: never;
 }
 
-// The compiler checks Answers three ways (RowsOk, EventsOk, NoDuplicates below). Idioms used: `T extends unknown ? ...`
-// distributes over a union; `{ [K in keyof X]: ... }[keyof X]` is the union of the values; `[T] extends [U]` does not
-// distribute (a bare `never` would).
-/** true when A and B are exactly the same type (it tells `any` and unions apart). */
+// unlike `A extends B` both ways, this tells `any` from other types
 export type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
-/** Compiles only for `true`: `Expect<Equal<X, Y>>` is a type assertion. */
 export type Expect<T extends true> = T;
-/** true for a union of two or more types; `never` for `never`. */
+// `U extends unknown` takes a union one member at a time; the brackets in `[V] extends [U]` stop that
 type IsUnion<U, V = U> = U extends unknown ? ([V] extends [U] ? false : true) : never;
 type AskedBy<A, T> = { [K in keyof A]: T extends A[K] ? K : never }[keyof A];
 type Twice<A> = {
   [T in TicketedEvent["type"]]: IsUnion<AskedBy<A, T>> extends false ? never : T;
 }[TicketedEvent["type"]];
 
-/** 1. One row for each effect with a ticket, and no other row. */
 export type RowsMatchEffects<A> = Equal<keyof A, TicketedEffect["do"]>;
-/** 2. Only events with a ticket, and every one of them. */
 export type AnswersMatchEvents<A> = Equal<A[keyof A], TicketedEvent["type"]>;
-/** 3. No event under two effects. */
 export type NoEventTwice<A> = Equal<Twice<A>, never>;
 
 export type AnswersOk<A> =
@@ -254,16 +235,13 @@ export type RowsOk = Expect<RowsMatchEffects<Answers>>;
 export type EventsOk = Expect<AnswersMatchEvents<Answers>>;
 export type NoDuplicates = Expect<NoEventTwice<Answers>>;
 
-/** The effects that are answered: the keys of Answers whose row is not `never`. */
 export type Answered = { [K in keyof Answers]: [Answers[K]] extends [never] ? never : K }[keyof Answers];
 
-/** Omit for each member of a union; plain Omit would keep only the keys all members share. */
+// plain Omit keeps only the keys that every member of a union has
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
-/** Every event with a ticket, without the ticket. */
 export type AnyAnswer = DistributiveOmit<TicketedEvent, "ticket">;
-/** What the performer of effect K may say: one of K's answers, without the ticket. */
 export type Answer<K extends Answered> = Extract<AnyAnswer, { type: Answers[K] }>;
-/** What a performer answers through; the controller binds it to the effect's ticket. */
+/** The controller binds this to the effect's ticket, so what performs an effect never handles one. */
 export type Reply<K extends Answered> = (answer: Answer<K>) => void;
 
 // ---- helpers ----
@@ -271,8 +249,6 @@ export type Reply<K extends Answered> = (answer: Answer<K>) => void;
 export const lost = (reason: string): string =>
   `session reset: ${reason}. Data in memory is lost; your files are kept.`;
 
-/** What a cut run ends with: a RunResult with no timing, plus `kind` (why) and, when its op failed, what was saved of its
- *  files. */
 export const cutResult = (error: string, kind: CutKind, saved?: SavedRun): RunResult => ({
   rc: RC_RESET,
   error,
@@ -290,13 +266,12 @@ export const cutResult = (error: string, kind: CutKind, saved?: SavedRun): RunRe
   ...saved,
 });
 
-/** The ticket this state waits on or uses; null when it has none. */
 export function ticketOf(state: State): Ticket | null {
   return "ticket" in state ? state.ticket : null;
 }
 
 export function initial(env: Env): Step {
-  const first = mint(1); // never zero
+  const first = mint(1);
   return {
     machine: { env, state: { s: "checking-lock", ticket: first }, issued: first, crashes: 0 },
     effects: [{ do: "take-lock", ticket: first, steal: false }],
@@ -304,7 +279,7 @@ export function initial(env: Env): Step {
   };
 }
 
-// ---- shorthands used by the table ----
+// ---- what the table's cells do; those that several cells share are in capitals ----
 
 type In<R extends RowName> = Machine & { state: StateOf<R> };
 export type EventOf<T extends MachineEvent["type"]> = Extract<MachineEvent, { type: T }>;
@@ -325,7 +300,6 @@ function DOWNLOAD(m: Machine, at: number): Step {
   );
 }
 
-/** ASK: `asking`, and the download prompt. With no engine, `run` is not valid: "Start engine" sends `ask`. */
 const ASK = (m: Machine): Step => step({ ...m, state: { s: "asking" } }, [{ do: "show-dialog", dialog: "download" }]);
 
 const STOP = (m: In<"downloading">): Step =>
@@ -335,7 +309,7 @@ const STOP = (m: In<"downloading">): Step =>
     { do: "say", line: "download-stopped" },
   ]);
 
-/** OWN: the engine lock is this tab's. `before`: the effects that come first (a take-over closes its dialog). */
+/** This tab has the engine lock. */
 function OWN(m: Machine, before: Effect[]): Step {
   if (m.env.manual) return step({ ...m, state: { s: "none" } }, [...before, { do: "own-files" }]);
   const next = issue(m);
@@ -346,7 +320,6 @@ function OWN(m: Machine, before: Effect[]): Step {
   ]);
 }
 
-/** BREAK: ask the run to stop and start the timer; a page that cannot ask resets at once. */
 function BREAK(m: In<"running">, at: number): Step {
   if (!m.env.canInterrupt) {
     return RESET(
@@ -365,7 +338,6 @@ function BREAK(m: In<"running">, at: number): Step {
   ]);
 }
 
-/** END(result): the run ended and the worker stays; the result is passed on whatever its rc. */
 function END(m: In<Grouped<"runOn">>, result: RunResult): Step {
   const effects: Effect[] = [];
   if (m.state.s === "breaking") effects.push({ do: "cancel-break-timer" });
@@ -373,7 +345,6 @@ function END(m: In<Grouped<"runOn">>, result: RunResult): Step {
   return step({ ...m, state: { s: "ready", ticket: m.state.ticket } }, effects);
 }
 
-/** FAIL: the download, the list or the start failed. The crash count stays. */
 function FAIL(m: In<Grouped<"engineStarting">>, reason: FailReason, detail: string): Step {
   const effects: Effect[] = [];
   if (m.state.s === "starting-worker")
@@ -386,14 +357,14 @@ function FAIL(m: In<Grouped<"engineStarting">>, reason: FailReason, detail: stri
   return step({ ...m, state: { s: "failed", reason, detail } }, effects);
 }
 
-/** TWICE: a second crash before a start finished. It is not started again. */
+/** A second crash before the engine was ready: another try would likely crash too, and so on without end. */
 function TWICE(m: In<"starting-worker">, reason: FailReason, cause: string): Step {
   const detail = `the engine's worker failed twice (${cause}); reload the page`;
   const effects: Effect[] = [
     { do: "end-worker", ticket: m.state.ticket, ending: { kind: "failed-twice", reason: detail } },
   ];
 
-  // the start files may be at fault (not for memory or WebAssembly): a reload then downloads them fresh
+  // the downloaded files may be the cause, so a reload fetches them again
   if (reason !== "memory" && reason !== "no-wasm") effects.push({ do: "forget-download" });
 
   effects.push(
@@ -404,8 +375,7 @@ function TWICE(m: In<"starting-worker">, reason: FailReason, cause: string): Ste
   return step({ ...m, crashes: 0, state: { s: "failed-twice", reason, detail } }, effects);
 }
 
-/** RESET: the worker is ended and a new start begins with the build's list, fetched fresh. A run in progress ends with
- *  rc 9998, as the last effect. The banner and "Engine reset" only when the engine being replaced had been ready. */
+/** Replaces the worker, which is the only way to stop Python that does not answer. Data in memory is lost. */
 function RESET(
   m: In<Grouped<"workerReachable">>,
   kind: ResetKind,
@@ -423,6 +393,7 @@ function RESET(
     { do: "fetch-list", ticket: next },
   );
 
+  // an engine that was never ready had nothing to lose, so the visitor is not told
   if (isIn("engineUp", old))
     effects.push(
       { do: "add-reset-banner", reason, kind, cause, run: isIn("runOn", old) ? old.run : null },
@@ -443,7 +414,7 @@ function RESET(
   );
 }
 
-/** LOST: another tab took the engine lock. Whatever this tab was doing ends. */
+/** Another tab took the engine lock. */
 function LOST(m: In<Exclude<RowName, Grouped<"otherTab">>>): Step {
   const old = m.state;
   const effects: Effect[] = [];
@@ -473,9 +444,11 @@ const crashReason = (e: EventOf<"crashed">): string =>
 // ---- table ----
 
 type Cell<R extends RowName, T extends MachineEvent["type"]> = (m: In<R>, e: EventOf<T>) => Step;
-/** An event with no cell in a row is not valid there. */
 type Row<R extends RowName> = { [T in MachineEvent["type"]]?: Cell<R, T> };
 
+/**
+ * The machine itself: a row per state, a cell per event the state takes. With no cell, the event is not valid there.
+ */
 const TABLE: { [R in RowName]: Row<R> } = {
   "checking-lock": {
     "lock-answered": (m, e) =>
@@ -495,7 +468,7 @@ const TABLE: { [R in RowName]: Row<R> } = {
   },
   asking: {
     start: (m, e) => DOWNLOAD(m, e.at),
-    ask: ASK, // the prompt again, should another dialog have taken its place
+    ask: ASK, // again, as another dialog may have replaced the prompt
     decline: (m) =>
       step({ ...m, state: { s: "declined" } }, [{ do: "close-dialog", dialog: "download", focusEditor: false }]),
     "lock-lost": LOST,
@@ -547,10 +520,10 @@ const TABLE: { [R in RowName]: Row<R> } = {
     stage: (m, e) => {
       const { stage, t0, done } = m.state;
 
-      // a stage seen twice (the snapshot start reads the cache after the download)
+      // the cached files are read under the stage the download had
       if (e.stage === stage) return step(m);
 
-      // a stage that comes back adds up its time
+      // a stage may come back, so its times add up
       return step(
         {
           ...m,
@@ -621,7 +594,6 @@ const TABLE: { [R in RowName]: Row<R> } = {
     "lock-lost": LOST,
   },
   "other-tab-idle": {
-    // "Start engine" here goes into the take-over dialog, never to a start: the visitor chooses there
     ask: (m) => step(m, [{ do: "show-dialog", dialog: "other-tab" }]),
     "take-over": (m) => {
       const next = issue(m);
@@ -635,13 +607,12 @@ const TABLE: { [R in RowName]: Row<R> } = {
       e.owned
         ? OWN(m, [{ do: "close-dialog", dialog: "other-tab", focusEditor: false }])
         : step({ ...m, state: { s: "other-tab-idle" } }),
-    // the take-over is cancelled: its answer is then stale
     "lock-lost": (m) => step({ ...m, state: { s: "other-tab-idle" } }),
   },
 };
 
-/** An event that changes nothing says why in `outcome`: "stale" (its ticket is not the state's) or "not-valid". */
 export function transition(m: Machine, e: MachineEvent): Step {
+  // checked once, before any cell, so no cell ever sees a late answer
   if ("ticket" in e && e.ticket !== ticketOf(m.state)) return same(m, "stale");
   const cell = TABLE[m.state.s][e.type] as Cell<RowName, MachineEvent["type"]> | undefined;
   return cell ? cell(m, e) : same(m, "not-valid");

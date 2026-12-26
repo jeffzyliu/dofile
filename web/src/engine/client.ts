@@ -1,6 +1,6 @@
 // The transport: the page's side of the engine worker (worker.ts), and the build's start files before a worker exists.
 // It decides nothing: the controller calls it when the state machine says, and it answers with events.
-// One worker is live at a time, known by its ticket.
+// One worker is live at a time.
 
 import type {
   About,
@@ -42,9 +42,10 @@ const SIGINT_REPEAT_MS = 100;
 
 type StartFile = StartFiles["files"][number];
 /**
- * The snapshot's graphics part, which arrives after the engine is ready. The page downloads it, because a worker busy in
- * Python cannot advance a fetch, and hands it over in shared memory, so a graph already waiting in Python sees it land.
- * Without cross-origin isolation there is no shared memory (`region` is null) and the part is an ordinary start file.
+ * The snapshot's graphics part, which arrives after the engine is ready. The page downloads it, because a worker busy
+ * in Python cannot advance a fetch, and hands it over in shared memory, so a graph already waiting in Python sees it
+ * land. Without cross-origin isolation there is no shared memory (`region` is null) and the part is an ordinary start
+ * file.
  */
 type GraphicsPart = PartFacts & {
   built: number;
@@ -344,7 +345,6 @@ export class EngineClient implements Reader, Lifecycle, Builds {
         count(f, n);
       }
 
-      // some hosts answer a missing file with an HTML page and status 200
       if (n !== f.size)
         throw fail(`${url}: ${n} bytes arrived, the build's list says ${f.size}`, "failed", { reason: "download" });
 
@@ -411,7 +411,6 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     for (const f of this.#graphicsListeners) f(p);
   }
 
-  // The region's only writer, so the worker and the listeners hear of every change.
   #writePart(part: GraphicsPart, write: () => void) {
     write();
     const live = this.#live;
@@ -427,8 +426,8 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   #partEvent(part: GraphicsPart, event: PartEvent): void {
     const region = part.region;
     const fromFetch = event.type === "fetched" || event.type === "fetch-failed";
-    // A fetch reports to its own part even after a newer build replaced it: a worker of the older build may be waiting on
-    // that region.
+    // A fetch reports to its own part even after a newer build replaced it: a worker of the older build may be waiting
+    // on that region.
     if (!region || (!fromFetch && this.#graphics !== part)) return;
 
     const listening = part.listening;
@@ -532,11 +531,11 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     this.#partEvent(part, { type: m.graphics, copy: m.copy });
   }
 
-  // ---- Lifecycle: only the effect performer calls these ----
+  // ---- Lifecycle ----
 
   /**
-   * Three calls, in order: `mount` shows the files, `boot` loads the engine, `startup` reports on it. `reply` stays bound to
-   * this worker's ticket for its whole life, so what an ended worker still says is dropped by the machine, not here.
+   * `reply` stays bound to this worker's ticket for its whole life, so what an ended worker still says is dropped by
+   * the machine, not here.
    */
   start(ticket: number, build: Build | null, reply: Reply<"start-worker">): void {
     if (this.#live) throw new Error(`start(${ticket}): worker ${this.#live.ticket} is still live`);
@@ -603,8 +602,8 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       reply({ type: "crashed", cause: "error", reason: "unknown", detail });
     };
 
-    // A failed sync leaves /work out of step with the store, so the worker is replaced: a new one copies the whole store.
-    // A sync that end() cuts needs nothing: its journal row stays.
+    // A failed sync leaves /work out of step with the store, so the worker is replaced: a new one copies the whole
+    // store. A sync that end() cuts needs nothing: its journal row stays.
     const sync = () => {
       this.#send(live, "sync", undefined).catch((e: ClientError) => {
         if (e.kind === "op") reply({ type: "crashed", cause: "folder", reason: "unknown", detail: e.message });
@@ -683,7 +682,6 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     const live = this.#live;
     if (live?.ticket !== ticket) return Promise.reject(fail("the engine is not running", "no-engine"));
 
-    // an earlier Break was for the run before
     if (live.interrupt) Atomics.store(live.interrupt, 0, 0);
 
     const run = {};
@@ -705,8 +703,8 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     Atomics.store(buffer, 0, SIGINT);
     if (!run) return;
 
-    // Pyodide reads the buffer, then writes 0: a SIGINT stored between the two is lost (about 1 Break in 100 in WebKit). So
-    // it is repeated until the run answers; one too many does no harm.
+    // Pyodide reads the buffer, then writes 0: a SIGINT stored between the two is lost (about 1 Break in 100 in
+    // WebKit). So it is repeated until the run answers; one too many does no harm.
     const again = setInterval(() => {
       if (this.#live !== live || live.run !== run) clearInterval(again);
       else Atomics.store(buffer, 0, SIGINT);
