@@ -1,4 +1,4 @@
-// Runs in the editor's page during the phone check: it answers what check.ts asks, and notes what would be missed
+// Runs in every page during the phone check: it answers what check.ts asks, and notes what would be missed
 // between two questions (taps, toasts, when the visible area moved). server.ts sends the source of `agent`, so it may
 // use nothing from outside itself.
 

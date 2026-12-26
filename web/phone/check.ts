@@ -9,7 +9,7 @@ import { resolve } from "node:path";
 
 import type {} from "../e2e/hook.ts";
 import { arg } from "../scripts/lib/args.ts";
-import { EDITOR_OUT } from "../scripts/urls.ts";
+import { EDITOR_OUT, LOCAL_EDITOR_URL, SITE_OUT } from "../scripts/urls.ts";
 import type { Server } from "./server.ts";
 import { BLANK, serve } from "./server.ts";
 import type { Phone } from "./simulator.ts";
@@ -31,13 +31,41 @@ const near = (what: string, got: number, want: number) =>
 const same = (what: string, got: unknown, want: unknown) =>
   check(`${what} (${JSON.stringify(want)})`, got, JSON.stringify(got) === JSON.stringify(want));
 
+interface Point {
+  x: number;
+  y: number;
+}
+
 const exactly = (text: string) => `^${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`;
 
-function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number }) {
+/** A question can go to the page being left and get no answer, so this takes longer than one unanswered question. */
+const arrive = <A extends unknown[]>(what: string, { ask }: Server, there: (...args: A) => boolean, ...args: A) =>
+  waitFor(what, () => ask(there, ...args).catch(() => false), 60_000);
+
+/** Where the page starts on the screen: a sheet over the page takes one tap and says where it landed. */
+async function pageOrigin(phone: Phone, { ask }: Server): Promise<Point> {
+  const at = { x: 200, y: 200 };
+  await ask(() => {
+    const sheet = Object.assign(document.createElement("div"), { id: "phone-sheet" });
+    sheet.style.cssText = "position:fixed;inset:0;z-index:2147483647";
+    document.body.append(sheet);
+    window.__phone.tap = null;
+  });
+
+  const seen = await waitFor("the tap on the sheet", async () => {
+    await phone.tap(at.x, at.y);
+    return ask(() => window.__phone.tap && { x: window.__phone.tap.x, y: window.__phone.tap.y });
+  });
+
+  await ask(() => document.getElementById("phone-sheet")!.remove());
+  return { x: at.x - seen.x, y: at.y - seen.y };
+}
+
+function driver(phone: Phone, server: Server, origin: Point) {
+  const { ask } = server;
   const until = (what: string, fn: () => unknown, timeout?: number) => waitFor(what, () => ask(fn), timeout);
 
-  const tap = async (selector: string, text?: string | RegExp) => {
-    const name = `${selector}${text ? ` ${text}` : ""}`;
+  const press = async (name: string, selector: string, text?: string | RegExp) => {
     const like = typeof text === "string" ? exactly(text) : text?.source;
 
     const at = await waitFor(`${name}, at rest and with nothing over it`, () =>
@@ -67,6 +95,11 @@ function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number })
     );
 
     await phone.tap(origin.x + at.x, origin.y + at.y);
+  };
+
+  const tap = async (selector: string, text?: string | RegExp) => {
+    const name = `${selector}${text ? ` ${text}` : ""}`;
+    await press(name, selector, text);
     const landed = await waitFor(`the tap on ${name}`, () =>
       ask((selector) => {
         const t = window.__phone.tap;
@@ -77,6 +110,17 @@ function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number })
 
     if (!landed.on) throw new Error(`the tap on ${name} landed on ${landed.target}`);
     return landed.engine;
+  };
+
+  /** A link leaves the page, which then cannot say where the tap landed: the page it leads to must. */
+  const follow = async (to: Server, selector: string, text: string, path: string) => {
+    await press(`the link ${text}`, selector, text);
+    await arrive(
+      `${path} after the link ${text}`,
+      to,
+      (path) => location.pathname === path && document.readyState === "complete",
+      path,
+    );
   };
 
   const type = async (selector: string, text: string) => {
@@ -104,6 +148,51 @@ function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number })
     await keyboard(false);
     await view(name);
   };
+
+  const rotate = async (to: "portrait" | "landscape") => {
+    await phone.rotate(to);
+    await waitFor(`the page at rest in ${to}`, () =>
+      ask(
+        (wide) => innerWidth > innerHeight === wide && performance.now() - window.__phone.viewportAt > 600,
+        to === "landscape",
+      ),
+    );
+    Object.assign(origin, await pageOrigin(phone, server));
+  };
+
+  /** Run's button turns into Break's as the run starts, before the tap is asked about. */
+  const pressRun = () => tap(".topbar .btn:is(.primary, .stop):not(.off)");
+
+  /** Writes a file, opens it from the list and presses Run. */
+  const runFile = async (path: string, code: string) => {
+    await ask(
+      async (path, code) => {
+        await window.__dofile.store.write(path, new TextEncoder().encode(code));
+      },
+      path,
+      code,
+    );
+    await closed("Files");
+    await tap(`[role=treeitem][title="${path}"] .name`);
+    await waitFor(`${path} open`, () => ask((path) => window.__dofile.state.activeTab.value === path, path));
+    await pressRun();
+  };
+
+  const save = async () => {
+    await tap(".file-switcher");
+    await tap("[role=menuitem]", "Save");
+    await until("the file saved", () => {
+      const { tabs, activeTab } = window.__dofile.state;
+      return tabs.value.some((t) => t.path === activeTab.value && !t.dirty);
+    });
+  };
+
+  const runCount = () => ask(() => window.__dofile.state.engineRuns.value);
+  const ranSince = (count: number) =>
+    waitFor("the run's end", () => ask((n) => window.__dofile.state.engineRuns.value > n, count), 60_000);
+
+  const editorText = () =>
+    ask(() => [...document.querySelectorAll(".cm-line")].map((line) => line.textContent).join("\n"));
 
   const measure = () =>
     ask(async () => {
@@ -153,11 +242,21 @@ function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number })
     );
   };
 
-  return { ask, until, tap, type, keyboard, keyboardTop: phone.keyboardTop, view, ready, closed, measure, strip };
+  return {
+    ...{ ask, until, tap, follow, type, keyboard, view, ready, closed, measure, strip },
+    ...{ rotate, runFile, pressRun, save, runCount, ranSince, editorText },
+    keyboardTop: phone.keyboardTop,
+    clipboard: phone.clipboard,
+    screenshot: (name: string) => phone.screenshot(resolve(folder, `${name}.png`)),
+    server,
+  };
 }
 type Driver = ReturnType<typeof driver>;
 
-const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) => Promise<void>][] = [
+const cases: [
+  name: string,
+  run: (d: Driver, origin: Point, site: { server: Server; driver: Driver }) => Promise<void>,
+][] = [
   [
     "the start: the page fits the phone, and the strip says each step",
     async (d) => {
@@ -317,6 +416,235 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       same("the toasts of a second Copy", await d.ask(() => window.__phone.toasts), ["Copied e(b)"]);
     },
   ],
+  [
+    "6. A graph a run draws shows in the log, and a tap opens it full size",
+    async (d) => {
+      const before = await d.runCount();
+      await d.runFile("graph.do", "clear\nset obs 20\ngenerate x = _n\ngenerate y = x^2\nscatter y x\n");
+      await d.ranSince(before);
+      same("the run's return code", await d.ask(() => window.__dofile.state.lastRun.value?.rc), 0);
+
+      const drawn = (selector: string) =>
+        d.ask((selector) => {
+          const image = document.querySelector<HTMLImageElement>(selector);
+          if (!image?.complete || !image.naturalWidth) return null;
+          const { left, right, top, bottom } = image.getBoundingClientRect();
+          return { left, right, top, bottom };
+        }, selector);
+
+      await d.closed("Log");
+      const inLog = await waitFor("the graph in the log", () => drawn(".inline-graph img"));
+      check("the graph fits the log's width", inLog, inLog.left >= 0 && inLog.right <= WIDTH_PX);
+
+      await d.tap(".inline-graph");
+      const full = await waitFor("the graph at full size", () => drawn(".viewer .graph-card img"));
+      const height = await d.ask(() => innerHeight);
+      check(
+        "the full-size graph is wide, and on the screen",
+        full,
+        full.left >= 0 &&
+          full.right <= WIDTH_PX &&
+          full.top >= 0 &&
+          full.bottom <= height &&
+          full.right - full.left > 300,
+      );
+
+      await d.tap(".viewer .vclose");
+      await d.until("the full-size view closed", () => !document.querySelector(".viewer"));
+    },
+  ],
+  [
+    "7. Break stops a long run; the engine and the data stay",
+    async (d) => {
+      const before = await d.runCount();
+      const loop = "while 1 {\n    quietly count\n}";
+      await d.runFile("long.do", `clear\nset obs 7\ngenerate kept = _n\ndisplay "loop starts"\n${loop}\n`);
+
+      // the button takes no tap in a run's first 600 ms
+      await d.until("the loop, and a Break button that answers", () => {
+        const engine = window.__dofile.state.engine.value;
+        return (
+          engine.s === "running" &&
+          Date.now() - engine.t0 > 700 &&
+          /^loop starts$/m.test(document.querySelector(".log-body")!.textContent!)
+        );
+      });
+
+      // the same button is Run again once the run has stopped
+      same("the engine at the tap on Break", await d.tap(".topbar .btn:is(.stop, .primary)"), "running");
+      await d.ready();
+      same("the run's return code", await d.ask(() => window.__dofile.state.lastRun.value?.rc), 1);
+      same("the view", await d.ask(() => window.__dofile.state.phoneView.value), "log");
+      await d.strip("after Break", /^r\(1\) \| before line \d · \d+\.\d+ s \| Engine \d+ MB/);
+
+      const after = await d.ask(async () => {
+        const result = await window.__dofile.run('quietly summarize kept\ndisplay r(N) " " r(sum)');
+        return { rc: result?.rc, kept: /^7 28$/m.test(result?.log ?? "") };
+      });
+      same("the data after Break", after, { rc: 0, kept: true });
+      same("the runs of this engine, which a reset sets to 0", (await d.runCount()) - before, 2);
+    },
+  ],
+  [
+    "8. Turned to landscape and back: the page fits, and nothing is lost",
+    async (d) => {
+      const first = await d.runCount();
+      await d.runFile("turn.do", "display 6 * 7\n");
+      await d.ranSince(first);
+      await d.ready();
+      await d.closed("Editor");
+      await d.tap(".cm-content");
+      await d.keyboard(true);
+      await d.type(".cm-content", "* not saved yet\n");
+      await d.ask(() => (document.activeElement as HTMLElement).blur());
+      await d.keyboard(false);
+
+      const held = () =>
+        d.ask(() => {
+          const { tabs, activeTab, phoneView } = window.__dofile.state;
+          const active = tabs.value.find((t) => t.path === activeTab.value)!;
+          return { file: active.path, unsaved: active.dirty, tabs: tabs.value.length, view: phoneView.value };
+        });
+      const timesRun = () =>
+        d.ask(() => document.querySelector(".log-body")!.textContent!.match(/^42$/gm)?.length ?? 0);
+      const outputs = await timesRun();
+      const before = { ...(await held()), text: await d.editorText() };
+      check("the unsaved line is in the editor", before.text, before.text.includes("* not saved yet"));
+
+      const fits = async (what: string) => {
+        const page = await d.ask(() => {
+          const root = document.documentElement;
+          const app = document.querySelector(".app")!.getBoundingClientRect();
+          const bar = document.querySelector(".toolbar")!;
+          return {
+            overflow: root.scrollWidth - innerWidth,
+            app: [app.left, app.top, app.right - innerWidth, app.bottom - innerHeight].map(Math.round),
+            toolbarOverflow: bar.scrollWidth - bar.clientWidth,
+          };
+        });
+        same(`the page fits, ${what}`, page, { overflow: 0, app: [0, 0, 0, 0], toolbarOverflow: 0 });
+      };
+
+      try {
+        await d.rotate("landscape");
+        same("the layout", await d.ask(() => window.__dofile.state.layout.value), "desktop");
+        d.screenshot("landscape");
+        await fits("in landscape");
+        same("the editor in landscape", { ...(await held()), text: await d.editorText() }, before);
+
+        const runs = await d.runCount();
+        await d.tap(".toolbar .btn.primary");
+        await d.ranSince(runs);
+        await d.tap(".toolbar button", "More actions");
+        await d.until("the menu", () => Boolean(window.__phone.find("[role=menuitem]", "^Commands")));
+        await d.tap(".toolbar button", "More actions");
+        await d.until("the menu closed", () => !document.querySelector("[role=menu]"));
+      } finally {
+        await d.rotate("portrait");
+      }
+
+      same("the page's width", await d.ask(() => innerWidth), WIDTH_PX);
+      await fits("in portrait again");
+      same("the editor in portrait again", { ...(await held()), text: await d.editorText() }, before);
+
+      for (const name of ["Files", "Data", "Results", "Log"]) {
+        await d.view(name);
+        await waitFor(`the ${name} view`, () =>
+          d.ask((view) => window.__dofile.state.phoneView.value === view, name.toLowerCase()),
+        );
+      }
+      same("the outputs in the log, one more from the run in landscape", await timesRun(), outputs + 1);
+      await d.closed("Editor");
+      await d.save();
+    },
+  ],
+  [
+    "9. A file made and written in the page is there after a reload",
+    async (d) => {
+      await d.closed("Files");
+      await d.tap(".strip-new");
+      await d.type(".rename-field", "mine\n");
+      await d.until("mine.do open", () => window.__dofile.state.activeTab.value === "mine.do");
+      await d.closed("Editor");
+      await d.tap(".cm-content");
+      await d.keyboard(true);
+      await d.type(".cm-content", "display 1234");
+      await d.closed("Editor");
+      await d.save();
+
+      await d.ask(() => {
+        document.documentElement.dataset.old = ""; // the new page has none
+        setTimeout(() => location.reload()); // once this is answered
+      });
+      await arrive(
+        "the editor after the reload",
+        d.server,
+        () => !("old" in document.documentElement.dataset) && "__dofile" in window,
+      );
+      await d.ready();
+
+      await d.closed("Files");
+      await d.tap('[role=treeitem][title="mine.do"] .name');
+      await d.until("mine.do open", () => window.__dofile.state.activeTab.value === "mine.do");
+      same("the file's text", await d.editorText(), "display 1234");
+
+      const runs = await d.runCount();
+      await d.pressRun();
+      await d.ranSince(runs);
+      const output = await d.ask(() => document.querySelector(".log-body")!.textContent!);
+      check("the engine reads the file", output.slice(-100), /^1234$/m.test(output));
+    },
+  ],
+  [
+    "10. The landing and commands pages: width, theme, Copy, and the way to the editor",
+    async (d, _, { server, driver: page }) => {
+      const fits = async (what: string) => {
+        const { innerWidth: width, scrollWidth } = await page.ask(() => ({
+          innerWidth,
+          scrollWidth: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+        }));
+        same(`${what} is as wide as the phone`, [width, scrollWidth], [WIDTH_PX, WIDTH_PX]);
+      };
+      const theme = () => page.ask(() => document.documentElement.dataset.theme ?? "system");
+
+      await d.ask((url) => {
+        setTimeout(() => location.assign(url)); // once this is answered
+      }, server.url);
+      await arrive("the landing page", server, () => document.readyState === "complete");
+      await fits("the landing page");
+
+      const paper = () => page.ask(() => getComputedStyle(document.body).backgroundColor);
+      await page.tap("#theme");
+      same("the theme after one tap", await theme(), "light");
+      const light = await paper();
+      await page.tap("#theme");
+      same("the theme after two", await theme(), "dark");
+      const dark = await paper();
+      check("the page's colour, light then dark", [light, dark], light !== dark);
+
+      await page.tap("button", "Copy pip install dofile");
+      await page.until("the button to say Copied", () => {
+        const done = document.querySelector('[data-copy="pip install dofile"] .copy-done')!;
+        return getComputedStyle(done).visibility === "visible" && done.getClientRects().length > 0;
+      });
+      same("the phone's clipboard", d.clipboard(), "pip install dofile");
+
+      await page.follow(server, "nav a", "Commands", "/commands/");
+      await fits("the commands page");
+      same("the theme on the commands page", await theme(), "dark");
+      check(
+        "the commands listed",
+        ...(await page.ask((): [number, boolean] => {
+          const shown = document.querySelectorAll("#names li").length;
+          return [shown, shown > 100];
+        })),
+      );
+
+      await page.follow(server, "a.wordmark", "dofile", "/");
+      await page.follow(d.server, "a", "Open the editor →", "/");
+      await d.until("the editor", () => Boolean(document.querySelector('.app[data-layout="phone"] .cm-content')));
+    },
+  ],
 ];
 
 const freePort = () =>
@@ -326,6 +654,25 @@ const freePort = () =>
       s.close(() => resolve(port));
     });
   });
+
+async function startPreview(app: string, ...options: string[]) {
+  const port = await freePort();
+  const preview: ChildProcess = spawn(
+    resolve(app, "node_modules/.bin/vite"),
+    ["preview", ...options, "--port", String(port), "--strictPort"],
+    { cwd: app, stdio: ["ignore", "ignore", "inherit"] },
+  );
+  undo.push(() => preview.kill());
+
+  await waitFor("the preview server", () => {
+    if (preview.exitCode !== null) throw new Error("the preview server ended");
+    return fetch(`http://localhost:${port}/`).then(
+      (r) => r.ok,
+      () => false,
+    );
+  });
+  return port;
+}
 
 const undo: (() => void)[] = [];
 function cleanUp() {
@@ -354,56 +701,40 @@ async function main() {
       stdio: "inherit",
     });
 
-  if (!existsSync(resolve(app, EDITOR_OUT, "index.html"))) throw new Error(`no build in ${app}/${EDITOR_OUT}`);
+  for (const out of [EDITOR_OUT, SITE_OUT])
+    if (!existsSync(resolve(app, out, "index.html"))) throw new Error(`no build in ${app}/${out}`);
 
   mkdirSync(folder, { recursive: true });
 
   for (const f of readdirSync(folder)) if (f !== "build") rmSync(resolve(folder, f), { recursive: true });
 
-  const port = await freePort();
-  const preview: ChildProcess = spawn(
-    resolve(app, "node_modules/.bin/vite"),
-    ["preview", "--port", String(port), "--strictPort"],
-    { cwd: app, stdio: ["ignore", "ignore", "inherit"] },
-  );
-  undo.push(() => preview.kill());
-
-  await waitFor("the preview server", () => {
-    if (preview.exitCode !== null) throw new Error("the preview server ended");
-    return fetch(`http://localhost:${port}/`).then(
-      (r) => r.ok,
-      () => false,
-    );
-  });
-
-  const server = await serve(port);
+  const server = await serve(await startPreview(app));
   undo.push(server.close);
+
+  // the build's link to the editor names a port nobody listens on here
+  const toEditor = (html: string) => html.replaceAll(LOCAL_EDITOR_URL, server.url);
+  const site = await serve(await startPreview(app, "--mode", "site"), toEditor);
+  undo.push(site.close);
   const phone = await startPhone(folder);
   undo.push(phone.remove);
   console.log(`iPhone 16, iOS ${phone.ios}, the build in ${app}/${EDITOR_OUT}`);
 
-  // one tap on an empty page says where the page starts on the screen
-  const at = { x: 200, y: 400 };
-  phone.open(`http://localhost:${server.port}${BLANK}`);
+  phone.open(new URL(BLANK, server.url).href);
   await phone.activate();
-  await waitFor("Safari", () => server.ask(() => document.readyState === "complete").catch(() => false), 60_000);
-
-  const seen = await waitFor("the first tap", async () => {
-    await phone.tap(at.x, at.y);
-    return server.ask(() => window.__phone.tap && { x: window.__phone.tap.x, y: window.__phone.tap.y });
-  });
-  const origin = { x: at.x - seen.x, y: at.y - seen.y };
+  await arrive("Safari", server, () => document.readyState === "complete");
+  const origin = await pageOrigin(phone, server);
 
   await server.ask(() => {
     setTimeout(() => location.assign("/?test&sample")); // once this is answered
   });
-  await waitFor("the editor", () => server.ask(() => "__dofile" in window).catch(() => false), 60_000);
+  await arrive("the editor", server, () => "__dofile" in window);
 
   const d = driver(phone, server, origin);
+  const pages = { server: site, driver: driver(phone, site, origin) };
   for (const [i, [name, run]] of cases.entries()) {
     console.log(name);
     try {
-      await run(d, origin);
+      await run(d, origin, pages);
     } catch (e) {
       check("the case ran to its end", String(e), false);
       if (i === 0) throw new Error("the page did not start: the other cases need it", { cause: e });
