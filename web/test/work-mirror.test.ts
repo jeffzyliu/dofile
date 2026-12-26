@@ -198,7 +198,8 @@ test("a run: created, a same-size rewrite (time only), emptied (size only), dele
     data: recs.map((r) => r.data),
   });
 
-  const now = Date.now(); // the files' time is the clock's: beforeRun must wait past it for the rewrite to show
+  // the files' time is the clock's: beforeRun must wait past it for the rewrite to show
+  const now = Date.now();
   for (const n of nodes.values()) n.mtime = now;
 
   const before = mirror.beforeRun();
@@ -273,7 +274,9 @@ test("a write the store refused is tried again by the next run, until the page r
 
   const page = record("out.csv", "page's", 9);
   store.resync = { paths: ["out.csv"], infos: [page.info], data: [page.data], dirs: [] };
-  await mirror.sync(); // the page wrote out.csv: /work has its version, and the run's is not owed any more
+
+  // the page wrote out.csv: /work has its version, and the run's is not owed any more
+  await mirror.sync();
 
   await mirror.saveRun(mirror.beforeRun());
   assert.deepEqual(describeChanges(store.applied.at(-1)), ["modified a.do"]);
@@ -563,7 +566,9 @@ async function overStore(quota: number, files: Record<string, number> = {}) {
     }) as ReturnType<typeof tx<any>>;
 
   for (const [path, size] of Object.entries(files)) await store.write(path, new Uint8Array(size));
-  store.attach(() => {}); // from here a page change is journalled; the tests call mirror.sync() themselves
+
+  // from here a page change is journalled; the tests call mirror.sync() themselves
+  store.attach(() => {});
 
   const errorOf = (e: unknown) => ({ message: (e as Error).message, name: (e as Error).name });
   let { fs, nodes } = memfs();

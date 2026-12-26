@@ -69,7 +69,8 @@ function pageStore() {
 // values are compared as `list` prints them), and state inside Python that no command shows (a cache, the heap).
 // `graphs`: list the graphs in memory too. Only `graph dir` lists them, and it sets r(list) (as Stata's does), so it is
 // in the probe only once r() is already what it leaves: the test runs `graph dir` first.
-let latestRunId = 0; // the number of the results the last fingerprint's probe left: what a matrix read must name
+// the number of the results the last fingerprint's probe left: what a matrix read must name
+let latestRunId = 0;
 async function fingerprint(eng: EngineClient, graphs: boolean) {
   // the variables in order, with type, format and labels; the counts; the file name
   const described = await eng.query("describe");
@@ -78,7 +79,9 @@ async function fingerprint(eng: EngineClient, graphs: boolean) {
   // every value of every observation, in the data's order
   const rows = await eng.query("browse", { limit: Math.max(nobs, 1) });
   const macros = await eng.query("macros"); // the locals and the globals
-  const { data_bytes } = await eng.query("memory"); // the data's size (not the heap, which may grow)
+
+  // the data's size (not the heap, which may grow)
+  const { data_bytes } = await eng.query("memory");
   const files = await eng.query("files"); // /work, with sizes and times
 
   // the sort order, the user's matrices, the graphs in memory: the probe's log. Its results: r() and e() (scalars,
@@ -90,7 +93,9 @@ async function fingerprint(eng: EngineClient, graphs: boolean) {
     [false, false],
     "the probe leaves r() and e() as they were",
   );
-  const { runId, ...results } = probe.results!; // each probe is a run: its number is not the engine's state
+
+  // each probe is a run: its number is not the engine's state
+  const { runId, ...results } = probe.results!;
   latestRunId = runId;
 
   const matrices: Record<string, Matrix> = {}; // the values of each matrix of r() and e()
@@ -136,7 +141,8 @@ test("matrix: a run whose op fails after the engine ran has replaced the results
   await assert.rejects(runOn(eng, 'quietly regress y\ndisplay "UNREADABLE"'), { kind: "op" });
   assert.deepEqual(await ask(shown.runId), { changed: true });
 
-  const next = (await runOn(eng, "regress y x")).results!; // the next run's results carry the new number
+  // the next run's results carry the new number
+  const next = (await runOn(eng, "regress y x")).results!;
   assert.deepEqual(((await ask(next.runId)) as Ok<Matrix>).cols, ["x", "_cons"]);
 });
 
@@ -219,12 +225,14 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
     const newer = (await next).results!;
     assert.ok(newer.runId > shown.runId, "each run's results have a number of their own");
 
-    const running = runOn(eng, "regress lwage yrsed"); // a run on its way, then the request: refused, not answered
+    // a run on its way, then the request: refused, not answered
+    const running = runOn(eng, "regress lwage yrsed");
     const behind = ask(newer.runId); // with the later run's matrix
     assert.deepEqual(await behind, { changed: true });
     const latest = (await running).results!;
 
-    const twice = [runOn(eng, "regress lwage"), runOn(eng, "regress lwage yrsed, robust")]; // two runs ahead
+    // two runs ahead
+    const twice = [runOn(eng, "regress lwage"), runOn(eng, "regress lwage yrsed, robust")];
     const stale = ask(latest.runId);
     const [, last] = await Promise.all(twice);
     assert.deepEqual(await stale, { changed: true });
@@ -444,7 +452,8 @@ test("files can be listed, written and read while the engine is still loading, a
   const { store, createWorker } = pageStore();
   const eng = new EngineClient({ createWorker, wheel, extraWheels, store });
 
-  const starting = startWorker(eng); // not awaited: the page shows the files without waiting for this
+  // not awaited: the page shows the files without waiting for this
+  const starting = startWorker(eng);
   let booted = false;
   void starting.then(() => {
     booted = true;
@@ -551,7 +560,8 @@ test("a heap cap on a snapshot start: a big allocation fails as r(909), the data
   timeout: 180_000,
   skip: !haveSnapshot && "no current snapshot: npm run snapshot",
 }, async () => {
-  const CAP_MIB = 400; // above the restored heap (130 MB), well under what 10 million doubles and their copies need
+  // above the restored heap (130 MB), well under what 10 million doubles and their copies need
+  const CAP_MIB = 400;
   const { store, createWorker } = pageStore();
   const eng = new EngineClient({
     createWorker,
@@ -623,7 +633,8 @@ test("a heap cap on a snapshot start: small objects fill the heap, the run ends 
   const { heap_bytes } = await eng.query("memory");
   assert.ok(heap_bytes <= CAP_MIB * 1024 * 1024, `the heap (${heap_bytes}) is within the cap`);
   for (let again = 0; again < 4; again++) {
-    const more = await fill(`h${again}`, 20_000); // the full heap refuses, whichever allocation comes first
+    // the full heap refuses, whichever allocation comes first
+    const more = await fill(`h${again}`, 20_000);
     if (more.rc !== 0) refused(more); // (a pass may fit in what a freed ballast left)
     await eng.query("memory");
   }

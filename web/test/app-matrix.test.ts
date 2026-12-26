@@ -74,7 +74,9 @@ test("a call that throws is NO_ENGINE; no results is no read", async () => {
 
   setResults(null);
   const none = readMatrix("e(V)");
-  assert.equal(asked(), 1, "no results: the engine is not asked"); // before the await: a call would wait for ever
+
+  // before the await: a call would wait for ever
+  assert.equal(asked(), 1, "no results: the engine is not asked");
   assert.equal(await none, null);
 });
 
@@ -143,7 +145,9 @@ test("Copy reads a closed matrix without opening it, copies an open one as it is
   openMatrices.value = { "e(b)": { for: rs, status: "ready", matrix: MATRIX } };
   setResults(rs);
   const again = copyRow(row("a", "e(b)"));
-  assert.equal(asked(), 1, "an open matrix is not read again"); // before the await: a call would wait for ever
+
+  // before the await: a call would wait for ever
+  assert.equal(asked(), 1, "an open matrix is not read again");
   await again;
   assert.equal(copies.length, 2);
 

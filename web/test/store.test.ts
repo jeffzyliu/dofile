@@ -110,7 +110,8 @@ test("write with an expectation: compared in the write's transaction; a mismatch
   assert.deepEqual(taken.found, a, "what the store holds");
   assert.match(taken.message, /already exists/);
 
-  const b = await store.write("a.do", bytes("four"), { size: a.size, mtime: a.mtime }); // the file as read: written
+  // the file as read: written
+  const b = await store.write("a.do", bytes("four"), { size: a.size, mtime: a.mtime });
   const stale = await store.write("a.do", bytes("five"), { size: a.size, mtime: a.mtime }).catch((e) => e);
   assert.ok(isConflict(stale), "the file changed since it was read");
   assert.deepEqual(stale.found, b);
@@ -307,7 +308,9 @@ test("the after-run write: the page's version of what it changed stays, is given
   await store.write("same.txt", bytes("page 2")); // pending 1: same.txt
   await store.remove("dir"); // pending 2: dir (and so dir/in.txt, dir/new.txt)
   await store.rename("old.txt", "new.txt"); // pending 3: old.txt and new.txt
-  await store.write("deep/er/y.txt", bytes("page")); // pending 4: deep/er/y.txt (deep and deep/er are above it)
+
+  // pending 4: deep/er/y.txt (deep and deep/er are above it)
+  await store.write("deep/er/y.txt", bytes("page"));
 
   const { files, skipped, resync } = await store.applyRun([
     change("same.txt", "modified"),
@@ -372,7 +375,9 @@ test("the after-run write: a folder the page made covers only itself; a chain of
   await store.rename("folder", "moved");
   await store.rename("moved", "moved2"); // a folder renamed twice
   await store.write("q", bytes("page q")); // the run puts a folder where the page has this file
-  await store.write("file/under.txt", bytes("page")); // the run puts a file where the page has this folder
+
+  // the run puts a file where the page has this folder
+  await store.write("file/under.txt", bytes("page"));
 
   const { files, skipped, resync } = await store.applyRun([
     change("out", "created", true),

@@ -286,7 +286,9 @@ test("a change of the visitor's made while the first visit's sample is being wri
     connectFiles(store, notKept);
     await keep(notKept); // persisted is false before anything is written
     own(); // the seed starts: it lists the store, then writes
-    await store.write("mine.do", bytes("display 1")); // the visitor's upload, while the seed is in progress
+
+    // the visitor's upload, while the seed is in progress
+    await store.write("mine.do", bytes("display 1"));
     assert.equal(storageBanner(), true);
   } finally {
     await sleep(50);

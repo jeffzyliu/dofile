@@ -219,7 +219,9 @@ test("a run's text drawn chunk by chunk has the parts it has when drawn at once,
 
     const last = { unsaved, end: ended(199) };
     const graphs = [graph(1, 1), { ...graph(1, 1), runId: 2 } as Graph];
-    const reused = shape(runParts(text(whole, last), { ...input, graphs })); // the finished run, from the last chunk's
+
+    // the finished run, from the last chunk's
+    const reused = shape(runParts(text(whole, last), { ...input, graphs }));
     cuts.forEach((at, i) => {
       const atOnce = runParts(text(whole.slice(0, at), { runId: 2, unsaved }), input);
       assert.deepEqual(grown[i], atOnce.flat(), `${input.phone ? "phone" : "desktop"}, cut at ${at}`);

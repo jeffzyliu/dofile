@@ -46,7 +46,9 @@ test("unpackSteps decodes in steps (the lazy graphics part: a run or a Break bet
   for (; !r.done; r = it.next()) steps++;
   assert.ok(steps >= Math.floor(packed.length / (64 << 10)) - 1, `${steps} steps`);
   assert.ok(Buffer.from(r.value).equals(data));
-  assert.equal(unpackSteps(brotli, data, file, 1024).next().value, data); // already decoded: as it is, no step
+
+  // already decoded: as it is, no step
+  assert.equal(unpackSteps(brotli, data, file, 1024).next().value, data);
   assert.throws(() => unpackSteps(brotli, packed.subarray(1), file, 1024).next(), /the manifest says/);
 });
 
@@ -164,7 +166,9 @@ test("zeroLibraryCopies zeroes every handle's copy that equals its file, the unl
 
 test("zeroFreeMemory zeroes the free blocks only, frees them all again, and lifts its heap cap afterwards", () => {
   const heap = new Uint8Array(1 << 22).fill(5);
-  const free: { at: number; len: number }[] = [{ at: 100_000, len: 3_000_000 }]; // everything else is in use
+
+  // everything else is in use
+  const free: { at: number; len: number }[] = [{ at: 100_000, len: 3_000_000 }];
   const mod: any = {
     HEAPU8: heap,
     _sbrk: () => heap.length,
@@ -190,7 +194,9 @@ test("zeroFreeMemory zeroes the free blocks only, frees them all again, and lift
   assert.equal(mod.dofileHeapMax, undefined);
   assert.ok(heap.subarray(100_000, 100_000 + out.bytes).every((b) => b === 0));
   assert.equal(heap[99_999], 5);
-  assert.equal(heap[100_000 + out.bytes + 20], 5); // past what malloc handed out (under 16 bytes left)
+
+  // past what malloc handed out (under 16 bytes left)
+  assert.equal(heap[100_000 + out.bytes + 20], 5);
 
   // growth of the heap is an error, and the cap comes off anyway
   const growing: any = { HEAPU8: heap, _sbrk: () => 0, _malloc: () => 0, _free() {} };

@@ -67,7 +67,9 @@ function part({
   const sab = new SharedArrayBuffer(PART_HEADER + SIZE);
   const region = partRegion(sab);
   const posted: FromWorker[] = [];
-  const written: number[] = []; // each write's copy (its file's first byte), the ones that threw too
+
+  // each write's copy (its file's first byte), the ones that threw too
+  const written: number[] = [];
   const warmed: number[] = []; // each warm_graphics step's `at`
   let fails = failWrites;
   let warmThrows = false;

@@ -332,7 +332,9 @@ test("startEngine: the normal boot installs the wheels, then starts the engine i
   );
 
   assert.deepEqual(snapStages, ["engine"]);
-  assert.deepEqual(snap.calls, ["import dofile.browser", `start ${ROOT}`]); // no buffer: no keep_breaks
+
+  // no buffer: no keep_breaks
+  assert.deepEqual(snap.calls, ["import dofile.browser", `start ${ROOT}`]);
   assert.deepEqual(Object.keys(snapStartup), ["engineS"]);
 });
 

@@ -83,7 +83,8 @@ test("canClearLog: false for the head alone and for a streaming run's text; true
 });
 
 test("Clear log during a run keeps the run's text item, so its log still arrives; the graph numbers start again", async () => {
-  writable(S.log).value = []; // this test counts the log's items: it starts with none, not with the head
+  // this test counts the log's items: it starts with none, not with the head
+  writable(S.log).value = [];
   await readyEngine();
   const done = runCode("x", FILE);
 

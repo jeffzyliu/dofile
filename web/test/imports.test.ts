@@ -263,7 +263,8 @@ test("machine.ts has no variable at the top level and two casts (its imports and
 });
 
 test("a ticket is made in one place: the cast to Ticket occurs once in the whole of web/, in machine.ts", () => {
-  const cast = new RegExp(["\\bas", "Ticket\\b"].join("\\s+")); // put together here, so that this file does not have it
+  // put together here, so that this file does not have it
+  const cast = new RegExp(["\\bas", "Ticket\\b"].join("\\s+"));
   const all = [
     ...SRC,
     ...files("test"),

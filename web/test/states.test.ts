@@ -124,7 +124,9 @@ test("each failed reason has its own first action, and Download all is always of
 
 test("the two notes are chosen by the run's rc and error", () => {
   assert.match(noteFor(622, "nothing to restore") ?? "", /preserve and restore in the same run/);
-  assert.equal(noteFor(601, "file /tmp/opendta-123/S__000001.dta not found"), null); // the engine's own line says it
+
+  // the engine's own line says it
+  assert.equal(noteFor(601, "file /tmp/opendta-123/S__000001.dta not found"), null);
   assert.match(noteFor(199, "command reghdfe is unrecognized") ?? "", /^reghdfe is a community command/);
   assert.equal(noteFor(199, "command frobnicate is unrecognized"), null);
   assert.equal(noteFor(601, "file wages.dta not found"), null);

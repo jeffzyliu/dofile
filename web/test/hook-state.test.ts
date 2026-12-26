@@ -34,7 +34,9 @@ test("hookState() has every name the e2e specs use as state.<name>", () => {
 test("hookState() has every signal a state module exports, so resetState() resets it", async () => {
   const S: Record<string, unknown> = hookState();
   const missing: string[] = [];
-  const from = new Map<string, string>(); // each exported name's module: the join keeps one of two with a name
+
+  // each exported name's module: the join keeps one of two with a name
+  const from = new Map<string, string>();
   let found = 0;
 
   for (const f of readdirSync(state)) {

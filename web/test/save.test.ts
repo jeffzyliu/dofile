@@ -347,7 +347,9 @@ test("Save rule: an upload's Replace of the tab whose turn comes before a pendin
 
   const open = await hold();
   S.closeDialog();
-  Up.answerClash({ replace: true, isForRest: false }); // the upload's write takes the turn after the held one
+
+  // the upload's write takes the turn after the held one
+  Up.answerClash({ replace: true, isForRest: false });
   await sleep(0);
   const saved = D.save("a.do"); // and the Save the one after that
   open();
@@ -391,7 +393,9 @@ test("an upload's Replace answered while a Save of the tab waits: the Save write
   const stopCounting = effect(() => {
     if (S.dialog.value?.d === "clash") clashDialogs.add(S.dialog.value);
   });
-  const stop = answerClashes({ replace: true, isForRest: false }); // the open dialog, and any asked again
+
+  // the open dialog, and any asked again
+  const stop = answerClashes({ replace: true, isForRest: false });
 
   try {
     await done;

@@ -14,7 +14,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { format } from "node:util";
 
 import { EngineClient } from "#engine/client.ts";
-import { IDLE_MS } from "#engine/lazy-part.ts"; // how long the engine is idle before the part's next step
+// how long the engine is idle before the part's next step
+import { IDLE_MS } from "#engine/lazy-part.ts";
 
 import { buildId, inputs, readManifest, staleness } from "../scripts/build-id.ts";
 import type { ConsoleLine } from "./harness.ts";
@@ -300,7 +301,9 @@ test("a Break while a graph waits for a part held on its way is rc 1 within seco
   // each pause a 100 ms slice; a graph that answers "pending" without waiting spins through browser.py's loop instead
   assert.ok(pauseCount >= 3, `a graph waiting for a held part paused ${pauseCount} times in 1 s`);
   assert.equal(broken.rc, 1, broken.log);
-  assert.ok(breakMs < 5000, `the Break took ${breakMs.toFixed(0)} ms`); // the graph waits in slices of 100 ms
+
+  // the graph waits in slices of 100 ms
+  assert.ok(breakMs < 5000, `the Break took ${breakMs.toFixed(0)} ms`);
   assert.equal(broken.images.length, 0);
   assert.equal(kept.nobs, 10, kept.log);
   assert.equal(drawn.rc, 0, drawn.log);

@@ -104,7 +104,8 @@ test("a paste is decided before anything changes (pastePlan): with no engine an 
   assert.equal(linesToRun("", "one line\n", ""), null, "no line break inside: an ordinary paste, as before");
 
   // a refused line goes back into an empty field; not into one with text
-  const first = runCommand("regress y x"); // a run is on: a paste is refused whole, the text around the cursor counted
+  // a run is on: a paste is refused whole, the text around the cursor counted
+  const first = runCommand("regress y x");
   assert.equal(
     linesToRun("gen x = ", "1\nlist", " in 1/5"),
     "2 of 2 pasted lines not run: the engine can't take a command now",

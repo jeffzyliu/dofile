@@ -132,7 +132,9 @@ function keyboardPage({
   let clock = 0;
   let scrolled = false;
   const timers: { at: number; fn: () => void }[] = [];
-  const seen = { phone, unpans: 0, reveals: 0, selected }; // what the page's callbacks read and count
+
+  // what the page's callbacks read and count
+  const seen = { phone, unpans: 0, reveals: 0, selected };
 
   return {
     vars,
@@ -222,7 +224,8 @@ test("the phone keyboard: a scroll of the page that no update has seen is scroll
   p.tick(); // the first update's own reveal
   assert.equal(p.seen.unpans, 0);
 
-  p.scrollPage(); // a quick tap away: the field's scrollIntoView moved the page after the last update
+  // a quick tap away: the field's scrollIntoView moved the page after the last update
+  p.scrollPage();
   p.move(844); // the keyboard closes
   assert.equal(p.open(), false);
   assert.equal(p.seen.unpans, 1, "scrolled back at the close");
@@ -240,7 +243,9 @@ test("the phone keyboard: the drag guard cancels a touchmove that no scroller un
   const bar = { parentElement: page };
   const pane = { parentElement: page, room: [-1, 1] };
   const top = { parentElement: page, room: [1] }; // at its start: it can only go on
-  const line = { parentElement: pane }; // a touch on something inside a scroller: the walk up finds it
+
+  // a touch on something inside a scroller: the walk up finds it
+  const line = { parentElement: pane };
   const dead = { parentElement: bar };
 
   const touch = new EventTarget();
@@ -307,7 +312,8 @@ test("the phone keyboard: the editor's caret is revealed at once when the keyboa
   p.tick(1);
   assert.equal(p.seen.reveals, 2, "settled");
 
-  p.pan(0); // a later event while open reveals again once settled, but not at once: the keyboard was already open
+  // a later event while open reveals again once settled, but not at once: the keyboard was already open
+  p.pan(0);
   assert.equal(p.seen.reveals, 2);
   p.tick(SETTLE_MS);
   assert.equal(p.seen.reveals, 3);
