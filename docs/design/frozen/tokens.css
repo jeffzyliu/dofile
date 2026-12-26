@@ -1,0 +1,181 @@
+/* Dark follows prefers-color-scheme, or [data-theme] forces a theme, so the dark values are written twice. `npm run
+   contrast` checks that the two agree, and the WCAG 2.1 contrasts. --border is for dividers only, never the only edge
+   of a control. */
+
+/* Latin subsets, which the pages preload. optional: a font that comes too late is not swapped in, so the text is never
+   drawn twice. */
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url(../../../web/src/styles/fonts/ibm-plex-mono-400.woff2) format("woff2");
+  font-weight: 400;
+  font-display: optional;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url(../../../web/src/styles/fonts/ibm-plex-mono-700.woff2) format("woff2");
+  font-weight: 700;
+  font-display: optional;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url(../../../web/src/styles/fonts/ibm-plex-sans-400.woff2) format("woff2");
+  font-weight: 400;
+  font-display: optional;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url(../../../web/src/styles/fonts/ibm-plex-sans-600.woff2) format("woff2");
+  font-weight: 600;
+  font-display: optional;
+}
+/* Arrows and box drawing come from the complete files, downloaded only when used: the OFL reserves the name "Plex", so
+   we make no subsets of our own. Plex has no ⌘ ▶ ■ ● ▾ ⋯: those are icons (ui.css), and ⌘ in a key label is the system
+   font's. */
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url(../../../web/src/styles/fonts/ibm-plex-mono-400-complete.woff2) format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+2190-21FF, U+2500-259F;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url(../../../web/src/styles/fonts/ibm-plex-mono-700-complete.woff2) format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+2190-21FF, U+2500-259F;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url(../../../web/src/styles/fonts/ibm-plex-sans-400-complete.woff2) format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+2190-21FF;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url(../../../web/src/styles/fonts/ibm-plex-sans-600-complete.woff2) format("woff2");
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+2190-21FF;
+}
+
+:root {
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* in rem, to follow the browser's font size; at 16 px: 11.5, 12.5, 13, 14, 16, 22, 30 px */
+  --text-xs: 0.71875rem;
+  --text-sm: 0.78125rem;
+  --text-row: 0.8125rem;
+  --text-md: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.875rem;
+  --code: 0.8125rem;
+  --log: 0.78125rem; /* 12.5 px: 80 columns fit in about 600 px */
+  --leading: 1.5;
+  /* the only weights loaded; bold is a different number in each font */
+  --w-bold-ui: 600;
+  --w-bold-mono: 700;
+  font-synthesis: none; /* never fake a weight or an italic */
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --radius-sm: 3px;
+  --radius: 4px;
+  --radius-lg: 8px;
+  /* control heights, in rem to grow with the text: the toolbar's, and a pane head's */
+  --control: 2rem;
+  --control-sm: 1.625rem;
+  --strip: 2.1rem;
+  --pane-head: 2.5rem;
+  --bar: 3px;
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+  --disabled-opacity: 0.45;
+  --shadow-menu: 0 8px 24px rgb(0 0 0 / 0.16);
+  --shadow-dialog: 0 10px 30px rgb(0 0 0 / 0.18);
+  --scrim: rgb(0 0 0 / 0.32); /* black in both themes: --ink is light in dark mode */
+  --dur-fast: 0.16s;
+  /* only for what is not in the browser's top layer, where native dialogs and popovers are */
+  --z-menu: 10;
+  --z-toast: 20;
+
+  --bg: #f7f7f5;
+  --surface: #ffffff;
+  --surface-2: #efefec;
+  --ink: #1e2128;
+  --muted: #5a606b;
+  --border: #d9dbe0;
+  --border-strong: #828893; /* control borders (3:1) */
+  --accent: #3a4485;
+  --on-accent: #ffffff;
+  --accent-soft: #e6e8f3;
+  --accent-hover: #2f3870;
+  --error: #b3261e;
+  --error-soft: #fbeceb;
+  --error-hover: #96201a;
+  --ok: #1f6f3f;
+  --warn: #7a4f00;
+  --warn-soft: #fdf3e1;
+  --tok-keyword: var(--accent);
+  --tok-string: #1f6f3f;
+  --tok-comment: var(--muted);
+  --tok-macro: #7b3b99;
+  --tok-number: var(--ink);
+  --graph-card: #ffffff; /* graphs are PNGs with light colors of their own */
+  --graph-card-dark: #1e2227;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14161b;
+    --surface: #1c1f26;
+    --surface-2: #22262e;
+    --ink: #e4e6ea;
+    --muted: #9aa1ad;
+    --border: #30343d;
+    --border-strong: #6b7280;
+    --accent: #a3acec;
+    --on-accent: #14161b;
+    --accent-soft: #2a2f45;
+    --accent-hover: #bac1f2;
+    --error: #f2867c;
+    --error-soft: #3a2224;
+    --error-hover: #f6a198;
+    --ok: #7fcf9a;
+    --warn: #e6b450;
+    --warn-soft: #33291a;
+    --tok-string: #7fcf9a;
+    --tok-macro: #d4a8f0;
+    --graph-card: #ffffff;
+    --scrim: rgb(0 0 0 / 0.55);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14161b;
+  --surface: #1c1f26;
+  --surface-2: #22262e;
+  --ink: #e4e6ea;
+  --muted: #9aa1ad;
+  --border: #30343d;
+  --border-strong: #6b7280;
+  --accent: #a3acec;
+  --on-accent: #14161b;
+  --accent-soft: #2a2f45;
+  --accent-hover: #bac1f2;
+  --error: #f2867c;
+  --error-soft: #3a2224;
+  --error-hover: #f6a198;
+  --ok: #7fcf9a;
+  --warn: #e6b450;
+  --warn-soft: #33291a;
+  --tok-string: #7fcf9a;
+  --tok-macro: #d4a8f0;
+  --graph-card: #ffffff;
+  --scrim: rgb(0 0 0 / 0.55);
+}

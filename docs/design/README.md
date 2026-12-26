@@ -13,7 +13,8 @@ The build spec for the pages is [`SPEC.md`](SPEC.md). This README is the history
 | `flows/` | deliverable 2: user flows, decisions, and the states the design must show |
 | `wireframes/` | deliverable 3: low fidelity, desktop A and B, phone, states |
 | `mockups/` | deliverable 4: high fidelity, light and dark; `ux-analysis.md` is the UX crit of iteration 1 with its resolution |
-| `system/` | deliverable 5: the component sheet and its README; the tokens are `web/src/styles/tokens.css`, the components `web/src/styles/ui.css` |
+| `system/` | deliverable 5: the component sheet and its README |
+| `frozen/` | the tokens and components that `system/` and `mockups/` load, copied from `web/src/styles/` on 2026-12-26; the live page never loads them |
 | `specimen/` | the font specimen; the chosen IBM Plex files and their license are in `web/src/styles/fonts/` |
 | `axe.mjs`, `tabwalk.mjs`, `contrast.mjs`, `fonts.mjs` | the checks (`cd web && npm run axe`, `tabwalk`, `contrast`, `fonts`) |
 | [`staging.md`](staging.md) | the R5 note (web audit): who stages `public/`, who reads it, and the design that replaces the config's module-load copies |
