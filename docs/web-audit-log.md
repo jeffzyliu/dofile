@@ -696,6 +696,33 @@ them:
   graphics worker's factory.
 - The long ordered tests in `files.test.ts` and `engine.test.ts` are not split: their parts share one store or one worker.
 
+### The second comment pass
+
+The pass inside the sweeps cut about 4% of the words in `src`: its rule kept every hard-won fact, and its reviews looked only for lost
+knowledge. The maintainer then set a new rule (`web/STYLE.md`, Comments): no comment by default; strange code that must stay strange,
+compile-time checks and, in a few core files, the design itself earn one. The core files are `machine.ts`, `client.ts`, `store.ts`,
+`seqlock.ts`, `snapshot.ts`, `worker.ts`, `controllers/engine.ts` and `controllers/file-turns.ts`.
+
+| Words in comments, without file headers and directives | Before | After |
+|---|---|---|
+| `web/src`, TypeScript | 33,706 | 8,626 |
+| Stylesheets | 3,950 | 897 |
+| Unit and browser tests | 24,115 | 3,044 |
+| Scripts, tools, configs | 5,002 | 1,375 |
+
+A script compared the code of every TypeScript and CSS file, comments left out, with the version before: the only change is that
+Node's modules are reached through `process.getBuiltinModule` (`client.ts`, `worker-boot.ts`), so three `@vite-ignore` are gone. The
+glossary moved to `web/CLAUDE.md`, and a Biome rule bans the names it replaced.
+
+Found while reading, and left:
+- `work-mirror.ts`, `#saveApart`: about 80 lines in five phases, with `owed` for two different things. `store.ts`, `applyRun`: `deep`,
+  `made`, `gone`, `put`, `above` need a comment to be read.
+- `ran-over.ts`: `followRun` and `runText` also handle uploads and take-overs.
+- `status-words.ts` and `run/words.ts` return "the bold word, then the rest" as a pair; an object would name the two.
+- `ui/controls/Menu.tsx`: `on`, `at`, `nav`, `order`, `number` are vague. `RunControls.tsx`: so is `ctl()`.
+- `file-tree.ts` exports `focusWanted` only for the tests. `lock.ts`: `keepFiles` is not about the lock.
+- `machine.test.ts`: event tables named `A` to `E`. `editor.spec.ts`: a sleep that must match a limit in `RunControls.tsx`.
+
 ### The spacing pass, the docs and the last review
 
 | PR | Item | Merge commit | Review and verdict |
