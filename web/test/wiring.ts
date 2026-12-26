@@ -72,7 +72,8 @@ export const { runCode, runCommand, clearLog, canClearLog, moreRows, handlers } 
   "#app/controllers/run.ts"
 );
 export const { addFileGraph, MAX_GRAPHS } = await import("#app/controllers/graphs.ts");
-export const { keep, connectFiles, afterRun, downloadAll } = await import("#app/controllers/files.ts");
+const { connectFiles } = await import("#app/controllers/files.ts");
+export const { keep, afterRun, downloadAll } = await import("#app/controllers/files.ts");
 export const { startEngine } = await import("#app/controllers/start.ts");
 export const { cycleTheme, startTheme } = await import("#app/state/theme.ts");
 export const { setSplit, toggleWrap } = await import("#app/state/layout.ts");
@@ -153,25 +154,25 @@ export class FakeTransport implements Reader, Lifecycle, Builds {
   deaf = false; // download() does not hear its abort: the test can still complete it
   hold = false; // read ops wait (until their worker is ended)
   downloads: FakeDownload[] = [];
-  lists: Later<Build | null>[] = [];
+  buildFetches: Later<Build | null>[] = [];
   workers: FakeWorker[] = [];
   calls: [string, unknown][] = [];
   interrupted: number[] = [];
-  forgot = 0;
+  forgetCount = 0;
   live: FakeWorker | null = null;
   waiting: Later<unknown>[] = [];
   /** The latest download, list fetch and worker. */
   get dl() {
     return this.downloads.at(-1)!;
   }
-  get list() {
-    return this.lists.at(-1)!;
+  get buildFetch() {
+    return this.buildFetches.at(-1)!;
   }
   get worker() {
     return this.workers.at(-1)!;
   }
   /** The latest run of the latest worker. */
-  get run1() {
+  get latestRun() {
     return this.worker.runs.at(-1)!;
   }
 
@@ -179,7 +180,7 @@ export class FakeTransport implements Reader, Lifecycle, Builds {
     return this.isCached;
   }
   async forgetDownload() {
-    this.forgot++;
+    this.forgetCount++;
   }
   download({ signal, onProgress }: { signal?: AbortSignal; onProgress?: (progress: Progress) => void }) {
     const done = later<Downloaded>();
@@ -188,9 +189,9 @@ export class FakeTransport implements Reader, Lifecycle, Builds {
     return done;
   }
   build() {
-    const list = later<Build | null>();
-    this.lists.push(list);
-    return list;
+    const fetched = later<Build | null>();
+    this.buildFetches.push(fetched);
+    return fetched;
   }
 
   start(ticket: number, build: Build | null, reply: Reply<"start-worker">) {
@@ -362,7 +363,7 @@ export async function load(opts?: Wiring) {
 /** A worker that starts: from `downloading`, the download completes; from `starting-list`, the list arrives. */
 export async function begin() {
   if (S.engine.value.s === "downloading") client.dl.done.resolve(DONE);
-  else client.list.resolve(BUILD);
+  else client.buildFetch.resolve(BUILD);
   await tick();
   state("starting-worker");
 }

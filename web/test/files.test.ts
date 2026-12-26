@@ -1088,17 +1088,17 @@ test("the engine with its own database: the old /work database is left alone; Br
 
   await t.test("run: the log streams to onLog while the run prints, and the result still has all of it", async () => {
     const chunks: string[] = [];
-    const at: number[] = [];
+    const chunkTimesMs: number[] = [];
     const t0 = Date.now();
     const r = await runOn(eng, 'forvalues i = 1/6 {\n display "line `i\'"\n sleep 250\n}', {
       onLog: (c) => {
         chunks.push(c);
-        at.push(Date.now() - t0);
+        chunkTimesMs.push(Date.now() - t0);
       },
     });
     assert.equal(r.rc, 0, r.log);
     assert.ok(chunks.length >= 2, `${chunks.length} chunks`);
-    assert.ok(at[0] < 1200, "the first chunk came while the run was still going");
+    assert.ok(chunkTimesMs[0] < 1200, "the first chunk came while the run was still going");
     assert.equal(chunks.join(""), r.log);
     assert.equal(r.error_line, null);
     assert.deepEqual(r.graph_commands, []);

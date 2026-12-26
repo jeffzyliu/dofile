@@ -38,8 +38,8 @@ beforeEach(async () => {
 });
 
 /** Open `path` with `text` in the store, as the active tab. */
-async function opened(path: string, text: string) {
-  await store.write(path, bytes(text));
+async function openWithText(path: string, content: string) {
+  await store.write(path, bytes(content));
   await refresh();
   await openFile(path);
 }
@@ -72,12 +72,12 @@ async function hold() {
 }
 
 /** Resolves once the clash dialog is open. */
-async function asked() {
+async function awaitClash() {
   await until(() => S.dialog.value?.d === "clash", "the clash dialog", { tries: 200 });
 }
 
 /** Answer each clash dialog as it opens with `a`. */
-function answering(a: ClashAnswer) {
+function answerClashes(a: ClashAnswer) {
   return effect(() => {
     if (S.dialog.value?.d !== "clash") return;
     queueMicrotask(() => {
@@ -88,7 +88,7 @@ function answering(a: ClashAnswer) {
 }
 
 test("Save writes the tab's text in the file's form and clears the dot and the banners; a keystroke typed while it waits is not saved and keeps the dot", async () => {
-  await opened("win.csv", "\uFEFFa\r\nb\r\n");
+  await openWithText("win.csv", "\uFEFFa\r\nb\r\n");
   edit("win.csv", "x");
   S.addBanner({ b: "run-changed", path: "win.csv" });
   const open = await hold();
@@ -108,7 +108,7 @@ test("Save: no tab, or a .dta tab, saves nothing; a store that refuses gives the
   assert.equal(await D.save("none.do"), false);
   D.addDta("w.dta");
   assert.equal(await D.save("w.dta"), false);
-  await opened("a.do", "1");
+  await openWithText("a.do", "1");
   edit("a.do");
   const write = store.write;
   store.write = async () => {
@@ -130,7 +130,7 @@ test("Save: no tab, or a .dta tab, saves nothing; a store that refuses gives the
 });
 
 test("Save against rename: a rename pressed before it is honoured, the text written under the new name", async () => {
-  await opened("a.do", "1");
+  await openWithText("a.do", "1");
   edit("a.do");
   const open = await hold();
   const { write } = store;
@@ -181,7 +181,7 @@ function heldWrites(refused?: Error) {
 }
 
 test("Save against rename: a rename goes through while a Save waits for its answer, which leaves its outcome on the tab under the new name", async () => {
-  await opened("a.do", "1");
+  await openWithText("a.do", "1");
   edit("a.do");
   S.addBanner({ b: "save-failed", path: "a.do", message: "an earlier one" });
   const writes = heldWrites();
@@ -207,7 +207,7 @@ test("Save against rename: a rename goes through while a Save waits for its answ
 });
 
 test("a Save refused after a rename of its tab says so under the new name", async () => {
-  await opened("a.do", "1");
+  await openWithText("a.do", "1");
   edit("a.do");
   const writes = heldWrites(new Error("the disk is full"));
   let saved: Promise<boolean>;
@@ -226,7 +226,7 @@ test("a Save refused after a rename of its tab says so under the new name", asyn
 });
 
 test("a Save refused after its tab closed raises no banner, and says so", async () => {
-  await opened("gone.do", "1");
+  await openWithText("gone.do", "1");
   edit("gone.do");
   const writes = heldWrites(new Error("the disk is full"));
   let saved: Promise<boolean>;
@@ -245,7 +245,7 @@ test("a Save refused after its tab closed raises no banner, and says so", async 
 });
 
 test("a Save that answers after its tab was closed and opened again leaves the new tab's banners", async () => {
-  await opened("a.do", "1");
+  await openWithText("a.do", "1");
   edit("a.do");
   const writes = heldWrites();
   let saved: Promise<boolean>;
@@ -266,7 +266,7 @@ test("a Save that answers after its tab was closed and opened again leaves the n
 });
 
 test("a rename pressed before a Save decides the BOM by the new name, and the form as written is the file's from then on", async () => {
-  await opened("a.csv", "\u{FEFF}a\n");
+  await openWithText("a.csv", "\u{FEFF}a\n");
   edit("a.csv");
   const open = await hold();
   const renamed = Ops.renameEntry("a.csv", "b.do");
@@ -283,7 +283,7 @@ test("a rename pressed before a Save decides the BOM by the new name, and the fo
 });
 
 test("Save against a rename that retypes its clean tab (a.do to a.dta): nothing is written", async () => {
-  await opened("a.do", "1"); // an edited tab keeps its text under the new name: no retype
+  await openWithText("a.do", "1"); // an edited tab keeps its text under the new name: no retype
   const open = await hold();
   const renamed = Ops.renameEntry("a.do", "a.dta");
   const saved = D.save("a.do");
@@ -296,7 +296,7 @@ test("Save against a rename that retypes its clean tab (a.do to a.dta): nothing 
 });
 
 test("Save against delete: a delete pressed before it closes the tab, and nothing is written", async () => {
-  await opened("a.do", "1");
+  await openWithText("a.do", "1");
   edit("a.do");
   const open = await hold();
   const deleted = Ops.deleteEntries(["a.do"]);
@@ -312,10 +312,10 @@ test("Save against delete: a delete pressed before it closes the tab, and nothin
 // ---- the Save rule: the later action wins ----
 
 test("Save rule: an upload's Replace of the tab whose turn comes before a pending Save cancels it: the store keeps the upload, the tab shows it clean", async () => {
-  await opened("a.do", "mine");
+  await openWithText("a.do", "mine");
   edit("a.do");
   const done = Up.upload([{ path: "a.do", data: bytes("uploaded") }]);
-  await asked();
+  await awaitClash();
   const open = await hold();
   S.closeDialog();
   Up.answerClash({ replace: true, isForRest: false }); // the upload's write takes the turn after the held one
@@ -331,10 +331,10 @@ test("Save rule: an upload's Replace of the tab whose turn comes before a pendin
 });
 
 test("an upload's Replace answered while a Save of the tab waits: the Save writes first, the upload asks again (the file changed), and Replace leaves the upload in the store and the tab, clean", async () => {
-  await opened("a.do", "mine");
+  await openWithText("a.do", "mine");
   edit("a.do");
   const done = Up.upload([{ path: "a.do", data: bytes("uploaded") }]);
-  await asked();
+  await awaitClash();
   const open = await hold();
   const edited = D.textOf("a.do");
   const saved = D.save("a.do");
@@ -355,16 +355,16 @@ test("an upload's Replace answered while a Save of the tab waits: the Save write
   };
   const timer = setTimeout(release, 50);
   const clashDialogs = new Set<unknown>();
-  const count = effect(() => {
+  const stopCounting = effect(() => {
     if (S.dialog.value?.d === "clash") clashDialogs.add(S.dialog.value);
   });
-  const stop = answering({ replace: true, isForRest: false }); // the open dialog, and any asked again
+  const stop = answerClashes({ replace: true, isForRest: false }); // the open dialog, and any asked again
   try {
     await done;
     await saved;
   } finally {
     stop();
-    count();
+    stopCounting();
     clearTimeout(timer);
     store.write = write;
   }
@@ -377,7 +377,7 @@ test("an upload's Replace answered while a Save of the tab waits: the Save write
 });
 
 test('Save rule: "Reload from the run" whose turn comes before a pending Save of the edited tab cancels it: the store keeps the run\'s text', async () => {
-  await opened("out.log", "old");
+  await openWithText("out.log", "old");
   edit("out.log");
   await store.write("out.log", bytes("the run's")); // as the run wrote it
   S.addBanner({ b: "run-changed", path: "out.log" });
@@ -394,7 +394,7 @@ test('Save rule: "Reload from the run" whose turn comes before a pending Save of
 });
 
 test("Save rule: a run's text shown in the tab in a turn before a pending Save's cancels the Save: the store keeps the run's text", async () => {
-  await opened("t.csv", "old");
+  await openWithText("t.csv", "old");
   const open = await hold();
   await store.write("t.csv", bytes("the run's")); // the run's write, not a turn
   const ran = afterRun([{ name: "t.csv", status: "modified", bytes: 9 }]);
@@ -408,7 +408,7 @@ test("Save rule: a run's text shown in the tab in a turn before a pending Save's
 });
 
 test("a run against unsaved edits (afterRun keeps them): a Save pressed while it waits still writes, and replaces the run's version", async () => {
-  await opened("out.log", "old");
+  await openWithText("out.log", "old");
   edit("out.log");
   const open = await hold();
   await store.write("out.log", bytes("the run's"));
@@ -439,7 +439,7 @@ test("a run against unsaved edits (afterRun keeps them): a Save pressed while it
 /** The store's reads answer after 10 ms and its writes after 30 ms, each issued at once (the store's order); `readIssued`
  *  resolves when the next read is issued. Returns the undo. */
 let readIssued: Promise<void> = Promise.resolve();
-function slow() {
+function delayStore() {
   const { read, write } = store;
   let issued = () => {};
   readIssued = new Promise((resolve) => {
@@ -460,10 +460,10 @@ function slow() {
   };
 }
 
-test("Save against a run's read (03-F5): a Save pressed while the run's read of its clean tab waits writes nothing; the run's text is shown, clean, and stays in the store", async () => {
-  await opened("t.csv", "old");
+test("Save against a run's read: a Save pressed while the run's read of its clean tab waits writes nothing; the run's text is shown, clean, and stays in the store", async () => {
+  await openWithText("t.csv", "old");
   await store.write("t.csv", bytes("the run's"));
-  const restore = slow();
+  const restore = delayStore();
   let saved: Promise<boolean>;
   try {
     const ran = afterRun([{ name: "t.csv", status: "modified", bytes: 9 }]);
@@ -481,7 +481,7 @@ test("Save against a run's read (03-F5): a Save pressed while the run's read of 
 });
 
 test("a Save whose turn comes before a reload's writes first: the reload then reads what it wrote, and the tab is clean", async () => {
-  await opened("out.log", "old");
+  await openWithText("out.log", "old");
   edit("out.log");
   await store.write("out.log", bytes("the run's"));
   const open = await hold();
@@ -496,10 +496,10 @@ test("a Save whose turn comes before a reload's writes first: the reload then re
 });
 
 test("Save rule: a Save pressed while a reload of the edited tab waits on its store read writes nothing; the reload wins", async () => {
-  await opened("out.log", "old");
+  await openWithText("out.log", "old");
   edit("out.log");
   await store.write("out.log", bytes("the run's"));
-  const restore = slow();
+  const restore = delayStore();
   let saved: Promise<boolean>;
   try {
     const reloaded = reloadFromStore("out.log", undefined);

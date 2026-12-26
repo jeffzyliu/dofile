@@ -1,7 +1,6 @@
 // Shared by the tests: the built wheel, and worker.ts in a Node worker thread standing in for a browser's Web Worker.
 import { readFileSync } from "node:fs";
 import type { TestContext } from "node:test";
-import { fileURLToPath } from "node:url";
 import type { Transferable as NodeTransferable } from "node:worker_threads";
 import { MessageChannel, Worker } from "node:worker_threads";
 
@@ -14,7 +13,6 @@ import type { FileStore } from "#engine/store.ts";
 
 import { extraWheelsDir, wheels } from "../scripts/lib/wheels.ts";
 
-export const root = fileURLToPath(new URL("../..", import.meta.url));
 // DOFILE_WHEEL_DIR: a folder with another build of the wheel, to run the tests against it
 const built = wheels(process.env.DOFILE_WHEEL_DIR);
 export const wheel = { name: built.dofile, bytes: readFileSync(`${built.dir}/${built.dofile}`) };

@@ -14,7 +14,7 @@ import { SAMPLE } from "#app/controllers/sample-files.ts";
 import { EngineClient } from "#engine/client.ts";
 import { openStore } from "#engine/store.ts";
 
-import { endWorkers, extraWheels, runOn, startWorker, nodeWorker as storeWorker, wheel } from "./harness.ts";
+import { endWorkers, extraWheels, nodeWorker, runOn, startWorker, wheel } from "./harness.ts";
 import { bytes } from "./helpers.ts";
 
 after(endWorkers);
@@ -28,7 +28,7 @@ test("the sample's do-files run with rc 0 in the page's engine, draw a graph, an
   timeout: 240_000,
 }, async () => {
   const store = openStore({ indexedDB: new IDBFactory() });
-  const eng = new EngineClient({ createWorker: () => storeWorker({ store }), wheel, extraWheels, store });
+  const eng = new EngineClient({ createWorker: () => nodeWorker({ store }), wheel, extraWheels, store });
   const starting = startWorker(eng);
   for (const f of SAMPLE) await store.write(f.path, contentsOf(f));
   await starting;

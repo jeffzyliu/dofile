@@ -23,8 +23,8 @@ import { isDeadWeight, packGraphics, zeroFreeMemory, zeroLibraryCopies } from "#
 import { bytes, text } from "./helpers.ts";
 
 const brotli = createRequire(import.meta.url)("brotli-wasm");
-const compress = (data: Uint8Array, quality = 5) =>
-  new Uint8Array(zlib.brotliCompressSync(data, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: quality } }));
+const compress = (data: Uint8Array) =>
+  new Uint8Array(zlib.brotliCompressSync(data, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }));
 
 // incompressible, repetitive and zero-filled parts, longer than the decoder's input and output steps
 const random = crypto.randomBytes(3_000_000);
@@ -77,11 +77,11 @@ test("unpackNative and unpackAsync give the same bytes as brotli-wasm, and a dam
   await assert.rejects(unpackNative(packed.subarray(0, packed.length - 1000), data.length));
   await assert.rejects(unpackNative(packed, data.length - 1), /larger than the/);
   const file = { raw: data.length, size: packed.length };
-  const [viaNative, decoder] = await unpackAsync(brotli, packed, file, true);
-  assert.equal(decoder, "native");
+  const [viaNative, nativeDecoder] = await unpackAsync(brotli, packed, file, true);
+  assert.equal(nativeDecoder, "native");
   assert.equal(Buffer.compare(Buffer.from(viaNative), data), 0);
-  const [viaWasm, how2] = await unpackAsync(brotli, packed, file, false);
-  assert.equal(how2, "wasm");
+  const [viaWasm, wasmDecoder] = await unpackAsync(brotli, packed, file, false);
+  assert.equal(wasmDecoder, "wasm");
   assert.equal(Buffer.compare(Buffer.from(viaWasm), data), 0);
   // a truncated file the manifest agrees with: the native decoder fails, then brotli-wasm gives the error
   const cut = packed.subarray(0, packed.length - 1000);

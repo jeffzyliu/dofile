@@ -19,7 +19,7 @@ const paths = async () => (await store.list()).map((f) => f.path).sort();
 const NOT_ALLOWED = "That name isn't allowed.";
 
 // what say() has announced: it speaks after a 50 ms window
-async function said() {
+async function announcement() {
   await sleep(70);
   return S.announce.value;
 }
@@ -38,12 +38,12 @@ async function reset(files: Record<string, string> = {}) {
   TS.currentDir.value = "";
   TS.folded.value = new Set();
   S.showToast("");
-  await said();
+  await announcement();
 }
 beforeEach(() => reset());
 
 /** Count the store's renames and writes while `body` runs. */
-async function counting(body: () => Promise<void>) {
+async function countCalls(body: () => Promise<void>) {
   const calls: string[] = [];
   const { rename, write } = store;
   store.rename = (from, to) => {
@@ -71,8 +71,8 @@ test("startRename: the field takes the row in the tab order, remembers the row i
   R.startRename("a.do");
   const first = R.renaming.value!;
   assert.deepEqual(
-    { path: first.path, problem: null, draft: undefined, from: "b.do" },
-    { path: "a.do", problem: first.problem, draft: first.draft, from: first.from },
+    { path: first.path, problem: first.problem, draft: first.draft, from: first.from },
+    { path: "a.do", problem: null, draft: undefined, from: "b.do" },
   );
   assert.equal(TS.rovingPath.value, "a.do");
   assert.equal(TS.focusWanted.value, null);
@@ -109,7 +109,7 @@ test("startDraft: a row for the free default name in the folder, unfolded and ma
   store.blocked = true;
   R.startDraft("file", "");
   assert.equal(R.renaming.value, null);
-  assert.equal(await said(), "Couldn't create the file");
+  assert.equal(await announcement(), "Couldn't create the file");
 });
 
 // ---- Enter, Esc and leaving a rename ----
@@ -136,7 +136,7 @@ test("Enter on a folder that holds the current folder: the current folder follow
 test("Enter with the name unchanged writes nothing and still gives the focus back to the row", async () => {
   await reset({ "a.do": "a" });
   R.startRename("a.do");
-  const calls = await counting(() => R.endRename("a.do"));
+  const calls = await countCalls(() => R.endRename("a.do"));
   assert.deepEqual(calls, []);
   assert.equal(R.renaming.value, null);
   assert.deepEqual(TS.focusWanted.value, { path: "a.do" });
@@ -145,7 +145,7 @@ test("Enter with the name unchanged writes nothing and still gives the focus bac
 test("Esc cancels: nothing is written, the focus goes back to the row", async () => {
   await reset({ "a.do": "a" });
   R.startRename("a.do");
-  const calls = await counting(() => R.endRename(null));
+  const calls = await countCalls(() => R.endRename(null));
   assert.deepEqual(calls, []);
   assert.equal(R.renaming.value, null);
   assert.deepEqual(TS.focusWanted.value, { path: "a.do" });
@@ -159,7 +159,7 @@ test("a name that cannot be used keeps the field open with the reason under it, 
   assert.equal(R.renaming.value!.problem, "b.do already exists here.");
   assert.equal(R.renaming.value!.id, field.id, "the same field");
   assert.equal(TS.focusWanted.value, null);
-  assert.equal(await said(), "b.do already exists here.");
+  assert.equal(await announcement(), "b.do already exists here.");
   R.clearProblem(R.renaming.value!);
   assert.equal(R.renaming.value!.problem, null);
   await R.endRename("x/y.do");
@@ -186,7 +186,7 @@ test("Enter, then the blur as the field goes: one rename", async () => {
   await reset({ "a.do": "a" });
   R.startRename("a.do");
   const field = R.renaming.value!;
-  const calls = await counting(async () => {
+  const calls = await countCalls(async () => {
     const enter = R.endRename("b.do");
     const leave = R.leaveField(field, "b.do");
     await Promise.all([enter, leave]);
@@ -240,7 +240,7 @@ test("a draft's Esc writes nothing and gives the focus back to the row the field
   await reset({ "a.do": "a" });
   TS.rovingPath.value = "a.do";
   R.startDraft("file", "");
-  const calls = await counting(() => R.endRename(null));
+  const calls = await countCalls(() => R.endRename(null));
   assert.deepEqual(calls, []);
   assert.equal(R.renaming.value, null);
   assert.equal(TS.rovingPath.value, "a.do");
@@ -295,7 +295,7 @@ test("a draft's name may be a path: the folders it goes through are made and unf
 test("Enter in a draft with a name in use keeps the field open with the reason; a name the list lacks but the store has says so too", async () => {
   await reset({ "a.do": "a", "data/x.do": "x" });
   R.startDraft("file", "");
-  const calls = await counting(() => R.endRename("a.do"));
+  const calls = await countCalls(() => R.endRename("a.do"));
   assert.deepEqual(calls, []);
   assert.equal(R.renaming.value!.problem, "a.do already exists here.");
   assert.equal(R.renaming.value!.draft, "file");
@@ -353,7 +353,7 @@ test("a draft whose write fails closes the field, says so, and asks the focus fo
   }
   assert.equal(R.renaming.value, null);
   assert.deepEqual(TS.focusWanted.value, { path: null, anywhere: false });
-  assert.equal(await said(), "Couldn't create the file");
+  assert.equal(await announcement(), "Couldn't create the file");
   assert.deepEqual(await paths(), ["a.do"]);
 });
 

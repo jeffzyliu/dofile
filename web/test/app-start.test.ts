@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { sleep } from "./helpers.ts";
+import { ENGINE_STATE_NAMES, sleep } from "./helpers.ts";
 import {
   begin,
   client,
@@ -27,7 +27,7 @@ import {
 
 useWiring();
 
-test("J1: pasted lines: a line cut because another tab took the engine stops the rest; after a take-over and a later run, no leftover line runs", async () => {
+test("pasted lines: a line cut because another tab took the engine stops the rest; after a take-over and a later run, no leftover line runs", async () => {
   const { runOne } = await import("#app/views/log/paste-run.ts");
   const { runInTurn, inTurnWords } = await import("#app/views/log/paste.ts");
   await readyEngine();
@@ -37,7 +37,7 @@ test("J1: pasted lines: a line cut because another tab took the engine stops the
     return r;
   });
   state("running");
-  assert.equal(client.run1.args.code, "display 1");
+  assert.equal(client.latestRun.args.code, "display 1");
   // another tab takes the engine: the line's run is cut (rc 9998, kind "stopped"), and lastRun is not written
   engine.lost();
   state("other-tab-idle");
@@ -50,7 +50,7 @@ test("J1: pasted lines: a line cut because another tab took the engine stops the
   state("ready");
   const next = runCommand("display 2");
   assert.equal(next.how, "started");
-  client.run1.done.resolve(result());
+  client.latestRun.done.resolve(result());
   await next.done;
   await sleep(20);
   const sent = client.workers.flatMap((w) => w.runs.map((r) => r.args.code));
@@ -105,7 +105,7 @@ test("a paste is decided before anything changes (pastePlan): with no engine an 
   assert.deepEqual(r, { total: 2, ran: 0, stop: { line: 1, why: "refused" } });
   assert.equal(putBack(["a", "b"], r, ""), "a");
   assert.equal(putBack(["a", "b"], r, "typed since"), null);
-  client.run1.done.resolve(result());
+  client.latestRun.done.resolve(result());
   await first.done;
   expectDrops([{ type: "run", row: "running", why: "not-valid" }]);
 
@@ -152,7 +152,7 @@ test("Start engine: what each engine state offers (start.ts startOffer), every s
   for (const [st, offer] of table)
     assert.equal(startOffer(st), offer, `${st.s}${"reason" in st ? ` (${st.reason})` : ""}`);
   const names = new Set(table.map(([st]) => st.s));
-  assert.equal(names.size, 16, "every state of the machine is in the table");
+  assert.deepEqual([...names].sort(), [...ENGINE_STATE_NAMES].sort(), "every state of the machine is in the table");
   // the off controls' toast: what to do where a start is offered; where none is, that the engine is not running
   for (const offer of ["prompt", "retry", "take-over"] as const) {
     assert.equal(startFirst(offer, "see help regress"), "Start the engine to see help regress");
@@ -194,7 +194,7 @@ test("Start engine pressed (startEngine, the buttons' and Ctrl/Cmd+Enter's one a
   const ran = runCode("display 1", FILE);
   assert.equal(startEngine(), null);
   state("running");
-  client.run1.done.resolve(result());
+  client.latestRun.done.resolve(result());
   await ran;
   assert.deepEqual(engine.drops(), [], "no event reached the machine where the press does nothing");
 

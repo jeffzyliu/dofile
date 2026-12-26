@@ -38,7 +38,7 @@ type Feed = PlainEvent | AnyAnswer;
 /** One step that was made: the machine before, the event, and what transition() gave. */
 type Moved = { before: Machine; event: MachineEvent; step: Step };
 /** A machine reached from initial() by events, with how it got there. `clock`: the time of the last event. */
-type At = { m: Machine; clock: number; first: Step; trail: Moved[] };
+type Path = { m: Machine; clock: number; first: Step; trail: Moved[] };
 /** T with every ticket as its number: expected values written as plain data. */
 type Plain<T> = T extends Ticket ? number : T extends object ? { [K in keyof T]: Plain<T[K]> } : T;
 
@@ -132,37 +132,37 @@ function pure(m: Machine, e: MachineEvent): Step {
   return step;
 }
 
-const begin = (env: Partial<Env> = {}): At => {
+const begin = (env: Partial<Env> = {}): Path => {
   const first = initial({ ...ENV, ...env });
   return { m: first.machine, clock: 0, first, trail: [] };
 };
-const stepsOf = (at: At): Step[] => [at.first, ...at.trail.map((t) => t.step)];
+const stepsOf = (at: Path): Step[] => [at.first, ...at.trail.map((t) => t.step)];
 
 /** The ticket of the latest effect `effect` on this path: what its performer's reply is bound to. */
-function asked(at: At, effect: Answered): Ticket {
+function asked(at: Path, effect: Answered): Ticket {
   for (const step of stepsOf(at).reverse())
     for (const e of step.effects) if ("ticket" in e && e.do === effect) return e.ticket;
   throw new Error(`no ${effect} on this path`);
 }
 /** The ticket numbered `n` on this path, copied from the effect that carried it. */
-function numbered(at: At, n: number): Ticket {
+function numbered(at: Path, n: number): Ticket {
   for (const step of stepsOf(at)) for (const e of step.effects) if ("ticket" in e && e.ticket === n) return e.ticket;
   throw new Error(`no ticket ${n} on this path`);
 }
 
 /** `f` as an event at `at`: an answer gets its effect's ticket (or `ticket`), and each event comes 1000 ms after the
  *  last. */
-function eventAt(at: At, f: Feed, o: { ticket?: Ticket; at?: number } = {}): MachineEvent {
+function eventAt(at: Path, f: Feed, o: { ticket?: Ticket; at?: number } = {}): MachineEvent {
   const time = o.at ?? at.clock + 1000;
   return isAnswer(f) ? { ...f, ticket: o.ticket ?? asked(at, ASKED_BY[f.type]), at: time } : { ...f, at: time };
 }
-function feed(at: At, f: Feed, o: { ticket?: Ticket; at?: number } = {}): At {
+function feed(at: Path, f: Feed, o: { ticket?: Ticket; at?: number } = {}): Path {
   const event = eventAt(at, f, o);
   const step = pure(at.m, event);
   return { m: step.machine, clock: event.at, first: at.first, trail: [...at.trail, { before: at.m, event, step }] };
 }
 /** feed(), for an event that must be taken. */
-function go(at: At, f: Feed, o: { ticket?: Ticket; at?: number } = {}): At {
+function go(at: Path, f: Feed, o: { ticket?: Ticket; at?: number } = {}): Path {
   const next = feed(at, f, o);
   assert.equal(next.trail.at(-1)!.step.outcome, "taken", `${at.m.state.s} x ${f.type}`);
   return next;
@@ -172,13 +172,13 @@ type Options = { env?: Partial<Env>; crashed?: boolean };
 /** The machine in row `name`, by the shortest path: a normal load for most. `crashed`: with the crash count at 1 (it
  *  survives a failed start and "Try again"): the starting rows after a crash, and the rows reached by the events after
  *  it. */
-function row(name: RowName, o: Options = {}): At {
+function row(name: RowName, o: Options = {}): Path {
   const at = reach(name, o);
   assert.equal(at.m.state.s, name, `the path to ${name}`);
   if (o.crashed) assert.equal(at.m.crashes, 1, `the path to ${name} with the crash count at 1`);
   return at;
 }
-function reach(name: RowName, o: Options): At {
+function reach(name: RowName, o: Options): Path {
   const plain = { ...o, crashed: false };
   switch (name) {
     case "checking-lock":
@@ -263,11 +263,11 @@ export type RowsChecked = Expect<[RowName] extends [(typeof ROWS)[number]] ? tru
  *  it issues a ticket. */
 type Want = { state: State; effects: Effect[]; crashes?: 0 | 1; issues?: true };
 /** What a cell's expectation is given: the machine before, the event's time, and the ticket the step issued, if any. */
-type Ctx = { old: Machine; at: number; next: Ticket };
+type Ctx = { old: Machine; at: number; issued: Ticket };
 /** One form of a cell: where it starts, what is fed, what must come out, and anything else to check on the step. */
 type Variant = {
   name: string;
-  from: At;
+  from: Path;
   feed: Feed;
   want: (c: Ctx) => Want;
   also?: (step: Step, event: MachineEvent) => void;
@@ -280,10 +280,10 @@ const warned = (reason: FailReason, detail: string): Effect => ({
   text: `the engine didn't start (${reason}): ${detail}`,
 });
 
-const wantDownload = ({ old, at, next }: Ctx): Want => ({
+const wantDownload = ({ old, at, issued }: Ctx): Want => ({
   issues: true,
-  state: { s: "downloading", ticket: next, received: 0, total: old.env.engineBytes ?? 0, t0: at },
-  effects: [{ do: "start-download", ticket: next }],
+  state: { s: "downloading", ticket: issued, received: 0, total: old.env.engineBytes ?? 0, t0: at },
+  effects: [{ do: "start-download", ticket: issued }],
 });
 const wantAsk = (): Want => ({
   state: { s: "asking" },
@@ -291,13 +291,13 @@ const wantAsk = (): Want => ({
 });
 const wantOwn =
   (before: Effect[]) =>
-  ({ old, next }: Ctx): Want =>
+  ({ old, issued }: Ctx): Want =>
     old.env.manual
       ? { state: { s: "none" }, effects: [...before, { do: "own-files" }] }
       : {
           issues: true,
-          state: { s: "checking-cache", ticket: next },
-          effects: [...before, { do: "own-files" }, { do: "check-cache", ticket: next }],
+          state: { s: "checking-cache", ticket: issued },
+          effects: [...before, { do: "own-files" }, { do: "check-cache", ticket: issued }],
         };
 
 /** The effects of RESET, by the row it leaves, in order. */
@@ -310,7 +310,7 @@ const RESET_DOES: Record<"starting-worker" | "ready" | "running" | "breaking" | 
 };
 const wantReset =
   (kind: ResetKind, reason: string, cause: CrashCause | null = null) =>
-  ({ old, at, next }: Ctx): Want => {
+  ({ old, at, issued }: Ctx): Want => {
     const was = inRow(old, "starting-worker", "ready", "running", "breaking", "waiting");
     const all: Partial<Record<Effect["do"], Effect>> = {
       "cancel-break-timer": { do: "cancel-break-timer" },
@@ -319,7 +319,7 @@ const wantReset =
         ticket: was.ticket,
         ending: { kind: "reset", reset: kind, reason: SENTENCE(reason) },
       },
-      "fetch-list": { do: "fetch-list", ticket: next },
+      "fetch-list": { do: "fetch-list", ticket: issued },
       "add-reset-banner": { do: "add-reset-banner", reason, kind, cause, run: "run" in was ? was.run : null },
       say: { do: "say", line: "reset" },
       "engine-gone": { do: "engine-gone" },
@@ -328,7 +328,7 @@ const wantReset =
     return {
       issues: true,
       crashes: kind === "crash" ? 1 : 0,
-      state: { s: "starting-list", ticket: next, stage: firstStage(old), t0: at, done: {} },
+      state: { s: "starting-list", ticket: issued, stage: firstStage(old), t0: at, done: {} },
       effects: RESET_DOES[was.s].map((name) => all[name]!),
     };
   };
@@ -539,10 +539,10 @@ const CELLS = {
       name: "",
       from: row(r),
       feed: { type: "take-over" },
-      want: ({ next }) => ({
+      want: ({ issued }) => ({
         issues: true,
-        state: { s: "other-tab-taking", ticket: next },
-        effects: [{ do: "take-lock", ticket: next, steal: true }],
+        state: { s: "other-tab-taking", ticket: issued },
+        effects: [{ do: "take-lock", ticket: issued, steal: true }],
       }),
     },
   ],
@@ -567,20 +567,20 @@ const CELLS = {
         name,
         from: row(r, o),
         feed: { type: "download-done", build } as const,
-        want: ({ old, at, next }: Ctx): Want => {
+        want: ({ old, at, issued }: Ctx): Want => {
           const was = inRow(old, "downloading");
           const stage = firstStage(old);
           return {
             issues: true,
             state: {
               s: "starting-worker",
-              ticket: next,
+              ticket: issued,
               stage,
               t0: at,
               done: { download: (at - was.t0) / 1000 },
             },
             effects: [
-              { do: "start-worker", ticket: next, build },
+              { do: "start-worker", ticket: issued, build },
               { do: "say", line: { stage } },
             ],
           };
@@ -1094,7 +1094,7 @@ const SAMPLE: { [T in EventType]: Extract<Feed, { type: T }> } = {
 /** A ticket the row's state does not hold: an earlier one on the same path (the lock request's, the first), or, in
  *  `checking-lock`, where no earlier one exists, one from a second machine driven further. A state that holds none is
  *  given the last one issued. */
-function staleTicket(r: RowName, here: At): Ticket {
+function staleTicket(r: RowName, here: Path): Ticket {
   if (ticketOf(here.m.state) === null) return here.m.issued;
   return r === "checking-lock" ? row("checking-cache").m.issued : here.first.machine.issued;
 }
@@ -1104,7 +1104,7 @@ type Case = {
   row: RowName;
   type: EventType;
   name: string;
-  from: At;
+  from: Path;
   event: MachineEvent;
   want: "stale" | "not-valid" | ((c: Ctx) => Want);
   also?: (step: Step, event: MachineEvent) => void;
@@ -1117,7 +1117,7 @@ function casesOf(r: RowName, t: EventType): Case[] {
   const answer = t in ASKED_BY;
   const made = (
     name: string,
-    from: At,
+    from: Path,
     f: Feed,
     ticket: Ticket | null,
     want: Case["want"],
@@ -1167,7 +1167,7 @@ test("the table: every row by every event, 16 by 24, with every variant of the c
       continue;
     }
     assert.equal(step.outcome, "taken", what);
-    const want = c.want({ old, at: c.event.at, next: step.machine.issued });
+    const want = c.want({ old, at: c.event.at, issued: step.machine.issued });
     assert.deepEqual(step.machine.state, want.state, `${what}: the state`);
     assert.deepEqual(step.effects, want.effects, `${what}: the effects, in order`);
     assert.equal(step.machine.crashes, want.crashes ?? old.crashes, `${what}: the crash count`);
@@ -1240,23 +1240,23 @@ function matrix(): Record<RowName, Record<EventType, string>> {
 }
 
 test("the matrix built from transition() has the grid's cells: not valid, stale, or the states the event leads to", () => {
-  const built = matrix();
+  const fromCode = matrix();
   for (const r of ROWS) {
     for (const t of TYPES) {
       const name = gridRow(r)[t];
-      if (name === "·" || name === "STALE") assert.equal(built[r][t], name, `${r} x ${t}`);
-      else assert.match(built[r][t], /^[a-z-]+( \| [a-z-]+)*$/, `${r} x ${t}`);
+      if (name === "·" || name === "STALE") assert.equal(fromCode[r][t], name, `${r} x ${t}`);
+      else assert.match(fromCode[r][t], /^[a-z-]+( \| [a-z-]+)*$/, `${r} x ${t}`);
     }
   }
   // a few cells, written out
-  assert.equal(built["checking-lock"]["lock-answered"], "checking-cache | none | other-tab-idle");
-  assert.equal(built["starting-worker"].crashed, "starting-list | failed-twice");
-  assert.equal(built.running.break, "breaking | starting-list");
-  assert.equal(built.breaking["run-ended"], "ready");
-  assert.equal(built["starting-worker"].started, "ready");
-  assert.equal(built.declined.run, "·"); // with no engine a run is not valid: "Start engine" is the event `ask`
-  assert.equal(built.declined.ask, "asking");
-  assert.equal(built["other-tab-idle"].ask, "other-tab-idle");
+  assert.equal(fromCode["checking-lock"]["lock-answered"], "checking-cache | none | other-tab-idle");
+  assert.equal(fromCode["starting-worker"].crashed, "starting-list | failed-twice");
+  assert.equal(fromCode.running.break, "breaking | starting-list");
+  assert.equal(fromCode.breaking["run-ended"], "ready");
+  assert.equal(fromCode["starting-worker"].started, "ready");
+  assert.equal(fromCode.declined.run, "·"); // with no engine a run is not valid: "Start engine" is the event `ask`
+  assert.equal(fromCode.declined.ask, "asking");
+  assert.equal(fromCode["other-tab-idle"].ask, "other-tab-idle");
 });
 
 // ---- SPEC section 5's transition matrix ----
@@ -1273,14 +1273,14 @@ const SPEC_GROUPS: [string, EventType[]][] = [
 ];
 /** The five tables, as SPEC section 5 has them. */
 function specTables(): string {
-  const built = matrix();
+  const fromCode = matrix();
   return SPEC_GROUPS.map(([title, types]) =>
     [
       `**${title}**`,
       "",
       `| State | ${types.map((t) => `\`${t}\``).join(" | ")} |`,
       `|---|${types.map(() => "---").join("|")}|`,
-      ...ROWS.map((r) => `| \`${r}\` | ${types.map((t) => built[r][t].replaceAll(" | ", ", ")).join(" | ")} |`),
+      ...ROWS.map((r) => `| \`${r}\` | ${types.map((t) => fromCode[r][t].replaceAll(" | ", ", ")).join(" | ")} |`),
     ].join("\n"),
   ).join("\n\n");
 }
@@ -1334,7 +1334,7 @@ const asSet = (cell: string) =>
 
 test("SPEC section 5's transition matrix is the matrix built from transition(): every cell, none missing, none extra", () => {
   if (process.env.PRINT_SPEC_MATRIX) console.log(specTables());
-  const built = matrix();
+  const fromCode = matrix();
   const spec = specMatrix();
   const problems: string[] = spec.twice.map((k) => `${k}: in SPEC twice`);
   const known = new Set<string>();
@@ -1344,8 +1344,8 @@ test("SPEC section 5's transition matrix is the matrix built from transition(): 
       const got = spec.cells.get(key);
       known.add(key);
       if (got === undefined) problems.push(`${key}: missing in SPEC`);
-      else if (asSet(got) !== asSet(built[r][t]))
-        problems.push(`${key}: SPEC says "${got}", transition() gives "${built[r][t]}"`);
+      else if (asSet(got) !== asSet(fromCode[r][t]))
+        problems.push(`${key}: SPEC says "${got}", transition() gives "${fromCode[r][t]}"`);
     }
   }
   for (const key of spec.cells.keys())
@@ -1358,7 +1358,7 @@ test("SPEC section 5's transition matrix is the matrix built from transition(): 
   assert.equal(spec.cells.size, 16 * 24);
 });
 
-test("initial(): ticket 1, the lock request; lost() and cutResult() are today's sentence and rc 9998 result", () => {
+test("initial(): ticket 1, the lock request; lost() and cutResult() are the reset sentence and the rc 9998 result", () => {
   const first = initial(ENV);
   assert.deepEqual(first.machine.state, { s: "checking-lock", ticket: first.machine.issued });
   assert.deepEqual([first.machine.issued, first.machine.crashes, first.outcome], [1, 0, "taken"]);
@@ -1376,7 +1376,7 @@ test("initial(): ticket 1, the lock request; lost() and cutResult() are today's 
 type Looks = { s: RowName } & Record<string, unknown>;
 
 /** A scenario: a path, with each step's state, crash count and every effect, in order. */
-function play(start: At) {
+function play(start: Path) {
   let at = start;
   return {
     get at() {
@@ -1433,7 +1433,7 @@ const failedWith = (reason: FailReason, detail: string): Plain<Effect>[] => [
 ];
 const BOOM = "the engine crashed (boom)";
 
-const SCENARIOS: Record<string, () => At[]> = {
+const SCENARIOS: Record<string, () => Path[]> = {
   "1. a reset, then a crash of the new start, with late answers: ready once, on the last worker": () => {
     const p = play(row("ready"));
     assert.deepEqual(p.at.m.state, { s: "ready", ticket: 4 });
@@ -1715,13 +1715,11 @@ const SCENARIOS: Record<string, () => At[]> = {
           { do: "start-worker", ticket: 5, build: BUILD },
         ])
         .go({ type: "started" }, { s: "ready", ticket: 5 }, up, { crashes: 0 }); // ready, and nothing was sent
-      const before = p.at.trail.length;
       assert.ok(
         p.at.trail.every((t) => !t.step.effects.some((f) => f.do === "send-run")),
         "nothing is sent before the visitor runs again",
       );
       p.go(RUN, { s: "running", ticket: 5, run: HEAD }, [{ do: "send-run", ticket: 5, code: "display 1", head: HEAD }]);
-      assert.equal(p.at.trail.length, before + 1);
       // "Not now" after Start engine: the prompt closes, and nothing is left to drop
       const notNow = play(row("none"))
         .drop(RUN, "not-valid")
@@ -1787,7 +1785,7 @@ const SCENARIOS: Record<string, () => At[]> = {
     }
     return [updated, offline, lostLock];
   },
-  "15. a read op is outside the machine: the reset and the run's end beside it are ordinary steps": () => {
+  "15. a reset during a run, and a run's own end: ordinary steps": () => {
     const ended = result(0);
     return [
       play(row("running")).go({ type: "reset" }, { s: "starting-list", ticket: 5 }, [
@@ -1923,19 +1921,21 @@ test("property: every exit from breaking cancels the Break timer, before any end
 });
 
 test("property: every exit from downloading that is not that download's own end aborts it, once, with the state's ticket; no other transition aborts", () => {
-  let exits = 0;
+  const exits = new Set<string>(); // event and crash count
   for (const m of everyMove()) {
     const a = m.before.state;
     const aborts = m.step.effects.filter((e) => e.do === "abort-download");
     const own = m.event.type === "download-done" || m.event.type === "download-failed";
     if (a.s === "downloading" && m.step.machine.state.s !== "downloading" && !own) {
-      exits++;
+      exits.add(`${m.event.type} ${m.before.crashes}`);
       assert.deepEqual(aborts, [{ do: "abort-download", ticket: a.ticket }], says(m));
     } else {
       assert.deepEqual(aborts, [], says(m));
     }
   }
-  assert.ok(exits >= 4, "decline, stop-download and lock-lost, with the crash count at 0 and at 1");
+  assert.ok(exits.size >= 4, "decline, stop-download and lock-lost, with the crash count at 0 and at 1");
+  for (const exit of ["decline", "stop-download", "lock-lost"].flatMap((e) => [`${e} 0`, `${e} 1`]))
+    assert.ok(exits.has(exit), `${exit}: among ${[...exits].join(", ")}`);
 });
 
 test("property: one live worker: start-worker only from downloading and starting-list, into starting-worker with that ticket; a worker that is left is ended, once, and nothing else is", () => {

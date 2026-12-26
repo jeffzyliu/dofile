@@ -147,10 +147,10 @@ test("Restore the sample asks about a file that differs, in the clash dialog wit
   await store.write("helpers.do", bytes("* mine"));
   await openFile("helpers.do"); // made active
   const mine = D.stateOf("helpers.do");
-  const keep = answering([{ replace: false, isForRest: false }]);
+  const keepMine = answering([{ replace: false, isForRest: false }]);
   await sample.restoreSample();
-  keep.stop();
-  assert.deepEqual(keep.seen, [
+  keepMine.stop();
+  assert.deepEqual(keepMine.seen, [
     { dialog: { d: "clash", path: "helpers.do", index: 1, total: 1 }, words: Up.WORDS.sample },
   ]);
   assert.equal(text(await store.read("helpers.do")), "* mine", "kept");

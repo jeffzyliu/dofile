@@ -396,10 +396,7 @@ test("the smoke check after a deploy: both pages 200, the landing page links to 
 test("the filter keeps the names that contain what was typed, ignoring case and outer spaces", () => {
   const names = ["regress", "reshape", "summarize", "xtreg"];
   assert.deepEqual(filterNames(names, ""), names);
-  assert.deepEqual(
-    filterNames(names, "  RE "),
-    ["regress", "reshape", "xtreg"].filter((n) => n.includes("re")),
-  );
+  assert.deepEqual(filterNames(names, "  RE "), ["regress", "reshape", "xtreg"]);
   assert.deepEqual(filterNames(names, "reg"), ["regress", "xtreg"]);
   assert.deepEqual(filterNames(names, "zzz"), []);
 });

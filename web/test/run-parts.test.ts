@@ -199,32 +199,35 @@ test("a run's text drawn chunk by chunk has the parts it has when drawn at once,
   const unsaved = ["clean.do"];
 
   for (const input of [desktop, phone]) {
+    const cuts: number[] = [];
     for (let at = 0; at < whole.length; ) {
       at = Math.min(whole.length, at + 1 + random(300));
-      const grown = runParts(text(whole.slice(0, at), { streaming: true, unsaved }), input);
-      const atOnce = runParts(text(whole.slice(0, at), { runId: 2, unsaved }), input);
-      assert.deepEqual(grown.flat(), atOnce.flat(), `${input.phone ? "phone" : "desktop"}, cut at ${at}`);
+      cuts.push(at);
     }
+    // all the grown calls first: an at-once call between two would drop what the next one grows from
+    const grown = cuts.map((at) => runParts(text(whole.slice(0, at), { streaming: true, unsaved }), input).flat());
+    cuts.forEach((at, i) => {
+      const atOnce = runParts(text(whole.slice(0, at), { runId: 2, unsaved }), input);
+      assert.deepEqual(grown[i], atOnce.flat(), `${input.phone ? "phone" : "desktop"}, cut at ${at}`);
+    });
     const last = { unsaved, end: ended(199) };
     const graphs = [graph(1, 1), { ...graph(1, 1), runId: 2 } as Graph];
-    assert.deepEqual(
-      shape(runParts(text(whole, last), { ...input, graphs })),
-      shape(runParts(text(whole, { ...last, runId: 2 }), { ...input, graphs })),
-    );
+    const reused = shape(runParts(text(whole, last), { ...input, graphs }));
+    assert.deepEqual(reused, shape(runParts(text(whole, { ...last, runId: 2 }), { ...input, graphs })));
   }
 });
 
 test("a chunk costs what it changed: the lines before it are not classified again and keep their parts; a finished run keeps them all", (t) => {
   const long = Array.from({ length: 20_000 }, (_, i) => (i % 50 ? `line ${i}` : `. display ${i}`)).join("\n");
   const before = new Set(runParts(text(long, { streaming: true }), desktop).flat());
-  const tests = t.mock.method(RegExp.prototype, "test");
+  const regexTests = t.mock.method(RegExp.prototype, "test");
   const after = runParts(text(`${long}\nand\nmore\n`, { streaming: true }), desktop).flat();
-  const matched = tests.mock.callCount();
-  tests.mock.restore();
+  const triedCount = regexTests.mock.callCount();
+  regexTests.mock.restore();
   assert.equal(after.length, 2 * 20_002);
   const made = after.filter((p) => !before.has(p)).length;
   assert.ok(made < 1000, `${made} parts made for a chunk of two lines`);
-  assert.ok(matched < 1000, `${matched} patterns tried for a chunk of two lines`);
+  assert.ok(triedCount < 1000, `${triedCount} patterns tried for a chunk of two lines`);
 
   const finished = text(long, { runId: 5, end: ended(0) });
   const drawn = runParts(finished, { ...desktop, graphs: [] });

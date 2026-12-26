@@ -30,6 +30,8 @@ import {
 
 import { noteFor } from "#app/views/log/notes.ts";
 
+import { ENGINE_STATE_NAMES } from "./helpers.ts";
+
 test("Reset resets at once only when the engine is ready and nothing has run on it; anything else asks", () => {
   assert.equal(resetAsks("ready", 0), false, "a new engine, or one just reset");
   // anything a run can leave (data, e() and r(), globals, scalars, matrices, graphs) is held after a run, so it asks
@@ -127,25 +129,7 @@ test("the two notes (drafts) are chosen by the run's rc and error", () => {
 });
 
 test("the engine-state predicates over all sixteen states", () => {
-  const all = [
-    "checking-lock",
-    "checking-cache",
-    "none",
-    "asking",
-    "declined",
-    "downloading",
-    "starting-list",
-    "starting-worker",
-    "ready",
-    "running",
-    "breaking",
-    "waiting",
-    "failed",
-    "failed-twice",
-    "other-tab-idle",
-    "other-tab-taking",
-  ] as const satisfies readonly EngineState["s"][];
-  const members = (p: (st: EngineState) => boolean) => all.filter((s) => p({ s } as EngineState));
+  const members = (p: (st: EngineState) => boolean) => ENGINE_STATE_NAMES.filter((s) => p({ s } as EngineState));
   assert.deepEqual(members(engineUp), ["ready", "running", "breaking", "waiting"]);
   assert.deepEqual(members(runOn), ["running", "breaking", "waiting"]);
   assert.deepEqual(members(breakAsked), ["breaking", "waiting"]);

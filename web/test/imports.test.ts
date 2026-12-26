@@ -36,10 +36,10 @@ function code(text: string, blank = false): string {
   const n = text.length;
   const templates: number[] = []; // the brace depth at which each open `${` closes
   let depth = 0;
-  let last = ""; // last: the last character of code that is not a space
-  const value = () =>
-    last === "" ||
-    "(,=:[!&|?{};+-*%<>~^".includes(last) ||
+  let lastChar = ""; // not a space
+  const isValueExpected = () =>
+    lastChar === "" ||
+    "(,=:[!&|?{};+-*%<>~^".includes(lastChar) ||
     /\b(return|typeof|case|in|of|void|throw|new|delete|do|else)$/.test(out.trimEnd());
   for (let i = 0; i < n; ) {
     const c = text[i];
@@ -59,7 +59,7 @@ function code(text: string, blank = false): string {
       while (j < n && text[j] !== c && text[j] !== "\n") j += text[j] === "\\" ? 2 : 1;
       out += blank ? c + c : text.slice(i, j + 1);
       i = j + 1;
-      last = c;
+      lastChar = c;
       continue;
     }
     if (c === "`" || (c === "}" && templates.at(-1) === depth)) {
@@ -71,27 +71,27 @@ function code(text: string, blank = false): string {
       out += blank ? (c === "`" ? "`" : "}") + (open ? "${" : "`") : text.slice(i, j + (open ? 2 : 1));
       if (open) templates.push(depth);
       i = j + (open ? 2 : 1);
-      last = open ? "{" : "`";
+      lastChar = open ? "{" : "`";
       continue;
     }
-    if (c === "/" && value()) {
+    if (c === "/" && isValueExpected()) {
       // a regular expression
       let j = i + 1;
-      let set = false;
-      while (j < n && (set || text[j] !== "/") && text[j] !== "\n") {
-        if (text[j] === "[") set = true;
-        else if (text[j] === "]") set = false;
+      let inClass = false;
+      while (j < n && (inClass || text[j] !== "/") && text[j] !== "\n") {
+        if (text[j] === "[") inClass = true;
+        else if (text[j] === "]") inClass = false;
         j += text[j] === "\\" ? 2 : 1;
       }
       out += blank ? "//" : text.slice(i, j + 1);
       i = j + 1;
-      last = "/";
+      lastChar = "/";
       continue;
     }
     if (c === "{") depth++;
     if (c === "}") depth--;
     out += c;
-    if (!/\s/.test(c)) last = c;
+    if (!/\s/.test(c)) lastChar = c;
     i++;
   }
   return out;
@@ -263,7 +263,8 @@ test("a ticket is made in one place: the cast to Ticket occurs once in the whole
 test("the transport knows no state name, and run.ts does not read the engine's state", () => {
   const client = SRC.filter((f) => LAYER.pageTransport.test(f));
   assert.ok(client.length > 0, "the walk found the transport");
-  const names = /"(ready|running|breaking|waiting|starting-list|starting-worker|asking|declined|downloading)"/;
+  const names =
+    /"(none|checking-lock|checking-cache|ready|running|breaking|waiting|starting-list|starting-worker|asking|declined|downloading|failed-twice|other-tab-idle|other-tab-taking)"/;
   for (const f of client) assert.equal(count(source(f), names), 0, `${f} names a state`);
   assert.ok(SRC.includes(LAYER.engineState), "the walk found the engine's state module");
   assert.deepEqual(
@@ -278,7 +279,7 @@ test("no CSS reads data-engine, and no view spells a set of engine state names",
   for (const f of files("src", /\.css$/))
     assert.equal(count(readFileSync(join(web, f), "utf8"), /data-engine/), 0, `${f} reads data-engine`);
   const names =
-    "(?:ready|running|breaking|waiting|starting-list|starting-worker|downloading|other-tab-idle|other-tab-taking)";
+    "(?:checking-lock|checking-cache|failed|failed-twice|ready|running|breaking|waiting|starting-list|starting-worker|downloading|other-tab-idle|other-tab-taking)";
   const set = new RegExp(`"${names}"\\s*(?:\\|\\||&&|,)\\s*(?:[\\w.]+\\s*===?\\s*)?"${names}"`);
   for (const f of SRC.filter((f) => f.endsWith(".tsx")))
     assert.equal(
@@ -292,11 +293,8 @@ test("no CSS reads data-engine, and no view spells a set of engine state names",
 // gray), so every :hover rule of the stylesheets is inside `@media (hover: hover)`.
 test("every :hover rule is inside (hover: hover)", () => {
   const outside: string[] = [];
-  for (const file of ["../src/styles/ui.css", "../src/styles/app.css", "../src/site/site.css"]) {
-    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), file), "utf8").replace(
-      /\/\*[\s\S]*?\*\//g,
-      "",
-    );
+  for (const file of files("src", /\.css$/)) {
+    const css = readFileSync(join(web, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     const stack: string[] = [];
     let buf = "";
     for (const ch of css) {
@@ -408,7 +406,7 @@ test("a state module imports values only from the signals package, lib/, engine/
 const STARTS =
   /^(?:(?:export\s+)?const\s[^=\n]+=\s*)?\[?(?:(?:globalThis|window)\.)?(?:effect|setTimeout|setInterval|addEventListener)\(|^\S*\.(?:addEventListener|subscribe)\b/m;
 
-test("no module of the page has a variable at the top level but a controller, which has one, and none starts an effect, timer or listener when it is imported", () => {
+test("no module of src/app/{state,lib,ui,views,controllers} has a variable at the top level but a controller, which has one, and none starts an effect, timer or listener when it is imported", () => {
   const layers = ["state", "lib", "ui", "views", "controllers"].map((l) => files(`src/app/${l}`));
   assert.ok(
     layers.every((l) => l.length > 5),

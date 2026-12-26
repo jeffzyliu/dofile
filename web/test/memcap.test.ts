@@ -45,7 +45,7 @@ test("a mobile browser (userAgentData.mobile) and a device with 4 GB or less are
   assert.match(chooseCap(device({ deviceMemory: 4 }), null).why, /deviceMemory 4/);
 });
 
-test("?memcap=<MB> overrides the rule in both directions, and 0 is no cap; anything else is ignored with a say", () => {
+test("?memcap=<MiB> overrides the rule in both directions, and 0 is no cap; anything else is ignored with a say", () => {
   assert.deepEqual(chooseCap(device(), "400"), { mib: 400, why: "?memcap=400" });
   assert.equal(chooseCap(device({ userAgent: IPHONE }), "0").mib, 0);
   assert.equal(chooseCap(device({ userAgent: IPHONE }), "1500").mib, 1500);

@@ -37,7 +37,7 @@ test("numpy.linalg raises LinAlgError after the browser host starts, and the eng
     assert.deepEqual(JSON.parse(py.runPython(PROBE)), { inv: "NaN", solve: "NaN", cholesky: "NaN" });
   });
 
-  await t.test("after browser.start() all three raise, scipy was never affected", () => {
+  await t.test("after browser.start() all three raise, scipy's cholesky raises too", () => {
     py.FS.mkdirTree("/work");
     py.runPython("from dofile import browser; browser.start('/work')");
     assert.deepEqual(JSON.parse(py.runPython(PROBE)), { inv: "raises", solve: "raises", cholesky: "raises" });
@@ -50,7 +50,7 @@ except np.linalg.LinAlgError:
     nan_outcome = "raises"
 nan_outcome`),
       "raises",
-      "cholesky of a NaN matrix raises on CPython",
+      "cholesky of a NaN matrix raises, as on CPython",
     );
     assert.equal(
       py.runPython(`

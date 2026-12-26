@@ -172,9 +172,9 @@ test("Download all with nothing to download (no files, or folders only) makes no
   store.blocked = false;
   await heard();
   writable(S.announce).value = "";
-  let zips = 0;
+  let zipCount = 0;
   store.zip = async () => {
-    zips++;
+    zipCount++;
     return new Blob([]);
   };
   assert.equal(await downloadAll(), false);
@@ -182,7 +182,7 @@ test("Download all with nothing to download (no files, or folders only) makes no
   await afterRun([]); // lists the store again
   assert.equal(S.hasFiles.value, false, "a folder is not a file");
   assert.equal(await downloadAll(), false);
-  assert.equal(zips, 0, "no empty zip");
+  assert.equal(zipCount, 0, "no empty zip");
   assert.equal(await heard(), "", "nothing said");
   assert.deepEqual(banners(), [], "nothing shown");
   store.list = async () => [
@@ -211,11 +211,11 @@ test("Download all: a store that cannot make the zip adds one banner (a second f
     assert.equal(await downloadAll(), false); // "Try again", failing again
     assert.deepEqual(banners(), [{ b: "download-failed" }], "replaced, not stacked");
     // a download that works: the zip goes to the browser and the banner goes
-    let clicked = 0;
+    let clickCount = 0;
     globalThis.document = {
       createElement: () => ({
         click: () => {
-          clicked++;
+          clickCount++;
         },
         remove() {},
       }),
@@ -223,7 +223,7 @@ test("Download all: a store that cannot make the zip adds one banner (a second f
     } as unknown as Document;
     store.zip = async () => new File(["zip"], "dofile.zip");
     assert.equal(await downloadAll(), true);
-    assert.equal(clicked, 1);
+    assert.equal(clickCount, 1);
     assert.deepEqual(banners(), []);
   } finally {
     globalThis.document = doc;

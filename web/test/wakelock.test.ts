@@ -9,31 +9,7 @@ import type { EngineState, EngineStateName } from "#app/types.ts";
 
 import { WAKE_LOCK, wantsWakeLock, watchWakeLock } from "#app/controllers/wakelock.ts";
 
-import { tick } from "./helpers.ts";
-
-/** Every engine state name. A name missing here does not compile (the check below), and the table must have the
- *  same. */
-const NAMES = [
-  "checking-lock",
-  "checking-cache",
-  "none",
-  "asking",
-  "declined",
-  "downloading",
-  "starting-list",
-  "starting-worker",
-  "ready",
-  "running",
-  "breaking",
-  "waiting",
-  "failed",
-  "failed-twice",
-  "other-tab-idle",
-  "other-tab-taking",
-] as const satisfies readonly EngineStateName[];
-export type NamesChecked = [EngineStateName] extends [(typeof NAMES)[number]] ? true : never;
-const _checked: NamesChecked = true;
-void _checked;
+import { ENGINE_STATE_NAMES, tick } from "./helpers.ts";
 
 const WORKING = new Set<EngineStateName>([
   "downloading",
@@ -45,8 +21,8 @@ const WORKING = new Set<EngineStateName>([
 ]);
 
 test("the policy: the lock is wanted while the engine works for the visitor, in no other state, and the table has every name", () => {
-  assert.deepEqual(Object.keys(WAKE_LOCK).sort(), [...NAMES].sort());
-  for (const name of NAMES) assert.equal(wantsWakeLock(name), WORKING.has(name), name);
+  assert.deepEqual(Object.keys(WAKE_LOCK).sort(), [...ENGINE_STATE_NAMES].sort());
+  for (const name of ENGINE_STATE_NAMES) assert.equal(wantsWakeLock(name), WORKING.has(name), name);
 });
 
 class Sentinel extends EventTarget {
@@ -111,14 +87,14 @@ function fakeDocument() {
   };
 }
 
-const at = (s: EngineStateName) => ({ s }) as EngineState;
+const inState = (s: EngineStateName) => ({ s }) as EngineState;
 
 function setup(start: EngineStateName = "ready") {
-  const engine = signal<EngineState>(at(start));
+  const engine = signal<EngineState>(inState(start));
   const lock = fakeWakeLock();
   const page = fakeDocument();
   const watcher = watchWakeLock({ wakeLock: lock.wakeLock, doc: page.doc, engine });
-  return { engine, lock, page, watcher, go: (s: EngineStateName) => (engine.value = at(s)) };
+  return { engine, lock, page, watcher, go: (s: EngineStateName) => (engine.value = inState(s)) };
 }
 
 test("a run takes the lock and its end lets it go; an idle engine asks for none", async () => {
@@ -218,10 +194,10 @@ test("a request still pending when the run ends is let go when it arrives; one t
 });
 
 test("no wakeLock in the browser: the watcher does nothing", () => {
-  const engine = signal<EngineState>(at("running"));
+  const engine = signal<EngineState>(inState("running"));
   const page = fakeDocument();
   const { stop } = watchWakeLock({ wakeLock: null, doc: page.doc, engine });
-  engine.value = at("ready");
+  engine.value = inState("ready");
   page.show(false);
   stop();
   const none = watchWakeLock({ wakeLock: undefined, doc: null, engine });

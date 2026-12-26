@@ -17,12 +17,12 @@ import { bytes, text } from "./helpers.ts";
 
 const DIR = 0o040000;
 const FILE = 0o100000;
-type Node = { dir: boolean; data: Uint8Array; mtime: number };
+type MemNode = { dir: boolean; data: Uint8Array; mtime: number };
 const errno = (n: number) => Object.assign(new Error(`errno ${n}`), { errno: n });
 
 // MEMFS as the mirror sees it: a write stamps the time, a truncation does not (truncate), mkdirTree passes over a file.
 function memfs() {
-  const nodes = new Map<string, Node>([["/", { dir: true, data: new Uint8Array(), mtime: 0 }]]);
+  const nodes = new Map<string, MemNode>([["/", { dir: true, data: new Uint8Array(), mtime: 0 }]]);
   const parentIsDir = (p: string) => nodes.get(posix.dirname(p))?.dir === true;
   let cwd = "/";
   const fs: MirrorFS & { failWrites: boolean } = {
@@ -54,10 +54,10 @@ function memfs() {
       nodes.delete(p);
     },
     mkdirTree(p) {
-      let at = "";
+      let dir = "";
       for (const part of p.split("/").filter(Boolean)) {
-        at += `/${part}`;
-        if (!nodes.has(at)) nodes.set(at, { dir: true, data: new Uint8Array(), mtime: Date.now() });
+        dir += `/${part}`;
+        if (!nodes.has(dir)) nodes.set(dir, { dir: true, data: new Uint8Array(), mtime: Date.now() });
       }
     },
     writeFile(p, data) {
@@ -85,13 +85,13 @@ const record = (path: string, body: string, mtime: number) => ({
 // The store as the mirror sees it: what takeAll gives, and per applyRun what it was given and what the page changed.
 function fakeStore(copy: StoreCopy = { infos: [], data: [] }) {
   const store = {
-    runs: [] as RunChange[][],
+    applied: [] as RunChange[][],
     refuse: null as Error | null,
     quota: Number.POSITIVE_INFINITY, // the most bytes one transaction may write
     resync: noResync(),
     takeAll: async () => copy,
     async applyRun(changes: RunChange[]): Promise<AppliedRun> {
-      store.runs.push(changes);
+      store.applied.push(changes);
       if (store.refuse) throw store.refuse;
       if (changes.reduce((n, c) => n + (c.data?.length ?? 0), 0) > store.quota)
         throw Object.assign(new Error("quota"), { name: "QuotaExceededError" });
@@ -112,7 +112,8 @@ async function mirrorOf(copy?: StoreCopy) {
   const write = (path: string, body: string) => fs.writeFile(`/work/${path}`, bytes(body));
   return { fs, nodes, store, mirror, file, write };
 }
-const changed = (changes: RunChange[] | undefined) => (changes ?? []).map((c) => `${c.status} ${c.path}`).sort();
+const describeChanges = (changes: RunChange[] | undefined) =>
+  (changes ?? []).map((c) => `${c.status} ${c.path}`).sort();
 
 test("mount's copy puts each record in /work with its time; the hidden folder is not listed", async () => {
   const a = record("a.do", "display 1\n", 1700000000000);
@@ -170,7 +171,7 @@ test("sync puts the page's version of each path the journal named into /work: a 
     dirs: ["made/sub"],
   };
   await mirror.sync();
-  assert.deepEqual(changed(store.runs[0]), [], "sync takes the journal with no changes");
+  assert.deepEqual(store.applied, [[]], "sync takes the journal with no changes");
   assert.equal(text(file("a.do")!.data), "page's");
   assert.equal(file("a.do")!.mtime, 5);
   assert.equal(file("gone"), undefined);
@@ -203,7 +204,7 @@ test("a run: created, a same-size rewrite (time only), emptied (size only), dele
     return readFile(p);
   };
   const result = await mirror.saveRun(before);
-  assert.deepEqual(changed(store.runs[0]), [
+  assert.deepEqual(describeChanges(store.applied[0]), [
     "created new.do",
     "created to.do",
     "modified empty.do",
@@ -211,14 +212,14 @@ test("a run: created, a same-size rewrite (time only), emptied (size only), dele
     "removed delete.do",
     "removed from.do",
   ]);
-  assert.equal(store.runs[0].find((c) => c.path === "empty.do")!.data!.length, 0);
+  assert.equal(store.applied[0].find((c) => c.path === "empty.do")!.data!.length, 0);
   assert.ok(!read.includes("/work/same.do"), "an untouched file is not read");
   assert.equal(result.files.length, 6);
   assert.equal(result.store_error, undefined);
 
   const idle = await mirror.saveRun(mirror.beforeRun());
   assert.deepEqual(idle, { files: [], skipped: [] });
-  assert.equal(store.runs.length, 1, "a run that changed nothing does not call the store");
+  assert.equal(store.applied.length, 1, "a run that changed nothing does not call the store");
 });
 
 test("a file the page saved twice in one ms is stamped ahead of the clock: beforeRun waits past it too", async () => {
@@ -242,7 +243,7 @@ test("a write the store refused is tried again by the next run, until the page r
   store.refuse = null;
   before = mirror.beforeRun();
   await mirror.saveRun(before); // this run changed nothing: the refused writes go again
-  assert.deepEqual(changed(store.runs.at(-1)), ["created out.csv", "modified a.do"]);
+  assert.deepEqual(describeChanges(store.applied.at(-1)), ["created out.csv", "modified a.do"]);
 
   store.refuse = new Error("quota");
   before = mirror.beforeRun();
@@ -254,7 +255,7 @@ test("a write the store refused is tried again by the next run, until the page r
   store.resync = { paths: ["out.csv"], infos: [page.info], data: [page.data], dirs: [] };
   await mirror.sync(); // the page wrote out.csv: /work has its version, and the run's is not owed any more
   await mirror.saveRun(mirror.beforeRun());
-  assert.deepEqual(changed(store.runs.at(-1)), ["modified a.do"]);
+  assert.deepEqual(describeChanges(store.applied.at(-1)), ["modified a.do"]);
 });
 
 test("a file over the quota does not keep the run's other files, or a later run's, from being saved", async () => {
@@ -281,7 +282,7 @@ test("a file over the quota does not keep the run's other files, or a later run'
 
   store.quota = 100;
   result = await mirror.saveRun(mirror.beforeRun());
-  assert.deepEqual(changed(store.runs.at(-1)), ["created big.dta"]);
+  assert.deepEqual(describeChanges(store.applied.at(-1)), ["created big.dta"]);
   assert.equal(result.store_error, undefined);
 });
 
@@ -301,12 +302,16 @@ test("a run's deletions wait until all its files are kept: the store never loses
     ["small.csv", "empty"],
   );
   assert.equal(result.store_error, "out/new.dta (quota); the files it deleted stay stored until these are kept");
-  const kept = store.runs.slice(1).filter((r) => !r.some((c) => c.path === "out/new.dta"));
-  assert.deepEqual(kept.flatMap(changed), ["created small.csv", "created empty"], "no deletion, and no folder of it");
+  const kept = store.applied.slice(1).filter((r) => !r.some((c) => c.path === "out/new.dta"));
+  assert.deepEqual(
+    kept.flatMap(describeChanges),
+    ["created small.csv", "created empty"],
+    "no deletion, and no folder of it",
+  );
 
   store.quota = 100;
   assert.equal((await mirror.saveRun(mirror.beforeRun())).store_error, undefined);
-  assert.deepEqual(changed(store.runs.at(-1)), ["created out", "created out/new.dta", "removed old.dta"]);
+  assert.deepEqual(describeChanges(store.applied.at(-1)), ["created out", "created out/new.dta", "removed old.dta"]);
 });
 
 // A quota on all the store holds, as a browser's: what each applyRun leaves is in `kept` (path -> bytes, null a folder).
@@ -380,7 +385,7 @@ test("a store that fails for another reason than the quota is asked once", async
   write("a", "1");
   write("b", "2");
   assert.equal((await mirror.saveRun(before)).store_error, "broken");
-  assert.equal(store.runs.length, 1);
+  assert.equal(store.applied.length, 1);
 });
 
 test("a file that cannot be read keeps no other out: it is named, holds the run's deletions, and is saved by a later run", async () => {
@@ -409,13 +414,13 @@ test("a file that cannot be read keeps no other out: it is named, holds the run'
   write("big.dta", "x".repeat(50));
   result = await mirror.saveRun(before);
   assert.match(result.store_error!, /^big\.dta, out\/huge\.dta \(Array buffer allocation failed; quota\)/);
-  assert.ok(!store.runs.flat().some((c) => c.status === "removed"));
+  assert.ok(!store.applied.flat().some((c) => c.status === "removed"));
 
   store.quota = 100;
   fs.readFile = readFile;
   result = await mirror.saveRun(mirror.beforeRun());
   assert.equal(result.store_error, undefined);
-  assert.deepEqual(changed(store.runs.at(-1)), [
+  assert.deepEqual(describeChanges(store.applied.at(-1)), [
     "created big.dta",
     "created out",
     "created out/huge.dta",
@@ -434,14 +439,14 @@ test("files saved apart: one under a folder the page removed meanwhile is skippe
   const applyRun = store.applyRun;
   store.applyRun = async (changes) => {
     // the page's removal of out/ is in the journal: the first call that succeeds takes it
-    if (store.runs.length === 1) store.resync = { paths: ["out"], infos: [], data: [], dirs: [] };
+    if (store.applied.length === 1) store.resync = { paths: ["out"], infos: [], data: [], dirs: [] };
     return applyRun(changes);
   };
   const result = await mirror.saveRun(before);
   assert.deepEqual(result.skipped, ["out/x.csv"]);
   assert.equal(result.store_error, "big.dta (quota)");
   assert.equal(file("out/x.csv"), undefined);
-  assert.ok(!store.runs.slice(1).some((r) => r.some((c) => c.path === "out/x.csv")));
+  assert.ok(!store.applied.slice(1).some((r) => r.some((c) => c.path === "out/x.csv")));
 });
 
 test("the page renames, removes or replaces the folder a do-file has cd'd into", async () => {
@@ -711,8 +716,8 @@ async function sequence(seed: number, steps: string[]) {
   const roll = dice(seed);
   const pick = <T>(from: readonly T[]): T => from[roll(from.length)];
   const PATHS = ["a", "b", "a/a", "a/b", "b/a", "a/a/a", "a/a/b", "b/a/a"] as const;
-  const at = await overStore(100, seed % 3 ? { "a/a/a": 5, b: 30 } : { a: 90 });
-  const { store, now } = at;
+  const mirrored = await overStore(100, seed % 3 ? { "a/a/a": 5, b: 30 } : { a: 90 });
+  const { store, now } = mirrored;
   const under = (path: string, top: string) => path === top || path.startsWith(`${top}/`);
   let fill = 0; // each write's bytes differ from all others
   const bodies = async () => {
@@ -721,7 +726,9 @@ async function sequence(seed: number, steps: string[]) {
     return out;
   };
   const work = () =>
-    new Map(at.mirror.walk().map((i) => [i.path, i.dir ? "dir" : `${at.nodes.get(`/work/${i.path}`)!.data}`]));
+    new Map(
+      mirrored.mirror.walk().map((i) => [i.path, i.dir ? "dir" : `${mirrored.nodes.get(`/work/${i.path}`)!.data}`]),
+    );
   const same = (stored: Map<string, string>, why: string) =>
     assert.deepEqual([...stored].sort(), [...work()].sort(), `the store (first) is /work: ${why}`);
 
@@ -731,28 +738,28 @@ async function sequence(seed: number, steps: string[]) {
       const what = roll(5);
       if (what < 2) {
         steps.push(`  rm ${path}`);
-        at.remove(path);
+        mirrored.remove(path);
         continue;
       }
       // in the way: files above it, and what is there
       const parts = path.split("/");
       for (let k = 1; k < parts.length; k++) {
         const up = parts.slice(0, k).join("/");
-        if (at.nodes.get(`/work/${up}`)?.dir === false) at.remove(up);
+        if (mirrored.nodes.get(`/work/${up}`)?.dir === false) mirrored.remove(up);
       }
-      const there = at.nodes.get(`/work/${path}`);
+      const there = mirrored.nodes.get(`/work/${path}`);
       if (what === 2) {
-        if (there?.dir === false) at.remove(path);
+        if (there?.dir === false) mirrored.remove(path);
         steps.push(`  mkdir ${path}`);
-        at.fs.mkdirTree(`/work/${path}`);
+        mirrored.fs.mkdirTree(`/work/${path}`);
         continue;
       }
-      if (there?.dir) at.remove(path);
+      if (there?.dir) mirrored.remove(path);
       const size = pick([0, 1, 3, 20, 60, 150]);
       steps.push(`  write ${path} ${size}`);
       if (!size && there?.dir === false)
         there.data = new Uint8Array(); // MEMFS stamps no time on a truncation
-      else at.write(path, size, ++fill % 256);
+      else mirrored.write(path, size, ++fill % 256);
     }
   };
 
@@ -813,7 +820,7 @@ async function sequence(seed: number, steps: string[]) {
       steps.push("between runs");
       const left = work();
       await pageEdits();
-      await at.mirror.sync();
+      await mirrored.mirror.sync();
       const has = await bodies();
       check(has);
       workKeeps(left);
@@ -826,14 +833,14 @@ async function sequence(seed: number, steps: string[]) {
 
     if (roll(8) === 0) {
       steps.push("run, and a crash in it");
-      at.mirror.beforeRun();
+      mirrored.mirror.beforeRun();
       runEdits();
       if (roll(2)) await pageEdits();
       const stored = await bodies();
       // the op was in the queue; it may fail where the run left a file in the place of a folder: the worker ends anyway
-      if (roll(2)) await at.mirror.sync().catch(() => {});
+      if (roll(2)) await mirrored.mirror.sync().catch(() => {});
       assert.deepEqual(await bodies(), stored, "a run that is cut changes nothing in the store");
-      await at.restart();
+      await mirrored.restart();
       same(stored, "after a restart");
       owing = false;
       continue;
@@ -848,7 +855,7 @@ async function sequence(seed: number, steps: string[]) {
       throw new Error("disk");
     };
     const unreadable = roll(8) === 0 ? pick(PATHS) : null;
-    const { fs } = at;
+    const { fs } = mirrored;
     const { readFile } = fs;
     fs.readFile = (path) => {
       if (path === `/work/${unreadable}`) throw new RangeError("no memory");
@@ -858,7 +865,7 @@ async function sequence(seed: number, steps: string[]) {
       `run, quota ${now.quota}${unreadable ? `, ${unreadable} cannot be read` : ""}${failsAt ? `, save ${failsAt} fails` : ""}`,
     );
     let left!: Map<string, string>;
-    const result = await at.run(() => {
+    const result = await mirrored.run(() => {
       runEdits();
       left = work();
     });
@@ -866,8 +873,8 @@ async function sequence(seed: number, steps: string[]) {
     now.beforeSave = async () => {};
     owing = Boolean(result.store_error);
     steps.push(`  = ${JSON.stringify(result)}`);
-    assert.equal(at.mirror.takeOutOfStep(), null);
-    await at.mirror.sync();
+    assert.equal(mirrored.mirror.takeOutOfStep(), null);
+    await mirrored.mirror.sync();
     const has = await bodies();
     check(has);
     workKeeps(left);
@@ -895,11 +902,11 @@ async function sequence(seed: number, steps: string[]) {
 
   now.quota = Number.POSITIVE_INFINITY;
   steps.push("room for all");
-  const last = await at.run(() => {});
+  const last = await mirrored.run(() => {});
   assert.equal(last.store_error, undefined);
   const stored = await bodies();
   same(stored, "at the end");
-  await at.restart();
+  await mirrored.restart();
   same(stored, "in the next worker");
 }
 

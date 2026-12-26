@@ -186,9 +186,9 @@ test("with no worker nothing is journalled; with one, each change adds a pending
     assert.deepEqual(args, [], "sync carries nothing");
     rowsAtSync.push(pendingRows(store));
   });
-  let changes = 0;
+  let changeCount = 0;
   store.onChange = () => {
-    changes++;
+    changeCount++;
   };
   await store.write("a.do", bytes("12"));
   assert.deepEqual(
@@ -206,7 +206,7 @@ test("with no worker nothing is journalled; with one, each change adds a pending
     { op: "remove", path: "d/e" },
   ]);
   assert.equal(rowsAtSync.length, 4, "one sync for each change");
-  assert.equal(changes, 4);
+  assert.equal(changeCount, 4);
 
   // the worker's side: takeAll gives every record and empties the journal; applyRun([]) (the worker's sync) on an empty
   // journal gives nothing to take

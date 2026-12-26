@@ -35,8 +35,8 @@ test("stage: the wheels and Pyodide's runtime are copied, the record is written 
   assert.equal(existsSync(`${dir}/snapshot/manifest.json`), true, "the snapshot is not the stage's");
 });
 
-test("staged: no record, another wheel, extra wheel or Pyodide, and a missing or cut-short file each give a reason with the fix", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "dofile-staged-"));
+test("stageStaleness: no record, another wheel, extra wheel or Pyodide, and a missing or cut-short file each give a reason with the fix", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "dofile-stale-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const now = inputs();
   assert.match(stageStaleness(now, dir)!, /nothing is staged in .*Run `npm run stage` in web\/$/, "no stage.json");

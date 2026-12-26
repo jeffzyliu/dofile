@@ -97,12 +97,12 @@ test("a store call that does not answer in time rejects its turn (TurnTimeout) a
       late = () => write.call(store, path, data).then(resolve, reject); // the store gets to it later
     });
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  let after = false;
+  let resumed = false;
   let ended = false;
   const turn = fileTurn(function* (io) {
     try {
       yield* io.write("late.do", bytes("late"));
-      after = true;
+      resumed = true;
     } finally {
       ended = true;
     }
@@ -115,7 +115,7 @@ test("a store call that does not answer in time rejects its turn (TurnTimeout) a
     t.mock.timers.reset();
     store.write = write;
   }
-  assert.equal(after, false, "the body is not told the write was done");
+  assert.equal(resumed, false, "the body is not told the write was done");
   assert.equal(ended, true, "its finally block ran");
   late();
   const read = await fileTurn(function* (io) {
@@ -124,7 +124,7 @@ test("a store call that does not answer in time rejects its turn (TurnTimeout) a
   assert.equal(read, "late", "the late write is applied before the next turn's read");
 });
 
-test("the store applies and answers the page's calls in the order they are made (02-F10)", async () => {
+test("the store applies and answers the page's calls in the order they are made", async () => {
   await store.write("a.do", bytes("1"));
   const order: string[] = [];
   const note = (name: string, call: Promise<unknown>) =>

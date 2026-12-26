@@ -311,15 +311,7 @@ test("a read of the part that throws (its bytes copied out, a copy a phone may n
   w.g.startupAnswered();
   w.g.runArrived();
   w.g.runStarts();
-  const slice = Uint8Array.prototype.slice;
-  const copyOut = t.mock.method(
-    Uint8Array.prototype,
-    "slice",
-    function (this: Uint8Array, start?: number, end?: number) {
-      if (end === SIZE) throw new RangeError("Array buffer allocation failed");
-      return slice.call(this, start, end);
-    },
-  );
+  const copyOut = failReads(t);
   const why = w.wait();
   copyOut.mock.restore();
   assert.match(why, /could not be read \(Array buffer allocation failed\)/);
@@ -336,6 +328,10 @@ test("a read that throws in the browser decoder's own task is not damage and doe
   const reads = failReads(t);
   w.g.startupAnswered();
   await sleep(IDLE_MS / 2);
+  assert.ok(
+    reads.mock.calls.some((c) => c.error),
+    "a read threw",
+  );
   reads.mock.restore();
   assert.deepEqual(w.posted, []);
   w.g.runArrived();
@@ -351,6 +347,10 @@ test("a read that throws in an idle step is not damage: nothing is posted or wri
   const reads = failReads(t);
   w.g.startupAnswered();
   await sleep(3 * IDLE_MS);
+  assert.ok(
+    reads.mock.calls.some((c) => c.error),
+    "a read threw",
+  );
   reads.mock.restore();
   assert.deepEqual(w.posted, []);
   assert.deepEqual(w.written, []);

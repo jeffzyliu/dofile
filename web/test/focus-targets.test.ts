@@ -152,14 +152,14 @@ test("of several entries of one name the first shown one takes the focus", () =>
 test("an entry follows its getter, and unregistering ends it", () => {
   const a = fake();
   const b = fake();
-  let at: HTMLElement = a;
-  const off = register("editor", { get: () => at });
+  let target: HTMLElement = a;
+  const off = register("editor", { get: () => target });
 
   focusNow("editor");
 
   assert.equal(doc.activeElement, a);
 
-  at = b;
+  target = b;
   focusNow("editor");
 
   assert.equal(doc.activeElement, b);

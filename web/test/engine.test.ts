@@ -139,10 +139,10 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
   timeout: 180_000,
 }, async (t) => {
   const said: Answer<"start-worker">[] = [];
-  const { store, createWorker: storeWorker } = pageStore();
+  const { store, createWorker: storedWorker } = pageStore();
   let buffer!: Int32Array; // the live worker's interrupt buffer, as its boot was given it
   const createWorker = () => {
-    const w = storeWorker();
+    const w = storedWorker();
     const post = w.postMessage.bind(w);
     w.postMessage = (m: unknown, t?: unknown) => {
       const sent = m as { op?: string; args?: { interruptBuffer?: Int32Array | null } };
@@ -257,7 +257,7 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
       assert.equal(setup.rc, 0, setup.log);
       const unchangedByEveryReadOp = async (graphs: boolean) => {
         const before = await fingerprint(eng, graphs);
-        // the helper itself changes nothing it reads: this covers the five read ops it is made of
+        // the helper itself changes nothing it reads: this covers the six read ops it is made of
         assert.deepEqual(await fingerprint(eng, graphs), before, "fingerprint() twice in a row");
         for (const op of Object.keys(READ_ARGS) as (keyof ReadOps)[]) {
           for (const args of READ_ARGS[op]) {
@@ -490,7 +490,7 @@ test("engine from a memory snapshot: native code, graphs, files, Break; the work
       'clear\nset obs 80\ngen x = _n\ngen y = 2*x + mod(_n, 5)\nregress y x\ndisplay "B=" %12.8f _b[x]\nscatter y x\ndisplay normal(1.96)',
     );
     assert.equal(r.rc, 0, r.log);
-    assert.match(r.log, /B=\s+2\.00000000|B=\s+1\.99\d+|B=\s+2\.0\d+/);
+    assert.match(r.log, /B=\s+2\.00000000/);
     assert.match(r.log, /\.97500\d+/);
     assert.equal(r.images.length, 1);
     await store.write("notes.txt", bytes("hi"));
@@ -512,7 +512,7 @@ test("a heap cap on a snapshot start: a big allocation fails as r(909), the data
   timeout: 180_000,
   skip: !haveSnapshot && "no current snapshot: npm run snapshot",
 }, async () => {
-  const CAP_MB = 400; // above the restored heap (130 MB), well under what 10 million doubles and their copies need
+  const CAP_MIB = 400; // above the restored heap (130 MB), well under what 10 million doubles and their copies need
   const { store, createWorker } = pageStore();
   const eng = new EngineClient({
     createWorker,
@@ -521,7 +521,7 @@ test("a heap cap on a snapshot start: a big allocation fails as r(909), the data
     buildId: buildId(STAMP, current),
     startFiles: startFiles!,
     snapshotURL: new URL("../public/snapshot/", import.meta.url).href,
-    memcap: CAP_MB,
+    memcap: CAP_MIB,
     store,
   });
   await startWorker(eng, await eng.build());
@@ -530,7 +530,7 @@ test("a heap cap on a snapshot start: a big allocation fails as r(909), the data
   assert.equal(r.rc, 909, r.log);
   assert.match(r.error ?? "", /refuses to provide memory/);
   const { heap_bytes } = await eng.query("memory");
-  assert.ok(heap_bytes <= CAP_MB * 1024 * 1024, `the heap (${heap_bytes}) is within the cap`);
+  assert.ok(heap_bytes <= CAP_MIB * 1024 * 1024, `the heap (${heap_bytes}) is within the cap`);
   const after = await runOn(eng, "describe, short\ndisplay 1+1");
   assert.equal(after.rc, 0, after.log);
   assert.equal(after.nobs, 10_000_000, "the data is kept");
@@ -542,7 +542,7 @@ test("a heap cap on a snapshot start: small objects fill the heap, the run ends 
   timeout: 300_000,
   skip: !haveSnapshot && "no current snapshot: npm run snapshot",
 }, async () => {
-  const CAP_MB = 400;
+  const CAP_MIB = 400;
   const { store, createWorker } = pageStore();
   const eng = new EngineClient({
     createWorker,
@@ -551,7 +551,7 @@ test("a heap cap on a snapshot start: small objects fill the heap, the run ends 
     buildId: buildId(STAMP, current),
     startFiles: startFiles!,
     snapshotURL: new URL("../public/snapshot/", import.meta.url).href,
-    memcap: CAP_MB,
+    memcap: CAP_MIB,
     store,
   });
   await startWorker(eng, await eng.build());
@@ -575,7 +575,7 @@ test("a heap cap on a snapshot start: small objects fill the heap, the run ends 
   };
   refused(r);
   const { heap_bytes } = await eng.query("memory");
-  assert.ok(heap_bytes <= CAP_MB * 1024 * 1024, `the heap (${heap_bytes}) is within the cap`);
+  assert.ok(heap_bytes <= CAP_MIB * 1024 * 1024, `the heap (${heap_bytes}) is within the cap`);
   for (let again = 0; again < 4; again++) {
     const more = await fill(`h${again}`, 20_000); // the full heap refuses, whichever allocation comes first
     if (more.rc !== 0) refused(more); // (a pass may fit in what a freed ballast left)

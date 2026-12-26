@@ -150,16 +150,16 @@ test("rove leaves another target's request alone", () => {
 test("the tree is shown when a row inside it is, not for File actions alone", () => {
   assert.equal(TS.treeShown(), false);
 
-  let at = fake();
-  reg("tree", () => at);
+  let row = fake();
+  reg("tree", () => row);
 
   assert.equal(TS.treeShown(), false, "File actions is not in the tree");
 
-  at = fake({ inside: [TREE], shown: false });
+  row = fake({ inside: [TREE], shown: false });
 
   assert.equal(TS.treeShown(), false, "a row not drawn");
 
-  at = fake({ inside: [TREE] });
+  row = fake({ inside: [TREE] });
 
   assert.equal(TS.treeShown(), true);
 });

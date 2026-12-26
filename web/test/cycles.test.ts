@@ -23,7 +23,7 @@ function graph(files: string[]): Map<string, string[]> {
   return new Map(
     files.map((f) => {
       const text = readFileSync(f, "utf8");
-      const specs = [...text.matchAll(/^\s*(?:import|export)\b[^;'"]*?\sfrom\s+["']([.#][^"']*)["']/gm)].map(
+      const specs = [...text.matchAll(/^\s*(?:import|export)\b(?:[^;'"]*?\sfrom)?\s*["']([.#][^"']*)["']/gm)].map(
         (m) => m[1],
       );
       const to = specs
@@ -39,7 +39,7 @@ function graph(files: string[]): Map<string, string[]> {
 }
 
 /** The groups of two or more files that reach one another (strongly connected components, Tarjan), as paths from src. */
-export function cycles(g: Map<string, string[]>): string[][] {
+function cycles(g: Map<string, string[]>): string[][] {
   const index = new Map<string, number>();
   const low = new Map<string, number>();
   const stack: string[] = [];

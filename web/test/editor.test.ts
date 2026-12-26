@@ -178,24 +178,24 @@ test("echoLines: each code line finds its echo; blank lines and block comments a
   const log = classify(
     ". clear\n\n. set obs 3\nnumber of observations (_N) was 0, now 3\n\n. forvalues i=1/2 {\n  2.   scatter y x\n  3. }\n\n. scatter ///\n>   y x\n\n. scatter y x\n",
   );
-  const at = echoLines(log, code);
-  const line = (n: number) => log[at.get(n)!]?.text;
+  const echoes = echoLines(log, code);
+  const line = (n: number) => log[echoes.get(n)!]?.text;
   assert.equal(line(1), ". clear");
-  assert.equal(at.has(2), false);
+  assert.equal(echoes.has(2), false);
   assert.equal(line(5), ". set obs 3");
   assert.equal(line(7), "  2.   scatter y x");
   assert.equal(line(9), ". scatter ///");
-  assert.equal(log[commandEnd(log, at.get(9)!)].text, ">   y x", "a link goes after the whole command");
+  assert.equal(log[commandEnd(log, echoes.get(9)!)].text, ">   y x", "a link goes after the whole command");
   assert.equal(line(11), ". scatter y x");
-  assert.equal(at.get(11)! > at.get(9)!, true, "the same text twice: each line its own echo");
+  assert.equal(echoes.get(11)! > echoes.get(9)!, true, "the same text twice: each line its own echo");
 });
 
 test("echoLines: a nested do-file's echoes are passed over, even one with the text of a later line", () => {
   const code = "do sub.do\nscatter y x";
   const log = classify(". do sub.do\n\n. scatter y x\n\n. \nend of do-file\n\n. scatter y x\n");
-  const at = echoLines(log, code);
-  assert.equal(at.get(1), 0);
-  assert.equal(at.get(2), 7, "the second `. scatter y x`, after end of do-file");
+  const echoes = echoLines(log, code);
+  assert.equal(echoes.get(1), 0);
+  assert.equal(echoes.get(2), 7, "the second `. scatter y x`, after end of do-file");
   // a do-file that holds another one
   const deep = classify(
     ". do a.do\n\n. do b.do\n\n. scatter y x\n\nend of do-file\n\n. scatter y x\n\nend of do-file\n\n. scatter y x\n",
@@ -292,15 +292,15 @@ end of do-file
 test("echoLines: a do-file run from a block opens nothing, and the walk stays in step after it", () => {
   // a loop that runs a do-file: its echoes come after the loop's, twice; the lines after the loop are still found
   let log = classify(LOOP_DO);
-  let at = echoLines(log, 'forvalues i = 1/2 {\n  do ok.do\n}\ndisplay "after"\nscatter x x');
-  assert.equal(log[at.get(3)!]?.text, "  3. }");
-  assert.equal(log[at.get(4)!]?.text, '. display "after"');
-  assert.equal(log[at.get(5)!]?.text, ". scatter x x");
+  let echoes = echoLines(log, 'forvalues i = 1/2 {\n  do ok.do\n}\ndisplay "after"\nscatter x x');
+  assert.equal(log[echoes.get(3)!]?.text, "  3. }");
+  assert.equal(log[echoes.get(4)!]?.text, '. display "after"');
+  assert.equal(log[echoes.get(5)!]?.text, ". scatter x x");
   // a do-file in a block that does not run: echoed, and no `end of do-file` ever comes
   log = classify(IF_DO);
-  at = echoLines(log, 'if 0 {\n  do ok.do\n}\ndisplay "z"\nscatter x x');
-  assert.equal(log[at.get(4)!]?.text, '. display "z"');
-  assert.equal(log[at.get(5)!]?.text, ". scatter x x");
+  echoes = echoLines(log, 'if 0 {\n  do ok.do\n}\ndisplay "z"\nscatter x x');
+  assert.equal(log[echoes.get(4)!]?.text, '. display "z"');
+  assert.equal(log[echoes.get(5)!]?.text, ". scatter x x");
   // a do in a program's body is a block too
   assert.deepEqual(inBlocks(["program define p", "  do ok.do", "end", "p", "forvalues i=1/2 {", "  x", "}", "y"]), [
     false,
@@ -318,20 +318,20 @@ test("echoLines: a do-file run from a block opens nothing, and the walk stays in
 
 test("echoLines: after lines echoed in another form (a mata block) the walk finds the next line further down", () => {
   const log = classify(MATA);
-  const at = echoLines(
+  const echoes = echoLines(
     log,
     'clear\nmata:\nx = 1\nx\nend\ndisplay "after"\n#delimit ;\ndisplay\n  "semi" ;\n#delimit cr\ndisplay "z"',
   );
-  assert.equal(log[at.get(6)!]?.text, '. display "after"');
-  assert.equal(log[at.get(8)!]?.text, ". display");
-  assert.equal(log[at.get(11)!]?.text, '. display "z"');
+  assert.equal(log[echoes.get(6)!]?.text, '. display "after"');
+  assert.equal(log[echoes.get(8)!]?.text, ". display");
+  assert.equal(log[echoes.get(11)!]?.text, '. display "z"');
 });
 
 test("echoLines: capture noisily do shows its file's echoes, which are passed over; quietly do shows none", () => {
   const log = classify(CAPTURE_DO);
-  const at = echoLines(log, "capture noisily do s2.do\ndisplay 7\nquietly do s2.do\ndisplay 8");
-  assert.equal(at.get(2), 8, "the main file's `. display 7`, not the nested one at 2");
-  assert.equal(log[at.get(4)!]?.text, ". display 8");
+  const echoes = echoLines(log, "capture noisily do s2.do\ndisplay 7\nquietly do s2.do\ndisplay 8");
+  assert.equal(echoes.get(2), 8, "the main file's `. display 7`, not the nested one at 2");
+  assert.equal(log[echoes.get(4)!]?.text, ". display 8");
 });
 
 // More of the engine's own logs (run through dofile's engine). sub.do holds `display 1`; outer.do holds `forvalues i =
@@ -357,10 +357,10 @@ test("echoLines: a do-file run from a loop, then a line its file holds too: the 
       "",
     ),
   );
-  const at = echoLines(log, "forvalues i = 1/2 {\n  do sub.do\n}\ndisplay 1\ndisplay 2");
-  assert.equal(log[at.get(3)!]?.text, "  3. }");
-  assert.equal(at.get(4), 16, "not 4 or 10, the echoes of sub.do's own `display 1`");
-  assert.equal(at.get(5), 19);
+  const echoes = echoLines(log, "forvalues i = 1/2 {\n  do sub.do\n}\ndisplay 1\ndisplay 2");
+  assert.equal(log[echoes.get(3)!]?.text, "  3. }");
+  assert.equal(echoes.get(4), 16, "not 4 or 10, the echoes of sub.do's own `display 1`");
+  assert.equal(echoes.get(5), 19);
 });
 
 test("echoLines: a do-file run from a program: a later line its file holds is not taken for the program's echo", () => {
@@ -381,10 +381,10 @@ test("echoLines: a do-file run from a program: a later line its file holds is no
       "",
     ),
   );
-  const at = echoLines(log, "program define zp\n  do sub.do\nend\nzp\ndisplay 1\ndisplay 2");
-  assert.equal(at.get(5), 12, "not 6, sub.do's `display 1`");
-  assert.equal(at.get(6), 15);
-  assert.ok([undefined, 4].includes(at.get(4)), "`zp` may not be known (sub.do's echoes follow it), never wrong");
+  const echoes = echoLines(log, "program define zp\n  do sub.do\nend\nzp\ndisplay 1\ndisplay 2");
+  assert.equal(echoes.get(5), 12, "not 6, sub.do's `display 1`");
+  assert.equal(echoes.get(6), 15);
+  assert.ok([undefined, 4].includes(echoes.get(4)), "`zp` may not be known (sub.do's echoes follow it), never wrong");
   // a program that runs a do-file, defined and not called, then a do at the top: that do still opens its file
   const top = classify(
     nestedLog(
@@ -430,16 +430,16 @@ test("echoLines: a do-file that runs a do-file from a loop is passed over whole"
       "",
     ),
   );
-  const at = echoLines(log, "do outer.do\ndisplay 1\ndisplay 2");
-  assert.equal(at.get(2), 24, "not 18, outer.do's own `display 1`");
-  assert.equal(at.get(3), 27);
+  const echoes = echoLines(log, "do outer.do\ndisplay 1\ndisplay 2");
+  assert.equal(echoes.get(2), 24, "not 18, outer.do's own `display 1`");
+  assert.equal(echoes.get(3), 27);
 });
 
 test("echoLines: `n` is noisily too (cap n do shows its file's echoes); include and noi do", () => {
   let log = classify(nestedLog(". cap n do sub.do", "", ...SUB, ". display 1", "1", "", ". display 2", "2", ""));
-  let at = echoLines(log, "cap n do sub.do\ndisplay 1\ndisplay 2");
-  assert.equal(at.get(2), 8);
-  assert.equal(at.get(3), 11);
+  let echoes = echoLines(log, "cap n do sub.do\ndisplay 1\ndisplay 2");
+  assert.equal(echoes.get(2), 8);
+  assert.equal(echoes.get(3), 11);
   assert.equal(nestedTarget("cap n: do clean"), "clean.do");
   log = classify(
     nestedLog(
@@ -457,15 +457,15 @@ test("echoLines: `n` is noisily too (cap n do shows its file's echoes); include 
       "",
     ),
   );
-  at = echoLines(log, "include sub.do\ndisplay 2\nnoi do sub.do\ndisplay 2");
-  assert.deepEqual([...at.values()], [0, 8, 11, 19]);
+  echoes = echoLines(log, "include sub.do\ndisplay 2\nnoi do sub.do\ndisplay 2");
+  assert.deepEqual([...echoes.values()], [0, 8, 11, 19]);
 });
 
 test("echoLines: a quietly or capture block echoes nothing inside; a line there is not taken for a later line's echo", () => {
   const log = classify(nestedLog(". display 5", "5", "", ". quietly {", "", ". display 5", "5", ""));
-  const at = echoLines(log, "display 5\nquietly {\ndisplay 5\n}\ndisplay 5");
-  assert.equal(at.has(3), false);
-  assert.equal(at.get(5), 5);
+  const echoes = echoLines(log, "display 5\nquietly {\ndisplay 5\n}\ndisplay 5");
+  assert.equal(echoes.has(3), false);
+  assert.equal(echoes.get(5), 5);
   // capture { } too; noisily { } and if { } echo their lines
   const both = classify(
     nestedLog(
@@ -533,11 +533,11 @@ test("echoLines: a quietly or capture block echoes nothing inside; a line there 
 
 test("echoLines: a line in a /* */ comment is not taken for the echo of the same line after it; a comment's continued line is", () => {
   const log = classify(nestedLog(". display 1", "1", "", ". display 2 /* start", "> more */", "2", ""));
-  const at = echoLines(log, "/* a block\ndisplay 1\n*/\ndisplay 1\ndisplay 2 /* start\nmore */");
-  assert.equal(at.has(2), false);
-  assert.equal(at.get(4), 0);
-  assert.equal(at.get(5), 3);
-  assert.equal(at.get(6), 4, "the comment's line echoed as a continued line");
+  const echoes = echoLines(log, "/* a block\ndisplay 1\n*/\ndisplay 1\ndisplay 2 /* start\nmore */");
+  assert.equal(echoes.has(2), false);
+  assert.equal(echoes.get(4), 0);
+  assert.equal(echoes.get(5), 3);
+  assert.equal(echoes.get(6), 4, "the comment's line echoed as a continued line");
 });
 
 test("inBlocks: a local or global's braces open no block", () => {
@@ -1003,7 +1003,7 @@ test("which key press is Run (keys.ts isRunKey): Ctrl or Cmd with Enter, no Alt,
   assert.equal(isRunKey(press({ ctrlKey: true, key: "s", code: "KeyS" })), false);
 });
 
-test("the roving-key rule (ui/focus/keys.ts roveKey), the rows of axis and wrap a widget can ask for (both axes, one axis; wrap, stop), Alt, Ctrl and Cmd, keys not its own, no places", () => {
+test("the roving-key rule (ui/focus/keys.ts roveKey), the rows of axis and wrap a widget can ask for (both axes, one axis; wrap, stop)", () => {
   const press = (key: string, o: object = {}) => ({ key, altKey: false, ctrlKey: false, metaKey: false, ...o });
   const rows: { axis: RoveAxis; wrap: boolean; moves: [string, number | null][] }[] = [
     // from the middle of three places (at 1), from the first (at 0) and from the last (at 2)
