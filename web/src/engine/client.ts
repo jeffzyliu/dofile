@@ -506,8 +506,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
 
   async #downloadGraphics(part: GraphicsPart, fetch: PartFetch, fresh: boolean): Promise<Uint8Array<ArrayBuffer>> {
     if (part.url.startsWith("file:")) {
-      const fsName = "node:fs/promises";
-      return new Uint8Array(await (await import(/* @vite-ignore */ fsName)).readFile(new URL(part.url)));
+      return new Uint8Array(await process.getBuiltinModule("node:fs/promises").readFile(new URL(part.url)));
     }
 
     // after damage, a revalidation (304) would return the same bytes
