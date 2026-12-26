@@ -233,7 +233,7 @@ test("with no worker nothing is journalled; with one, each change adds a pending
   assert.deepEqual(await store.applyRun([]), {
     files: [],
     skipped: [],
-    resync: { paths: [], infos: [], data: [], dirs: [] },
+    resync: { moves: [], paths: [], infos: [], data: [], dirs: [] },
   });
 
   await store.mkdir("later");
@@ -242,7 +242,7 @@ test("with no worker nothing is journalled; with one, each change adds a pending
     [{ op: "mkdir", path: "later" }],
     "a change after the copy is journalled again",
   );
-  assert.deepEqual((await store.applyRun([])).resync, { paths: [], infos: [], data: [], dirs: ["later"] });
+  assert.deepEqual((await store.applyRun([])).resync, { moves: [], paths: [], infos: [], data: [], dirs: ["later"] });
   assert.deepEqual(await pendingRows(store), []);
 
   await assert.rejects(store.rename("nothing", "x"), /no such file/);
@@ -401,7 +401,7 @@ test("the after-run write: a folder the page made covers only itself; a chain of
   assert.deepEqual(await store.applyRun([]), {
     files: [],
     skipped: [],
-    resync: { paths: [], infos: [], data: [], dirs: [] },
+    resync: { moves: [], paths: [], infos: [], data: [], dirs: [] },
   });
 });
 

@@ -893,6 +893,7 @@ test("a run's version of an open file (lib/editor/ran-over.ts): compared with li
   assert.deepEqual(followVersion("a\nmine\n", "a\n", "a\r\nmine\r\n"), { t: "kept", dirty: false });
 
   assert.deepEqual(followVersion("a\n", "a\n", null), { t: "kept", dirty: true });
+  assert.deepEqual(followVersion("a\n", null, null), { t: "same" }, "read again: no banner a second time");
   assert.deepEqual(followVersion("a\n", null, "a\n"), { t: "kept", dirty: false });
   assert.deepEqual(followVersion("a\n", null, "b\n"), { t: "kept", dirty: true });
 });

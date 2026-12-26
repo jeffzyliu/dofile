@@ -89,6 +89,13 @@ function checkPath(path: string): string {
   return path;
 }
 
+class NoSuchFile extends Error {
+  override name = "NoSuchFile";
+  constructor(path: string) {
+    super(`no such file: ${path}`);
+  }
+}
+
 /** dofile's own files in the working folder: never listed, copied or zipped. */
 export const HIDDEN = ".dofile";
 export const within = (path: string, top: string) => path === top || path.startsWith(`${top}/`);
@@ -108,7 +115,14 @@ export interface StoreCopy {
 export interface AppliedRun {
   files: FileChange[];
   skipped: string[];
-  resync: { paths: string[]; infos: FileInfo[]; data: [string, ArrayBuffer][]; dirs: string[] };
+  /** `moves` in the order the page made them, `to` null for a deletion. `paths` holds every name in them. */
+  resync: {
+    moves: { from: string; to: string | null }[];
+    paths: string[];
+    infos: FileInfo[];
+    data: [string, ArrayBuffer][];
+    dirs: string[];
+  };
 }
 
 export const CONFLICT = "StoreConflict";
@@ -125,6 +139,8 @@ export class StoreConflict extends Error {
 }
 
 export const isConflict = (e: unknown): e is StoreConflict => (e as Error | null)?.name === CONFLICT;
+
+export const isNoSuchFile = (e: unknown): boolean => (e as Error | null)?.name === "NoSuchFile";
 
 export class FileStore {
   declare factory: IDBFactory | null | undefined;
@@ -217,7 +233,7 @@ export class FileStore {
     const bytes: ArrayBuffer | undefined = await this.tx(["data"], "readonly", (t) =>
       req(t.objectStore("data").get(path)),
     );
-    if (!bytes) throw new Error(`no such file: ${path}`);
+    if (!bytes) throw new NoSuchFile(path);
     return new Uint8Array(bytes);
   }
 
@@ -276,7 +292,7 @@ export class FileStore {
       const data = t.objectStore("data");
 
       const old: FileInfo | undefined = await req(info.get(from));
-      if (!old) throw new Error(`no such file: ${from}`);
+      if (!old) throw new NoSuchFile(from);
       const there: FileInfo | undefined = await req(info.get(to));
       if (there) throw new StoreConflict(`${to} already exists`, there);
 
@@ -422,7 +438,10 @@ export class FileStore {
       pending.clear();
 
       const paths = [...new Set(replace)].filter((p, _, all) => !all.some((q) => q !== p && within(p, q)));
-      const resync: AppliedRun["resync"] = { paths, infos: [], data: [], dirs: [] };
+      const moves = rows.flatMap((r) =>
+        r.op === "rename" || r.op === "remove" ? [{ from: r.path, to: r.to ?? null }] : [],
+      );
+      const resync: AppliedRun["resync"] = { moves, paths, infos: [], data: [], dirs: [] };
       for (const p of paths) {
         const [infos, files] = await tree(t, p);
         resync.infos.push(...infos);

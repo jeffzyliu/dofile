@@ -35,6 +35,7 @@ const noDialog = () =>
 
 const uploadQueue = new SequentialPromiseQueue();
 const MAX_TRIES_SINCE_ANSWER = 3;
+const SLOW_READ_MS = 10_000;
 
 async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
   if (!items.length) return [];
@@ -301,5 +302,9 @@ export async function upload(items: Incoming[] | Promise<Incoming[]>, words: Wor
   const read = Promise.resolve(items);
   // it may fail before its turn comes; the task below reports that
   read.catch(() => {});
-  return uploadQueue.enqueue(async () => uploadNow(await read, words));
+  return uploadQueue.enqueue(async () => {
+    // a file in a cloud folder may first have to arrive, and every later upload waits for it
+    const slow = setTimeout(() => showToast("Still reading the files to upload"), SLOW_READ_MS);
+    return uploadNow(await read.finally(() => clearTimeout(slow)), words);
+  });
 }

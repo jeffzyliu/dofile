@@ -209,6 +209,12 @@ export const tabs: ReadonlySignal<EditorTab[]> = computed(() =>
     return { path: d.path.value, kind: c.kind, dirty: c.kind === "text" && c.dirty.value };
   }),
 );
+/** One function per open text tab, for work that takes several turns: its path now, null once it has closed. */
+export const textTabPaths = (): (() => string | null)[] =>
+  records
+    .peek()
+    .filter(textOfDoc)
+    .map((d) => () => (isOpen(d) ? d.path.peek() : null));
 export const activeTab: ReadonlySignal<string | null> = computed(() => active.value?.path.value ?? null);
 /** 1-based, whole lines. */
 export const selection: ReadonlySignal<[number, number] | null> = linesOfShown();

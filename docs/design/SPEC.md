@@ -191,7 +191,7 @@ Files and the editor work in every engine state except `other-tab` (section 5).
   run-head (`.runhead`, section 4); each echo (`.echo`); output; notes (`.note`: the path shim's "(path … is … in the working
   folder)"); the error and its `r(N);` (`.err`); the engine's hint (`.hint`); "Go to line 17" (`.jump`), which moves the
   editor's cursor. A rename of the run's file, or of a folder above it, moves the last run's path and every run-head's and
-  run end's too (`runMoved`, `state/run.ts`), so the link opens the renamed file; a file that cannot be read (deleted) opens
+  run end's too, and the running run's (`runMoved`, `state/run.ts`), so the link opens the renamed file; a file that cannot be read (deleted) opens
   nothing and a toast says so. Mono at `--log`, 80 columns, no wrapping unless "Wrap lines" is on (class `.log.wrap`); wide tables scroll sideways. The notes at a run's end are the
   exception: they wrap in the pane (section 8, "As built in step 4b").
 - The head, run-heads and the page's own notes are shown only: never in Download log or a log file (`S 15`).
@@ -353,7 +353,7 @@ In the `use` and `import delimited` commands a `$` in the path is written `\$`, 
 quotes. A name the command cannot hold (a backquote, a control character, `"'`) gives no command: bar 2 says why in its
 place and Load or Import and Copy are off (`web/src/stata/quote.ts`).
 
-A file the store cannot read opens nothing: an error toast "Couldn't open wages.do: the file is gone." A store that
+A file the store does not have opens nothing: an error toast "Couldn't open wages.do: the file is gone." A store that
 does not answer in time opens nothing either: "Couldn't open wages.do. Try again."
 
 ### 3.12 Landing page, commands page, sample (P1, step 5)
@@ -919,7 +919,7 @@ interface FileStore {                                // the page's API: works wi
 
 | Rule | Contract |
 |---|---|
-| Page change while a worker exists | **The journal is the only way a page change reaches `/work`.** One transaction changes `info` and `data` and adds a `pending` row; then the store calls `sync`, which posts the worker the op `sync`, with no arguments and no bytes. The worker, in one transaction, reads the `pending` rows, takes the store's version of those paths (the path and everything under it, both names of a rename; for a `mkdir` row, the folder; and the folders above each) and clears the journal; then it puts that version into `/work`, replacing what `/work` had there. If the engine's current folder (a do-file's `cd`) goes with it, the nearest folder above that is left becomes the current one. A sync that finds the journal empty (an earlier sync, a `mount` or a run's after-run write took it) does nothing. So the order in which the syncs arrive does not matter, and no change is applied twice: whichever sync or copy finds a row takes the store's version as it is then. When `/work` cannot take a sync, the worker is replaced ("Failures", below). Cost, accepted: the worker reads an upload back from the store, and a renamed folder is copied again, not renamed in place. `rename` rejects when `to` exists or lies inside `from`; `write` rejects when the path is a folder or a parent is a file. |
+| Page change while a worker exists | **The journal is the only way a page change reaches `/work`.** One transaction changes `info` and `data` and adds a `pending` row; then the store calls `sync`, which posts the worker the op `sync`, with no arguments and no bytes. The worker, in one transaction, reads the `pending` rows, takes the store's version of those paths (the path and everything under it, both names of a rename; for a `mkdir` row, the folder; and the folders above each) and clears the journal; then it puts that version into `/work`, replacing what `/work` had there. A page rename is done in `/work` as a rename first, and a file whose bytes are the store's stays as it is, so a log or a `file open` handle that a do-file left open writes on to the renamed file (one that a run wrote while the page renamed it is replaced, as below). The engine's current folder (a do-file's `cd`) follows its folder's rename; if it is deleted, the nearest folder above that is left becomes the current one. A sync that finds the journal empty (an earlier sync, a `mount` or a run's after-run write took it) does nothing. So the order in which the syncs arrive does not matter, and no change is applied twice: whichever sync or copy finds a row takes the store's version as it is then. When `/work` cannot take a sync, the worker is replaced ("Failures", below). Cost, accepted: the worker reads an upload, and a renamed folder's files, back from the store. `rename` rejects when `to` exists or lies inside `from`; `write` rejects when the path is a folder or a parent is a file. |
 | Page change with no worker | One transaction changes `info` and `data`; no row is written and nothing is posted. The next `mount` copies the whole store. |
 | Expectation | `write`'s `expect` is compared inside the write's own transaction (one more `info` read): "absent" wants no file or folder at the path, `{size, mtime}` the file as it was read. A mismatch writes nothing, adds no row and rejects with an error named `StoreConflict` (its `found`: the record at the path, or null); `rename` onto a taken name rejects with that name too. The page decides from the name (`isConflict`), never from the text. A write never gives a path the mtime it had: it takes the clock, or the old mtime plus 1 ms when the clock has not moved on, so two writes of the same size in one millisecond are still told apart (a run's write takes /work's mtime, which the run's clock step makes later). |
 | Engine start | `mount` copies every record into `/work`, a plain in-memory folder, and clears `pending`, in one transaction. A worker started after a reset does the same: files come back, data in memory does not. |
@@ -1177,7 +1177,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     allowed.", "That name is dofile's own."); the bar of a file whose name a command can't hold ("Its name has a character a command can't use: rename the file.", also the .dta tab's); a folder's delete ("Delete
     data/?" / "The folder and its files exist only in this browser. This can't be undone."); an upload with files
     the store refused ("2 files uploaded · 1 failed", the pattern "N files uploaded · M failed"); the live region's "survey.xlsx can't be opened in the
-    editor"; the error toasts "Couldn't create the file", "Couldn't create the folder", "The upload failed". A rename the store fails keeps the field open with "Couldn't rename clean.do. Try again."; with no answer in time, "Renaming clean.do is taking too long. It may still be renamed."; without the files, "Couldn't rename clean.do: dofile is open in another tab." A file gone meanwhile closes the field with the error toast "Couldn't rename clean.do: it was moved or deleted.", and when another name field has been opened every one of these is an error toast. A rename that lands late over an open tab whose file was gone: the run-changed banner in the words "The rename changed b.do." / "Reload the renamed file".
+    editor"; the error toasts "Couldn't create the file", "Couldn't create the folder", "Couldn't delete a.do" ("Couldn't delete all the files"), "Deleting a.do is taking too long. It may still happen.", "The upload failed"; the toast "Still reading the files to upload" when an upload's files are not read within 10 s. A rename the store fails keeps the field open with "Couldn't rename clean.do. Try again."; with no answer in time, "Renaming clean.do is taking too long. It may still be renamed."; without the files, "Couldn't rename clean.do: dofile is open in another tab." A file gone meanwhile closes the field with the error toast "Couldn't rename clean.do: it was moved or deleted.", and when another name field has been opened every one of these is an error toast. A rename that lands late over an open tab whose file was gone: the run-changed banner in the words "The rename changed b.do." / "Reload the renamed file".
   - **4b** `views/editor/Editor.tsx`, `controllers/editor-commands.ts` (fills `editorCommands`), `views/toolbar/RunControls.tsx`
     (built for the section 5 states, each button at one size, 3.4; 4b adds the timers, and the pill's time goes into
     its `Labels` with a sizer of its widest form), `views/status-bar/index.tsx` (built: draws the status bar; 4b adds the
@@ -1208,8 +1208,8 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     wrong place is worse than one at the run's end); a top-level echo that is not the next line is looked for further
     down, so the walk gets back in step after a mata block; lines never echoed are passed over (a `/* */` comment's inside,
     the body of a `quietly { }` or `capture { }` outside a loop or a program), and a local's or global's braces open no
-    block; the code is indexed by text, so the walk is linear, and the log keeps each run's answer; the code is kept by the
-    run's head, `controllers/editor-commands.ts` `codeOf`), `views/log/paste.ts` (the command line's pasted lines),
+    block; the code is indexed by text, so the walk is linear, and the log keeps each run's answer; the code is in the
+    run's text item, `code`), `views/log/paste.ts` (the command line's pasted lines),
     `controllers/log-find.ts`, `lib/editor/csv.ts` (a .csv's columns), `lib/run/words.ts` (the run-head, last-run, time and memory words).
     `lib/editor/codemirror.ts` has the CodeMirror pieces (the languages by extension, the line marks as a state field mapped through
     edits, the drop guard) and `state/clock.ts` the 100 ms clock of the timers (it reads `breaking`'s `resetAt`, as does 4d's `views/banners/EngineBanners.tsx`, for
@@ -1229,7 +1229,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     clears every mark; a run the reset cut is `lastRun` again in the same step, rc 9998 with no line), and when the marked line is
     deleted; it moves with edits; a command from the command line and a run of another file leave it; it lives in the
     tab's editor state, so it goes when the tab closes (a file opened again has none) and stays with a renamed tab. **A run that
-    rewrites an open file** (files.ts `afterRun`, from the run's `files`, through `ranOver` of `controllers/documents.ts`; the decision
+    rewrites an open file** (files.ts `afterRun`: every open text tab is read again, through `ranOver` of `controllers/documents.ts`; the decision
     in `lib/editor/ran-over.ts`, Node-tested, on the texts with their line breaks as CodeMirror holds them, `\n`, so a clean
     tab of a `\r\n` file follows a run as any other; Save keeps the file's form, noted when its text is read
     (`formOf`): its line break (`\r\n` or `\n`, the more common one in a file with both, `\n` on a tie, for
@@ -1714,8 +1714,8 @@ questions" (`docs/phase2-history.md`); the first real deploy's checks are below,
   `tests/test_sample_data.py` checks it in CI. The draws repeat while numpy is the version `uv.lock` pins). `npm run sample` runs the script and `scripts/make-sample.ts`, which writes the generated
   module `src/app/controllers/sample-files.ts` (text as strings, the .dta as base64) so the sample is in the page's own bundle and needs no
   request. `src/app/controllers/sample.ts`: `seedSample()` is called by `files.ts own()` once the engine lock is this tab's; it writes the three
-  files and opens `analysis.do` when the store has no entry at all and the localStorage mark `dofile.sample` is not set, and sets
-  the mark once the three files are written (a seed that fails sets none and never rejects). A store with a file of the
+  files (those that are missing) and opens `analysis.do` when the store has no entry at all, or only what a seed cut short left (the localStorage mark `dofile.sample` is `started`), and the mark is not `1`, and sets
+  the mark once the three files are written (a seed that fails leaves it `started` and never rejects). A store with a file of the
   visitor's is never written (the mark is set so it never will be); a visitor who deleted everything is not given it again.
   The seed's own writes (of the sample's paths) bring no storage banner (S 19); any other change meanwhile, and the visitor's
   first change afterwards (a Save, an upload, a run that writes a file), does (`files.ts`, from the store's change row). With `?test` in the URL it does nothing unless the URL has `?sample` too, so the e2e specs

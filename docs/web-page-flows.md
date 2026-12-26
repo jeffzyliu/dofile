@@ -618,8 +618,9 @@ the line.
   removed on 2026-11-12; the no-held-run property in `machine.test.ts` fails first.
 - **The order of writes in `ended`:** log and graphs, then `lastRun`, then `results`. The editor's error mark and
   `whenEnds` react to `lastRun`; moving it earlier gives them a log that is not final.
-- **The `RunHead` object is passed through unchanged**, from `runCode` through the machine to `began` and the run-head
-  item. `codeOf` (section 4) and the editor's running-lines mark (`marked?.head === run`) look it up by identity.
+- **The engine's state keeps the `RunHead` it was sent**, so its path is the file's name at the start of the run. The name
+  now is in `runningHead` (`state/run.ts`), which `runMoved` changes: read that for a run in progress. The editor's
+  running-lines mark (`marked === run`) looks the engine's own up by identity.
 
 ---
 
@@ -696,7 +697,7 @@ flowchart LR
 | **A run writes other text, tab unsaved** | kept | the run's text | `formOf` the run's text; unchanged when the run wrote exactly the editor's text | on. When the run wrote exactly the editor's text: off, and the answer is "same". | unchanged | run-changed added (files.ts, on "kept"); when "same", dismissed | the run's bytes |
 | **A take-over** (`files.ts` `own` → `followOpen`) of a file the other browser tab saved or deleted | as the run rows: shown in a clean tab, kept in one with edits, unchanged for a deleted file | as the run rows | as the run rows | as the run rows | as the run rows | as the run rows, in the words of another tab (`by: "other-tab"`) | read only. A Save pressed before the read writes nothing when the tab keeps its edits (`ranOver`'s `cancelsSave`); a run does not cancel it. |
 | **A run writes something that is not text** | kept | null (`savedIsText` is false) | unchanged | on | unchanged | run-changed in its not-text words, with no "Reload from the run" | the run's bytes. A later run that writes the editor's text makes the tab clean and removes the banner. |
-| **A run deletes the file** | unchanged (`followOpen` skips `removed`) | unchanged | unchanged | unchanged | unchanged | unchanged | removed; the file leaves the list, and Save writes it again |
+| **A run deletes the file** | unchanged (`followRun` finds no file) | unchanged | unchanged | unchanged | unchanged | unchanged | removed; the file leaves the list, and Save writes it again |
 | **"Reload from the run"** (`reloadFromStore` → `replaceStored` → `reload`) | the store's text, a new state | the same | `formOf` it | off | gone | both dismissed. Kept, with the tab's text, when the visitor typed before the file was read, when it cannot be read (a toast says so) or when it is not text (the not-text words). | unchanged |
 | **The file's own run starts** | sent as it is, edits included, never saved first | unchanged | unchanged | unchanged | this file's mark cleared (`onRunStart`); a selection run marks its lines while the state is `running`, `breaking` or `waiting` | unchanged | unchanged |
 | **It ends with an error** | unchanged | unchanged | unchanged | unchanged | set on `lastRun.line` (the file's line: a selection's offset added in `run.ts`) when rc is not 0 or 1 and the line exists. The number is applied to the text as it is then. | unchanged | what the run wrote follows (rows above), after this step |
@@ -705,9 +706,9 @@ flowchart LR
 
 What "the run changed" means: the worker compares `/work` before and after the run by modification time and size, and
 writes the changes in `store.applyRun` (`engine/store.ts`), leaving out any path the page changed during the run (the
-page's version wins). `RunResult.files` lists only what it wrote. `files.ts` `afterRun` calls `followOpen` for each
-listed path open in a text tab; `followOpen` reads it, decodes it strictly (BOM kept, null when not UTF-8), and calls
-`ranOver` (`controllers/documents.ts`), which applies `ran-over.ts` `followVersion`.
+page's version wins). `RunResult.files` lists only what it wrote. When it lists something, or is absent (a cut run may
+have stored its files), `files.ts` `afterRun` calls `followRun`: it reads every open text tab's file, by the name the tab
+has then (a rename may have moved it meanwhile), decodes it strictly (BOM kept, null when not UTF-8), and calls `ranOver` (`controllers/documents.ts`), which applies `ran-over.ts` `followVersion`.
 
 ### Rules a change must keep
 
@@ -787,9 +788,8 @@ walks the log's echoes beside the code to find, for each code line, the index of
     echo;
   - the text `end of do-file`, which is classed `out`.
 - **`runError(lines)`:** the last `err` line that is not `r(N);`.
-- **The code** (`controllers/editor-commands.ts` `codeOf`): a `WeakMap` from the run's `RunHead` to the code sent, which
-  `Editor.tsx` `start` fills before `requestRun`. A command has no run-head: `runParts` takes its first echo's text as
-  the code. A run started from elsewhere (the test hook) has no code, so its links go to the run's end.
+- **The code:** `began` puts the code sent in the run's text item (`code`). A command's item has none: `runParts` takes its
+  first echo's text as the code.
 - **Per code line** (`blocks`, `comments`):
   - `inside` a block: `{ }`, `program define` … `end`, `mata` … `end`. `inBlocks` exports it.
   - `silent`: the body of a `quietly { }` or `capture { }` outside a loop or program.
@@ -964,9 +964,7 @@ later identical line, and a graph's link then goes in the wrong place (`docs/pha
 
 - **Mutating a log text item** in place, instead of replacing it, leaves the `WeakMap` caches with old answers; so does mutating a block of parts.
 - **`graph_lines` are lines of the code sent.** For a selection, that is the selected slice, which is also what
-  `codeOf` holds. `error_line` is offset to the file's line in `run.ts`; `graph_lines` must not be.
-- **`codeOf` is keyed by the `RunHead` object.** A head that is copied anywhere between `Editor.tsx` `start` and the
-  run-head item loses the code, and every link goes to the run's end.
+  the text item's `code` holds. `error_line` is offset to the file's line in `run.ts`; `graph_lines` must not be.
 - **The echo rules of `classify`** (a body line or `> ` counts only after another echo) decide what the walk sees. A
   change there changes where links go.
 - **A new case should give no echo rather than a guess.** The tests assert "unknown, never wrong" where the walk

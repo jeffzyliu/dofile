@@ -13,7 +13,6 @@ import { clearGraphs, keepGraphs, nextGraphNumber } from "./graphs.ts";
 
 type Current = {
   runId: number;
-  head: RunHead;
   theme: "light" | "dark";
   t0: number;
   streamed: string;
@@ -23,7 +22,7 @@ type Current = {
 
 const progress: { lastRunId: number; current: Current | null } = { lastRunId: 0, current: null };
 
-function began(head: RunHead, theme: "light" | "dark") {
+function began(head: RunHead, theme: "light" | "dark", code: string) {
   const runId = ++progress.lastRunId;
 
   if (head.kind !== "command" && layout.value === "phone") showPhone("log");
@@ -34,7 +33,8 @@ function began(head: RunHead, theme: "light" | "dark") {
   W.engineRuns.value++;
 
   const unsaved = tabs.value.filter((t) => t.dirty).map((t) => t.path);
-  W.log.value = [...W.log.value, ...add, { t: "text", text: "", runId, streaming: true, unsaved }];
+  const sent = head.kind === "command" ? {} : { code };
+  W.log.value = [...W.log.value, ...add, { t: "text", text: "", runId, streaming: true, unsaved, ...sent }];
   say("Run started");
 
   let done!: (result: RunResult) => void;
@@ -42,7 +42,8 @@ function began(head: RunHead, theme: "light" | "dark") {
     done = resolve;
   });
 
-  progress.current = { runId, head, theme, t0: performance.now(), streamed: "", promise, done };
+  W.runningHead.value = head;
+  progress.current = { runId, theme, t0: performance.now(), streamed: "", promise, done };
 }
 
 function streamed(chunk: string) {
@@ -54,8 +55,10 @@ function streamed(chunk: string) {
 
 function ended(r: RunResult) {
   const run = progress.current;
-  if (!run) return;
+  const head = W.runningHead.value;
+  if (!run || !head) return;
   progress.current = null;
+  W.runningHead.value = null;
 
   const { runId } = run;
   const seconds = (performance.now() - run.t0) / 1000;
@@ -63,10 +66,6 @@ function ended(r: RunResult) {
 
   const reset = own && r.kind !== "run-failed";
 
-  // a rename during the run changed the path in the log's run head, not in `run.head`
-  const at = W.log.value.findIndex((i) => i.t === "text" && i.runId === runId);
-  const shown = W.log.value[at - 1];
-  const head = shown?.t === "runhead" ? shown.run : run.head;
   const offset = head.kind === "selection" && head.lines ? head.lines[0] - 1 : 0;
   const line = r.error_line == null ? null : r.error_line + offset;
   const end: LastRun = { ...head, rc: r.rc, line, seconds };

@@ -31,6 +31,7 @@ import { initial, RC_RESET, transition } from "#engine/machine.ts";
 import { engineBytes, engineWriter } from "#app/state/engine.ts";
 import { ask as askFocus, fromAnywhere } from "#app/state/focus-targets.ts";
 import * as Notices from "#app/state/notices.ts";
+import { runningHead } from "#app/state/run.ts";
 import { resolvedTheme } from "#app/state/theme.ts";
 
 import type { Builds, Lifecycle, Reader } from "#engine/client.ts";
@@ -40,7 +41,7 @@ import { block, own } from "./files.ts";
 // ---- the wiring ----
 
 interface RunHandlers {
-  began(head: RunHead, theme: "light" | "dark"): void;
+  began(head: RunHead, theme: "light" | "dark", code: string): void;
   log(text: string): void;
   ended(result: RunResult): void;
   engineReady(): void;
@@ -269,7 +270,7 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: EngineLock, handl
 
   function sendRun({ ticket, code, head }: Extract<Effect, { do: "send-run" }>, say: Reply<"send-run">) {
     const theme = resolvedTheme.value;
-    runHandlers.began(head, theme);
+    runHandlers.began(head, theme, code);
 
     lifecycle
       .run(ticket, { code, fresh_locals: head.fresh_locals, plot_theme: theme }, (text) => runHandlers.log(text))
@@ -361,7 +362,7 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: EngineLock, handl
           reason: effect.reason,
           kind: effect.kind,
           cause: effect.cause,
-          run: effect.run,
+          run: effect.run && runningHead.value,
         });
       case "add-store-banner":
         return Notices.addBanner({ b: "store-failed", cause: effect.cause });

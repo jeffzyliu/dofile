@@ -2,10 +2,6 @@
 
 import { signal } from "@preact/signals-core";
 
-import type { RunHead } from "#app/types.ts";
-
-export const codeOf = new WeakMap<RunHead, string>();
-
 export const editorAsked = signal<{ path: string; line: number } | null>(null);
 
 /** Call through the object: a destructured function stays the one that does nothing. */

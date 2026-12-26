@@ -6,7 +6,7 @@ import type { Graph, LastRun } from "#app/types.ts";
 import type { RunPart, RunPartsInput, TextItem } from "#app/views/log/run-parts.ts";
 import { runParts } from "#app/views/log/run-parts.ts";
 
-const desktop: RunPartsInput = { head: null, phone: false, graphs: [], mac: false, sentCode: () => undefined };
+const desktop: RunPartsInput = { head: null, phone: false, graphs: [], mac: false };
 const phone: RunPartsInput = { ...desktop, phone: true };
 
 const text = (t: string, more: Partial<TextItem> = {}): TextItem => ({ t: "text", text: t, runId: 1, ...more });
@@ -62,14 +62,14 @@ test("a graph's link goes after the end of its command's echo, or after the last
   const withCode: RunPartsInput = {
     ...desktop,
     head: { kind: "file" } as never,
-    sentCode: () => "scatter x y\ndisplay 1",
   };
-  const second = shape(runParts(log, { ...withCode, graphs: [graph(1, 2)] }));
+  const sent = { ...log, code: "scatter x y\ndisplay 1" };
+  const second = shape(runParts(sent, { ...withCode, graphs: [graph(1, 2)] }));
   assert.deepEqual(second.slice(0, 5), ["echo:. scatter x y", "\\n", "echo:. display 1", "\\n", "graph 1"]);
 
   const other = { ...graph(2, 1), runId: 2 } as Graph;
   assert.deepEqual(
-    shape(runParts(log, { ...withCode, graphs: [other] })).filter((x) => x.startsWith("graph")),
+    shape(runParts(sent, { ...withCode, graphs: [other] })).filter((x) => x.startsWith("graph")),
     [],
   );
 });
@@ -228,12 +228,12 @@ test("a graph of a streaming run goes after its own command, though that command
   const input: RunPartsInput = {
     ...desktop,
     head: { kind: "file" } as never,
-    sentCode: () => "scatter x y\nline x y\ndisplay 1",
   };
+  const code = "scatter x y\nline x y\ndisplay 1";
   const first = ". scatter x y\n";
-  runParts(text(first, { streaming: true }), { ...input, graphs: [graph(1, 1)] });
+  runParts(text(first, { streaming: true, code }), { ...input, graphs: [graph(1, 1)] });
 
-  const parts = runParts(text(`${first}. line x y\n. display 1\n1\n`, { streaming: true }), {
+  const parts = runParts(text(`${first}. line x y\n. display 1\n1\n`, { streaming: true, code }), {
     ...input,
     graphs: [graph(1, 1), graph(2, 2)],
   });

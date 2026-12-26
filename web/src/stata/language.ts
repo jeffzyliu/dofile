@@ -9,7 +9,7 @@ const COMMANDS: Record<string, number> = data.commands;
 // the interpreter handles these itself, so the registry lacks them; the number is the shortest form's length
 const PREFIXES: Record<string, number> = {
   quietly: 3,
-  noisily: 3,
+  noisily: 1,
   capture: 3,
   by: 2,
   bysort: 3,

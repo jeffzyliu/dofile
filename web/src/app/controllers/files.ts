@@ -7,8 +7,9 @@ import { persisted, filesWriter as W } from "#app/state/files.ts";
 import * as Notices from "#app/state/notices.ts";
 
 import { keepFiles } from "#engine/keep-files.ts";
+import { isNoSuchFile } from "#engine/store.ts";
 
-import { gotUnreadFile, mayGetFile, seenText, tabs } from "./documents.ts";
+import { gotUnreadFile, mayGetFile, seenText, tabs, textTabPaths } from "./documents.ts";
 import type { Writer } from "./file-follow.ts";
 import { followStored, replaceStored } from "./file-follow.ts";
 import { fileTurn, turnsOn } from "./file-turns.ts";
@@ -59,6 +60,37 @@ async function followOpen(path: string, by: Writer) {
   }).catch((e) => {
     console.warn(`[dofile] follow ${path}: ${(e as Error)?.message ?? e}`);
   });
+}
+
+/** Every open text tab, by the name it has when its turn comes: a rename may have moved the run's file meanwhile. */
+async function followRun() {
+  const follow = (pathsNow: () => string[]) =>
+    fileTurn(function* (io) {
+      for (const path of pathsNow()) {
+        let bytes: Uint8Array;
+        try {
+          bytes = yield* io.read(path);
+        } catch (e) {
+          if (!isNoSuchFile(e)) console.warn(`[dofile] follow ${path}: ${(e as Error)?.message ?? e}`);
+          continue;
+        }
+        followStored(path, bytes, mayGetFile(path) ? "rename" : undefined);
+      }
+    }).catch((e) => {
+      console.warn(`[dofile] follow the run: ${(e as Error)?.message ?? e}`);
+    });
+
+  // A turn for each tab, so that a read the store never answers holds up no other. All are asked for now, ahead of a
+  // Save pressed later.
+  const tabPaths = textTabPaths();
+  const pathsOf = (pathNow: () => string | null) => [pathNow()].filter((p) => p !== null);
+  const isFollowed = (path: string) => tabPaths.some((pathNow) => pathNow() === path);
+  // a rename in progress has set these tabs aside
+  const others = () =>
+    textTabPaths()
+      .flatMap(pathsOf)
+      .filter((p) => !isFollowed(p));
+  await Promise.all([...tabPaths.map((pathNow) => follow(() => pathsOf(pathNow))), follow(others)]);
 }
 
 /** Asks the store about every waiting tab, whatever was renamed: a folder's rename may have moved the tab meanwhile. */
@@ -136,11 +168,14 @@ export function keep(manager: KeptStorage = globalThis.navigator?.storage) {
   });
 }
 
+/** `changes` is undefined for a run that was cut: its files may be stored, and nobody was told which. */
 export function afterRun(changes: FileChange[] | undefined) {
   const rewritten = (changes ?? []).filter((c) => c.status !== "removed");
   W.fresh.value = new Set(rewritten.map((c) => c.name));
   if (changes?.length) changed();
-  return Promise.all([refresh(), ...rewritten.map((c) => followOpen(c.name, undefined))]);
+
+  const mayHaveWritten = changes === undefined ? !connection?.store.blocked : rewritten.length > 0;
+  return Promise.all([refresh(), mayHaveWritten ? followRun() : undefined]);
 }
 
 /** False when the tab kept its text, so that the banner stays. */

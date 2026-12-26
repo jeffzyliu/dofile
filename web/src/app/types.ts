@@ -51,7 +51,8 @@ export interface EditorTab {
 export type LogItem =
   | { t: "head" }
   | { t: "runhead"; run: RunHead; first: boolean }
-  | { t: "text"; text: string; runId?: number; streaming?: boolean; unsaved?: string[]; end?: LastRun }
+  // `code`: as sent; undefined for a typed command
+  | { t: "text"; text: string; runId?: number; streaming?: boolean; unsaved?: string[]; code?: string; end?: LastRun }
   | { t: "note"; text: string }
   | { t: "graph"; n: number };
 

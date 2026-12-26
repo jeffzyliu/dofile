@@ -4,6 +4,8 @@ import { isPhone, outputTab, showPhone } from "#app/state/layout.ts";
 import { addBanner, banners, dismiss, say, showToast } from "#app/state/notices.ts";
 import { showFullSize } from "#app/state/run.ts";
 
+import { isNoSuchFile } from "#engine/store.ts";
+
 import { activate, addDta, addText, tabs } from "./documents.ts";
 import { fileTurn } from "./file-turns.ts";
 import { addFileGraph } from "./graphs.ts";
@@ -44,7 +46,7 @@ export async function openFile(path: string): Promise<void> {
       bytes = yield* io.read(path);
     } catch (e) {
       console.warn(`[dofile] open ${path}: ${(e as Error)?.message ?? e}`);
-      showToast(`Couldn't open ${baseName(path)}: the file is gone.`, "error");
+      showToast(`Couldn't open ${baseName(path)}${isNoSuchFile(e) ? ": the file is gone." : ". Try again."}`, "error");
       return;
     }
 

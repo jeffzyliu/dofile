@@ -10,7 +10,7 @@ import { closeDialog } from "#app/state/notices.ts";
 
 import { focusAfterClose } from "#app/controllers/close-focus.ts";
 import { close as closeTab, save as saveTab, tabs } from "#app/controllers/documents.ts";
-import { deleteAll, deleteEntries } from "#app/controllers/file-ops.ts";
+import { deleteAll, deleteEntries, deleteFailed } from "#app/controllers/file-ops.ts";
 import { focusTree } from "#app/controllers/file-tree.ts";
 import type { ClashAnswer } from "#app/controllers/file-upload.ts";
 import { answerClash, clashNow, WORDS } from "#app/controllers/file-upload.ts";
@@ -103,10 +103,7 @@ export function DeleteDialog({ dialog: d }: { dialog: DialogOf<"delete"> }) {
     // the focused row goes with the file, so the tree takes the focus once the list has been read again
     deleteEntries(d.paths)
       .then(refresh)
-      .then(
-        () => focusTree(),
-        (e) => console.warn(`[dofile] delete: ${e?.message ?? e}`),
-      );
+      .then(() => focusTree(), deleteFailed(names.join(", ")));
   };
 
   return (
@@ -137,7 +134,7 @@ export function DeleteDialog({ dialog: d }: { dialog: DialogOf<"delete"> }) {
 export function DeleteAllDialog({ dialog: d }: { dialog: DialogOf<"delete-all"> }) {
   const remove = () => {
     close();
-    deleteAll().catch((e) => console.warn(`[dofile] delete all: ${e?.message ?? e}`));
+    deleteAll().catch(deleteFailed("all the files"));
   };
 
   return (

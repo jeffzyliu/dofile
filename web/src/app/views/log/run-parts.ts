@@ -96,17 +96,16 @@ export type RunPartsInput = {
   phone: boolean;
   graphs: readonly Graph[];
   mac: boolean;
-  sentCode: (run: RunHead) => string | undefined;
 };
 
 /** An unchanged block is the same array as at the last call, so the view draws only the others. */
 export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
-  const { head, phone, mac, sentCode } = input;
+  const { head, phone, mac } = input;
   const runText = runTextOf(item);
   const { lines } = runText.growing;
 
   // a typed command is its one echo
-  const code = head ? sentCode(head) : lines.find((l) => l.kind === "echo")?.text.replace(/^\. ?/, "");
+  const code = item.code ?? (head ? undefined : lines.find((l) => l.kind === "echo")?.text.replace(/^\. ?/, ""));
   const graphs = input.graphs.filter((g) => g.from === "run" && g.runId === item.runId);
   const last = runText.drawn;
   const drawn = last?.phone === phone && last.mac === mac && last.code === code ? last : null;
