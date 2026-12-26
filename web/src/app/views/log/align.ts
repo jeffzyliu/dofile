@@ -42,6 +42,7 @@ function comments(code: string[]): { skip: boolean[]; inside: boolean[] } {
   let depth = 0;
   const skip: boolean[] = [];
   const inside: boolean[] = [];
+
   for (const line of code) {
     const open = depth > 0;
     for (let i = 0; i < line.length; i++) {
@@ -69,9 +70,11 @@ function blocks(code: string[]): { inside: boolean[]; silent: boolean[] } {
   let comment = false;
   const inside: boolean[] = [];
   const silent: boolean[] = [];
+
   for (const line of code) {
     inside.push(open.length > 0 || ends > 0);
     silent.push(open.includes("silent"));
+
     let text = "";
     for (let i = 0; i < line.length; i++) {
       if (comment) {
@@ -85,8 +88,10 @@ function blocks(code: string[]): { inside: boolean[]; silent: boolean[] } {
       } else if (line.startsWith("//", i)) break;
       else text += line[i];
     }
+
     text = withoutStrings(text);
     if (/^\s*\*/.test(text)) text = "";
+
     const { rest, shown, any } = splitPrefixes(text);
     if (ends > 0 && /^\s*end\s*$/.test(text)) ends--;
     else if (PROGRAM.test(rest) || MATA.test(rest)) ends++;

@@ -55,8 +55,10 @@ function submit() {
 export function CommandLine() {
   const input = useRef<HTMLInputElement>(null);
   const phone = isPhone.value;
+
   // not null: no engine, so the field is off and the button starts the engine
   const offer = startOffer(engine.value);
+
   // the engine takes no command now: the button is off
   const busy = offer === null && !takesRun(engine.value);
 

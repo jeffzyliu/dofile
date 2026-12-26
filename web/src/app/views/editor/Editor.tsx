@@ -101,10 +101,12 @@ function runEither() {
     if (words) showToast(words, "error");
     return;
   }
+
   if (activeRunRefusal.value) {
     showToast(activeRunRefusal.value, "error"); // a tab that is not a .do or .ado file
     return;
   }
+
   if (selection.value) runSelection(true);
   else runFile(true);
 }
@@ -181,24 +183,29 @@ function onRunKey(e: KeyboardEvent) {
 function mount(host: HTMLElement, view: RefObject<EditorView | null>) {
   const v = new EditorView({ parent: host, state: emptyState });
   view.current = v;
+
   // the shown document takes each change of the view's state
   const follow = EditorView.updateListener.of((u) => {
     if (u.view === v && u.state !== u.startState) edited(u.state);
   });
+
   editorCommands.runFile = (path) => runFile(false, path);
   editorCommands.runSelection = () => runSelection();
   editorCommands.goToLine = (line, path) => {
     void goToLine(line, path);
   };
+
   // Where the shown text was last seen. A scroller under a hidden pane (a phone on another view) reads scrollTop 0 and
   // ignores a new one, though the browser keeps its place, so a snapshot taken then is taken from here.
   let lastScroll: StateEffect<unknown> | null = null;
   const TOP = v.scrollSnapshot(); // a new view is at the top: line 1 with no offset, and no sideways scroll
   const isLaidOut = () => v.scrollDOM.getClientRects().length > 0;
+
   const onScroll = () => {
     if (isLaidOut()) lastScroll = v.scrollSnapshot();
   };
   v.scrollDOM.addEventListener("scroll", onScroll);
+
   const detach = attachView({
     extensions: [keys, follow],
     show(state, scroll) {
@@ -214,6 +221,7 @@ function mount(host: HTMLElement, view: RefObject<EditorView | null>) {
     dispatch: (spec) => v.dispatch(spec),
     scrollSnapshot: () => (isLaidOut() ? v.scrollSnapshot() : lastScroll),
   });
+
   addEventListener("keydown", onKey);
   return () => {
     detach();
@@ -229,15 +237,18 @@ export function Editor() {
   const host = useRef<HTMLDivElement>(null);
   const emptyRef = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
+
   useEffect(() => mount(host.current!, view), []);
   useFocusTarget("editor", {
     get: () => focusTarget(view.current, emptyRef.current),
     focus: (el) => focusIn(view.current, el),
   });
+
   const ask = editorAsked.value;
   useLayoutEffect(() => {
     if (ask) takeAsk(view.current, ask);
   }, [ask]);
+
   const none = !showing.value;
   return (
     <div class="editor-host">

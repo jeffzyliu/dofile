@@ -41,6 +41,7 @@ export function entriesOf(dt: DataTransfer): (Entry | File)[] {
 
 export async function fromDrop(entries: (Entry | File)[]): Promise<Incoming[]> {
   const out: Incoming[] = [];
+
   const walk = async (e: Entry, dir: string): Promise<void> => {
     const path = joinPath(dir, e.name);
     if (e.isFile && e.file) {
@@ -55,6 +56,7 @@ export async function fromDrop(entries: (Entry | File)[]): Promise<Incoming[]> {
       }
     }
   };
+
   for (const e of entries) {
     if (e instanceof File) out.push(...(await fromFileList([e])));
     else await walk(e, "");

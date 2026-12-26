@@ -24,26 +24,34 @@ export function send(items: Promise<Incoming[]>) {
  *  @returns the ref to attach to an element of the files pane */
 export function useDrop<T extends HTMLElement = HTMLElement>({ get }: { get?: Get<T> } = {}) {
   const { ref, el } = useElement(get);
+
   useEffect(() => {
     const pane = el()?.closest<HTMLElement>(".files-pane");
     if (!pane) return;
+
     // A drag that began in the page is never an upload: Chromium and WebKit list "Files" for an image dragged from it
     // (a graph). dragend ends it; so does a drop, or the mouse moving again (no mouse events fire during a drag), in
     // case the dragged element was removed before its dragend.
     let inPage = false;
+
     const started = () => {
       inPage = true;
     };
+
     const ended = () => {
       inPage = false;
     };
+
     const withFiles = (e: DragEvent) => !inPage && Boolean(e.dataTransfer?.types.includes("Files"));
     let depth = 0; // dragenter and dragleave fire for each element inside: count them
+
     const mark = (on: boolean) => {
       if (on) pane.dataset.drop = "";
       else delete pane.dataset.drop;
     };
+
     const isDropRefused = () => dialog.value !== null || store.blocked; // no upload now
+
     const enter = (e: DragEvent) => {
       if (!withFiles(e)) return;
       e.preventDefault();
@@ -51,16 +59,19 @@ export function useDrop<T extends HTMLElement = HTMLElement>({ get }: { get?: Ge
       depth++;
       mark(!isDropRefused());
     };
+
     const over = (e: DragEvent) => {
       if (!withFiles(e)) return;
       e.preventDefault();
       e.stopPropagation();
       if (e.dataTransfer) e.dataTransfer.dropEffect = isDropRefused() ? "none" : "copy";
     };
+
     const leave = () => {
       depth = Math.max(0, depth - 1);
       if (!depth) mark(false);
     };
+
     const drop = (e: DragEvent) => {
       if (!withFiles(e) || !e.dataTransfer) {
         ended();
@@ -73,6 +84,7 @@ export function useDrop<T extends HTMLElement = HTMLElement>({ get }: { get?: Ge
       if (isDropRefused()) return;
       send(fromDrop(entriesOf(e.dataTransfer))); // the entries are taken now: the items are gone after this handler
     };
+
     const on = [
       ["dragstart", started],
       ["dragend", ended],
@@ -82,6 +94,7 @@ export function useDrop<T extends HTMLElement = HTMLElement>({ get }: { get?: Ge
       ["dragleave", leave],
       ["drop", drop],
     ] as [string, EventListener][];
+
     for (const [type, fn] of on) addEventListener(type, fn, true);
     return () => {
       for (const [type, fn] of on) removeEventListener(type, fn, true);

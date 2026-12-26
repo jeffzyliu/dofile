@@ -121,6 +121,7 @@ function Browse({ d, r }: { d: Summary; r: Rows }) {
   const wrap = useRef<HTMLDivElement>(null);
   const picked = pickedVar.value;
   const shape = r.vars.join(" ");
+
   useEffect(() => {
     const box = wrap.current;
     const th = box && [...box.querySelectorAll<HTMLElement>("th[data-var]")].find((t) => t.dataset.var === picked);
@@ -128,6 +129,7 @@ function Browse({ d, r }: { d: Summary; r: Rows }) {
     box.scrollLeft +=
       th.getBoundingClientRect().left - box.getBoundingClientRect().left - (box.clientWidth - th.offsetWidth) / 2;
   }, [picked, shape]);
+
   const strings = new Set(d.variables.filter((v) => v.type.startsWith("str")).map((v) => v.name));
   const label =
     r.more > 0
@@ -200,6 +202,7 @@ function Browse({ d, r }: { d: Summary; r: Rows }) {
 export function DataTab() {
   const d = data.value;
   if (!d || "error" in d || (d.nobs === 0 && d.nvars === 0)) return <EmptyData />;
+
   const r = rows.value;
   const mem = memory.value;
   return (

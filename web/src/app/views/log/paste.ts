@@ -6,6 +6,7 @@ import { opensEndBlock, withoutStrings } from "./align.ts";
 function opensComment(line: string): boolean {
   const text = withoutStrings(line);
   let depth = 0;
+
   for (let i = 0; i < text.length; i++) {
     if (text.startsWith("/*", i)) {
       depth++;
