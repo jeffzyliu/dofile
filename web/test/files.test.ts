@@ -110,7 +110,7 @@ test("the store and the engine: the start copy, the after-run difference, page c
   const eng = new EngineClient({ createWorker: () => nodeWorker({ store }), wheel, extraWheels, store });
   const starting = startWorker(eng, null, said);
   let up = false;
-  starting.then(() => {
+  void starting.then(() => {
     up = true;
   });
 

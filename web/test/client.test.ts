@@ -506,7 +506,7 @@ test("a {id, log} message goes to the run's onLog and never settles the call; th
   const chunks: string[] = [];
   let settled = false;
   const running = runOn(eng, "display 1", { onLog: (c) => chunks.push(c), fresh_locals: true, plot_theme: "dark" });
-  running.then(() => {
+  void running.then(() => {
     settled = true;
   });
   await sleep(20);

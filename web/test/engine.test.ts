@@ -415,7 +415,7 @@ test("files can be listed, written and read while the engine is still loading, a
   const eng = new EngineClient({ createWorker, wheel, extraWheels, store });
   const starting = startWorker(eng); // not awaited: the page shows the files without waiting for this
   let booted = false;
-  starting.then(() => {
+  void starting.then(() => {
     booted = true;
   });
   // written straight after start(): mount's copy has it, or its sync (queued behind mount) brings it, so the ops asked

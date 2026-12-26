@@ -24,6 +24,9 @@
   "linter": {
     "rules": {
       "preset": "recommended",
+      "nursery": {
+        "noFloatingPromises": "error"
+      },
       "complexity": {
         "noImportantStyles": "off"
       },

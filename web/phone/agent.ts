@@ -88,5 +88,5 @@ export function agent() {
       }
     }
   };
-  answerAll();
+  void answerAll();
 }
