@@ -104,7 +104,7 @@ test("Save writes the tab's text in the file's form and clears the dot and the b
   assert.equal(tab("win.csv")?.dirty, false, "the saved text is what Save wrote");
 });
 
-test("Save: no tab, or a .dta tab, saves nothing; a store that refuses gives the save-failed banner, which a Save that works removes", async () => {
+test("Save: no tab, or a .dta tab, saves nothing; a store that refuses gives the save-failed banner, which a Save that works removes, and no other tab's", async () => {
   assert.equal(await D.save("none.do"), false);
   D.addDta("w.dta");
   assert.equal(await D.save("w.dta"), false);
@@ -125,8 +125,10 @@ test("Save: no tab, or a .dta tab, saves nothing; a store that refuses gives the
   );
   assert.equal(tab("a.do")?.dirty, true);
 
+  const others = { b: "save-failed", path: "b.do", message: "its own" } as const;
+  S.addBanner(others);
   assert.equal(await D.save("a.do"), true);
-  assert.deepEqual(S.banners.value, []);
+  assert.deepEqual(S.banners.value, [others]);
 });
 
 test("Save against rename: a rename pressed before it is honoured, the text written under the new name", async () => {
@@ -209,6 +211,7 @@ test("Save against rename: a rename goes through while a Save waits for its answ
 test("a Save refused after a rename of its tab says so under the new name", async () => {
   await openWithText("a.do", "1");
   edit("a.do");
+  S.showToast("an earlier toast");
   const writes = heldWrites(new Error("the disk is full"));
   let saved: Promise<boolean>;
   try {
@@ -222,6 +225,7 @@ test("a Save refused after a rename of its tab says so under the new name", asyn
 
   assert.equal(await saved, false);
   assert.deepEqual(S.banners.value, [{ b: "save-failed", path: "b.do", message: "the disk is full" }]);
+  assert.equal(S.toast.value, "an earlier toast", "no Saved toast");
   await until(() => S.announce.value.includes("b.do couldn't be saved"), "the spoken failure", { tries: 200 });
 });
 

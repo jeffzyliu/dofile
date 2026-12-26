@@ -557,9 +557,8 @@ test("a heap cap on a snapshot start: small objects fill the heap, the run ends 
   // Globals of 1000 characters: each pass adds about 115 MB of strings, none of them large enough to be refused alone.
   // The heap fills wherever the next allocation is: in a command (r(909)), or in the interpreter's own work
   // between commands (a loop, or Python looking up a module file: OSError ENOMEM); unhandled, that is rc 9999 or a
-  // PythonError out of the run. After the first refusal
-  // the heap stays full, so more passes meet the other places too. Each ends as r(909) (or fits); the page's memory
-  // query still answers.
+  // PythonError ("Error in sys.excepthook: MemoryError") out of the run. After the first refusal the heap stays full, so
+  // more passes meet the other places too. Each ends as r(909) (or fits); the page's memory query still answers.
   const big = "x".repeat(1000);
   const fill = (name: string, n: number) => runOn(eng, `forvalues i = 1/${n} {\n global ${name}_\`i' "${big}"\n}`);
   let r = await runOn(eng, "display 1");

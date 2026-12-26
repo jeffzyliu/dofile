@@ -206,13 +206,13 @@ test("a run's text drawn chunk by chunk has the parts it has when drawn at once,
     }
     // all the grown calls first: an at-once call between two would drop what the next one grows from
     const grown = cuts.map((at) => runParts(text(whole.slice(0, at), { streaming: true, unsaved }), input).flat());
+    const last = { unsaved, end: ended(199) };
+    const graphs = [graph(1, 1), { ...graph(1, 1), runId: 2 } as Graph];
+    const reused = shape(runParts(text(whole, last), { ...input, graphs })); // the finished run, from the last chunk's
     cuts.forEach((at, i) => {
       const atOnce = runParts(text(whole.slice(0, at), { runId: 2, unsaved }), input);
       assert.deepEqual(grown[i], atOnce.flat(), `${input.phone ? "phone" : "desktop"}, cut at ${at}`);
     });
-    const last = { unsaved, end: ended(199) };
-    const graphs = [graph(1, 1), { ...graph(1, 1), runId: 2 } as Graph];
-    const reused = shape(runParts(text(whole, last), { ...input, graphs }));
     assert.deepEqual(reused, shape(runParts(text(whole, { ...last, runId: 2 }), { ...input, graphs })));
   }
 });

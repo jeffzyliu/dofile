@@ -74,7 +74,7 @@ test("waitStep: a failed part is asked for again once per run; that fetch's fail
 test("race 11: damage blocks only its own copy; it is said once, by a graph whose read gives that copy, and that copy is not unpacked again", () => {
   const damage = { copy: 2, said: false };
   assert.equal(waitStep({ ...idle, damage }, readOf(landed(2))), "say");
-  assert.equal(waitStep({ ...idle, damage }, readOf(failed(2))), "say", "a failed copy too (decision B)");
+  assert.equal(waitStep({ ...idle, damage }, readOf(failed(2))), "say", "a failed copy too");
   assert.equal(waitStep({ ...idle, damage }, readOf(landed(3))), "unpack", "the copy moved on: not said");
   assert.equal(waitStep({ ...idle, damage }, readOf(pending(3))), "wait");
   const said = { copy: 2, said: true };

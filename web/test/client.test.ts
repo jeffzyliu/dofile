@@ -1421,7 +1421,7 @@ test("graphics part: one `online` listener per part: a failure sets it, and agai
   await ended("landed", 4);
   page.say("damaged"); // copy 3, fetched right after a damaged copy: the part fails
   assert.equal(page.states.at(-1), "failed");
-  assert.equal(online.length, 1, "decision B's failure waits for the browser too");
+  assert.equal(online.length, 1, "a failed copy waits for the browser too");
 
   online.shift()!();
   await f.release();
