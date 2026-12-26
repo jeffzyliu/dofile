@@ -125,8 +125,8 @@ with time" (a JIT warming up). A DIAG commit also logged each run's sent, arrive
 | Phone, same import at other times | earlier captures 0.8-1.2 s; 12 s right after start (session notes) |
 | Phone, eager after a 10 s wait | still about 9 s of import (maintainer's words, session notes) |
 
-**Outcome.** It did not help, so the switch and the DIAG lines were cut from the code before the PR. The code survives
-only on the local branch `exp-e1c`: the switch in `4465722`, `eagerdelay` in `17577c0`, the DIAG lines in `59489d1`. The
+**Outcome.** It did not help, so the switch and the DIAG lines were cut from the code before the PR. That code is
+gone: its local branch was deleted on 2026-12-26. The
 wait-by-time hypothesis is refuted on the phone; the same import took 12 s, 2.5 s and 0.8-1.2 s in different captures, and
 the cause was not found.
 
