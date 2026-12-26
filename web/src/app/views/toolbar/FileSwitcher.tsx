@@ -1,4 +1,3 @@
-// The phone's file switcher: the Editor view's title in the top bar, a menu of the open files.
 import { baseName, tabLabels } from "#app/lib/files/tree.ts";
 
 import { showPhone } from "#app/state/layout.ts";
@@ -17,14 +16,14 @@ const switcherItems = (): MenuItem[] => {
   return [
     {
       label: "Save",
-      disabled: tabs.value.find((t) => t.path === active)?.kind !== "text", // as the toolbar's Save
+      disabled: tabs.value.find((t) => t.path === active)?.kind !== "text",
       onSelect: () => {
         void save();
       },
     },
     "rule",
 
-    // the tab list scrolls (many open files); Save above and Close below stay in reach
+    // only the tab list scrolls, so Save and Close stay in reach
     {
       scroll: list.map(
         (t, i): MenuItem => ({
@@ -53,8 +52,7 @@ const switcherItems = (): MenuItem[] => {
   ];
 };
 
-/** The phone's top bar title on the Editor view: the open file's name (or "Editor" with none) and ▾; a tap opens the
- *  menu. One button in every case, as wide as the title, so the top bar's boxes never move (e2e/shell.spec.ts). */
+/** One button in every case, as wide as the title, so the top bar never moves. */
 export function FileSwitcher() {
   const active = tabs.value.find((t) => t.path === activeTab.value);
   const label = active ? tabLabels(tabs.value.map((t) => t.path))[tabs.value.indexOf(active)] : "Editor";

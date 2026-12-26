@@ -1,7 +1,3 @@
-// The banners above the editor. A save that failed: one per file, removed by a later save that works or by a reload.
-// Download is the editor's text, saved or not, in the file's line break. Both banners hand the focus on when they go
-// with the focus in them (DismissibleBanner).
-
 import type { BannerOf } from "#app/types.ts";
 
 import { saveAs } from "#app/lib/files/save-as.ts";
@@ -14,11 +10,6 @@ import { reloadFromStore } from "#app/controllers/files.ts";
 
 import { DismissibleBanner } from "#app/ui/controls/DismissibleBanner.tsx";
 
-// A run rewrote an open file that has unsaved edits, or wrote something that is not text over an open file. The editor
-// keeps its text and the tab stays unsaved, so a Save then replaces the run's version knowingly. "Reload from the run"
-// takes the store's version and drops the edits. A save, a reload, a close or a delete of the file removes the banner;
-// a rename moves it (documents.ts). The same goes for a file another browser tab saved, after a take-over, and for text
-// typed while an upload or "Restore the sample" replaced the file.
 const CHANGED_BY = {
   run: { who: "The run", theirFile: "the file the run wrote", button: "Reload from the run" },
   "other-tab": { who: "Another tab", theirFile: "the file the other tab saved", button: "Reload the saved file" },

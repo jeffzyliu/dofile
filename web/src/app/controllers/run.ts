@@ -1,7 +1,3 @@
-// The run controller: what a run leaves in the state (docs/design/SPEC.md, sections 3.5 and 4). It does not read the
-// engine's state: a run goes to engine.run(), which answers at once whether it started or was refused (nothing is kept
-// to run later). What happens to a run and to the engine reaches this file through `handlers`.
-
 import type { Graph, LastRun, LogItem, RunHead } from "#app/types.ts";
 import type { BrowseRows, ClientError, RunResult } from "#engine/types.ts";
 import { BROWSE_ROWS } from "#engine/types.ts";
@@ -15,7 +11,6 @@ import * as engine from "./engine.ts";
 import { afterRun } from "./files.ts";
 import { clearGraphs, keepGraphs, nextGraphNumber } from "./graphs.ts";
 
-/** The run in progress: its number, how it was started, what streamed in, and its promise. */
 type Current = {
   runId: number;
   head: RunHead;
@@ -28,19 +23,17 @@ type Current = {
 
 const progress: { lastRunId: number; current: Current | null } = { lastRunId: 0, current: null };
 
-/** A run started: its items go into the log. `theme` is what the run is sent as plot_theme. */
 function began(head: RunHead, theme: "light" | "dark") {
-  const runId = ++progress.lastRunId; // the run's items carry it
+  const runId = ++progress.lastRunId;
 
-  // Run opens the Log tab
   if (head.kind !== "command" && layout.value === "phone") showPhone("log");
 
   const add: LogItem[] = head.kind === "command" ? [] : [{ t: "runhead", run: head, first: W.engineRuns.value === 0 }];
 
-  // now, not after the run: a reset that cuts it starts the count again, and the next run is first
+  // counted now, not at the end: a reset that cuts this run sets the count back to 0
   W.engineRuns.value++;
 
-  // for the note under a nested do
+  // for the note under a nested `do`
   const unsaved = tabs.value.filter((t) => t.dirty).map((t) => t.path);
   W.log.value = [...W.log.value, ...add, { t: "text", text: "", runId, streaming: true, unsaved }];
   say("Run started");
@@ -53,7 +46,6 @@ function began(head: RunHead, theme: "light" | "dark") {
   progress.current = { runId, head, theme, t0: performance.now(), streamed: "", promise, done };
 }
 
-/** A chunk of the running run's log. */
 function streamed(chunk: string) {
   const { current } = progress;
   if (!current) return;
@@ -61,8 +53,6 @@ function streamed(chunk: string) {
   setText(current.runId, current.streamed);
 }
 
-/** The run ended, with the engine's result, or with the machine's own (rc 9998) when it was cut. When a reset or
- *  another tab cut it, engineGone came first, in the same step. */
 function ended(r: RunResult) {
   const run = progress.current;
   if (!run) return;
@@ -70,12 +60,11 @@ function ended(r: RunResult) {
 
   const { runId } = run;
   const seconds = (performance.now() - run.t0) / 1000;
-  const own = engine.isMachineResult(r); // no log of its own
+  const own = engine.isMachineResult(r);
 
-  // the engine is gone (or another tab has it); run-failed keeps it
   const reset = own && r.kind !== "run-failed";
 
-  // a rename during the run moved the log's run head (state/run.ts runMoved), not `run.head`
+  // a rename during the run changed the path in the log's run head, not in `run.head`
   const at = W.log.value.findIndex((i) => i.t === "text" && i.runId === runId);
   const shown = W.log.value[at - 1];
   const head = shown?.t === "runhead" ? shown.run : run.head;
@@ -85,15 +74,12 @@ function ended(r: RunResult) {
   if (r.skipped?.length) end.skipped = r.skipped;
   if (r.store_error) end.store_error = r.store_error;
 
-  // The result's log replaces what streamed, never adds to it: the stream can stop short of the log with no marker (the
-  // log cap, the sandbox notes added after the run). A result the machine made has no log of its own: what streamed in
-  // stays, with the reason as a note.
+  // the stream can stop short of the full log, so the result's log replaces it
   setText(runId, own ? run.streamed : r.log, end);
   if (own && r.error) W.log.value = [...W.log.value, { t: "note", text: r.error }];
   addGraphs(r, runId, run.theme);
 
-  // a run cut because another tab took the lock (kind "stopped") is not this tab's last run: engine-gone cleared
-  // lastRun, and a quick take-over may already have started a new engine
+  // another tab took over: engineGone has cleared lastRun, and a new engine may already be on its way here
   if (!(own && r.kind === "stopped")) W.lastRun.value = end;
   if (r.results) W.results.value = r.results;
 
@@ -111,7 +97,6 @@ function ended(r: RunResult) {
             : `Run finished: error r(${r.rc})${line ? ` at line ${line}` : ""}`,
   );
 
-  // the run's promise settles once the after-run work is over, even when some of it failed (its cause to the console)
   void Promise.allSettled([afterRun(r.files), reset ? null : refreshData()]).then((after) => {
     for (const a of after)
       if (a.status === "rejected") console.warn(`[dofile] after the run: ${a.reason?.message ?? a.reason}`);
@@ -119,7 +104,6 @@ function ended(r: RunResult) {
   });
 }
 
-/** An engine is ready: read its memory. */
 function engineReady() {
   engine.call("memory").then(
     (m) => {
@@ -129,14 +113,11 @@ function engineReady() {
   );
 }
 
-/** A read that failed. The engine being gone (no engine, or a reset meanwhile) is no news: engineGone clears what it
- *  held. Any other failure is a bug or a broken worker: it goes to the console. */
 function unlessGone(e: ClientError | undefined) {
   if (e?.kind !== "no-engine" && e?.kind !== "reset")
     console.warn(`[dofile] a read of the engine failed: ${e?.message ?? e}`);
 }
 
-/** The engine is gone (a reset, or another tab has it): nothing of it is in memory. */
 function engineGone() {
   W.engineRuns.value = 0;
   W.results.value = W.macros.value = null;
@@ -145,7 +126,6 @@ function engineGone() {
   W.lastRun.value = null;
 }
 
-/** The text item of the run `runId`: still streaming, or (with `end`) the run has ended. */
 function setText(runId: number, text: string, end: LastRun | undefined = undefined) {
   W.log.value = W.log.value.map((i) =>
     i.t === "text" && i.runId === runId ? { ...i, text, streaming: !end, ...(end ? { end } : {}) } : i,
@@ -169,17 +149,13 @@ function addGraphs(r: RunResult, runId: number, theme: "light" | "dark") {
   keepGraphs(added);
 }
 
-/** What asking for a run gave, known at once. "started": `done` settles with its result, after the after-run reads.
- *  "refused": the engine was not ready; nothing happens, now or later, and `done` is null at once. */
 type Requested = { how: "started"; done: Promise<RunResult> } | { how: "refused"; done: Promise<null> };
 
-/** What the engine controller calls (connectRun). */
 export const handlers: engine.RunHandlers = { began, log: streamed, ended, engineReady, engineGone };
 
-/** Ask the engine controller for a run. */
 export function requestRun(code: string, head: RunHead): Requested {
   if (!engine.run(code, head)) return { how: "refused", done: Promise.resolve(null) };
-  // began() ran in the step that run() made, so the run is `current`, unless connectRun got other handlers
+  // engine.run() called began() before it returned
   const { current } = progress;
   if (!current)
     throw new Error(
@@ -188,14 +164,10 @@ export function requestRun(code: string, head: RunHead): Requested {
   return { how: "started", done: current.promise };
 }
 
-/** Run `code` as `head` says (SPEC section 4). Resolves with the result, or null when it did not run. */
 export async function runCode(code: string, head: RunHead): Promise<RunResult | null> {
   return requestRun(code, head).done;
 }
 
-/** One command, as the command line, Load and Import send it: kind "command", the locals kept. A command that runs is
- *  added to `history` (not twice in a row), also when it ends in an error; one that is refused is not, and an empty
- *  command is refused. */
 export function runCommand(text: string): Requested {
   const command = text.trim();
   if (!command) return { how: "refused", done: Promise.resolve(null) };
@@ -205,8 +177,6 @@ export function runCommand(text: string): Requested {
   return requested;
 }
 
-/** Read the data, its first rows, the macros and the memory. With no engine, or when it is reset meanwhile, nothing is
- *  written: the calls reject, and engineGone clears these. */
 export async function refreshData() {
   try {
     const [data, rows, macros, memory] = await Promise.all([
@@ -220,12 +190,10 @@ export async function refreshData() {
     W.macros.value = macros;
     W.memory.value = memory;
   } catch (e: any) {
-    unlessGone(e); // no engine, or it was reset meanwhile
+    unlessGone(e);
   }
 }
 
-/** "Show 50 more": append the next rows of the data to `rows`, unless a run or a new engine replaced `rows` meanwhile.
- *  @returns true when rows were added. */
 export async function moreRows(count = BROWSE_ROWS): Promise<boolean> {
   const from = W.rows.value;
   if (!from || "error" in from || from.more <= 0) return false;
@@ -234,26 +202,23 @@ export async function moreRows(count = BROWSE_ROWS): Promise<boolean> {
   try {
     next = await engine.call("browse", { offset: from.offset + from.rows.length, limit: count });
   } catch (e: any) {
-    unlessGone(e); // no engine, or it was reset meanwhile
+    unlessGone(e);
     return false;
   }
 
   if (W.rows.value !== from || "error" in next || !next.rows.length) return false;
 
-  // rows of other data (a run ended, and its refreshData() has not answered yet) do not continue these
+  // a run may have changed the data, with its refreshData() still to answer
   if (next.offset !== from.offset + from.rows.length || next.vars.join(" ") !== from.vars.join(" ")) return false;
   W.rows.value = { ...from, rows: [...from.rows, ...next.rows], more: next.more };
   return true;
 }
 
-/** Whether "Clear log" has anything to remove: a log item other than the head and the streaming run's text item (which
- *  clearLog keeps), or a graph. Reads signals: call it while drawing. */
 export function canClearLog(): boolean {
   return W.graphs.value.length > 0 || W.log.value.some((i) => !(i.t === "head" || (i.t === "text" && i.streaming)));
 }
 
-/** Clear the log and the graphs, not the data. The head stays, as a fresh page shows it. A run in progress keeps its
- *  text item, so its log still arrives. */
+/** A run in progress keeps its text item, so that the rest of its log still arrives. */
 export function clearLog() {
   W.log.value = W.log.value.filter((i) => i.t === "head" || (i.t === "text" && i.streaming));
   clearGraphs();

@@ -1,5 +1,3 @@
-// The variables table; the name buttons, the marked row and the arrow keys only when `pick` is given.
-
 import type { DataSummary } from "#app/types.ts";
 
 import { roveKey } from "#app/ui/focus/keys.ts";
@@ -11,7 +9,6 @@ type Variable = Pick<
 
 type Picking = {
   picked: string | null;
-  /** The one name button in the tab order. */
   tabbable: string | undefined;
   onFocus: (name: string) => void;
   onPick: (name: string) => void;

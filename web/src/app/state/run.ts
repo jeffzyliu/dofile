@@ -1,6 +1,3 @@
-// The run's state: the log, the last run, the engine's data and the graphs. controllers/run.ts and graphs.ts write
-// through `runWriter`; the graph pick and the full-size view are written by this module's functions.
-
 import type { ReadonlySignal } from "@preact/signals-core";
 import { computed, signal } from "@preact/signals-core";
 
@@ -8,29 +5,24 @@ import type { BrowseRows, DataSummary, Graph, LastRun, LogItem, Macros, Memory, 
 
 import { movedPath, within } from "#app/lib/files/paths.ts";
 
-// `graphs` keeps the last 20 (graphs.ts MAX_GRAPHS): the oldest drop off the front, so a graph's place moves. The shown
-// graph is kept by its `n` (the log's links carry it), never by its place.
-const pickedGraph = signal<number | null>(null); // the `n` of the graph picked; null: the newest
+// The graph's own number, not its place: old graphs drop off the front of the list. null: the newest.
+const pickedGraph = signal<number | null>(null);
 const fullSizeOpen = signal(false);
 
 export const runWriter = {
-  log: signal<LogItem[]>([{ t: "head" }]), // "Clear log" keeps the head
+  log: signal<LogItem[]>([{ t: "head" }]),
   lastRun: signal<LastRun | null>(null),
-  // runs begun on the engine now live: 0 on a new or reset engine, whatever a run cut left (Reset's question)
-  engineRuns: signal(0),
-  history: signal<string[]>([]), // the commands run through runCommand()
-  // results, macros, data, rows and memory are null when the engine is gone (a reset, another tab)
+  engineRuns: signal(0), // on the engine now live: 0 again after a reset
+  history: signal<string[]>([]),
+  // from here to `memory`, null when the engine is gone
   results: signal<Results | null>(null),
   macros: signal<Macros | null>(null),
   data: signal<DataSummary | null>(null),
   rows: signal<BrowseRows | null>(null),
   memory: signal<Memory | null>(null),
-  // a run's graphs, and a .png opened from the files; "Clear log" empties
   graphs: signal<Graph[]>([]),
 };
-/** A rename moved the file or folder `from` to `to`: the last run and the log's run heads and ends follow it, so
- *  "Go to line" opens the renamed file, not the old name (which a new file may take). Lives here, not in app/controllers/run.ts, which
- *  controllers/file-ops.ts cannot import (app/controllers/run.ts imports app/controllers/files.ts). */
+/** Follows a rename, so "Go to line" opens the renamed file and not a new one that took the old name. */
 export function runMoved(from: string, to: string) {
   const move = <T extends { path?: string }>(r: T): T =>
     r.path !== undefined && within(r.path, from) ? { ...r, path: movedPath(r.path, from, to) } : r;
@@ -49,23 +41,18 @@ export const data: ReadonlySignal<DataSummary | null> = runWriter.data;
 export const rows: ReadonlySignal<BrowseRows | null> = runWriter.rows;
 export const memory: ReadonlySignal<Memory | null> = runWriter.memory;
 export const graphs: ReadonlySignal<Graph[]> = runWriter.graphs;
-/** The shown graph's place in `graphs`: the picked one's, or the last when it is gone or none is picked (0 when there
- *  are no graphs). Always in range. */
 export const graphIndex = computed(() => {
   const list = graphs.value;
   const at = list.findIndex((g) => g.n === pickedGraph.value);
   return at >= 0 ? at : Math.max(list.length - 1, 0);
 });
-/** Show the graph numbered `n`; null shows the newest. A number that is not kept shows the last graph. */
 export function selectGraph(n: number | null) {
   pickedGraph.value = n;
 }
-/** Show the graph at this place in `graphs`, held to the first and the last (the full-size view's previous and next). */
 export function selectGraphAt(place: number) {
   const list = graphs.value;
   if (list.length) selectGraph(list[Math.min(Math.max(place, 0), list.length - 1)].n);
 }
-// the full-size graph view is open, on graphIndex
 export const graphFull: ReadonlySignal<boolean> = fullSizeOpen;
 export function showFullSize() {
   fullSizeOpen.value = true;

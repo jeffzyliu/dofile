@@ -5,7 +5,6 @@ import { filesOpen, foldFiles } from "#app/controllers/file-fold.ts";
 import { Icon } from "#app/ui/controls/Icon.tsx";
 import { useFocusTarget } from "#app/ui/focus/hooks.ts";
 
-/** The Files button of the folded list: the registry's `files-toggle` target. */
 export function FilesToggle() {
   const button = useFocusTarget<HTMLButtonElement>("files-toggle");
   const n = files.value.filter((f) => !f.dir).length;

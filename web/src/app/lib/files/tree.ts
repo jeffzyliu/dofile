@@ -1,6 +1,3 @@
-// The file tree's plain logic (docs/design/SPEC.md, section 3.1), with no DOM and no store, so the Node tests run it:
-// the rows of the tree, sizes, names and paths.
-
 import type { FileInfo } from "#app/types.ts";
 
 import { count } from "#app/lib/output/format.ts";
@@ -11,40 +8,33 @@ const byName = (a: string, b: string) =>
 
 export interface Row {
   path: string;
-  name: string; // the last part of the path
-  depth: number; // 0 at the top: the row's aria-level is depth + 1
+  name: string;
+  depth: number; // 0 at the top
   dir: boolean;
   size: number;
   expanded?: boolean; // folders only
 }
 
-/** The last part of a path: "data/wages.dta" is "wages.dta". */
 export const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
-/** The folder a path is in, "" at the top. */
 export const parentOf = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
-/** `name` inside the folder `dir` ("" is the top). */
 export const joinPath = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);
-/** `dir` if the list has it as a folder, else the nearest folder above it that it has, else "" (the top): what a folder
- *  that has gone counts as. A folder with no record of its own counts when a path lies under it (as treeRows). */
 export function folderOrAbove(dir: string, files: readonly FileInfo[]): string {
+  // a folder may have no record of its own, only files under it
   const isFolder = (d: string) => files.some((f) => f.path.startsWith(`${d}/`) || (f.path === d && f.dir));
   for (let d = dir; d; d = parentOf(d)) if (isFolder(d)) return d;
   return "";
 }
-/** The lowercased extension with its dot (".do"), or "". */
 export const extOf = (path: string) => {
   const name = baseName(path);
   const dot = name.lastIndexOf(".");
   return dot > 0 ? name.slice(dot).toLowerCase() : "";
 };
 
-/** The rows of the tree: in each folder its folders first, then its files, each by name (numbers in order, case
- *  ignored). A folder that has no record of its own (the store makes them, but a list may lack one) is made up from its
- *  files' paths. The rows under a folder in `folded` are left out. */
 export function treeRows(files: FileInfo[], folded: ReadonlySet<string> = new Set()): Row[] {
   const infos = new Map<string, FileInfo>();
   for (const f of files) {
     infos.set(f.path, f);
+    // a folder with no record of its own is made up from its files' paths
     for (let p = parentOf(f.path); p && !infos.has(p); p = parentOf(p))
       infos.set(p, { path: p, dir: true, size: 0, mtime: 0 });
   }
@@ -73,8 +63,6 @@ export function treeRows(files: FileInfo[], folded: ReadonlySet<string> = new Se
   return rows;
 }
 
-/** A name in folder `dir` that no path in `taken` has: `name`, else "untitled-2.do", "untitled-3.do", ... (the number
- *  before the extension). */
 export function freePath(dir: string, name: string, taken: Iterable<string>): string {
   const used = new Set(taken);
   const dot = name.lastIndexOf(".");
@@ -86,11 +74,9 @@ export function freePath(dir: string, name: string, taken: Iterable<string>): st
   }
 }
 
-/** The inline rename's sentence for a name that is not allowed (the tree's own rule, and a refusal from the store). */
 export const NAME_NOT_ALLOWED = "That name isn't allowed.";
 
-/** What is wrong with `name` as a new name in folder `dir`, in the words the inline rename shows, or null when it can be
- *  used. `taken`: the paths in the store. The path itself (`self`) does not count as taken. */
+/** `self`: the path being renamed, which may keep its name. */
 export function nameProblem(name: string, dir: string, taken: Iterable<string>, self?: string): string | null {
   if (name.trim() === "") return "Enter a name.";
   if (name.includes("/") || name.includes("\\")) return "A name can't contain / or \\.";
@@ -102,9 +88,7 @@ export function nameProblem(name: string, dir: string, taken: Iterable<string>, 
   return null;
 }
 
-/** What is wrong with a new file's or folder's `name` in folder `dir`: as nameProblem, but the name may be a path
- *  ("sub/x.do"; the store makes the folders). Each part is checked as a name; only the last must be free, and a part
- *  before it must not be a file. `files`: the store's list. */
+/** `name` may be a path ("sub/x.do"): the store makes the folders. */
 export function newPathProblem(name: string, dir: string, files: readonly FileInfo[]): string | null {
   const parts = name.split("/");
   let folder = dir;
@@ -123,8 +107,6 @@ export function newPathProblem(name: string, dir: string, files: readonly FileIn
   return null;
 }
 
-/** The label of each open file's tab: its name, and where two open files share a name, the folder too ("wages.dta ·
- *  data"; "wages.dta" alone for one at the top). */
 export function tabLabels(paths: string[]): string[] {
   const uses = new Map<string, number>();
   for (const p of paths) uses.set(baseName(p), (uses.get(baseName(p)) ?? 0) + 1);
@@ -134,11 +116,9 @@ export function tabLabels(paths: string[]): string[] {
   });
 }
 
-/** The text of a .csv or .tsv's first bar: how many rows (lines that are not empty), with thousands separators. */
 export function rowCountText(text: string): string {
   const n = text.split(/\r\n|\n|\r/).filter((l) => l.trim() !== "").length;
   return `${count(n)} ${n === 1 ? "row" : "rows"}`;
 }
 
-/** A day as the clash dialog shows it: "9 Nov". */
 export const shortDate = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short" });

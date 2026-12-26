@@ -1,6 +1,4 @@
-// The visitor's choices kept across visits, in localStorage. No signal.
-
-// localStorage, which a browser may refuse (some private modes) and Node does not have
+// localStorage, which some private modes refuse: a choice then lasts for this visit only
 export const saved = {
   get(key: string) {
     try {
@@ -13,8 +11,6 @@ export const saved = {
     try {
       if (value === null) globalThis.localStorage?.removeItem(key);
       else globalThis.localStorage?.setItem(key, value);
-    } catch {
-      /* not kept: the page works the same this visit */
-    }
+    } catch {}
   },
 };

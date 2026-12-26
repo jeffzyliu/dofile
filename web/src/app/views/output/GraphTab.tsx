@@ -1,7 +1,3 @@
-// The Graph tab (docs/design/SPEC.md, section 3.7): the shown graph on its card, and a foot with a thumbnail for each
-// graph and the actions. `graphIndex` is always in range, so a "Clear log" or a drop of the oldest graph never leaves
-// the tab on nothing.
-
 import { graphTitle } from "#app/lib/output/format.ts";
 
 import { graphIndex, graphs, showFullSize } from "#app/state/run.ts";

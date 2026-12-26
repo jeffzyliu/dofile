@@ -1,6 +1,5 @@
 import type { StatusPart } from "#app/lib/engine/status.ts";
 
-/** "Graphs loading" and a ring of its percent while the graphics part downloads after the start. Not a live region. */
 export function GraphsLoading({ g }: { g: Extract<StatusPart, { t: "graphs" }> }) {
   return (
     <span

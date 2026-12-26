@@ -1,31 +1,21 @@
-// The build half of the memory snapshot (scripts/make-snapshot.ts): making it, and what is saved beside it. The page
-// does not import this; the restore is snapshot.ts.
-
 import type { PyodideConfig } from "pyodide";
 
 import type { BundleIndex, CreateModule, DsoRecord, SnapshotPy } from "./snapshot.ts";
 
-// Making a snapshot: loadPyodide's options (makeOptions), then the snapshot itself (makeSnapshot). Two JS objects are
-// still held after micropip's download of openpyxl (a fetch Response and its arrayBuffer method), and nothing uses them
-// again, so the serializer stores them as null.
 export const makeOptions = (create: CreateModule): PyodideConfig => ({
   _makeSnapshot: true,
   createPyodideModule: create,
 });
 export const makeSnapshot = (py: SnapshotPy): Uint8Array => {
-  // Pyodide's check insists its loadedPackages object is still {}
   for (const k of Object.keys(py.loadedPackages)) delete py.loadedPackages[k];
+  // Python still holds two JS objects of its openpyxl download. Nothing uses them again, so they are saved as null.
   return py.makeMemorySnapshot({ serializer: () => null });
 };
 
 /**
- * Zeroes the heap copy of every library Python opened with dlopen, so it compresses to nothing (the snapshot carried
- * each twice: 30 MB, 4.4 MB compressed). Emscripten keeps the bytes in a buffer the library's handle points to (size at
- * handle+32, address at handle+28, path at handle+36); the site-packages bundle holds the same files, and the restore
- * links from the filesystem and never reads the buffers. A buffer that differs from its file is left alone. Every
- * handle is visited, not only the library log's: a library first loaded as another's dependency and then dlopened by
- * Pyodide's package loader (libopenblas) has a second handle with its own copy (6.5 MB raw, 1.3 MB compressed). Call it
- * before makeSnapshot.
+ * Emscripten keeps the file of each library in the heap, though the bundle has the same files and the restore reads
+ * those. Zeroed, the copies compress to nothing (30 MB, 4.4 MB compressed). It goes through the handles, not the
+ * library log: a library opened twice (libopenblas) has a second handle, with a copy of its own.
  */
 export function zeroLibraryCopies(py: SnapshotPy): { zeroed: number; bytes: number; kept: number } {
   const m = py._module;
@@ -34,8 +24,9 @@ export function zeroLibraryCopies(py: SnapshotPy): { zeroed: number; bytes: numb
   let kept = 0;
 
   for (const key of Object.keys(m.LDSO.loadedLibsByHandle)) {
-    const handle = Number(key); // handle 0 is the main module, which has no C struct
+    const handle = Number(key); // 0 is the main module
     if (!handle) continue;
+    // a C struct: the copy's address, its size (+32) and its path (+36)
     const ptr = m.HEAPU32[(handle + 28) >> 2];
     const size = m.HEAPU32[(handle + 32) >> 2];
     if (!ptr || !size) continue;
@@ -54,11 +45,8 @@ export function zeroLibraryCopies(py: SnapshotPy): { zeroed: number; bytes: numb
 }
 
 /**
- * Zeroes the heap's free memory so it compresses to nothing: malloc every free block (1 MB down to 16 bytes), zero them
- * all, free them all. Safe because only free memory is written (correct C never reads it; calloc clears its own) and
- * the frees rewrite the allocator's bookkeeping. The heap must not grow, which would enlarge the image, so it runs
- * under the loader's heap cap (malloc then returns 0); the length check after it is a second guard. Call it before
- * makeSnapshot.
+ * Takes every free block with malloc, zeroes it and gives it back, so that free memory compresses to nothing. The cap
+ * is there because growing the heap would make the snapshot bigger.
  */
 export function zeroFreeMemory(py: SnapshotPy): { bytes: number; blocks: number } {
   const m = py._module;
@@ -73,6 +61,7 @@ export function zeroFreeMemory(py: SnapshotPy): { bytes: number; blocks: number 
         const before = m._sbrk(0);
         const p = m._malloc(size);
         if (!p) break;
+        // not a free block: malloc took new memory at the end of the heap
         if (m._sbrk(0) !== before) {
           m._free(p);
           break;
@@ -91,16 +80,13 @@ export function zeroFreeMemory(py: SnapshotPy): { bytes: number; blocks: number 
   return { bytes, blocks: got.length };
 }
 
-// Files the bundle leaves out (path relative to site-packages): everything under a folder named `tests` or `test`
-// (6.6 MB raw, almost all scipy test data) and type stubs (`*.pyi`, `py.typed`: 1.5 MB). Nothing imports them at run
-// time; the Stata cases of `npm run check-snapshot` pass without them. Whole folder names only: `testing`
-// (numpy.testing), `latest` and `pytest` stay.
+// Test data (6.6 MB, almost all scipy's) and type stubs (1.5 MB), which nothing imports. Whole folder names only:
+// numpy.testing stays.
 export function isDeadWeight(relPath: string): boolean {
   const parts = relPath.split("/");
   return parts.slice(0, -1).some((d) => d === "tests" || d === "test") || /\.pyi$|(^|\/)py\.typed$/.test(relPath);
 }
 
-/** What to save next to the snapshot: the library log and the site-packages tree (an index and one blob). */
 export function bundle(
   py: SnapshotPy,
   site: string,
@@ -135,9 +121,7 @@ export function bundle(
   return { dso: py._module.__dsoLog, index, blob };
 }
 
-// The graphics part of a lazy snapshot (docs/lazy-matplotlib.md), unpacked, as one file: the index's length (4
-// bytes, little-endian), the index (JSON, a BundleIndex of absolute paths under site-packages), then the files in its
-// order.
+// the length of the index (4 bytes), the index as JSON, then the files in its order
 export function packGraphics(index: BundleIndex, blob: Uint8Array): Uint8Array {
   const head = new TextEncoder().encode(JSON.stringify(index));
   const out = new Uint8Array(4 + head.length + blob.length);

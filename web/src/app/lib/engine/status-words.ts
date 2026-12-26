@@ -1,5 +1,3 @@
-// The logic and words of the dialogs and banners that are plain text.
-
 import type { CrashCause, EngineStateName, FailReason, ResetKind, RunHead, Stage } from "#app/types.ts";
 import { BREAK_GRACE_MS } from "#engine/types.ts";
 
@@ -10,20 +8,13 @@ import type { Line } from "#engine/machine.ts";
 
 type FailedAction = "browsers" | "try-again" | "reload" | "download-all";
 
-/** BREAK_GRACE_MS in seconds. The page's words count from it ("In 4 s the engine is reset"); the machine decides, not
- *  these words. */
 export const GRACE_S = BREAK_GRACE_MS / 1000;
-/** The stopping banner's "Don't reset: wait for it" (S 9) and its focus come once the Break has been pending this
- *  long. */
-export const STOPPING_AFTER_S = 1;
+export const STOPPING_AFTER_S = 1; // how long a Break is pending before its banner shows
 
-/** A time as the drawings write it: "6 s", "7.1 s" (under 10 s one decimal, else whole seconds). */
 export const secs = (s: number): string => (s < 10 ? `${s.toFixed(1)} s` : `${Math.round(s)} s`);
-/** "14.2 of 48 MB": what arrived, of the total, both in MB (one decimal for what arrived). */
 export const ofTotal = (received: number, total: number): string =>
   `${megabytes(received, 1)} of ${megabytes(total, 0)} MB`;
 
-/** What S 3's first line says at each stage of a start (the `Stage` ids are the state machine's). */
 export const stageNow: Record<Stage, string> = {
   download: "Downloading the engine",
   unpack: "Unpacking the engine",
@@ -33,22 +24,17 @@ export const stageNow: Record<Stage, string> = {
   engine: "Starting the engine",
 };
 
-/** The stages a start goes through, in order: the snapshot start, or ?snapshot=0. */
 export const stagesOf = (snapshotStart: boolean): Stage[] =>
   snapshotStart
     ? ["download", "unpack", "python", "files", "engine"]
     : ["download", "python", "files", "packages", "engine"];
 
-/** The stage words with a small first letter: the status bar says them after its "Starting · ". */
 export const stageStatus = Object.fromEntries(
   Object.entries(stageNow).map(([k, v]) => [k, v[0].toLowerCase() + v.slice(1)]),
 ) as Record<Stage, string>;
 
-/** The message of a start that failed with reason "updated". Views key on the reason, not on these words. */
 export const UPDATED = "dofile has a newer version on this site. Reload the page to use it.";
 
-/** What a failed start tells the visitor (`message`), by reason: what happened and what they can do, in plain words.
- *  The developer's cause is `detail`, and goes to the console. */
 export const FAILED: Record<FailReason, string> = {
   "no-wasm": "This browser can't run the engine: it has no WebAssembly support. Try another browser.",
   download: "The engine didn't download completely. Check your connection, then try again.",
@@ -56,11 +42,9 @@ export const FAILED: Record<FailReason, string> = {
   updated: UPDATED,
   unknown: "Something went wrong while starting the engine. Try again, or reload the page.",
 };
-/** The message of `failed-twice`, whatever the reason: it is not started again, so only a reload helps. */
 export const FAILED_TWICE =
   "The engine failed twice while starting, so it won't try again by itself. Reload the page to try again.";
 
-/** The fixed lines of the live region. A stage's line is stageNow. */
 export const SAY: Record<Exclude<Line, { stage: Stage }>, string> = {
   ready: "Engine ready",
   reset: "Engine reset",
@@ -69,19 +53,12 @@ export const SAY: Record<Exclude<Line, { stage: Stage }>, string> = {
   "failed-twice": "The engine stopped after failing twice",
 };
 
-/** Whether Reset asks first (S 14): it may reset at once only while the engine is `ready` and nothing has run on it
- *  since it started (a new engine, or one just reset: `engineRuns` 0). Anything the dialog says it clears (data, e()
- *  and r(), macros, Stata scalars and matrices, graphs) can only come from a run, so this asks whenever there may be
- *  something and needs no question put to the engine. A run in progress asks: what it holds is known only when it
- *  ends. */
+// Everything the dialog warns about comes from a run, so a ready engine that has run nothing resets without asking.
 export const resetAsks = (state: EngineStateName, engineRuns: number): boolean => state !== "ready" || engineRuns > 0;
 
-/** The bold part of the stopping banner's countdown (S 9). At 0 the reset is under way: no "In 0 s". */
 export const resetIn = (left: number): string =>
   left > 0 ? `In ${left} s the engine is reset:` : "The engine is being reset now:";
 
-/** The reset banner: `head` in bold, then `rest`. A crash's head comes from its `cause`; `reason` is the machine's
- *  words for a Break that ran out of time, and the developer's for the rest. */
 export function resetWords(
   kind: ResetKind,
   cause: CrashCause | null,
@@ -110,14 +87,10 @@ export function resetWords(
   return { head: `The engine was reset: ${reason}.`, rest: kept };
 }
 
-/** The file "Run the file again" (the reset banner) runs: the file whose run the reset cut, when it was a run of a
- *  whole file and not a Reset the visitor asked for (`kind` "user"); else null, and the banner has only "Dismiss". A
- *  cut selection or command, or a reset with no run in progress, is not offered: running the file would not be what was
- *  cut. */
+// Only a whole-file run is offered again: after a cut selection, running the file would not be what was cut.
 export const rerunPath = (kind: ResetKind, run: RunHead | null): string | null =>
   kind !== "user" && run?.kind === "file" && run.path ? run.path : null;
 
-/** What the running banner (E?r) calls the run: "lines 14–15", "analysis.do", "a command". */
 export function runningWhat(run: RunHead): string {
   if (run.kind === "selection" && run.lines) {
     return linesWords(run.lines);
@@ -126,13 +99,9 @@ export function runningWhat(run: RunHead): string {
   return "a command";
 }
 
-/** The first line of the not-started banner (S 6) for a reason; the reason's own sentence (the engine's `message`)
- *  follows. */
 export const FAILED_HEAD = "The engine didn't start.";
-/** S 6's second sentence, after the reason: what still works. */
 export const FILES_SAFE = "Your files are safe: you can still edit and download them.";
 
-/** Which action each failed reason gets, in the order shown (S 6: "other reasons, other first action"). */
 export function failedActions(reason: FailReason): FailedAction[] {
   switch (reason) {
     case "no-wasm":
@@ -149,7 +118,6 @@ export function failedActions(reason: FailReason): FailedAction[] {
   }
 }
 
-/** The second line of S 7 (failed twice), with the reason when it is memory. */
 export const twiceWords = (reason: FailReason): { head: string; rest: string } => ({
   head: `The engine stopped after failing twice${reason === "memory" ? " (out of memory)" : ""}.`,
   rest: `It won't restart by itself, since each attempt can use a lot of memory. ${FILES_SAFE}`,

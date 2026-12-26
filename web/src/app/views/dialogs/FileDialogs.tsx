@@ -1,5 +1,3 @@
-// The dialogs of the file panel (docs/design/SPEC.md, section 3.10). A view unmounted with no answer (index.tsx)
-// answers Cancel: Esc's meaning (for a clash, "keep yours for every clash left").
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import type { DialogOf } from "#app/types.ts";
@@ -24,9 +22,9 @@ const close = () => {
   closeDialog();
 };
 
-/** Run `cancel` when the view is unmounted before it answered. Returns `answered()`, to call when it answers. A layout
- *  effect, so the cleanup is there from the first render: an effect runs after the paint, and a view replaced before
- *  that would never cancel. */
+/**
+ * Cancels when the view goes without an answer. A layout effect, so a view replaced before its first paint cancels too.
+ */
 function useAnswer(cancel: () => void) {
   const done = useRef(false);
   const later = useRef(cancel);
@@ -102,8 +100,7 @@ export function DeleteDialog({ dialog: d }: { dialog: DialogOf<"delete"> }) {
 
   const remove = () => {
     close();
-    // the row that opened the dialog goes, and the focus with it: the tree's row in the tab order takes it once the
-    // list has been read again (a list made after the delete, so the row is gone from it)
+    // the focused row goes with the file, so the tree takes the focus once the list has been read again
     deleteEntries(d.paths)
       .then(refresh)
       .then(
@@ -167,14 +164,13 @@ export function DeleteAllDialog({ dialog: d }: { dialog: DialogOf<"delete-all"> 
 export function CloseTabDialog({ dialog: d }: { dialog: DialogOf<"close-tab"> }) {
   const saving = useRef(false);
 
-  // the dialog stays open while the file is written, so the focus moves once: to the tab now selected when the save
-  // closes the tab, back to the opener when it fails (and a second press saves nothing twice)
+  // the dialog stays open while the file is written, so the focus moves only once
   const save = async () => {
     if (saving.current) return;
     saving.current = true;
     const saved = await saveTab(d.path);
 
-    // false: cancelled while it was written, or another dialog replaced it
+    // false: cancelled meanwhile, or another dialog replaced it
     const isStillAsked = closeDialog(d);
     if (!isStillAsked || !saved || hasEdits(d.path)) return;
     closeTab(d.path);

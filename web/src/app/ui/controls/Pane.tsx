@@ -16,7 +16,6 @@ interface PaneProps {
   onKeyDown?: (e: KeyboardEvent) => void;
 }
 
-/** On a phone a pane is also one of the Views tablist's panels, hidden while another view is selected. */
 export function Pane({ view, class: cls, label, children, ...rest }: PaneProps) {
   const phone = isPhone.value;
   const panel = phone ? tabpanelProps("views", view) : {};

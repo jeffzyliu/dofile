@@ -1,12 +1,11 @@
-// What the landing and commands pages share (docs/design/SPEC.md, section 3.12): the theme button and the Copy buttons.
-// The pages are static HTML that shows at once; this only adds behavior. It imports nothing from src/app/ (no state, no
-// store, no engine lock: a visitor reading the landing page must not touch the editor's files or its lock).
+// What the landing and commands pages share. The pages work without it. It must import nothing of the editor: reading
+// the landing page must not touch the editor's files or its lock.
 import "../styles/ui.css";
 import "./site.css";
 import type { Theme } from "./theme.ts";
 import { ARIA, KEY, NEXT, WORD } from "./theme.ts";
 
-/** Between emptying the live region and filling it again, so that it is read. */
+// between emptying the live region and filling it, or a second "Copied" is not read out
 const ANNOUNCE_DELAY_MS = 50;
 const COPIED_MS = 2000;
 
@@ -49,13 +48,12 @@ function themeButton() {
   apply();
 }
 
-/** Copy buttons: `data-copy` is the text; the button shows "Copied" for a moment and the live region says it once. */
 async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
-    // no clipboard permission (plain HTTP, or refused): select a hidden field's text
+    // refused, or plain HTTP
     const field = Object.assign(document.createElement("textarea"), { value: text });
     field.style.cssText = "position:fixed;opacity:0";
     document.body.append(field);
@@ -70,7 +68,7 @@ async function copyText(text: string) {
 function copyButtons() {
   const status = document.getElementById("copy-status");
   for (const b of document.querySelectorAll<HTMLButtonElement>("button[data-copy]")) {
-    b.hidden = false; // hidden in the HTML: without this script it would do nothing
+    b.hidden = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     b.addEventListener("click", async () => {
@@ -79,8 +77,8 @@ function copyButtons() {
         return;
       }
 
-      b.classList.add("done"); // the button's face says Copied (site.css); its name stays "Copy …"
-      if (status) status.textContent = ""; // so the same words are read again on a second press
+      b.classList.add("done");
+      if (status) status.textContent = "";
       setTimeout(() => {
         if (status) status.textContent = "Copied to the clipboard";
       }, ANNOUNCE_DELAY_MS);

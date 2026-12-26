@@ -1,5 +1,3 @@
-// A row of the file tree and its inline rename field (docs/design/SPEC.md, section 3.1). The keys follow
-// docs/web-page-flows.md.
 import { useLayoutEffect } from "preact/hooks";
 
 import { formatSize } from "#app/lib/files/bytes.ts";
@@ -78,7 +76,6 @@ function RenameField({ field, row }: { field: Renaming; row: Row }) {
   useLayoutEffect(() => {
     const dot = row.dir ? -1 : row.name.lastIndexOf(".");
 
-    // the name without its extension
     input.current?.setSelectionRange(0, dot > 0 ? dot : row.name.length);
   }, []);
 
@@ -131,8 +128,7 @@ export function TreeRow({
   const open = !row.dir && activeTab.value === row.path;
   const field = renaming.value?.path === row.path ? renaming.value : null;
 
-  // a row asked for by its path, and the row in the tab order asked for with none (file-tree.ts): a row with its rename
-  // field open is not a target, since the field has the focus
+  // with its rename field open the row is no target: the field has the focus
   const li = useFocusTarget<HTMLLIElement>("tree", { key: row.path, get: (own) => (field ? null : own) });
   useFocusTarget("tree", { get: () => (tabbable && !field ? li.current : null) });
 
@@ -142,8 +138,6 @@ export function TreeRow({
     anchor: HTMLElement | null = point ? null : el,
   ) => openMenu({ label: menuLabel(row), items: () => rowItems(row), anchor, point, restore: el });
 
-  // a folder is made current and unfolded, never folded (its caret and Left fold it); a file opens, and its folder is
-  // current
   const activate = () => {
     if (row.dir) {
       currentDir.value = row.path;
@@ -155,8 +149,8 @@ export function TreeRow({
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.target !== e.currentTarget) return; // keys typed in the rename field
-    // Alt+Left is the browser's Back; Shift stays (Shift+F10 is the menu)
+    if (e.target !== e.currentTarget) return; // typed in the rename field
+    // Alt+Left is the browser's Back
     if (e.altKey || e.ctrlKey || e.metaKey) return;
 
     const i = rows.indexOf(row);
@@ -224,7 +218,7 @@ export function TreeRow({
       onClick={(e) => {
         if (field || (e.target as HTMLElement).closest(".rename-field")) return;
         rove(row.path);
-        // a second tap on the current folder: the top; not the second click of a double-click, which means "open it"
+        // a second tap on the current folder: the top. Not the second click of a double-click, which means "open it"
         if (row.dir && currentDir.value === row.path) {
           if (e.detail < 2) currentDir.value = "";
         } else activate();
@@ -233,13 +227,13 @@ export function TreeRow({
         if (field) return;
         e.preventDefault();
         const el = e.currentTarget as HTMLElement;
-        // a context menu from the keyboard comes with no pointer position: the menu goes under the row
+        // a context menu from the keyboard has no pointer position: it goes under the row
         showMenu(el, e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined);
       }}
       onKeyDown={onKeyDown}
     >
       {row.dir && (
-        // aria-hidden like the ⋯ (a control inside a treeitem would be nested); the keys do its job
+        // aria-hidden: a button inside a treeitem would be nested, and the keys do its job
         <span
           class="caret"
           aria-hidden="true"
@@ -252,7 +246,6 @@ export function TreeRow({
         </span>
       )}
       {field ? (
-        // a field started over this one is a new field: it takes the focus
         <RenameField key={field.id} field={field} row={row} />
       ) : (
         <>
@@ -268,7 +261,6 @@ export function TreeRow({
             aria-hidden="true"
             onClick={(e) => {
               e.stopPropagation();
-              // the menu hangs from the ⋯ and a second tap on it closes it, as a MenuButton
               const more = e.currentTarget;
               if (openMenuState.value?.anchor === more) closeMenu();
               else showMenu(more.closest("li") as HTMLElement, undefined, more);

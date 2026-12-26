@@ -1,5 +1,3 @@
-// The editor's tabs (docs/design/SPEC.md, section 3.2) in the Editor pane's head. Ctrl/Cmd+W is the browser's: not
-// bound.
 import { signal } from "@preact/signals";
 import { useRef } from "preact/hooks";
 
@@ -18,11 +16,9 @@ import { roveKey } from "#app/ui/focus/keys.ts";
 
 const tabId = (i: number) => `file-tab-${i}`;
 
-// the tab a key moved to, or the tab selected after a close: it takes the focus when it is drawn (FileTab)
+// the tab that takes the focus when it is drawn
 const tabAsked = signal<string | null>(null);
 
-/** One tab of "Open files"; it takes the focus when a key of the tablist asked for it (docs/web-page-flows.md, section
- *  1). */
 function FileTab({
   t,
   i,
@@ -50,7 +46,7 @@ function FileTab({
   });
 
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: the keys are the tablist's (arrows, Home, End, Delete); a tab holds the × (a click target of its own), so it is not a button
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the tablist has the keys; a tab holds the ×, so it cannot be a button
     <div
       ref={el}
       id={tabId(i)}
@@ -64,7 +60,7 @@ function FileTab({
         activate(t.path);
       }}
       onAuxClick={(e) => {
-        if (e.button === 1) close(t.path, false); // the middle button, as browsers' own tabs
+        if (e.button === 1) close(t.path, false); // the middle button
       }}
     >
       <span class="tl" data-label={label}>

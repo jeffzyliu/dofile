@@ -1,4 +1,3 @@
-// What the log draws from its parts (run-parts.ts) and its other items.
 import type { ComponentChildren, VNode } from "preact";
 import { Fragment } from "preact";
 
@@ -31,10 +30,6 @@ const Jump = ({ line, path }: { line: number; path?: string }) => (
   </button>
 );
 
-/** A hint's `help x` link: it runs the command. With no engine it is off, aria-disabled and `.off`, still focusable,
- *  and a press only says why in a toast. While a run or a start is on, the command is refused and the toast says why. A
- *  held Enter's repeats are ignored (ui/focus/keys.ts), so the toast shows once and `help x` is not run again when the engine
- *  is free. */
 function HelpLink({ command, children }: { command: string; children: ComponentChildren }) {
   const offer = startOffer(engine.value);
   const off = offer !== null;
@@ -57,7 +52,6 @@ function HelpLink({ command, children }: { command: string; children: ComponentC
   );
 }
 
-/** A hint line: its bold words and its `help x` link. */
 const hintLine = (text: string, m: Marker) =>
   hintParts(text).map((p, i) =>
     p.t === "bold" ? (
@@ -71,15 +65,17 @@ const hintLine = (text: string, m: Marker) =>
     ),
   );
 
-/** A block of parts as it was last drawn. Preact leaves alone what is under a component's vnode (a Fragment's too, not an
- *  element's) that it is given again. */
+/**
+ * Kept so that Preact can skip it: given the same vnode again, it leaves alone what is under a component (a Fragment
+ * too, but not an element).
+ */
 interface DrawnBlock {
   vnode: VNode;
   isLast: boolean;
   query: string; // "" when it has no match
   first: number; // its first match's number
   count: number;
-  on: number; // the current match, when it is one of its own, else -1
+  on: number; // the current match, or -1 when it is in another block
 }
 const drawnBlocks = new WeakMap<readonly RunPart[], DrawnBlock>();
 
@@ -100,8 +96,8 @@ function drawBlock(parts: readonly RunPart[], key: number, isLast: boolean, m: M
 
   const marker = { ...m, query };
 
-  // The browser lays out a run of inline content as one: 100,000 lines took 100 ms a chunk. A box for each block (app.css)
-  // keeps the others' layout; the last has none, so what follows a text with no final line break stays on its line.
+  // A box for each block (app.css): laid out as one run of inline content, 100,000 lines took 100 ms a chunk. The last
+  // has none, so what follows a text with no final line break stays on its line.
   const vnode = (
     <Fragment key={key}>
       <span class={isLast ? undefined : "lines"}>{parts.map((p) => drawPart(p, marker))}</span>
@@ -115,7 +111,6 @@ function drawBlock(parts: readonly RunPart[], key: number, isLast: boolean, m: M
 }
 
 const searchedTexts = new WeakMap<readonly RunPart[], string>();
-/** What Find searches in a block, in lower case: a query that is not in it has no match there. */
 function searchedText(parts: readonly RunPart[]): string {
   let known = searchedTexts.get(parts);
   if (known === undefined) {
@@ -164,8 +159,7 @@ function drawPart(p: RunPart, m: Marker): ComponentChildren {
         </span>
       );
     case "stopped":
-      // the notes at the run's end are blocks that wrap (.endnote), so a long one and its "Go to line" stay in the
-      // pane; each ends with its line break, which a block's last line does not show, so the log's text keeps its lines
+      // each note ends with a line break, which its block does not show, so the log's text keeps its lines
       return (
         <span key={p.key} class="endnote">
           <span class="note">{p.text}</span>
@@ -184,7 +178,7 @@ function drawPart(p: RunPart, m: Marker): ComponentChildren {
   }
 }
 
-/** The marks of Find: a counter over the whole render, so each match has its number. */
+/** Counts Find's matches over the whole log, so each has its number. */
 export type Marker = { n: number; query: string; at: number };
 
 export function markMatches(text: string, m: Marker): ComponentChildren {
@@ -243,8 +237,9 @@ export function GraphLink({ g }: { g: Graph }) {
   );
 }
 
-/** The blocks of one run's parts (run-parts.ts), drawn in order: a plain function that LogView calls, not a component,
- *  so every match of Find is numbered while LogView renders and counted before FindBar uses the count (a child component
- *  would render after LogView had read it). */
+/**
+ * A function, not a component: LogView calls it as it renders, so every match is counted before FindBar shows the
+ * count.
+ */
 export const drawRunParts = (blocks: readonly (readonly RunPart[])[], m: Marker): ComponentChildren =>
   blocks.map((parts, i) => drawBlock(parts, i, i === blocks.length - 1, m));

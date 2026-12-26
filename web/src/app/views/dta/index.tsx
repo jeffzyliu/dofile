@@ -1,6 +1,4 @@
-// A .dta file's tab (docs/design/SPEC.md, section 3.11). The file is read apart (call("describe_file")), so the data in
-// memory, r() and the log stay untouched until Load. What was read stays in state/output.ts `dtaInfo`: this view is
-// unmounted when another tab is made active.
+// Describes the file without loading it: the data in memory, r() and the log stay as they are until Load.
 
 import { useEffect } from "preact/hooks";
 
@@ -45,7 +43,7 @@ export function DtaView({ path }: { path: string }) {
 
   const load = async (command: string) => {
     const requested = runCommand(command);
-    if (requested.how !== "started") return; // it did not run: refused
+    if (requested.how !== "started") return;
     const r = await requested.done;
     showToast(r.rc === 0 ? `Loaded ${name}` : `Couldn't load ${name}: r(${r.rc})`, r.rc === 0 ? undefined : "error");
   };

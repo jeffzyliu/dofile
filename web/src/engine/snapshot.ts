@@ -1,13 +1,17 @@
-// Starts the engine from a Pyodide memory snapshot (built by `npm run snapshot`, scripts/make-snapshot.ts;
-// docs/pyodide-snapshot.md) instead of importing numpy, scipy, matplotlib and dofile. Runs in Node (the build script)
-// and in worker.ts.
+// Starting Python and importing numpy, scipy and dofile takes seconds and comes out the same every time. So the build
+// does it once and saves the whole of Python's memory, the heap. The page copies that back, and Python goes on from
+// there with everything imported.
+//
+// The compiled libraries (numpy's and scipy's C code) are the hard part: they are linked into WebAssembly's function
+// table, which the heap does not include. So the build logs where each library was, and the restore links it again at
+// the same address, without its initialisation, whose effects are already in the heap. Pyodide's loader cannot do that;
+// the text replacements below teach it. More: docs/pyodide-snapshot.md.
 
 import type { BrotliWasmType } from "brotli-wasm";
 import type { PyodideAPI, PyodideConfig } from "pyodide";
 
 import type { SnapshotFile } from "./types.ts";
 
-// Pyodide's Emscripten module.
 type PyodideModule = Awaited<ReturnType<NonNullable<PyodideConfig["createPyodideModule"]>>>;
 
 const ALLOC =
@@ -32,12 +36,9 @@ const SKIPS = [
   ],
 ];
 
-// The most the heap may grow to. This Pyodide creates its WebAssembly memory inside pyodide.asm.wasm (480 pages to 4
-// GB), so no Emscripten option caps it; what can be capped is malloc's growth: the loader's emscripten_resize_heap
-// refuses a request over getHeapMax(). A big allocation then fails inside Python (MemoryError, r(909)) instead of the
-// browser killing the tab (iOS does not return a failed grow). `dofileHeapMax` (bytes) comes from the module's
-// configuration; the snapshot's build sets none, so it keeps 4 GB. The restore's own growMemory() bypasses the cap, so
-// the cap must leave room above the restored heap (130 MB).
+// Pyodide's WebAssembly memory takes no maximum from us, so this caps what malloc may grow it to. A big allocation then
+// fails inside Python (MemoryError) instead of the browser killing the tab, as iOS does. The restore's own growMemory()
+// is not capped.
 const HEAP_MAX_PATCH = ["getHeapMax=()=>4294901760", 'getHeapMax=()=>Module["dofileHeapMax"]??4294901760'] as const;
 
 function replaceAll(src: string, pairs: readonly (readonly string[])[]): string {
@@ -49,7 +50,6 @@ function replaceAll(src: string, pairs: readonly (readonly string[])[]): string 
   return src;
 }
 
-// A snapshot that cannot be used (damaged, cut short, made for another Pyodide). The page decides from the name.
 const snapshotError = (message: string) => Object.assign(new Error(message), { name: "SnapshotError" });
 const tooLarge = (rawSize: number) =>
   snapshotError(`snapshot: the decompressed data is larger than the ${rawSize} bytes expected`);
@@ -58,7 +58,6 @@ const truncated = (at: number, rawSize: number) =>
 const wrongSize = (got: number, size: number) =>
   snapshotError(`snapshot: a file is ${got} bytes, the manifest says ${size}; run \`npm run snapshot\` again`);
 
-/** Writes the files `index` lists, which lie in `blob` in its order. */
 function writeFiles(
   fs: { mkdirTree(path: string): void; writeFile(path: string, data: Uint8Array): void },
   index: BundleIndex,
@@ -72,24 +71,21 @@ function writeFiles(
   }
 }
 
-// Pyodide writes the pointer of a WebAssembly trampoline function into the Python runtime (in the heap) at start,
-// except on iOS, where it writes 0 (getPyEMTrampolinePtr tests the user agent). A snapshot restores the heap of the
-// machine that made it, so one made with the trampoline fails on an iPhone with "call_indirect to a signature that does
-// not match". This makes the loader behave as on iOS everywhere, so one snapshot starts in every browser.
-// SNAPSHOT_TRAMPOLINE=1 keeps Pyodide's choice. The build and the restore must use the same patched loader.
+// At start Pyodide puts the address of a trampoline function into the heap, except on iOS, where it writes 0. A
+// snapshot made with the address fails on an iPhone ("call_indirect to a signature that does not match"), so every
+// browser is treated as iOS. The build and the restore must use the same patched loader.
 const NO_TRAMPOLINE = ["let isIOS=globalThis.navigator&&(", "let isIOS=true||globalThis.navigator&&("];
 
-// Errors that mean the browser will not give us storage: full, blocked, private mode, or no Cache API. The engine can
-// start without the cache. Any other Cache API error is a bug and is not swallowed.
+// The browser will not store anything (full, blocked, private mode), and the engine can start without. Any other Cache
+// error is a bug.
 const STORAGE_REFUSALS = new Set([
   "QuotaExceededError",
   "SecurityError",
   "NotAllowedError",
   "NoCacheAPI",
-  "UnknownError",
-]); // UnknownError: Chrome's damaged cache storage
+  "UnknownError", // Chrome's damaged cache storage
+]);
 
-/** One library load, as patchAsm's log records it (dso.json). */
 export interface DsoRecord {
   libName: string;
   handle: number;
@@ -100,7 +96,7 @@ export interface DsoRecord {
   nodelete: boolean;
   allowUndefined: boolean;
 }
-/** The module plus what its types leave out: patchAsm's library log and replay, and the loader's functions. */
+/** Adds what Pyodide's types leave out, and the library log (`__dso...`) of the patched loader. */
 export type AsmModule = PyodideModule & {
   growMemory(size: number): void;
   _malloc(size: number): number;
@@ -120,25 +116,21 @@ export type SnapshotPy = PyodideAPI & { _module: AsmModule };
 export type CreateModule = (
   settings: Parameters<NonNullable<PyodideConfig["createPyodideModule"]>>[0],
 ) => Promise<AsmModule>;
-/** Each file's path and size, in the order of the blob. */
 export type BundleIndex = { path: string; size: number }[];
 
-/** pyodide.asm.mjs's text with only the heap cap added (the `?snapshot=0` boot with a cap). */
 export const patchHeapMax = (src: string): string => replaceAll(src, [HEAP_MAX_PATCH]);
 
-/** `create` with the heap capped at `bytes`. */
 export const withHeapCap =
   (create: CreateModule, bytes: number): CreateModule =>
   (cfg) =>
     create(Object.assign(cfg, { dofileHeapMax: bytes }));
 
-/** pyodide.asm.mjs's text with the library log and the re-link added. Throws if Pyodide's loader looks different. */
 export function patchAsm(src: string, { noTrampoline = false } = {}): string {
   return replaceAll(src, [[ALLOC, ALLOC_PATCHED], ...SKIPS, HEAP_MAX_PATCH, ...(noTrampoline ? [NO_TRAMPOLINE] : [])]);
 }
 export const isStorageRefusal = (e: any): boolean => STORAGE_REFUSALS.has(e?.name);
 
-/** The Cache that holds one build's start files. A rebuild has a new `built`; the older builds' Caches are dropped. */
+/** Also deletes the Caches of other builds. */
 export async function openCache(caches: CacheStorage, built: number): Promise<Cache> {
   const name = `dofile-snapshot-${built}`;
   for (const other of await caches.keys())
@@ -146,8 +138,6 @@ export async function openCache(caches: CacheStorage, built: number): Promise<Ca
   return caches.open(name);
 }
 
-// Writes the files of a graphics part (snapshot-build.ts, packGraphics) into Pyodide's file system; Python finds them at
-// the next import. Returns the number of files written. Throws on a part that does not add up.
 export function writeGraphics(py: PyodideAPI, raw: Uint8Array): number {
   const n = new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getUint32(0, true);
   const index: BundleIndex = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + n)));
@@ -159,38 +149,32 @@ export function writeGraphics(py: PyodideAPI, raw: Uint8Array): number {
   return index.length;
 }
 
-/**
- * loadPyodide options for a restore. The second argument is {heap, dso, index, blob} as the build script wrote
- * them.
- * @param create - the patched module's default export.
- * @param lap - called after each step, for timing.
- */
 export function restoreOptions(
   create: CreateModule,
   { heap, dso, index, blob }: { heap: Uint8Array; dso: DsoRecord[]; index: BundleIndex; blob: Uint8Array },
   lap: (name: string) => void = () => {},
 ): PyodideConfig {
+  // a short header, then the memory image; the second word says where the image starts
   const e = new Uint32Array(heap.buffer, heap.byteOffset, 3);
   const image = heap.length - e[1];
 
   const createPyodideModule = async (cfg: Parameters<CreateModule>[0]) => {
     const m = await create(cfg);
     lap("start the wasm module");
+    // the image is larger than the heap Pyodide starts with
     m.growMemory(image);
     writeFiles(m.FS, index, blob);
     lap("write site-packages");
 
-    // The recorded addresses come from the original heap's malloc; here malloc doesn't know them, so a library's
-    // start-up allocations could land on another library's range. Reserve the whole span first.
+    // malloc knows nothing of the recorded addresses, so the whole span is reserved before a library allocates in it
     const lo = Math.min(...dso.map((r) => r.memoryBase));
     const hi = Math.max(...dso.map((r) => r.memoryBase + r.memorySize));
     const reserved = m._malloc(hi);
     if (reserved > lo) throw snapshotError(`snapshot: cannot reserve ${lo}..${hi}, malloc returned ${reserved}`);
     m.__dsoReplay = dso.map((r) => ({ ...r }));
 
-    // Each dlopen needs a scope object (`global ? null : {}`) that collects the exports of its local dependencies;
-    // without it a later call fails with "Dynamic linking error: cannot resolve symbol" (scipy's LAPACK wrapper needs
-    // dsytrf_).
+    // Without a scope object of its own ({}), a local library later fails with "Dynamic linking error: cannot resolve
+    // symbol" (scipy's LAPACK wrapper needs dsytrf_).
     for (const r of dso)
       m.loadDynamicLibrary(
         r.libName,
@@ -198,7 +182,7 @@ export function restoreOptions(
         r.global ? null : {},
       );
 
-    // Python holds the handle dlopen gave it for each library and dlsyms through it later
+    // Python kept the handle of each library in its memory, and still looks symbols up through it
     for (const r of dso) if (r.handle) m.LDSO.loadedLibsByHandle[r.handle] = m.LDSO.loadedLibsByName[r.libName];
 
     m.__dsoReplay = null;
@@ -210,12 +194,9 @@ export function restoreOptions(
 }
 
 // ---- compressed files ----
-// The snapshot and the bundle are stored and sent brotli-compressed (quality 11: 229 MB -> 46 MB) and unpacked on
-// every start. The browser's own Content-Encoding is not used, so the Cache API keeps the compressed bytes and no host
-// setting changes the size. brotli-wasm runs the same decoder in the browser and in Node.
 
-/** Unpacks brotli `input` into exactly `rawSize` bytes, in steps: the peak memory is about the output plus one step (a
- *  one-shot unpack holds the output in wasm memory and again as a copy). */
+// Compressed by us and not with Content-Encoding, so that the Cache keeps 46 MB and not 229.
+
 export function unpackWasm(
   brotli: BrotliWasmType,
   input: Uint8Array,
@@ -229,8 +210,10 @@ export function unpackWasm(
   }
 }
 
-// `unpackWasm`, resumable: each next() unpacks `inStep` bytes of input and yields the output's length so far; the last
-// returns the output. The graphics part is unpacked so: between two steps a run can start or a Break be taken.
+/**
+ * In steps, because unpacking at once would hold the output twice, and because a run can start, or a Break be taken,
+ * between two steps. Yields the bytes unpacked so far.
+ */
 export function* unpackWasmSteps(
   brotli: BrotliWasmType,
   input: Uint8Array,
@@ -264,8 +247,7 @@ export function* unpackWasmSteps(
   return out;
 }
 
-/** Whether the browser has a brotli DecompressionStream. brotli-wasm decoded at about 9 MB/s on an iPhone (229 MB: 25
- *  s). */
+// worth asking: brotli-wasm took 25 s on an iPhone
 export function hasNativeBrotli() {
   try {
     new DecompressionStream("brotli" as CompressionFormat);
@@ -275,7 +257,6 @@ export function hasNativeBrotli() {
   }
 }
 
-/** `unpackWasm` with the native decoder. */
 export async function unpackNative(input: Uint8Array<ArrayBuffer>, rawSize: number): Promise<Uint8Array> {
   const out = new Uint8Array(rawSize);
   const reader = new Blob([input])
@@ -296,8 +277,7 @@ export async function unpackNative(input: Uint8Array<ArrayBuffer>, rawSize: numb
   return out;
 }
 
-/** `file` is a manifest entry. A host that applied its own Content-Encoding hands over bytes already unpacked (length
- *  === raw). */
+// `raw` bytes are unpacked already: some hosts add a Content-Encoding of their own, which the browser has undone
 export function unpack(
   brotli: BrotliWasmType,
   bytes: Uint8Array,
@@ -308,7 +288,6 @@ export function unpack(
   return unpackWasm(brotli, bytes, file.raw);
 }
 
-// `unpack` in steps of `inStep` input bytes (unpackWasmSteps).
 export function* unpackSteps(
   brotli: BrotliWasmType,
   bytes: Uint8Array,
@@ -320,8 +299,6 @@ export function* unpackSteps(
   return yield* unpackWasmSteps(brotli, bytes, file.raw, { inStep });
 }
 
-/** `unpack` with the native decoder when `native` is set; a failure of it falls back to brotli-wasm, which then reports
- *  a damaged file. Returns the bytes and the decoder used ("none": already unpacked). */
 export async function unpackAsync(
   brotli: BrotliWasmType,
   bytes: Uint8Array<ArrayBuffer>,

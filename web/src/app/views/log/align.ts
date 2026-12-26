@@ -1,15 +1,14 @@
-// Where a line of the code a run sent is echoed in its log, so the log can put graph links and notes after it. Echoes
-// carry no line numbers: the log and the code are walked side by side (docs/web-page-flows.md, section 4). A line whose
-// echo the walk cannot know gets none: a link in the wrong place is worse than one at the run's end.
+// Finds where each line of a run's code is echoed in its log, so that graph links and notes can go after it. Echoes
+// carry no line numbers, so the log and the code are walked side by side. A line it cannot be sure of gets none: a link
+// in the wrong place is worse than one at the run's end.
 import { baseName } from "#app/lib/files/tree.ts";
 import type { LogLine } from "#app/lib/log/classify.ts";
 
 const BODY = /^\s+\d+\. ?/;
-// capture, quietly and noisily, as a prefix (abbreviated: cap, qui, n; with or without a colon)
+// capture, quietly and noisily, abbreviated too
 const PREFIX = /^(cap(?:t|tu|tur|ture)?|qui(?:e|et|etl|etly)?|n(?:o|oi|ois|oisi|oisil|oisily)?)(?:\s*:\s*|\s+)/;
 
-/** A command without its capture, quietly and noisily prefixes; `shown`: its echoes show (no prefix, or noisily the
- *  last); `any`: it had a prefix. */
+/** `shown`: its echoes show (no prefix, or noisily the last). `any`: it had a prefix. */
 function splitPrefixes(command: string): { rest: string; shown: boolean; any: boolean } {
   let rest = command.trim();
   let shown = true;
@@ -22,23 +21,23 @@ function splitPrefixes(command: string): { rest: string; shown: boolean; any: bo
   return { rest, shown, any };
 }
 
-/** A `do` or `include` command: the rest of its line, and whether its echoes show (no prefix, or noisily the last). */
 function parseDo(command: string): { arg: string; shown: boolean } | null {
   const { rest, shown } = splitPrefixes(command);
   const m = /^(?:do|include)\s+(.+)$/.exec(rest);
   return m ? { arg: m[1], shown } : null;
 }
-/** Whether `command` runs a do-file whose echoes show in the log. */
 const opens = (command: string) => parseDo(command)?.shown === true;
 
 const PROGRAM = /^pr(?:o|og|ogr|ogra|ogram)?\s+(?:de(?:f|fi|fin|fine)?\s+)?(?!(?:drop|dir|list)\b)[A-Za-z_]/;
 const MATA = /^mata\s*:?\s*$/;
 const LOOP = /^(?:foreach|forv(?:a|al|alu|alue|alues)?|while)\b/;
-// local and global: a brace there is the macro's text
+// a brace in a macro's text opens no block
 const MACRO = /^(?:loc(?:a|al)?|gl(?:o|ob|oba|obal)?)\s/;
 
-/** Per code line: `skip`, it may be left out of the echoes (empty, or inside or opening a block comment); `inside`, it
- *  is inside a block comment opened on an earlier line (then echoed only as a continued `> ` line). */
+/**
+ * Per code line. `skip`: it may have no echo (empty, or a block comment). `inside`: a block comment from an earlier
+ * line goes on, so it is echoed only as a continued `> ` line.
+ */
 function comments(code: string[]): { skip: boolean[]; inside: boolean[] } {
   let depth = 0;
   const skip: boolean[] = [];
@@ -61,13 +60,13 @@ function comments(code: string[]): { skip: boolean[]; inside: boolean[] } {
   return { skip, inside };
 }
 
-/** Per code line: `inside` a block (braces, `forvalues ... {` to `}`, the closing line inside; a program, `program
- *  define` to `end`; a mata block, `mata:` to `end`), and `silent`, never echoed: the body and closing brace of a
- *  `quietly {` or `capture {` block that is not in a loop or a program (whose lines are echoed as they are read).
- *  Braces in strings, comments and a local's or global's text are not counted. */
+/**
+ * Per code line. `inside`: in a brace, program or mata block. `silent`: never echoed, as the body of a `quietly {` or
+ * `capture {` block is, unless a loop or a program holds it (their lines are echoed as they are read).
+ */
 function blocks(code: string[]): { inside: boolean[]; silent: boolean[] } {
-  const open: ("loop" | "silent" | "other")[] = []; // the brace blocks open, innermost last
-  let ends = 0; // programs and mata blocks open: each closes at an `end`
+  const open: ("loop" | "silent" | "other")[] = []; // innermost last
+  let ends = 0; // open programs and mata blocks, which close at an `end`
   let comment = false;
   const inside: boolean[] = [];
   const silent: boolean[] = [];
@@ -112,7 +111,7 @@ function blocks(code: string[]): { inside: boolean[]; silent: boolean[] } {
   return { inside, silent };
 }
 
-/** The first index in the ascending `list` that is at least `from`. */
+/** The first index whose value is at least `from`. */
 function atLeast(list: readonly number[], from: number): number {
   let lo = 0;
   let hi = list.length;
@@ -124,18 +123,19 @@ function atLeast(list: readonly number[], from: number): number {
   return lo;
 }
 
-/** `line` with its strings taken out, compound quotes first. */
+// compound quotes first, since they may hold plain ones
 export const withoutStrings = (line: string) => line.replace(/`"[\s\S]*?"'/g, "").replace(/"[^"]*"/g, "");
 
-/** Whether a line (comments and strings left in) opens a block that closes at an `end` line: `program define` or `mata`
- *  on its own (`mata: x = 1` is one line). */
+/** `mata` on its own opens a block; `mata: x = 1` is one line. */
 export const opensEndBlock = (line: string) => {
   const { rest } = splitPrefixes(line.replace(/\s*\/\/.*$/, ""));
   return PROGRAM.test(rest) || MATA.test(rest);
 };
 
-/** The code's line as an echo shows it, in any of the echo's forms (`. `, a loop's or program's body `  2. `, a
- *  continued `> `), or null for a line that is not an echo. */
+/**
+ * The code after an echo's `. `, `  2. ` (in a loop or a program) or `> ` (a continued line); null for a line that is
+ * no echo.
+ */
 export function echoText(l: LogLine): string | null {
   if (l.kind !== "echo") return null;
   const t = l.text;
@@ -145,23 +145,22 @@ export function echoText(l: LogLine): string | null {
   return m ? t.slice(m[0].length) : null;
 }
 
-/** Whether each code line is inside a block (see blocks()). */
 export const inBlocks = (code: string[]): boolean[] => blocks(code).inside;
 
-/** For each 1-based line of `code`, the index in `lines` of its echo. A line with no echo found is not in the map. */
+/** Indices into `lines`, by 1-based code line. A line whose echo is not found is left out. */
 export function echoLines(lines: readonly LogLine[], code: string): Map<number, number> {
   const codeLines = code.split(/\r?\n/).map((l) => l.trimEnd());
   const { skip, inside: inComment } = comments(codeLines);
   const { inside: inBlock, silent } = blocks(codeLines);
   const codeCount = codeLines.length;
 
-  // the next line that is surely echoed (not skippable, not silent), from each line
+  // per line, the next one that is surely echoed
   const nextEchoed = new Array<number>(codeCount + 1).fill(codeCount);
   for (let codeAt = codeCount - 1; codeAt >= 0; codeAt--) {
     nextEchoed[codeAt] = skip[codeAt] || silent[codeAt] ? nextEchoed[codeAt + 1] : codeAt;
   }
 
-  // the code's lines by text: all of them, and those the look-ahead may jump to (outside blocks, surely echoed)
+  // all the code's lines by text, and those the look-ahead may jump to: outside blocks, surely echoed
   const allByText = new Map<string, number[]>();
   const jumpableByText = new Map<string, number[]>();
 
@@ -179,8 +178,7 @@ export function echoLines(lines: readonly LogLine[], code: string): Map<number, 
     if (!inBlock[codeAt] && !skip[codeAt] && !silent[codeAt]) addLine(jumpableByText, text, codeAt);
   });
 
-  // for each log line: whether an `end of do-file` comes before the next echo of a `do` (a nested file's end first:
-  // the line may be inside a file a block or a program ran)
+  // per log line: a nested file ends before the next `do` is echoed, so the line may be that file's
   const endComesFirst = new Array<boolean>(lines.length);
   let endSeen = false;
   for (let logAt = lines.length - 1; logAt >= 0; logAt--) {
@@ -194,11 +192,10 @@ export function echoLines(lines: readonly LogLine[], code: string): Map<number, 
   }
 
   const logAtByCode = new Map<number, number>();
-  let nextCode = 0; // the next code line to find
+  let nextCode = 0;
   let depth = 0; // nested do-files open
 
-  // whether a top-level echo may be taken, and looked for further down: not while a nested file's echoes may come
-  // unannounced (after a `do` in a block, or after a nested file's end)
+  // false while a nested file's echoes may come unannounced: after a `do` in a block, or a nested file's end
   let mayJump = true;
 
   for (let logAt = 0; logAt < lines.length; logAt++) {
@@ -206,7 +203,7 @@ export function echoLines(lines: readonly LogLine[], code: string): Map<number, 
     if (depth > 0) {
       if (lines[logAt].text === "end of do-file") {
         depth--;
-        // more ends than were seen opening may follow (a `do` in a loop of that file)
+        // more ends may follow: a `do` in a loop of that file
         if (depth === 0) mayJump = false;
       } else if (command !== null && opens(command)) {
         depth++;
@@ -215,7 +212,7 @@ export function echoLines(lines: readonly LogLine[], code: string): Map<number, 
     }
 
     if (command === null) {
-      // a do-file run from a block, or a program, just ended
+      // a file that a block or a program ran just ended
       if (lines[logAt].text === "end of do-file") mayJump = false;
       continue;
     }
@@ -224,9 +221,9 @@ export function echoLines(lines: readonly LogLine[], code: string): Map<number, 
 
     const isDotLine = lines[logAt].text.startsWith(". ");
     if (!mayJump && isDotLine && !opens(command)) {
-      // perhaps inside a do-file a block or a program ran: not known, so passed over
+      // perhaps a nested file's line
       if (endComesFirst[logAt]) continue;
-      // no nested file's end before the next `do`: the walk is at the top again
+      // back at the top
       mayJump = true;
     }
 
@@ -248,7 +245,7 @@ export function echoLines(lines: readonly LogLine[], code: string): Map<number, 
       const ahead = mayJump && isDotLine ? (jumpableByText.get(text) ?? []) : [];
       const slot = atLeast(ahead, nextCode + 1);
       if (slot >= ahead.length) {
-        // a do inside a nested file we did not see open: keep the count anyway
+        // in a nested file we did not see open
         if (opens(command)) depth++;
         continue;
       }
@@ -261,7 +258,7 @@ export function echoLines(lines: readonly LogLine[], code: string): Map<number, 
     if (!jumped && !inBlock[codeAt]) mayJump = true;
     if (opens(command)) {
       if (inBlock[codeAt]) {
-        // its file's echoes come later, or never: pass them over
+        // its file's echoes come later, or never
         mayJump = false;
       } else {
         depth++;
@@ -271,15 +268,13 @@ export function echoLines(lines: readonly LogLine[], code: string): Map<number, 
   return logAtByCode;
 }
 
-/** The last line of the command whose echo starts at `at` (its `> ` continued lines follow it). */
 export function commandEnd(lines: readonly LogLine[], at: number): number {
   let e = at;
   while (lines[e + 1]?.kind === "echo" && lines[e + 1].text.startsWith(">")) e++;
   return e;
 }
 
-/** The file a `do` or `include` line names, as the store would have it (`.do` added when it has no extension, `\` as
- *  `/`, a leading `./` dropped), or null for another command. */
+/** The file a `do` or `include` runs, by the store's name for it; null for another command. */
 export function nestedTarget(command: string): string | null {
   const m = parseDo(command);
   if (!m) return null;
@@ -292,8 +287,7 @@ export function nestedTarget(command: string): string | null {
   return arg;
 }
 
-/** Which of `paths` (the open files with unsaved edits) a nested do of `target` runs: the same path, else the one path
- *  with that file name (the path shim finds a file named for another computer by its name). */
+/** The same path, else the only one with that file name: the engine finds a path from another computer by its name. */
 export function unsavedTarget(target: string, paths: readonly string[]): string | null {
   if (paths.includes(target)) return target;
   const name = baseName(target);

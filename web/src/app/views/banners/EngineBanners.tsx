@@ -1,6 +1,5 @@
-// The banners of the engine's states and of the reset (SPEC 3.10 and 5). Those above the editor have no role="alert":
-// the machine's `say` says each once, since a banner in the editor slot is display:none on a phone's other views, where
-// an alert is never announced. Focus: docs/web-page-flows.md, section 1.
+// No role="alert" here: on a phone another view may hide the editor's banners, and a hidden alert is never announced.
+// The machine's `say` announces them.
 import type { BannerOf, EngineStateOf } from "#app/types.ts";
 
 import {
@@ -60,7 +59,6 @@ function FailedBanner({
   twice: boolean;
   message: string;
 }) {
-  // failed twice: it won't start again by itself, and "Try again" would be another try the page chose not to make (S 7)
   const actions: ReturnType<typeof failedActions> = twice ? ["reload", "download-all"] : failedActions(reason);
   const w = twiceWords(reason);
   const first = (a: string) => actions[0] === a;
@@ -119,8 +117,9 @@ function FailedBanner({
   );
 }
 
-/** S 5. The banner goes while the prompt is open, so the focus moves to the editor first: the prompt gives it back
- *  there. */
+/**
+ * The prompt gives the focus back to where it was, and this banner is gone by then: the focus goes to the editor first.
+ */
 function DeclinedBanner() {
   return (
     <Banner
@@ -146,7 +145,6 @@ function DeclinedBanner() {
 // ---- above the log ----
 
 function RunningBanner({ t0, run }: { t0: number; run: Parameters<typeof runningWhat>[0] }) {
-  // the clock and the formatter of the status bar and the Break pill
   const time = ticking(secondsSince(t0));
   return (
     <Banner kind={isolated.value ? "info" : "warn"}>
@@ -166,7 +164,6 @@ function RunningBanner({ t0, run }: { t0: number; run: Parameters<typeof running
   );
 }
 
-/** "Don't reset: wait for it". It takes the focus when it appears (useFocusOnMount). */
 function KeepWaitingButton() {
   const button = useFocusOnMount<HTMLButtonElement>();
   return (
@@ -184,8 +181,7 @@ function KeepWaitingButton() {
   );
 }
 
-/** `breaking`, from the press until the engine confirms (the run ends, or a reset). Its button and the focus come after
- *  STOPPING_AFTER_S, so a Break that lands at once flashes no button. */
+/** The button comes after STOPPING_AFTER_S, so a Break that lands at once flashes none. */
 function StoppingBanner({ st }: { st: EngineStateOf<"breaking"> }) {
   const ref = useFocusOnLeave<HTMLDivElement>();
   return (
@@ -209,7 +205,6 @@ function WaitingBanner() {
 
 // ---- what the banner slots take ----
 
-/** Where "Browsers that work" (S 6) goes: the landing page's section of that name (`/#browsers`). */
 const BROWSERS_URL = `${LANDING_URL}#browsers`;
 
 export function EditorStateBanners() {

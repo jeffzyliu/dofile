@@ -1,13 +1,9 @@
-// The element a hook acts on: drawn by the consumer with the ref a hook returns, or any other element the consumer's `get`
-// names. STYLE.md, "Shared UI pieces".
 import { useCallback, useRef } from "preact/hooks";
 
-/** The element a hook acts on, from the hook's own element (null before it is mounted); null for none. */
+/** Finds the element a hook acts on. `own` is the element the hook's ref is on, null before mount. */
 export type Get<T extends HTMLElement = HTMLElement> = (own: T | null) => HTMLElement | null;
 
-/** The ref to attach, and `el`, which reads the element to act on: `get(own)`, or the ref's element when there is no
- *  `get`. Read it where the element is used (a layout effect, an event), never while rendering: the ref is filled in
- *  the commit, before the layout effects run. `el` is stable and reads the `get` of the latest render. */
+/** Call `el` in a layout effect or an event handler, never while rendering: the ref is not filled in yet. */
 export function useElement<T extends HTMLElement>(get?: Get<T>) {
   const ref = useRef<T>(null);
   const latest = useRef(get);

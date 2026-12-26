@@ -1,6 +1,4 @@
-// Where each banner goes, and which view draws it: a pane shows its banners above its content (<BannerSlot place>). Add
-// a kind here, in types.ts and in SPEC.md section 8 together.
-// `phone: "every"`: on a phone every view's slot draws it, so it is seen whichever view is shown.
+// `phone: "every"`: drawn on every phone view, so it is seen whichever one is open.
 import type { ComponentType } from "preact";
 
 import type { Banner, BannerName, BannerOf, Place } from "#app/types.ts";

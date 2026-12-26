@@ -1,6 +1,3 @@
-// The Results tab (docs/design/SPEC.md, section 3.9): one table of name, value and action columns, in groups that fold.
-// Hover and keyboard-focus reveals (every digit, the copy icon) are CSS only (ui.css, "results").
-
 import { useId } from "preact/hooks";
 
 import type { ResultGroup, ResultRow, ResultSection } from "#app/lib/output/format.ts";
@@ -18,7 +15,7 @@ import { closeMatrix, copyRow, matrixFor, readMatrix } from "./matrix.ts";
 
 const EMPTY = "e() and r() appear after an estimation or a command such as ";
 const EMPTY_2 = ", with the locals and globals your runs set.";
-const MAX_ROWS = 100; // a matrix grid shows this many rows and columns at most; Copy has them all
+const MAX_ROWS = 100; // Copy has them all
 const MAX_COLS = 30;
 
 const EmptyResults = () => (
@@ -32,7 +29,7 @@ const EmptyResults = () => (
 
 const isOpen = (g: ResultGroup) => folds.value[g.id] ?? g.open;
 
-/** A click that ends a text selection inside `box` selects; Enter and Space have detail 0. */
+/** A click that ends a text selection is not a press; Enter and Space have detail 0. */
 const endsSelection = (e: MouseEvent, box: Element) => {
   const s = getSelection();
   return e.detail > 0 && s !== null && !s.isCollapsed && box.contains(s.anchorNode);
@@ -121,8 +118,7 @@ function Row({ row }: { row: ResultRow }) {
     copiedRow.value?.key === row.key && copiedRow.value.for === rs && copiedRow.value.macros === macros.value;
   return (
     <>
-      {/* a matrix row's click anywhere shows or hides its grid (its caret button is the keyboard's way: Enter and Space
-          click here); a scalar or macro row has no click, so its value can be selected */}
+      {/* only a matrix row has a click, so a scalar's or a macro's value can be selected */}
       <tr
         class={isMatrix ? "row mx" : "row"}
         onClick={
@@ -174,7 +170,7 @@ function Row({ row }: { row: ResultRow }) {
             title="Copy"
             onKeyDown={isMatrix ? undefined : copyKey}
             onClick={(e) => {
-              e.stopPropagation(); // a matrix row's click would toggle
+              e.stopPropagation(); // or the matrix row toggles
               void copyRow(row);
             }}
           >

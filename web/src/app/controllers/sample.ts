@@ -1,6 +1,3 @@
-// The sample project (docs/design/SPEC.md, section 3.12): its files' bytes are in sample-files.ts (generated:
-// `npm run sample`).
-
 import { fromBase64 } from "#app/lib/files/bytes.ts";
 
 import { showToast } from "#app/state/notices.ts";
@@ -14,8 +11,6 @@ import { store } from "./store.ts";
 
 const MARK = "dofile.sample";
 
-/** The first visit's write of the sample's files, in one turn with the list that finds the store empty: false, writing
- *  nothing, when it is not. */
 async function put(): Promise<boolean> {
   return fileTurn(function* (io) {
     if ((yield* io.list()).length) return false;
@@ -33,24 +28,20 @@ export const sampleFiles = (): { path: string; bytes: Uint8Array }[] =>
     bytes: f.base64 !== undefined ? fromBase64(f.base64) : new TextEncoder().encode(f.text),
   }));
 
-/** On a first visit, write the sample into an empty store and open its main do-file. A first visit is the localStorage
- *  mark `dofile.sample` plus an empty store: a visitor who deleted every file is not given the sample again (the file
- *  menu's "Restore the sample" is there for that). The mark is set once all files are written, so a seed that fails is
- *  tried again on the next visit. With ?test in the URL it does nothing unless the URL also has ?sample. Never rejects.
- *  @returns true when it wrote the sample. */
+/** Once per browser: a visitor who deleted every file does not get the sample back. */
 export async function seedSample(): Promise<boolean> {
   try {
-    if (!globalThis.location) return false; // not a page (the Node tests)
+    if (!globalThis.location) return false; // the Node tests
     const q = new URLSearchParams(globalThis.location.search);
     if (q.has("test") && !q.has("sample")) return false;
     if (saved.get(MARK) || store.blocked) return false;
 
     if (!(await put())) {
-      saved.set(MARK, "1"); // the visitor has files of their own: never the sample
+      saved.set(MARK, "1"); // they have files of their own
       return false;
     }
 
-    // only once it is all there: a seed cut short is tried again on a later visit to an empty store
+    // only now, so that a seed cut short is tried again
     saved.set(MARK, "1");
     await openFile(SAMPLE_MAIN);
     return true;
@@ -60,17 +51,15 @@ export async function seedSample(): Promise<boolean> {
   }
 }
 
-/** The file menu's "Restore the sample": an upload of the sample's files, so a file the visitor changed, or has open
- *  with unsaved edits, is asked about like an upload's clash, and one that holds the sample's bytes already is left
- *  alone. Other files are never touched. Then analysis.do is opened, when the store has it. */
 export async function restoreSample(): Promise<void> {
   try {
+    // as an upload, so that the visitor is asked about files they changed
     await upload(
       sampleFiles().map((f) => ({ path: f.path, data: f.bytes })),
       "sample",
     );
 
-    // the store, not the list: it may be a moment old
+    // asks the store: the file list may be a moment old
     if (
       await store.read(SAMPLE_MAIN).then(
         () => true,

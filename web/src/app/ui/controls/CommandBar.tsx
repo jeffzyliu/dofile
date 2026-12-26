@@ -1,4 +1,3 @@
-// The bar over a file that has a command (Import, Load) and its Copy button; the off rule is start.ts barButton.
 import type { fileCommand } from "#stata/quote.ts";
 
 import { engine } from "#app/state/engine.ts";
@@ -9,14 +8,12 @@ import { barOf, startFirst } from "#app/controllers/start.ts";
 
 type Props = {
   made: ReturnType<typeof fileCommand>;
-  /** The classes of the row, the command and the primary button: the two bars look different. */
   row: string;
   code: string;
   button: string;
   verb: string;
   copyLabel: string;
-  /** What a press with no engine wanted to do, for the toast: "import wages.csv". */
-  what: string;
+  what: string; // for the toast when there is no engine: "import wages.csv"
   run: (command: string) => unknown;
 };
 

@@ -8,7 +8,6 @@ import { lastRun, memory } from "#app/state/run.ts";
 
 import { snapshotStart } from "#app/env.ts";
 
-/** The parts of the bar or the strip, from the signals (read here, so the view that calls it follows them). */
 export const statusNow = (form: StatusForm) =>
   statusParts(
     {

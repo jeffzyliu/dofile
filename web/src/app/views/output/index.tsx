@@ -1,4 +1,3 @@
-// One tab of the Output pane (docs/design/SPEC.md, section 3.7).
 import type { OutputTab } from "#app/types.ts";
 
 import { DataTab } from "./DataTab.tsx";

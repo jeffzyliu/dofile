@@ -1,22 +1,16 @@
-// The Output tabs' logic, with no DOM (docs/design/SPEC.md, sections 3.7 to 3.9, 3.11), so Node tests it
-// (test/output.test.ts).
-
 import type { Graph } from "#app/types.ts";
 import type { Macros, Matrix, Results, Value } from "#engine/types.ts";
 
-const TITLE_MAX = 1000; // the longest title cutCell gives a cut cell
+const TITLE_MAX = 1000;
 
 // ---- numbers ----
 
-/** `0.5` is shown `.5` and `-0.5` `-.5`, as the engine's own output does. */
 const dropZero = (s: string) => s.replace(/^(-?)0\./, "$1.");
 
-/** At 1e8 and above, and below 1e-5, a number is shown in exponent form, as `%9.0g` would: 1.2345679e+08. */
+// beyond these a number is shown in exponent form, as %9.0g would
 const BIG = 1e8;
 const SMALL = 1e-5;
-/** A value to 8 significant digits, as the tables show it: trailing zeros and a leading zero dropped (500, .40913736,
- *  3046.9852), exponent form for 1e8 and up and below 1e-5. A missing value (null, also an infinity) is `.`; the
- *  extended missings `.a` to `.z` come as text and stay. */
+/** null is a missing value (or an infinity); the extended missings, .a to .z, come as text. */
 export function shortValue(v: Value): string {
   if (v === null) return ".";
   if (typeof v === "string") return v;
@@ -35,7 +29,6 @@ export function shortValue(v: Value): string {
   return dropZero(plain.includes(".") ? plain.replace(/\.?0+$/, "") : plain);
 }
 
-/** Every digit the engine sent: what a focused or hovered value shows, and what is copied. */
 export function full(v: Value): string {
   if (v === null) return ".";
   if (typeof v === "string") return v;
@@ -43,32 +36,24 @@ export function full(v: Value): string {
   return dropZero(String(v));
 }
 
-/** The engine's matrix size "1x3" as "1 x 3". Anything else stays as it is. */
 export const sizeLabel = (size: string) => size.replace(/^(\d+)x(\d+)$/, "$1 x $2");
 
-/** A matrix as tab-separated text: a header line of the column names (after an empty cell), then each row's name and
- *  values at full digits. */
 export function matrixTsv(m: { rows: string[]; cols: string[]; data: Value[][] }): string {
   const body = m.rows.map((name, i) => [name, ...m.data[i].map(full)].join("\t"));
   return [["", ...m.cols].join("\t"), ...body].join("\n");
 }
 
-/** A `matrix` answer that has values (not the `{error}` form). */
 export const hasValues = (m: Matrix): m is Exclude<Matrix, { error: string }> => !("error" in m);
 
 // ---- sizes and counts ----
 
-/** 1,204: a count with its thousands separators. */
 export const count = (n: number) => n.toLocaleString("en-US");
 
 // ---- Browse: a long cell ----
 
-/** The longest a Browse cell shows before it is cut; the whole value is one click away. */
 export const CELL_MAX = 60;
 
-/** A Browse cell as the grid draws it. A strL can be thousands of characters with line breaks: `text` is its first
- *  `CELL_MAX` characters on one line (a line break shows as ↵), `cut` is true when that is not the whole value, or it
- *  has a line break, and `title` is the value for a tooltip (at most 1000 characters). A short cell is as it is. */
+/** A strL can be thousands of characters, with line breaks. */
 export function cutCell(value: string): { text: string; cut: boolean; title: string } {
   const lines = value.includes("\n") || value.includes("\r");
   const flat = lines ? value.replace(/\r\n|\r|\n/g, "↵ ") : value;
@@ -82,22 +67,19 @@ export function cutCell(value: string): { text: string; cut: boolean; title: str
 
 // ---- graphs ----
 
-/** What a graph is called after its number: its command, or the file it came from. */
 export const graphSubject = (g: Graph) => g.command || g.path || null;
 
-/** "graph 2 of 5": `n` is the graph's number in the log's links; the total is the newest graph's number. */
 export function graphCounter(g: Graph, all: Graph[]) {
+  // of the newest graph's number, not of the count: old graphs are dropped
   return `graph ${g.n} of ${Math.max(g.n, ...all.map((x) => x.n))}`;
 }
 
-/** "graph 2 of 5 · scatter wage educ". */
 export function graphTitle(g: Graph, all: Graph[]) {
   const subject = graphSubject(g);
   return subject ? `${graphCounter(g, all)} · ${subject}` : graphCounter(g, all);
 }
 
-/** The picture's alt text: "Graph: scatter wage educ". Several graphs can share one command (a loop draws three from
- *  one line, and `graph_commands` holds the unexpanded command): then each says its number, "Graph 2: scatter y x". */
+/** A loop draws several graphs from one command, so then each says its number. */
 export function graphAlt(g: Graph, all: Graph[]): string {
   const subject = graphSubject(g);
   if (!subject) return `Graph ${g.n}`;
@@ -105,8 +87,6 @@ export function graphAlt(g: Graph, all: Graph[]): string {
   return shared ? `Graph ${g.n}: ${subject}` : `Graph: ${subject}`;
 }
 
-/** The phone's inline graph button's name: "Open graph full size: scatter y x" (a shared command: "Open graph 2 full
- *  size: …"; no command: "Open graph 3 full size"). One colon: the alt text's own is not repeated. */
 export function graphOpenName(g: Graph, all: Graph[]): string {
   const subject = graphSubject(g);
   if (!subject) return `Open graph ${g.n} full size`;
@@ -117,30 +97,25 @@ export function graphOpenName(g: Graph, all: Graph[]): string {
 // ---- Results: sections and groups ----
 
 export interface ResultRow {
-  key: string; // unique in the tab
-  name: string; // e(N), `local', $global
-  value: Value; // a scalar or a macro's text; for a matrix, its size "1x3"
-  matrix?: string; // a matrix: the name for the `matrix` op, e(b)
+  key: string;
+  name: string;
+  value: Value; // for a matrix, its size: "1x3"
+  matrix?: string; // the name to ask the engine for: e(b)
 }
 export interface ResultGroup {
-  id: string; // e.scalars, r.macros, m.locals ...
-  title: string; // Scalars, Macros, Matrices, Locals, Globals
-  note: string; // after the title: the count
-  open: boolean; // its state until the visitor folds or unfolds it
+  id: string;
+  title: string;
+  note: string;
+  open: boolean; // until the visitor folds or unfolds it
   rows: ResultRow[];
 }
 export interface ResultSection {
   id: "e" | "r" | "m";
-  title: string; // e() · regress, r(), Locals and globals
-  changed: boolean; // "changed by the last run"
+  title: string;
+  changed: boolean;
   groups: ResultGroup[];
 }
 
-/** The Results tab's sections from `results` and `macros`, empty groups left out, and no section at all when nothing is
- *  there (the empty state). Only the e() scalars start open (and the r() scalars when e() has none, so `summarize`
- *  alone shows its numbers); Locals start open, Globals folded. A matrix row's value is its size; its name is `e(b)`.
- *  No Functions group, and the r() section is just "r()". Globals the engine presets that still hold their preset
- *  value (`system_globals`: S_ADO, F1 ...) are left out; one the user set or changed shows. */
 export function sections(results: Results | null, macros: Macros | null): ResultSection[] {
   const out: ResultSection[] = [];
   const eScalars = results ? Object.keys(results.e.scalars).length : 0;
@@ -161,6 +136,7 @@ export function sections(results: Results | null, macros: Macros | null): Result
       groups.push({ id: `${id}.${kind}`, title, note: String(rows.length), open, rows });
     };
 
+    // r()'s start open only when e() has none, so that `summarize` alone shows its numbers
     add("scalars", "Scalars", id === "e" || eScalars === 0);
     add("macros", "Macros", false);
     add("matrices", "Matrices", false);
@@ -177,6 +153,7 @@ export function sections(results: Results | null, macros: Macros | null): Result
 
   if (macros) {
     const locals = Object.entries(macros.locals);
+    // globals the engine presets, which still have their preset value
     const system = new Set(macros.system_globals);
     const globals = Object.entries(macros.globals)
       .filter(([n]) => !system.has(n))
@@ -209,5 +186,4 @@ export function sections(results: Results | null, macros: Macros | null): Result
   return out;
 }
 
-/** The toast after a row is copied names the row as it shows it: "Copied e(r2)", "Copied $mygl". */
 export const copiedNote = (row: ResultRow) => `Copied ${row.name}`;

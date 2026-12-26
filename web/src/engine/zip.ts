@@ -1,11 +1,11 @@
-// A minimal .zip writer: every entry stored (no compression), names in UTF-8, no ZIP64.
+// A minimal .zip writer: no compression, no ZIP64.
 
 const TABLE = new Uint32Array(256).map((_, n) => {
   for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
   return n >>> 0;
 });
 
-// MS-DOS time and date, local time (the format has no time zone); nothing before 1980
+// local time, as the format has no time zone, and nothing before 1980
 function dosTime(ms: number): [number, number] {
   const d = new Date(ms);
   const year = Math.max(d.getFullYear(), 1980);
@@ -22,8 +22,7 @@ export function crc32(bytes: Uint8Array): number {
 }
 
 /**
- * @param entries - a folder's name ends in "/" and it has no data; `mtime` is ms since the epoch.
- * @returns the parts of the file, in order, for `new Blob(parts)`: the files are not copied into one big buffer.
+ * A folder's name ends in "/". Returns the file in parts, for `new Blob(parts)`, so nothing is copied into one buffer.
  */
 export function zipParts(
   entries: { name: string; data: Uint8Array<ArrayBuffer>; mtime?: number }[],
@@ -44,13 +43,12 @@ export function zipParts(
 
     if (bytes.length > 0xfffffffe || offset > 0xfffffffe) throw new Error("too big for a .zip (4 GB at most)");
 
-    // what the local header and the central record share: version needed, flags (bit 11: UTF-8 names), method 0
-    // (stored), time, date, CRC, both sizes, the name's length, no extra field
+    // the fields that the local header and the central record have in common
     const shared = new DataView(new ArrayBuffer(26));
     [
       [0, 20],
-      [2, 0x0800],
-      [4, 0],
+      [2, 0x0800], // UTF-8 names
+      [4, 0], // not compressed
       [6, time],
       [8, date],
     ].forEach(([at, v]) => {
@@ -65,13 +63,11 @@ export function zipParts(
     local.setUint32(0, 0x04034b50, true);
     parts.push(local.buffer, shared.buffer, nameBytes, bytes);
 
-    // central record: signature, version made by, the shared part, then comment length, disk, internal attributes,
-    // external attributes (0x10: a folder) and the local header's offset
     const head = new DataView(new ArrayBuffer(6));
     const tail = new DataView(new ArrayBuffer(14));
     head.setUint32(0, 0x02014b50, true);
     head.setUint16(4, 20, true);
-    tail.setUint32(6, dir ? 0x10 : 0, true);
+    tail.setUint32(6, dir ? 0x10 : 0, true); // a folder
     tail.setUint32(10, offset, true);
     central.push(head.buffer, shared.buffer, tail.buffer, nameBytes);
     offset += 30 + nameBytes.length + bytes.length;
