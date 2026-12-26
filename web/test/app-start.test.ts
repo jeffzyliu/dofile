@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { sleep } from "./harness.ts";
+import { sleep } from "./helpers.ts";
 import {
   begin,
   client,

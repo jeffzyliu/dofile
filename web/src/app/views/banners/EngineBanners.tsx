@@ -18,7 +18,7 @@ import {
 import { megabytes } from "#app/lib/files/bytes.ts";
 import { ticking } from "#app/lib/run/words.ts";
 
-import { breakPending, resetsIn, since } from "#app/state/clock.ts";
+import { secondsSince, secondsSinceBreak, secondsToReset } from "#app/state/clock.ts";
 import { engine, engineBytes, isolated } from "#app/state/engine.ts";
 import { hasFiles } from "#app/state/files.ts";
 import { focusStable } from "#app/state/focus-targets.ts";
@@ -146,7 +146,7 @@ function DeclinedBanner() {
 // ---- above the log ----
 
 function RunningBanner({ t0, run }: { t0: number; run: Parameters<typeof runningWhat>[0] }) {
-  const time = ticking(since(t0)); // the clock and the formatter of the status bar and the Break pill
+  const time = ticking(secondsSince(t0)); // the clock and the formatter of the status bar and the Break pill
   return (
     <Banner kind={isolated.value ? "info" : "warn"}>
       {isolated.value ? (
@@ -188,9 +188,9 @@ function KeepWaitingButton() {
 function StoppingBanner({ st }: { st: EngineStateOf<"breaking"> }) {
   const ref = useFocusOnLeave<HTMLDivElement>();
   return (
-    <Banner kind="warn" ref={ref} actions={breakPending(st) >= STOPPING_AFTER_S && <KeepWaitingButton />}>
-      <b>Stopping…</b> This command can't stop until it ends. <b>{resetIn(resetsIn(st))}</b> the data in memory is lost;
-      your files are kept.
+    <Banner kind="warn" ref={ref} actions={secondsSinceBreak(st) >= STOPPING_AFTER_S && <KeepWaitingButton />}>
+      <b>Stopping…</b> This command can't stop until it ends. <b>{resetIn(secondsToReset(st))}</b> the data in memory is
+      lost; your files are kept.
     </Banner>
   );
 }

@@ -15,7 +15,8 @@ import type { FileStore } from "#engine/store.ts";
 
 import { buildId } from "../scripts/build-id.ts";
 import type { FakePort, Message, Post } from "./harness.ts";
-import { fakeWorker, live, runOn, sleep, starts, startWorker } from "./harness.ts";
+import { fakeWorker, live, runOn, starts, startWorker } from "./harness.ts";
+import { sleep, until as waitUntil } from "./helpers.ts";
 
 type ClientOptions = ConstructorParameters<typeof EngineClient>[0];
 /** What the stand-in fetch is called with. */
@@ -505,7 +506,7 @@ test("a {id, log} message goes to the run's onLog and never settles the call; th
   const chunks: string[] = [];
   let settled = false;
   const running = runOn(eng, "display 1", { onLog: (c) => chunks.push(c), fresh_locals: true, plot_theme: "dark" });
-  running.then(() => {
+  void running.then(() => {
     settled = true;
   });
   await sleep(20);
@@ -1244,10 +1245,7 @@ function partFetch(answers: (number | "offline")[]) {
   };
   return { fetch, modes, release };
 }
-const until = async (ok: () => boolean, what: string) => {
-  for (let i = 0; i < 400 && !ok(); i++) await sleep(5);
-  assert.ok(ok(), `waited for ${what}`);
-};
+const until = (ok: () => boolean, what: string) => waitUntil(ok, `waited for ${what}`, { tries: 400 });
 // a page with a lazy build and a worker that answers its start and the op `graphics` (counted), and hands over the
 // shared buffer it was booted with
 function lazyPage(fetch: Fetch, caches: ReturnType<typeof fakeCaches>) {
@@ -1624,8 +1622,8 @@ test("graphics part without a shared buffer (no cross-origin isolation): downloa
 test("a worker that could not open the file store: `started` says so, the store is detached, and storeError keeps the error's name; a VersionError is start-failed, reason updated", async () => {
   const newer = "The requested version (1) is less than the existing version (2).";
   for (const [name, message, wanted] of [
-    ["QuotaExceededError", "the quota is full", { type: "started", storeFailed: "open" }],
-    ["ErrnoError", "file system error EISDIR", { type: "started", storeFailed: "copy" }],
+    ["QuotaExceededError", "the quota is full", { type: "started", storeFailure: "open" }],
+    ["ErrnoError", "file system error EISDIR", { type: "started", storeFailure: "copy" }],
     ["VersionError", newer, { type: "start-failed", reason: "updated", detail: newer }],
   ] as const) {
     const store = fakeStore();

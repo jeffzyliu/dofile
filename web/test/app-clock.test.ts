@@ -19,7 +19,7 @@ test("the clock ticks only while a run or a load is on, starts each from the tru
   engine.value = { s: "running", t0: 51_000, run: { kind: "command" } } as typeof engine.value;
   assert.equal(S.now.value, 51_000);
   t.mock.timers.tick(300);
-  assert.equal(S.since(51_000), 0.3);
+  assert.equal(S.secondsSince(51_000), 0.3);
 
   engine.value = { s: "ready" } as typeof engine.value;
   t.mock.timers.tick(1000);

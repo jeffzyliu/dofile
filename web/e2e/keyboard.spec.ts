@@ -4,7 +4,7 @@
 // Safari does is for the real iPhone. Every profile runs them at a phone's size (the phone layout is under 700 px).
 import type { Page } from "@playwright/test";
 
-import { expect, settled, test, unblocked } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
+import { expect, test, twoFrames, unblocked } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
 import { seedGraphs, showPhoneView } from "./seed.ts";
 
 const PHONE = { width: 390, height: 844 };
@@ -35,7 +35,7 @@ test("the keyboard's layout: with the keyboard open, .app is the visible area fr
   await expect(page.locator("#kblog")).toHaveCount(0);
   await showPhoneView(page, "log", { toast: "Saved analysis.do" });
   await keyboard(page, 400);
-  await settled(page);
+  await twoFrames(page);
   expect(await rect(page, ".app")).toEqual({ top: 0, bottom: 400, height: 400 });
   expect(await rect(page, ".views")).toBeNull(); // the tab bar is hidden
   const cmdline = (await rect(page, ".cmdline"))!;
@@ -49,7 +49,7 @@ test("the keyboard's layout: with the keyboard open, .app is the visible area fr
     root.style.removeProperty("--vv-height");
     delete root.dataset.keyboard;
   });
-  await settled(page);
+  await twoFrames(page);
   expect(await rect(page, ".app")).toEqual({ top: 0, bottom: PHONE.height, height: PHONE.height });
 });
 
@@ -62,9 +62,9 @@ test("the keyboard's layout: the full-size graph view covers the visible area wi
     full: true,
   });
   await expect(page.getByRole("dialog", { name: "Full-size graph" })).toBeVisible();
-  await settled(page); // the view takes the focus, and viewport.ts looks again (no keyboard here) before the next line
+  await twoFrames(page); // the view takes the focus, and viewport.ts looks again (no keyboard here) before the next line
   await keyboard(page, 400);
-  await settled(page);
+  await twoFrames(page);
   const viewer = (await rect(page, ".viewer"))!;
   expect(viewer.top).toBeLessThanOrEqual(0); // the visible area, 0 to 400 px, is covered
   expect(viewer.bottom).toBeGreaterThanOrEqual(400);
@@ -139,7 +139,7 @@ for (const tap of ["a low line", "an empty line", "the last line"] as const)
       );
       await lines.nth(index).click();
     }
-    await settled(page);
+    await twoFrames(page);
     // the bottom of the caret's line (the caret's own box is empty on an empty line), and whether it is shown above the
     // keyboard: 20 px clear (the line is a few px taller than the caret, whose margin is 24), or, with the editor
     // scrolled to its end so it can go no further, inside the editor
@@ -159,7 +159,7 @@ for (const tap of ["a low line", "an empty line", "the last line"] as const)
       vv.dispatchEvent(new Event("resize"));
     });
     expect(await page.evaluate(() => "keyboard" in document.documentElement.dataset)).toBe(true);
-    await settled(page); // CodeMirror scrolls in its next measure
+    await twoFrames(page); // CodeMirror scrolls in its next measure
     expect((await caret()).shown).toBe(true);
     expect((await caret()).bottom).toBeGreaterThan(300); // just above the keyboard, not further
   });
@@ -195,7 +195,7 @@ test("a new file's name field and its reason line are inside the list's visible 
     vv.dispatchEvent(new Event("resize"));
   });
   expect(await page.evaluate(() => "keyboard" in document.documentElement.dataset)).toBe(true);
-  await settled(page);
+  await twoFrames(page);
   const inside = (sel: string) =>
     page.evaluate((s) => {
       const b = document.querySelector(s)!.getBoundingClientRect();

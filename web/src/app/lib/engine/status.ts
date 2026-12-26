@@ -35,7 +35,7 @@ function stateWords(i: StatusInput, form: StatusForm): [string | null, string | 
       const all = stagesOf(i.snapshotStart);
       return [
         "Starting",
-        ` · ${stageStatus[st.stage]} (step ${all.indexOf(st.stage) + 1} of ${all.length}) · ${ticking(i.since(st.t0))}`,
+        ` · ${stageStatus[st.stage]} (step ${all.indexOf(st.stage) + 1} of ${all.length}) · ${ticking(i.secondsSince(st.t0))}`,
       ];
     }
     case "ready":
@@ -43,10 +43,10 @@ function stateWords(i: StatusInput, form: StatusForm): [string | null, string | 
     case "running":
       return [
         "Running",
-        form === "full" ? `${linesNote(st.run.lines)} · ${ticking(i.since(st.t0))}` : linesNote(st.run.lines),
+        form === "full" ? `${linesNote(st.run.lines)} · ${ticking(i.secondsSince(st.t0))}` : linesNote(st.run.lines),
       ];
     case "breaking":
-      return ["Stopping", ` · resets in ${i.resetsIn(st)} s`];
+      return ["Stopping", ` · resets in ${i.secondsToReset(st)} s`];
     case "waiting":
       return ["Waiting", " · Break after this command"];
     case "failed":
@@ -128,9 +128,9 @@ export interface StatusInput {
   /** The start is the snapshot start (its stages are fewer). */
   snapshotStart: boolean;
   /** Seconds since a state's `t0`. */
-  since: (t0: number) => number;
+  secondsSince: (t0: number) => number;
   /** The whole seconds left before a Break resets the engine. */
-  resetsIn: (st: EngineState & { s: "breaking" }) => number;
+  secondsToReset: (st: EngineState & { s: "breaking" }) => number;
 }
 
 /** The parts of the status bar (`full`) or the phone's strip (`short`), in the order they are drawn. */
@@ -138,7 +138,7 @@ export function statusParts(i: StatusInput, form: StatusForm): StatusPart[] {
   const { st, memory: mem } = i;
   const full = form === "full";
   const [bold, rest] = stateWords(i, form);
-  const timer = breakAsked(st) ? ticking(i.since(st.t0)) : null;
+  const timer = breakAsked(st) ? ticking(i.secondsSince(st.t0)) : null;
   const run = st.s === "ready" ? i.lastRun : null;
   const graphs = graphsPart(i);
   const memory: StatusPart | null = mem ? { t: "memory", text: memoryWords(mem, !full), title: memoryTitle } : null;

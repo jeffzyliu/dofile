@@ -13,6 +13,8 @@ import { openStore } from "#engine/store.ts";
 import type { MirrorFS, MirrorStore } from "#engine/work-mirror.ts";
 import { WorkMirror } from "#engine/work-mirror.ts";
 
+import { bytes, text } from "./helpers.ts";
+
 const DIR = 0o040000;
 const FILE = 0o100000;
 type Node = { dir: boolean; data: Uint8Array; mtime: number };
@@ -74,8 +76,6 @@ function memfs() {
   return { fs, nodes };
 }
 
-const bytes = (text: string) => new TextEncoder().encode(text);
-const text = (data: Uint8Array) => new TextDecoder().decode(data);
 const noResync = (): AppliedRun["resync"] => ({ paths: [], infos: [], data: [], dirs: [] });
 const record = (path: string, body: string, mtime: number) => ({
   info: { path, dir: false, size: bytes(body).length, mtime },

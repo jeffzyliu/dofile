@@ -17,7 +17,8 @@ import { IDLE_MS } from "#engine/lazy-part.ts"; // how long the engine is idle b
 
 import { buildId, inputs, readManifest, staleness } from "../scripts/build-id.ts";
 import type { ConsoleLine } from "./harness.ts";
-import { endWorkers, extraWheels, live, nodeWorker, runOn, sleep, startWorker, wheel } from "./harness.ts";
+import { endWorkers, extraWheels, live, nodeWorker, runOn, startWorker, wheel } from "./harness.ts";
+import { sleep, until as waitUntil } from "./helpers.ts";
 
 after(endWorkers);
 
@@ -59,13 +60,7 @@ const shown = (lines: Line[]) => lines.map((l) => `${l.from}: ${l.text}`).join("
 const matching = (lines: Line[], pattern: RegExp) => lines.filter((l) => pattern.test(l.text));
 
 /** Waits until `check()`; fails after `ms` with what `said()` gives. */
-async function until(check: () => boolean, said: () => string, ms = 60_000) {
-  const end = now() + ms;
-  while (!check()) {
-    if (now() > end) assert.fail(`not within ${ms} ms:\n${said()}`);
-    await sleep(50);
-  }
-}
+const until = (check: () => boolean, said: () => string, ms = 60_000) => waitUntil(check, said, { ms }, 50);
 
 /** Waits for `promise`; fails after `ms` with what `said()` gives (a hang would otherwise end only at the test's timeout). */
 async function within<T>(promise: Promise<T>, said: () => string, ms = 60_000): Promise<T> {

@@ -19,6 +19,8 @@ import { ROOT } from "#engine/work-mirror.ts";
 import type { Browser } from "#engine/worker-boot.ts";
 import { fetchBytes, snapshotCache, startEngine, startPython, watchFetch } from "#engine/worker-boot.ts";
 
+import { bytes } from "./helpers.ts";
+
 const realFetch = globalThis.fetch;
 const realCaches = Object.getOwnPropertyDescriptor(globalThis, "caches");
 afterEach(() => {
@@ -28,7 +30,6 @@ afterEach(() => {
 });
 
 const named = (name: string, message = name) => Object.assign(new Error(message), { name });
-const bytes = (text: string) => new TextEncoder().encode(text);
 /** A Cache holding `entries` (URL to text); `match` alone is what the worker uses. */
 const cacheOf = (entries: Record<string, string> = {}) =>
   ({

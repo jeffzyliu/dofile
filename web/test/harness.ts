@@ -225,7 +225,3 @@ export function abortWrites(t: TestContext) {
   t.after(undo);
   return undo;
 }
-
-export const text = (bytes: AllowSharedBufferSource) => new TextDecoder().decode(bytes);
-export const bytes = (string: string) => new TextEncoder().encode(string);
-export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

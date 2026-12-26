@@ -17,7 +17,6 @@ import type { FileStore } from "#engine/store.ts";
 import { openStore } from "#engine/store.ts";
 
 import {
-  bytes,
   endWorkers,
   extraWheels,
   live,
@@ -25,11 +24,10 @@ import {
   pendingRows,
   refuseWrites,
   runOn,
-  sleep,
   startWorker,
-  text,
   wheel,
 } from "./harness.ts";
+import { bytes, sleep, text } from "./helpers.ts";
 
 /** An op's answer that is not `{ error }` (the tests read the fields of one they expect to succeed). */
 type Ok<T> = Exclude<T, { error: string }>;
@@ -112,7 +110,7 @@ test("the store and the engine: the start copy, the after-run difference, page c
   const eng = new EngineClient({ createWorker: () => nodeWorker({ store }), wheel, extraWheels, store });
   const starting = startWorker(eng, null, said);
   let up = false;
-  starting.then(() => {
+  void starting.then(() => {
     up = true;
   });
 
@@ -776,7 +774,7 @@ test("a store that opens but whose files cannot be copied into /work: storeError
   const eng = new EngineClient({ createWorker: worker, wheel, extraWheels });
   const said: Answer<"start-worker">[] = [];
   await startWorker(eng, null, said);
-  assert.deepEqual(said.at(-1), { type: "started", storeFailed: "copy" });
+  assert.deepEqual(said.at(-1), { type: "started", storeFailure: "copy" });
   assert.equal(eng.storeError!.cause, "copy");
   assert.equal(eng.storeError!.name, "ErrnoError");
   eng.worker!.terminate();

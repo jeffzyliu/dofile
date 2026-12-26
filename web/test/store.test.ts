@@ -15,7 +15,8 @@ import type { FileStore, RunChange } from "#engine/store.ts";
 import { CONFLICT, isConflict, openStore } from "#engine/store.ts";
 import { crc32 } from "#engine/zip.ts";
 
-import { abortWrites, bytes, pendingRows, refuseWrites, text } from "./harness.ts";
+import { abortWrites, pendingRows, refuseWrites } from "./harness.ts";
+import { bytes, text } from "./helpers.ts";
 
 const fresh = () => openStore({ indexedDB: new IDBFactory() }); // a new, empty database
 const paths = async (store: FileStore) => (await store.list()).map((f) => f.path);

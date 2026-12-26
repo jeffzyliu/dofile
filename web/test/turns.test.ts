@@ -4,14 +4,13 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "fake-indexeddb/auto";
+import { bytes, text } from "./helpers.ts";
 
 const { store } = await import("#app/controllers/store.ts");
 const { connectFiles, refresh } = await import("#app/controllers/files.ts");
 const Ops = await import("#app/controllers/file-ops.ts");
 const { fileTurn } = await import("#app/controllers/file-turns.ts");
 
-const enc = (s: string) => new TextEncoder().encode(s);
-const dec = (b: Uint8Array) => new TextDecoder().decode(b);
 const paths = async () => (await store.list()).map((f) => f.path).sort();
 
 connectFiles(store, { persisted: async () => true, persist: async () => true } as never);
@@ -23,10 +22,10 @@ beforeEach(async () => {
 });
 
 test("a turn's body: each yield* io.<op> is one store call whose answer the body gets; a store error is thrown at its line, where the body can catch it", async () => {
-  await store.write("a.do", enc("1"));
+  await store.write("a.do", bytes("1"));
   const seen = await fileTurn(function* (io) {
     const before = (yield* io.list()).map((f) => f.path);
-    yield* io.write("b.do", enc("2"));
+    yield* io.write("b.do", bytes("2"));
     let refused = "";
     try {
       yield* io.read("none.do");
@@ -34,7 +33,7 @@ test("a turn's body: each yield* io.<op> is one store call whose answer the body
       refused = (e as Error).message;
     }
     yield* io.rename("b.do", "c.do");
-    return { before, text: dec(yield* io.read("c.do")), refused };
+    return { before, text: text(yield* io.read("c.do")), refused };
   });
   assert.deepEqual(seen, { before: ["a.do"], text: "2", refused: "no such file: none.do" });
   await assert.rejects(
@@ -102,7 +101,7 @@ test("a store call that does not answer in time rejects its turn (TurnTimeout) a
   let ended = false;
   const turn = fileTurn(function* (io) {
     try {
-      yield* io.write("late.do", enc("late"));
+      yield* io.write("late.do", bytes("late"));
       after = true;
     } finally {
       ended = true;
@@ -119,14 +118,14 @@ test("a store call that does not answer in time rejects its turn (TurnTimeout) a
   assert.equal(after, false, "the body is not told the write was done");
   assert.equal(ended, true, "its finally block ran");
   late();
-  const text = await fileTurn(function* (io) {
-    return dec(yield* io.read("late.do"));
+  const read = await fileTurn(function* (io) {
+    return text(yield* io.read("late.do"));
   });
-  assert.equal(text, "late", "the late write is applied before the next turn's read");
+  assert.equal(read, "late", "the late write is applied before the next turn's read");
 });
 
 test("the store applies and answers the page's calls in the order they are made (02-F10)", async () => {
-  await store.write("a.do", enc("1"));
+  await store.write("a.do", bytes("1"));
   const order: string[] = [];
   const note = (name: string, call: Promise<unknown>) =>
     call.then(
@@ -134,13 +133,13 @@ test("the store applies and answers the page's calls in the order they are made 
       () => order.push(`${name} refused`),
     );
   await Promise.all([
-    note("write a.do", store.write("a.do", enc("2"))),
+    note("write a.do", store.write("a.do", bytes("2"))),
     note("rename a.do b.do", store.rename("a.do", "b.do")),
     note(
       "read b.do",
-      store.read("b.do").then((b) => assert.equal(dec(b), "2")),
+      store.read("b.do").then((b) => assert.equal(text(b), "2")),
     ),
-    note("write a.do again", store.write("a.do", enc("3"))),
+    note("write a.do again", store.write("a.do", bytes("3"))),
     note(
       "list",
       store.list().then((l) => assert.deepEqual(l.map((f) => f.path).sort(), ["a.do", "b.do"])),
@@ -148,7 +147,7 @@ test("the store applies and answers the page's calls in the order they are made 
     note("remove b.do", store.remove("b.do")),
     note(
       "read a.do",
-      store.read("a.do").then((b) => assert.equal(dec(b), "3")),
+      store.read("a.do").then((b) => assert.equal(text(b), "3")),
     ),
   ]);
   assert.deepEqual(order, [
@@ -163,7 +162,7 @@ test("the store applies and answers the page's calls in the order they are made 
 });
 
 test("Delete all lists the store in its turn: a file a turn made before it is deleted too", async () => {
-  await store.write("a.do", enc("1"));
+  await store.write("a.do", bytes("1"));
   const made = Ops.createEntry("file");
   const all = Ops.deleteAll();
   assert.equal(await made, "untitled.do");

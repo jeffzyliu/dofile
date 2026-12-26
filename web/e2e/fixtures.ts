@@ -72,7 +72,7 @@ export const engineState = (page: Page) => page.evaluate(() => document.document
 export const ready = (page: Page) => expect.poll(() => engineState(page), { timeout: 300_000 }).toBe("ready");
 
 /** Two animation frames: what a signal change renders has been laid out. */
-export const settled = (page: Page) =>
+export const twoFrames = (page: Page) =>
   page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
 /** The end of a window in which something late could still happen, in place of a sleep that asserts "nothing happened

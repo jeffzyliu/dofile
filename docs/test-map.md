@@ -129,6 +129,8 @@ These test the Stata-language engine itself. Grouping is by file name.
 Node runs the `.ts` files as they are (`npm test`); there is no Vitest or Jest. Several files make their tests in a
 loop, so a file has more tests than `test(` lines; `npm run test-counts` counts what the runner reports.
 
+- `helpers.ts`: not a test file: `text`/`bytes`, `sleep` and `until` for any test; it needs no wheel or worker
+  (`harness.ts` reads the wheel when imported).
 - `wiring.ts`: not a test file: the stand-in transport, store and engine lock, the wiring of the controllers, and
   `resetState()`, which every `app-*.test.ts` runs before each test (through `useWiring()`): every writable signal of
   the state modules (`state-all.ts` joins them as `S`) back to its value at load (found by shape, so a new signal is reset too), the controllers' own state, a new
@@ -229,7 +231,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   independent.
 - `client.test.ts`: engine client and worker transport: downloading start files into the Cache (size checks, abort,
   build mismatch, stale entries, `cache: "reload"` after a failed start), start and end rules, error kinds, interrupt (`run()` clears the buffer as it posts; a lost
-  SIGINT is written again while the run is on, never into the next run); store failures (`started` with `storeFailed`,
+  SIGINT is written again while the run is on, never into the next run); store failures (`started` with `storeFailure`,
   `VersionError` as reason `updated`, a failed `sync` or `folderError` as `crashed`, cause `folder`); a crash's reason
   from the worker's `uncaught`, never from `onerror`; the start's facts
   (`about`, `startup`, `storeError`) are the live worker's, none after an ending or before a start is complete.
@@ -480,7 +482,7 @@ Specs:
 - `hook.ts` and `seed.ts` (no tests): the hook's type (`DofileHook`, from `src/app/dev/test-hook.ts`) and the named helpers that
   put the page's state in a shape (an engine state, a banner, log items, ...); the tabs' helpers (`markDirty`, `showTabs`,
   `seedEditorBox`) call the page's `src/app/dev/seeds.ts` through the hook's `documents`, so a seeded tab has a document; `fixtures.ts` holds the helpers shared by
-  several specs (`isPhone`, `ready`, `settled`, `settle`, `putFiles`, `storedText`, `SAMPLE`, and the locators `toastOf`, `bannerOf`, `statusBar`, `toolbarOf`).
+  several specs (`isPhone`, `ready`, `twoFrames`, `settle`, `putFiles`, `storedText`, `SAMPLE`, and the locators `toastOf`, `bannerOf`, `statusBar`, `toolbarOf`).
   `settle(page)` replaces a fixed sleep that asserts "nothing moved after this" (a late focus, a late write, a key's late
   effect): three frames, each followed by a task, and with `{ store: true }` a read of the store between them. Use it after
   the expected event, so the test still fails when the late move exists; a move from a timer longer than a few frames is

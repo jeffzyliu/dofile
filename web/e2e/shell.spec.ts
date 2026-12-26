@@ -9,11 +9,11 @@ import {
   putFiles,
   SAMPLE,
   settle,
-  settled,
   startEngine,
   statusBar,
   test,
   toolbarOf,
+  twoFrames,
 } from "./fixtures.ts"; // storage kept by default (fixtures.ts)
 import type { EngineSeed, Selection } from "./seed.ts";
 import { seedEditorBox, seedLog, seedStatusBar, showEngine, showPhoneView } from "./seed.ts";
@@ -314,7 +314,7 @@ test("the toolbar does not move: its box and every button's box are the same in 
           active: tab,
           selection: sel as Selection,
         });
-        await settled(page);
+        await twoFrames(page);
         const boxes = await page.evaluate(() => {
           const box = (e: Element) => {
             const r = e.getBoundingClientRect();
@@ -386,7 +386,7 @@ test("the desktop toolbar's buttons are all one height, and so are the pane head
         active: "a.do",
         selection: sel,
       });
-      await settled(page);
+      await twoFrames(page);
       const heights = (selector: string) =>
         page.evaluate(
           (s) =>
@@ -414,7 +414,7 @@ test("the editor and the log are never mounted again when the layout changes", a
   });
   for (const width of [1024, 390, 699, 700, 1440]) {
     await page.setViewportSize({ width, height: 800 });
-    await settled(page);
+    await twoFrames(page);
     expect(
       await page.evaluate(() =>
         [...document.querySelectorAll(".editor-slot, .log-body")].map(
@@ -483,10 +483,10 @@ test("the folded file list with no files: opened by keyboard, the focus goes to 
 test("phone: the page cannot scroll; only panes do", async ({ page, isMobile }) => {
   test.skip(!isMobile, "the iPhone profile");
   await page.goto("?test=manual");
-  await settled(page);
+  await twoFrames(page);
   for (const view of ["files", "editor", "log", "data", "results"] as const) {
     await showPhoneView(page, view);
-    await settled(page);
+    await twoFrames(page);
     const sizes = await page.evaluate(() => {
       const d = document.scrollingElement!;
       return { h: d.scrollHeight - d.clientHeight, w: d.scrollWidth - d.clientWidth };
@@ -587,7 +587,7 @@ for (const [view, keyboard] of [
     await page.goto("?test=manual");
     await page.waitForFunction(() => "__dofile" in window);
     await showPhoneView(page, view, { toast: "Saved analysis.do" });
-    await settled(page);
+    await twoFrames(page);
     const VISIBLE = 400; // the visible area above the keyboard
     if (keyboard) {
       await page.evaluate((h) => {
@@ -595,7 +595,7 @@ for (const [view, keyboard] of [
         root.style.setProperty("--vv-height", `${h}px`);
         root.dataset.keyboard = "";
       }, VISIBLE);
-      await settled(page);
+      await twoFrames(page);
     }
     const rects = await page.evaluate(() => {
       const r = (sel: string) => {

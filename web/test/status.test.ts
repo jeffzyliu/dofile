@@ -17,8 +17,8 @@ const base: StatusInput = {
   graphics: null,
   persisted: null,
   snapshotStart: false,
-  since: (t0) => (NOW - t0) / 1000,
-  resetsIn: () => 4,
+  secondsSince: (t0) => (NOW - t0) / 1000,
+  secondsToReset: () => 4,
 };
 const run: RunHead = { kind: "selection", path: "a.do", lines: [14, 15], fresh_locals: false };
 
