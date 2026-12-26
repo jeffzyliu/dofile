@@ -488,8 +488,7 @@ Specs:
   effect): three frames, each followed by a task, and with `{ store: true }` a read of the store between them. Use it after
   the expected event, so the test still fails when the late move exists; a move from a timer longer than a few frames is
   not covered. The sleeps that remain guard something else: a loop that must be running before Break (`engine.spec.ts`,
-  `graphics.spec.ts`, `editor.spec.ts` Break), a sample seed that must not write (`sample.spec.ts`), and a run, dialog or
-  download that must not start (`editor.spec.ts`).
+  `editor.spec.ts` Break), and a run, dialog or download that must not start (`editor.spec.ts`).
 - `fixtures.spec.ts` (no browser page): `retryFirstGoto` in `fixtures.ts`, which the `page` fixture applies to every
   test's page (and `engine.spec.ts`, `start-and-lock.spec.ts` and `states.spec.ts` to pages they open themselves). A timeout on
   a page still at `about:blank` is retried once and logs "timed out on a fresh page" (WebKit bug 325840); a second

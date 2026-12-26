@@ -5,9 +5,8 @@
 // needs a permission each browser handles its own way), so a test reads what the page copied.
 //  - The empty states and a .dta tab with no engine need none: `?test=manual`.
 //  - Everything else is one test with an engine (each start costs a while): one run draws three graphs, fits a model
-//  and
-//    leaves a wide dataset, and the tabs are checked against that. On the phone profile there is no Graph tab (graphs
-//    show in the log), so only the full-size view is checked there, opened through `showFullSize`.
+//    and leaves a wide dataset, and the tabs are checked against that. On the phone profile there is no Graph tab
+//    (graphs show in the log), so only the full-size view is checked there, opened through `showFullSize`.
 import type { Page } from "@playwright/test";
 
 import {
