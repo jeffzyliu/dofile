@@ -651,6 +651,8 @@ All fixed in #211.
 - After a page reload, the first retry of a damaged start file can get the same bytes again. (Fetching past the HTTP cache
   whenever the build's Cache is incomplete would cure it, but every download cut short would then lose what the HTTP cache
   holds of it, and that is far more common.)
+- A rename that lands after its time limit: the open tab of the renamed file keeps the old name, and its Save makes that file
+  again. No bytes are lost.
 - On the first load, the arrow on Run's key hint changes font when its face arrives, and Run selection and the buttons
   after it move by about 2 px (Chromium).
 - In WebKit, the first time the window widens to the desktop layout, the wordmark is about 1.8 px wider while its font

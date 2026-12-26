@@ -211,7 +211,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
 - `rename.test.ts`: the inline rename and the draft rows (`app/controllers/file-rename.ts`, with the tree's state in
   `file-tree.ts`) over fake-indexeddb, as the focus request and the tree's state show them.
   - A field starting (the row in the tab order, the draft's free default, a blocked store), Enter, Esc and leaving a
-    rename (a usable name, one in use, one the store refuses, fails or does not answer in time, one whose file is gone, one while another tab has the files),
+    rename (a usable name, one in use, one the store refuses, fails or does not answer in time (and does later), one whose file is gone, one while another tab has the files),
     Enter then the blur (one rename), another field started, and ended, meanwhile.
   - A draft: Esc, Enter with a typed name, an empty one, a path, one in use; leaving it (writes the typed name or the free
     default with a toast; opens nothing); a failed write; another field started meanwhile.
@@ -224,7 +224,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   pending Save; a run that keeps the edits does not), a Save pressed while a reload's or a run's read waits (cancelled: the
   read's turn comes first) or before it (it writes, and the read takes its text), and an upload's Replace answered
   while a Save waits (the Save writes first; the upload asks again, and Replace leaves the upload, clean). A Save before and
-  after a rename that lands late under its tab's name.
+  after a rename that lands late under its tab's name, two in a row before it, a landed file that cannot be read, and a
+  folder renamed meanwhile.
   It pins what a Save writes (the text when pressed, under the tab's name and in the form that name takes) and where its
   outcome lands (dot, noted form, banners, toast and spoken failure on the tab it took, by the name it has then; nothing
   on a tab closed or reopened since).
