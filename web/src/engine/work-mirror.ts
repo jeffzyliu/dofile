@@ -263,15 +263,15 @@ export class WorkMirror {
     unread: RunChange[],
     { refusal, why }: { refusal: PageError; why: PageError | null },
   ): string {
-    const written = changes.filter((c) => c.data && this.#isUnsaved(c));
+    const refusedFiles = changes.filter((c) => c.data && this.#isUnsaved(c));
     const unreadLeft = unread.filter(this.#isUnsaved);
-    const files = [...written, ...unreadLeft].map((c) => c.path);
+    const files = [...refusedFiles, ...unreadLeft].map((c) => c.path);
     const names = (files.length ? files : [...this.#unsaved.keys()]).sort();
     const more = names.length > 3 ? ` and ${names.length - 3} more` : "";
 
     const reasons = new Set<string>();
     if (unreadLeft.length) reasons.add(refusal.message);
-    if (why && written.length) reasons.add(why.message);
+    if (why && refusedFiles.length) reasons.add(why.message);
 
     const deletionsWait = files.length > 0 && changes.some((c) => c.status === "removed" && this.#isUnsaved(c));
     return (

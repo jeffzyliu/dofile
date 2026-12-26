@@ -17,9 +17,13 @@ import { repo } from "./lib/paths.ts";
 import { runChild, runShards } from "./lib/shards.ts";
 
 const out = resolve(arg("--out", `${repo}/.claude/scratch/pytest-wasm`));
-// Left out: tests that start subprocesses or need the `mcp` package or the repo's src/ tree, and what web/test covers.
-// Two tests of test_engine_web.py start a process, so they fail here.
+// Left out: files whose tests start subprocesses or need the `mcp` package or the repo's src/ tree, and what web/test covers.
 const REPO_TESTS = ["tests/test_engine.py", "tests/test_engine_web.py"];
+// They start a process, which Pyodide cannot do.
+const EXPECTED_FAILURES = [
+  "tests/test_engine_web.py::test_a_matplotlib_that_cannot_load_does_not_fail_the_run",
+  "tests/test_engine_web.py::test_the_new_calls_under_the_sandbox",
+];
 
 if (hasFlag("--child")) {
   const file = arg("--child", "");
@@ -89,6 +93,29 @@ mkdirSync(out, { recursive: true });
 const t0 = performance.now();
 const timeouts: string[] = [];
 const crashed: string[] = [];
+const outcomeCounts: Record<string, number> = {};
+const unexpected: string[] = [];
+
+function readOutcomes(file: string) {
+  const report = JSON.parse(readFileSync(`${out}/${basename(file)}.json`, "utf8")) as {
+    tests: Record<string, { outcome: string; why: string }>;
+  };
+
+  for (const [id, { outcome, why }] of Object.entries(report.tests)) {
+    outcomeCounts[outcome] = (outcomeCounts[outcome] ?? 0) + 1;
+    if (outcome !== "failed") continue;
+    const isExpected = EXPECTED_FAILURES.includes(id);
+    if (!isExpected) unexpected.push(id);
+    console.log(`  failed${isExpected ? " as expected" : ""}: ${id}: ${why.replace(/\s+/g, " ").slice(0, 220)}`);
+  }
+
+  for (const id of EXPECTED_FAILURES.filter((id) => id.startsWith(`${file}::`))) {
+    const outcome = report.tests[id]?.outcome ?? "not run";
+    if (outcome === "failed") continue;
+    unexpected.push(id);
+    console.log(`  expected to fail, but ${outcome}: ${id}`);
+  }
+}
 
 const runOne = async (file: string) => {
   const started = performance.now();
@@ -111,14 +138,22 @@ const runOne = async (file: string) => {
 
   if (timedOut) timeouts.push(file);
   const s = ((performance.now() - started) / 1000).toFixed(0);
-  if (!timedOut && !existsSync(`${out}/${basename(file)}.json`)) crashed.push(file);
+  const hasResult = existsSync(`${out}/${basename(file)}.json`);
+  if (!timedOut && !hasResult) crashed.push(file);
   console.log(`${timedOut ? "TIMEOUT" : code === 0 ? "done   " : `exit ${code}`} ${file} (${s} s)`);
+  if (hasResult) readOutcomes(file);
 };
 
 await runShards(files, shards, runOne);
 console.log(
   `\n${((performance.now() - t0) / 1000).toFixed(0)} s: ${files.length} files, ${timeouts.length} timed out, ${crashed.length} without a result`,
 );
+console.log(
+  `tests: ${Object.entries(outcomeCounts)
+    .map(([outcome, count]) => `${count} ${outcome}`)
+    .join(", ")}`,
+);
+if (unexpected.length) console.log(`  not as expected: ${unexpected.join(", ")}`);
 if (timeouts.length) console.log(`  timed out: ${timeouts.join(", ")}`);
 if (crashed.length) console.log(`  no result: ${crashed.join(", ")}`);
-process.exit(timeouts.length || crashed.length ? 1 : 0);
+process.exit(timeouts.length || crashed.length || unexpected.length ? 1 : 0);

@@ -371,6 +371,7 @@ export class FileStore {
       }
 
       const pageHas = (p: string) => pageTrees.some((top) => within(p, top));
+      // a run cannot put a file there
       const isPageFolder = (p: string) =>
         pageFolders.includes(p) || [...pageTrees, ...pageFolders].some((path) => path.startsWith(`${p}/`));
 

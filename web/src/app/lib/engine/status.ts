@@ -11,46 +11,46 @@ import { stageStatus, stagesOf } from "./status-words.ts";
 
 const linesNote = (l?: [number, number]) => (l ? ` ${linesWords(l)}` : "");
 
-/** The bold word, then the rest. */
-function stateWords(i: StatusInput, form: StatusForm): [string | null, string | null] {
+function stateWords(i: StatusInput, form: StatusForm): { head: string | null; rest: string | null } {
   const st = i.st;
   switch (st.s) {
     case "checking-lock":
     case "checking-cache":
-      return ["Loading", null];
+      return { head: "Loading", rest: null };
     case "none":
     case "asking":
-      return [null, "No engine yet"];
+      return { head: null, rest: "No engine yet" };
     case "declined":
-      return ["No engine", " · Start engine downloads it"];
+      return { head: "No engine", rest: " · Start engine downloads it" };
     case "downloading":
-      return ["Starting", " · downloading"];
+      return { head: "Starting", rest: " · downloading" };
     case "starting-list":
     case "starting-worker": {
       const all = stagesOf(i.snapshotStart);
-      return [
-        "Starting",
-        ` · ${stageStatus[st.stage]} (step ${all.indexOf(st.stage) + 1} of ${all.length}) · ${ticking(i.secondsSince(st.t0))}`,
-      ];
+      return {
+        head: "Starting",
+        rest: ` · ${stageStatus[st.stage]} (step ${all.indexOf(st.stage) + 1} of ${all.length}) · ${ticking(i.secondsSince(st.t0))}`,
+      };
     }
     case "ready":
-      return ["Ready", null];
+      return { head: "Ready", rest: null };
     case "running":
-      return [
-        "Running",
-        form === "full" ? `${linesNote(st.run.lines)} · ${ticking(i.secondsSince(st.t0))}` : linesNote(st.run.lines),
-      ];
+      return {
+        head: "Running",
+        rest:
+          form === "full" ? `${linesNote(st.run.lines)} · ${ticking(i.secondsSince(st.t0))}` : linesNote(st.run.lines),
+      };
     case "breaking":
-      return ["Stopping", ` · resets in ${i.secondsToReset(st)} s`];
+      return { head: "Stopping", rest: ` · resets in ${i.secondsToReset(st)} s` };
     case "waiting":
-      return ["Waiting", " · Break after this command"];
+      return { head: "Waiting", rest: " · Break after this command" };
     case "failed":
-      return ["Not started", " · the engine didn't start"];
+      return { head: "Not started", rest: " · the engine didn't start" };
     case "failed-twice":
-      return ["Stopped", " · failed twice"];
+      return { head: "Stopped", rest: " · failed twice" };
     case "other-tab-idle":
     case "other-tab-taking":
-      return ["Paused", " · another tab has the engine"];
+      return { head: "Paused", rest: " · another tab has the engine" };
   }
 }
 
@@ -113,7 +113,7 @@ export interface StatusInput {
 export function statusParts(i: StatusInput, form: StatusForm): StatusPart[] {
   const { st, memory: mem } = i;
   const full = form === "full";
-  const [bold, rest] = stateWords(i, form);
+  const { head, rest } = stateWords(i, form);
   const timer = breakAsked(st) ? ticking(i.secondsSince(st.t0)) : null;
   const run = st.s === "ready" ? i.lastRun : null;
   const graphs = graphsPart(i);
@@ -121,7 +121,7 @@ export function statusParts(i: StatusInput, form: StatusForm): StatusPart[] {
   const parts: (StatusPart | null)[] = [];
 
   if (full) {
-    parts.push({ t: "state", state: st.s, busy: st.s !== "ready", bold, rest });
+    parts.push({ t: "state", state: st.s, busy: st.s !== "ready", bold: head, rest });
     if (timer) parts.push({ t: "timer", text: timer });
     if (run) parts.push(lastRunFull(run));
 
@@ -154,7 +154,7 @@ export function statusParts(i: StatusInput, form: StatusForm): StatusPart[] {
     );
   } else {
     parts.push(
-      { t: "state", state: st.s, busy: st.s !== "ready", bold, rest: timer ? `${rest ?? ""} · ${timer}` : rest },
+      { t: "state", state: st.s, busy: st.s !== "ready", bold: head, rest: timer ? `${rest ?? ""} · ${timer}` : rest },
       memory,
     );
   }
