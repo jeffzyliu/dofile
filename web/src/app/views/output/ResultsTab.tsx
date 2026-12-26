@@ -46,6 +46,7 @@ function MatrixGrid({ entry, name }: { entry: OpenMatrix; name: string }) {
         Couldn't read {name}: {entry.message}
       </span>
     );
+
   const { rows, cols, data } = entry.matrix;
   const cut = rows.length > MAX_ROWS || cols.length > MAX_COLS;
   return (
@@ -103,16 +104,19 @@ function Row({ row }: { row: ResultRow }) {
   const size = isMatrix ? sizeLabel(String(row.value)) : "";
   const short = isMatrix ? size : shortValue(row.value);
   const long = isMatrix ? size : full(row.value);
+
   const toggle = () => {
     if (open) closeMatrix(row.matrix as string);
     else void readMatrix(row.matrix as string);
   };
+
   const copyKey = (e: KeyboardEvent) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") {
       e.preventDefault();
       void copyRow(row);
     }
   };
+
   const isCopied =
     copiedRow.value?.key === row.key && copiedRow.value.for === rs && copiedRow.value.macros === macros.value;
   return (

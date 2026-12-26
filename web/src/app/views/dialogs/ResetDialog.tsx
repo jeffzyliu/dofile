@@ -19,9 +19,11 @@ const close = () => {
 
 export function ResetDialog(_: { dialog: DialogOf<"reset"> }) {
   const up = engineUp(engine.value);
+
   useEffect(() => {
     if (!up) close();
   }, [up]);
+
   return (
     <Dialog
       title="Reset the engine?"

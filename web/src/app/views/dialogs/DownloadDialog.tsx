@@ -27,15 +27,18 @@ function ProgressDialog() {
   const st = engine.value;
   const busy = engineStarting(st);
   const now = useNow(busy);
+
   const close = () => {
     closeDialog();
   };
+
   const stages = stagesOf(snapshotStart);
   const pct = st.s === "downloading" && st.total ? Math.min(100, (100 * st.received) / st.total) : null;
   const current: Stage | null = st.s === "downloading" ? "download" : busy ? st.stage : null;
   const done = engineLoading(st) ? st.done : {};
   const elapsedS = busy ? Math.max(0, (now - st.t0) / 1000) : 0;
   const stepNo = current ? stages.indexOf(current) + 1 : 0;
+
   // the graphics part is not in the bar (it follows the start): said under it
   const part = graphicsPart.value;
   const later = part && part.state !== "landed" ? `${megabytes(part.total, 1)} MB` : null;
@@ -179,7 +182,8 @@ export function OtherTabDialog(_: { dialog: DialogOf<"other-tab"> }) {
             class={`btn primary${inProgress ? " off" : ""}`}
             aria-disabled={inProgress ? "true" : undefined}
             onClick={() => {
-              if (!inProgress) eng.takeOver(); // a second press does nothing, and adds no drop to the machine's record
+              // a second press does nothing, and adds no drop to the machine's record
+              if (!inProgress) eng.takeOver();
             }}
           >
             Use dofile in this tab

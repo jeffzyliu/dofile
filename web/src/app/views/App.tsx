@@ -29,6 +29,7 @@ import { Toolbar } from "#views/toolbar";
 
 function OutputPane() {
   if (!split.value) return null;
+
   const tab = outputTab.value === "log" ? "graph" : outputTab.value;
   return (
     <section class="pane out-pane" aria-label="Graph, data and results">

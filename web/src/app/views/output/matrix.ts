@@ -47,6 +47,7 @@ async function copyMatrix(name: string, done: string): Promise<boolean> {
     showToast("The results changed: copy again", "error");
     return false;
   }
+
   if (entry?.status === "ready") return copyText(matrixTsv(entry.matrix), done);
   showToast("Couldn't read the matrix", "error");
   return false;
@@ -71,22 +72,30 @@ export const closeMatrix = (name: string) => setMatrix(name, null);
 export async function readMatrix(name: string): Promise<OpenMatrix | null> {
   const rs = results.value;
   if (!rs) return null;
+
   const loading: OpenMatrix = { for: rs, status: "loading" };
   setMatrix(name, loading);
   const entry = await fetchMatrix(name, rs);
-  if (openMatrices.value[name] !== loading) return null; // hidden (or read again) while it was loading: leave it so
+
+  // hidden (or read again) while it was loading: leave it so
+  if (openMatrices.value[name] !== loading) return null;
   if (entry === CHANGED) {
     setMatrix(name, null);
     showToast("The results changed: open it again", "error");
     return null;
   }
-  if (results.value !== rs) return null; // another run replaced the results: this answer is for the old ones
+
+  // another run replaced the results: this answer is for the old ones
+  if (results.value !== rs) return null;
+
   setMatrix(name, entry);
   return entry;
 }
+
 /** Copy a row (a matrix as a whole); once copied, its icon is a check for COPIED_MS. */
 export async function copyRow(row: ResultRow) {
-  const copied = { key: row.key, for: results.value, macros: macros.value }; // the run's, before a newer run can land
+  // the run's, before a newer run can land
+  const copied = { key: row.key, for: results.value, macros: macros.value };
   const done =
     row.matrix !== undefined ? copyMatrix(row.matrix, copiedNote(row)) : copyText(full(row.value), copiedNote(row));
   if (!(await done)) return;

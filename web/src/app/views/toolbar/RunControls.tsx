@@ -46,6 +46,7 @@ function runState(): {
   const st = engine.value;
   const s = st.s;
   const offer = startOffer(st);
+
   if (offer !== null) {
     // no engine. A start that cannot be tried again from here (the banner says to reload, or to use another browser)
     // keeps "Not started"; while a take-over is in progress the button is off, with the label it had
@@ -53,15 +54,19 @@ function runState(): {
       return { label: "Not started", disabled: true, busy: false, start: false };
     return { label: "Start engine", disabled: offer === "off", busy: false, start: true };
   }
+
   if (takesRun(st)) {
     const reason = activeRunRefusal.value; // the active tab is not a .do or .ado file
     return reason === null
       ? { label: "Run", disabled: false, busy: false, start: false }
       : { label: "Run", disabled: true, busy: false, start: false, reason };
   }
+
   if (runOn(st)) return { label: "Run", disabled: s !== "running", busy: true, start: false };
   if (engineStarting(st)) return { label: "Starting…", disabled: true, busy: false, start: false };
-  return { label: "Run", disabled: true, busy: false, start: false }; // the page load (checking-lock, checking-cache)
+
+  // the page load (checking-lock, checking-cache)
+  return { label: "Run", disabled: true, busy: false, start: false };
 }
 
 /** Break's label and look (SPEC section 5's Break column). Not isolated, Break resets at once: "Break (reset)". */
@@ -101,8 +106,11 @@ export function RunControls() {
   const sel = selection.value;
   const editorTab = tabs.value.find((t) => t.path === activeTab.value);
   const dirty = editorTab?.dirty ?? false;
-  const isTextTab = editorTab?.kind === "text"; // Save saves a text tab; a .dta tab has nothing to save
+
+  // Save saves a text tab; a .dta tab has nothing to save
+  const isTextTab = editorTab?.kind === "text";
   const usable = !run.disabled && !run.busy && !run.start; // a run can be sent
+
   // new elements for each label: one vnode is not placed twice
   const play = () => <Icon name="play" />;
   const stop = () => <Icon name="stop" />;
@@ -199,6 +207,7 @@ export function PhoneRun() {
   const sel = running ? null : selection.value;
   const range = sel && !run.disabled && !run.start ? (sel[0] === sel[1] ? `${sel[0]}` : `${sel[0]}–${sel[1]}`) : null;
   const time = running ? pillTime(secondsSince(st.t0)) : "";
+
   const all = [
     ...RUN.map((l) => (
       <>
@@ -226,6 +235,7 @@ export function PhoneRun() {
       Break (reset)<span class="pill-time">{PILL_WIDEST}</span>
     </>, // the sizer: the widest the pill can be
   ];
+
   if (running) {
     return (
       <button
@@ -233,7 +243,8 @@ export function PhoneRun() {
         class={`btn stop${brk.live ? " live" : ""} pill ${ctl()}`}
         disabled={brk.disabled}
         aria-label={NAME[brk.label] ?? brk.label}
-        onKeyDown={ignoreHeldEnter} // the Run button's node: a held Enter that ran the file must not press Break
+        // the Run button's node: a held Enter that ran the file must not press Break
+        onKeyDown={ignoreHeldEnter}
         onClick={() => {
           if (Date.now() - st.t0 < BREAK_GUARD_MS) return;
           pressBreak();
@@ -244,6 +255,7 @@ export function PhoneRun() {
       </button>
     );
   }
+
   const name = run.reason
     ? unavailable(run.reason)
     : !range
