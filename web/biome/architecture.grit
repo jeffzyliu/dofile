@@ -203,6 +203,11 @@ or {
     $props <: not contains `onKeyDown={ignoreHeldEnter}`,
     register_diagnostic(span=$m, message="a Run or Break pill button (aria-disabled, or .pill) in views/ ignores a held Enter: onKeyDown={ignoreHeldEnter}")
   },
+  `import { $names } from "@playwright/test"` as $m where {
+    $filename <: r".*/e2e/.*\.spec\.ts$",
+    $names <: r"(?s).*\b(?:test|expect)\b.*",
+    register_diagnostic(span=$m, message="a spec takes test and expect from e2e/fixtures.ts: its fixture keeps the files and retries a stalled first goto")
+  },
   // Sees only a written return type, not an inferred one.
   or {
     JsFunctionDeclaration(return_type_annotation=TsReturnTypeAnnotation(ty=TsReferenceType(name=`Promise`))),

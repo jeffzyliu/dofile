@@ -23,7 +23,6 @@ paths:
 - **Two index spaces get two names.**
 - **A field and the local that feeds it share a name.** A name from another system (a wire format) stays as it is and is
   translated once.
-- **Short names are a closed list,** kept by the project.
 - **No type name shadows a DOM global** (`Event`, `Request`, `Storage`).
 - **A name that needs five words** is a sign to extract.
 - **A rename has its own commit,** never shared with a spacing change.
