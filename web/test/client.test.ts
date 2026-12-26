@@ -1424,6 +1424,24 @@ test("graphics part: a download that ends short fails the part and is not kept i
   assert.deepEqual(partBytes(page.got.sab!), content(PART.size, 1));
 });
 
+test("graphics part: a cached copy of the wrong size is dropped and downloaded again, past the HTTP cache", async () => {
+  const caches = fakeCaches();
+  const f = partFetch([1]);
+  const page = lazyPage(f.fetch, caches);
+  const cache = await caches.open("dofile-snapshot-777");
+  await cache.put(PART_URL, new Response(content(PART.size - 1, 1)));
+
+  const done = await page.eng.download();
+  await startWorker(page.eng, done.build);
+  await until(() => f.modes.length > 0 || page.states.at(-1) === "failed", "a fetch of the part");
+  assert.deepEqual(f.modes, ["reload"]);
+  await f.release();
+  await until(() => page.states.at(-1) === "landed", "landed");
+
+  assert.ok(!page.states.includes("failed"));
+  assert.deepEqual(new Uint8Array(await (await cache.match(PART_URL))!.arrayBuffer()), content(PART.size, 1));
+});
+
 test("graphics part: the worker says it is damaged: dropped from the Cache, pending again (tries + 1), and fetched again with cache reload", async () => {
   const caches = fakeCaches();
   const f = partFetch([1, 2]);

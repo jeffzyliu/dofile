@@ -458,7 +458,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   }
 
   async #fetchGraphics(part: GraphicsPart, fetch: PartFetch): Promise<void> {
-    const fresh = part.fresh;
+    let fresh = part.fresh;
     const t0 = performance.now();
 
     let cache: Cache | null = null;
@@ -475,7 +475,16 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       if (fresh) await cache?.delete(part.url).catch(() => {});
       hit = await cache?.match(part.url);
       if (hit) bytes = new Uint8Array(await hit.arrayBuffer());
-      else {
+
+      // the site once cached a download that had ended short
+      if (hit && bytes?.length !== part.file.size) {
+        await cache?.delete(part.url).catch(() => {});
+        hit = undefined;
+        bytes = null;
+        fresh = true;
+      }
+
+      if (!bytes) {
         fetch.downloading = true;
         this.#showGraphics(part);
         bytes = await this.#downloadGraphics(part, fetch, fresh);
