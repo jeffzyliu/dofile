@@ -26,7 +26,7 @@ import type { MenuItem } from "#app/ui/controls/Menu.tsx";
 import { closeMenu, openMenu, openMenuState } from "#app/ui/controls/Menu.tsx";
 import { UnsavedDot } from "#app/ui/controls/UnsavedDot.tsx";
 import { useFocusOnMount, useFocusTarget } from "#app/ui/focus/hooks.ts";
-import { roveKey } from "#app/ui/focus/keys.ts";
+import { isComposingKey, roveKey } from "#app/ui/focus/keys.ts";
 
 const askDelete = (path: string) => {
   openDialog({ d: "delete", paths: [path] });
@@ -94,6 +94,8 @@ function RenameField({ field, row }: { field: Renaming; row: Row }) {
         ref={input}
         onInput={() => clearProblem(field)}
         onKeyDown={(e) => {
+          if (isComposingKey(e)) return;
+
           if (e.key === "Enter") {
             e.preventDefault();
             void endRename(e.currentTarget.value);

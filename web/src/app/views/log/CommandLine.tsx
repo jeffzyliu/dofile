@@ -14,7 +14,7 @@ import { runCommand } from "#app/controllers/run.ts";
 import { startEngine, startHint, startOffer } from "#app/controllers/start.ts";
 
 import { Icon } from "#app/ui/controls/Icon.tsx";
-import { ignoreHeldEnter } from "#app/ui/focus/keys.ts";
+import { ignoreHeldEnter, isComposingKey } from "#app/ui/focus/keys.ts";
 
 import { inTurnWords, runInTurn } from "./paste.ts";
 import { pastePlan, putBack, runOne } from "./paste-run.ts";
@@ -60,14 +60,14 @@ export function CommandLine() {
     const list = history.value;
 
     if (offer !== null) {
-      if (e.key === "Enter" && !e.isComposing) {
+      if (e.key === "Enter" && !isComposingKey(e)) {
         e.preventDefault();
         if (!e.repeat) showToast(startHint(offer), "error");
       }
       return;
     }
 
-    if (e.key === "Enter" && !e.isComposing) {
+    if (e.key === "Enter" && !isComposingKey(e)) {
       e.preventDefault();
       if (!e.repeat) submit();
     } else if (e.key === "ArrowUp" && list.length) {

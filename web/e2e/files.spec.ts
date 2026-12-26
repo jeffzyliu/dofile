@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { bannerOf, expect, isPhone, putFiles, settle, storedText, test, toastOf } from "./fixtures.ts";
+import { bannerOf, composingKey, expect, isPhone, putFiles, settle, storedText, test, toastOf } from "./fixtures.ts";
 import type { DofileHook } from "./hook.ts";
 import { markDirty, openDialog } from "./seed.ts";
 
@@ -352,6 +352,24 @@ const holdLists = (page: Page) =>
 
     s.list = () => gate.then(() => real.call(s));
   });
+
+test("rename in place: the Enter and the Esc that an input method takes leave the field open", async ({ page }) => {
+  await setUp(page, { "a.do": "1\n" });
+  await row(page, /^a\.do/).focus();
+  await page.keyboard.press("F2");
+  const field = nameField(page, "a.do");
+  await field.fill("b.do");
+
+  for (const key of ["Enter", "Escape"]) {
+    await composingKey(field, key);
+    await settle(page, { store: true });
+    await expect(field).toBeFocused();
+  }
+  expect(await storePaths(page)).toEqual(["a.do"]);
+
+  await page.keyboard.press("Enter");
+  await expect.poll(() => storePaths(page)).toEqual(["b.do"]);
+});
 
 test("a renamed row drawn after the visitor clicked into the editor leaves the focus in the editor", async ({
   page,

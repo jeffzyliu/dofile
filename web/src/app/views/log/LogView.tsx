@@ -14,6 +14,7 @@ import { findAt, findOpen, findReturn, findText } from "#app/controllers/log-fin
 
 import { isMac } from "#app/ui/controls/Icon.tsx";
 import { useFocusTarget } from "#app/ui/focus/hooks.ts";
+import { isComposingKey } from "#app/ui/focus/keys.ts";
 
 import { ABOUT } from "#app/env.ts";
 
@@ -80,6 +81,8 @@ function FindBar({ total, pre }: { total: number; pre: RefObject<HTMLPreElement 
           findAt.value = 0;
         }}
         onKeyDown={(e) => {
+          if (isComposingKey(e)) return;
+
           if (e.key === "Escape") {
             e.preventDefault();
             close();
