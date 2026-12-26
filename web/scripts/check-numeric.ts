@@ -14,7 +14,7 @@ import { arg, hasFlag } from "./lib/args.ts";
 import { repo } from "./lib/paths.ts";
 import { runChild, runShards } from "./lib/shards.ts";
 
-const out = resolve(arg("--out", `${repo}/.dofile/numeric-wasm`));
+const out = resolve(arg("--out", `${repo}/.claude/scratch/numeric-wasm`));
 
 if (hasFlag("--child")) {
   const caseName = arg("--child", "");

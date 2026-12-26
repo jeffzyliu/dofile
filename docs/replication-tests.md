@@ -11,7 +11,7 @@ turned up are tracked in [opendta-issues.md](opendta-issues.md) (ODT-*, GAP-*, P
 ## How to run one
 
 1. Start a session with the dofile MCP server (stdio, working folder = this repo).
-2. Download the data into `.dofile/<paper>/` (gitignored). The sandbox only reads the working folder, `--read-dir`
+2. Download the data into `.claude/scratch/<paper>/` (gitignored). The sandbox only reads the working folder, `--read-dir`
    folders and code folders, and blocks network access, so download with `curl` outside dofile. Don't commit the
    data: the files belong to their authors.
 3. Ask the agent to replicate the tables step by step and compare each number with the paper, then go through
