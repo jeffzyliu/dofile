@@ -483,8 +483,8 @@ Rows are states, columns are events. A cell is one of:
   that cannot ask a run to stop. The same state as the row is a cell that changes only a field (`downloading` on progress,
   `starting-worker` on a stage).
 
-A request has a ticket, a number the machine issues (the engine lock, the cache check, the download, each worker, each
-take-over); an answer presents it, and an answer whose ticket is not the state's current one is stale and is dropped, in
+A request has a ticket, a number the machine issues (the engine lock, the cache check, the download, the list
+fetch, each worker, each take-over); an answer presents it, and an answer whose ticket is not the state's current one is stale and is dropped, in
 every state. So an event with a ticket that is not the state's is dropped whatever the cell says; `STALE` marks the states
 that hold no ticket at all. `lock-lost` (another tab took the lock) is valid in every state but `other-tab-idle`.
 
@@ -971,7 +971,8 @@ type Stage = "download" | "unpack" | "python" | "files" | "packages" | "engine";
                                                                                    // ?snapshot=0: no "unpack" (OQ-11)
 interface RunHead { kind: "file" | "selection" | "command"; path?: string; lines?: [number, number]; fresh_locals: boolean }
 // The engine's state as views see it (step 3.5 C): the sixteen state names of the engine's state machine
-// (web/src/engine/machine.ts), without its tickets. Written out by hand in web/src/app/types.ts.
+// (web/src/engine/machine.ts), without its tickets. web/src/app/types.ts composes it
+// from the machine's own members (TicketedState, RestingState, FailedState) and adds the failed states' `message`.
 type EngineState =
   | { s: "checking-lock" }                                                    // the page load: waiting for the engine lock
   | { s: "checking-cache" }                                                   // then for the cache check
@@ -1231,11 +1232,11 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     rewrites an open file** (files.ts `afterRun`, from the run's `files`, through `ranOver` of `controllers/documents.ts`; the decision
     in `lib/editor/ran-over.ts`, Node-tested, on the texts with their line breaks as CodeMirror holds them, `\n`, so a clean
     tab of a `\r\n` file follows a run as any other; Save keeps the file's form, noted when its text is read
-    (`formOf`): its line break (`lineBreakOf`: `\r\n` or `\n`, the more common one in a file with both, `\n` on a tie, for
+    (`formOf`): its line break (`\r\n` or `\n`, the more common one in a file with both, `\n` on a tie, for
     a new or empty file and for lone `\r`; the mixed and lone-`\r` cases are the maintainer's, 2026-11-23, B 9 of the
     plan's list) and its UTF-8 byte order mark, which the editor never holds (so neither Run nor
     the comparisons see it); Save writes the editor's text in that form (`fileText`), as does the save-failed banner's
-    Download, except that a `.do` or `.ado` file (case ignored) is written without its BOM (`dropsBom`), since the engine
+    Download, except that a `.do` or `.ado` file (case ignored) is written without its BOM (`savedForm`), since the engine
     reads a BOM as part of the first command (ODT-34) and a do-file saved here must run in a nested `do`; the name it is
     saved under decides, so a rename keeps the noted BOM and the new name decides at the next Save, and after a Save the
     noted form is the one written; a run that becomes the saved version brings its own form, one that writes the same
@@ -1482,7 +1483,8 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   by default. No message names `?snapshot=0`, and there is no automatic fallback to the normal boot. The failed states'
   banners are 4d's (`views/banners/EngineBanners.tsx`).
   - **Tickets and the drop record.** Each request (the engine lock, the cache check, the download, the list fetch, each worker,
-    each take-over) has a ticket, a number the machine issues. An answer presents the ticket of the request it answers, and the
+    each take-over) has a ticket, a number the machine issues; after a list fetch the worker keeps the fetch's ticket, and a
+    run answers under its worker's. An answer presents the ticket of the request it answers, and the
     machine drops an answer whose ticket is not the state's current one: a reset during a start, a lock lost during a
     download, a second take-over. A dropped event, and an event that is not valid in the state it finds, changes nothing and
     is recorded (`drops()`). So no counter or flag outside the machine decides a state, and the performers cannot put a
@@ -1557,7 +1559,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   controller); `web/e2e/start-and-lock.spec.ts` goes through the hook and the shell's dialogs. The Node tests of the engine code: `web/test/machine.test.ts` (the transition table cell by cell, the properties, the race scenarios, and SPEC section 5's matrix), `web/test/imports.test.ts` (the contracts no type can hold; the import and call rules are in `web/biome.json` and `web/biome/architecture.grit`), `web/test/client.test.ts`, `web/test/engine.test.ts`, `web/test/files.test.ts` and `web/test/store.test.ts`. The specs import `test` from
   `web/e2e/fixtures.ts`, which makes `persisted()` true (no storage banner) unless a test sets `persisted: false`.
 - **Design-system items done here:** DS-5 (text sizes in rem; at a 20 px default the log's 80 columns scroll sideways),
-  DS-8 (`--dur-fast`, `--dur`, `--z-menu` < `--z-toast` < `--z-dialog`), DS-7's bottom sheet and tab bar (drawn in
+  DS-8 (`--dur-fast`, `--z-menu` < `--z-toast`), DS-7's bottom sheet and tab bar (drawn in
   `system/index.html`).
 
 ### As built in step 5 (landing, commands, sample; branch `prototype1-step5`)
@@ -1585,7 +1587,7 @@ questions" (`docs/phase2-history.md`); the first real deploy's checks are below,
   `/commands/` and not `/commands.html`: a folder's index is served at the same address, with no redirect, by `vite preview` and
   Cloudflare's `html_handling: "auto-trailing-slash"`. `wrangler dev` (local workerd) redirected `/index.html`, `/commands` and
   `/commands.html` as the table says (checked at step 5, on one origin); the preview servers do the same for every redirect in the
-  table (`slash` in `vite.config.ts`), and `/commands/index.html` is redirected there to match what auto-trailing-slash is
+  table (`slash` in `web/scripts/vite/headers.ts`), and `/commands/index.html` is redirected there to match what auto-trailing-slash is
   documented to do, not seen on workerd. `/landing.html` was never deployed, so it is a 404, not redirected. Headers: the
   cross-origin isolation the editor's Break needs (`COOP: same-origin`, `COEP: require-corp`) on every path of the editor's
   origin (`dist/app/_headers`, `/*`, written by the editor's build); the site's origin gets none (its `_headers`, written only by a build that is not production's, holds just `X-Robots-Tag:
@@ -1602,7 +1604,7 @@ questions" (`docs/phase2-history.md`); the first real deploy's checks are below,
   addresses, isolation on every one and the pages' paths a 404 on the editor's origin; "Open the editor" to the editor's origin
   and the wordmark, "About dofile", "Close editor" and "Browsers that work" to the site's. `wrangler deploy --dry-run` reads both
   configs and both folders. `npm run cf:dev` (two `wrangler dev` processes, the site on 8787 and the editor on 8788, built with links to each
-  other, the editor on the quality-11 snapshot: the quality-5 one has a file over 25 MiB, which wrangler dev refuses): the site
+  other, the editor on the quality-11 snapshot: the quality-5 one of then had a file over 25 MiB, which wrangler dev refuses): the site
   answered `/` and `/commands/` with 200, `/commands`, `/commands.html` and `/index.html` with a redirect (307, `Location` a whole
   URL), `/nope.html`, `/_headers` and `/start-files.json` with 404, and no isolation headers; the editor answered `/` and
   `/start-files.json` with 200, `/index.html` with a redirect, `/commands/`, `/commands`, `/nope.html` and `/_headers` with 404,
@@ -1849,4 +1851,4 @@ already say:
 | DS-5 | Text sizes in px ignore the browser's font-size setting; switching to `rem` is a change to `tokens.css` alone. | Do it in step 3; check that the log's 80 columns fit or scroll at a 20 px default. |
 | DS-6 | The dark palette is written twice; `light-dark()` needs Safari 17.5. | Not now: `contrast.mjs` already fails if the copies differ. |
 | DS-7 | Not on the sheet: text field states and the inline rename, the bottom sheet, the phone's tab bar, the toast's place on a phone. | Draw each in `system/index.html` in the step that builds it (4a, 3, 3, 4d). |
-| DS-8 | No tokens for motion or stacking. | Add `--dur-*` and a three-step z scale (menu, toast, dialog) in step 3. |
+| DS-8 | No tokens for motion or stacking. | Added in step 3: `--dur-fast`, `--z-menu` < `--z-toast`. |

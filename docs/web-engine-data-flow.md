@@ -132,7 +132,7 @@ What each file owns and talks to: section 2.2.
 | Python | `src/dofile/browser.py`: the functions the worker calls; each returns JSON text | one `Engine` | `engine.py`, OpenDTA |
 | Store | `engine/store.ts` | IndexedDB database `dofile`: `info`, `data`, `pending` | used by page and worker |
 | Engine lock | `engine/lock.ts`: the one-engine lock and the "keep my files" request | the Web Lock | engine controller |
-| Snapshot | `engine/snapshot.ts`: snapshot restore and download cache helpers | nothing durable | Cache |
+| Snapshot | `engine/snapshot.ts`: snapshot restore and download cache helpers (`engine/snapshot-build.ts`, the build half, is not in the page) | nothing durable | Cache |
 | Types | `engine/types.ts`: shared types, among them the worker protocol's op map | nothing | nobody |
 
 ## 2.3 The wire protocol
@@ -240,7 +240,7 @@ Points that are not obvious:
   would then fetch whatever build the site has now. A start the visitor begins reuses the list `download()` just checked.
 - **Pyodide's loader fetches its own files.** The worker's start (`engine/worker-boot.ts`) temporarily replaces `fetch` (`watchFetch`) so those requests
   hit the Cache first, and a failed fetch rejects the start instead of hanging.
-- **Stage names** arrive as typed ids; the words are the controller's (`stageWords`, `stageStatus`).
+- **Stage names** arrive as typed ids; the words are the page's (`stageNow`, `stageStatus` in `app/lib/engine/status-words.ts`).
 
 ## 2.5 Flow: one run
 
@@ -292,7 +292,7 @@ Details:
 - **The Python call is synchronous.** `browser.run` blocks the worker's thread until the code ends. Streaming works because
   Python calls the JavaScript `on_output` callback, which posts a message. Any op posted during a run (a `sync`, a read op)
   waits in the queue.
-- **Results cross as JSON text**, one `JSON.parse`. Graphs are base64 PNGs inside it. Matrices are sent as sizes only
+- **Results cross as JSON text**, one `JSON.parse` and no Python-to-JavaScript conversion of each value. Graphs are base64 PNGs inside it. Matrices are sent as sizes only
   (`"3x3"`); values are fetched with the `matrix` op.
 - **Stream, then replace.** The chunks are a preview. When the result arrives, `run.ts` replaces the text item with
   `result.log` and never appends, because the stream can stop short (log cap) and notes can be added after the run. A result
@@ -417,7 +417,8 @@ every tab owns the engine.
 
 Several asynchronous things can overlap (a start, a reset during the start, a lost lock, an aborted download). One rule
 handles them: **a ticket.** The machine issues a number for each request (the engine lock, the cache check, the download, the
-list fetch and each worker, each take-over); a state holds at most one; every answer carries the ticket of the effect it
+list fetch, each worker, each take-over; the worker after a list fetch keeps the fetch's ticket, and a run answers under its
+worker's); a state holds at most one; every answer carries the ticket of the effect it
 answers, and `transition()` first drops an answer whose ticket is not the state's. A dropped answer, and an event not valid
 in its state, change nothing and are recorded (`drops()`, the last 200).
 
