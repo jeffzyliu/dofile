@@ -78,7 +78,6 @@ export function graphTitle(g: Graph, all: Graph[]) {
   return subject ? `${graphCounter(g, all)} · ${subject}` : graphCounter(g, all);
 }
 
-/** A loop draws several graphs from one command, so then each says its number. */
 export function graphAlt(g: Graph, all: Graph[]): string {
   const subject = graphSubject(g);
   if (!subject) return `Graph ${g.n}`;
@@ -99,7 +98,7 @@ export interface ResultRow {
   key: string;
   name: string;
   value: Value; // for a matrix, its size: "1x3"
-  matrix?: string; // the name to ask the engine for: e(b)
+  matrix?: string;
 }
 export interface ResultGroup {
   id: string;
@@ -152,7 +151,6 @@ export function sections(results: Results | null, macros: Macros | null): Result
 
   if (macros) {
     const locals = Object.entries(macros.locals);
-    // globals the engine presets, which still have their preset value
     const system = new Set(macros.system_globals);
     const globals = Object.entries(macros.globals)
       .filter(([n]) => !system.has(n))

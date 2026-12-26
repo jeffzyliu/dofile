@@ -1,5 +1,3 @@
-// index.html sets the saved theme before the first paint, so a dark page does not flash light.
-
 import type { ReadonlySignal } from "@preact/signals-core";
 import { computed, effect, signal } from "@preact/signals-core";
 

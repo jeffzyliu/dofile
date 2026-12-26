@@ -37,7 +37,6 @@ interface RunText {
   echoes: { code: string; echoes: Map<number, number> } | null;
 }
 
-// an item is replaced when its text changes
 const runTexts = new WeakMap<TextItem, RunText>();
 // the run's next item has this one's text and more
 const streaming: { runText: RunText | null } = { runText: null };
@@ -155,7 +154,6 @@ export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
     }
   }
 
-  /** What goes after these lines, as text to compare. */
   const marksIn = (from: number, to: number) => {
     const isIn = (at: number) => at >= from && at < to;
     const keys = [...after].filter(([at]) => isIn(at)).flatMap(([at, parts]) => parts.map((p) => `${at} ${keyOf(p)}`));

@@ -16,7 +16,6 @@ import { roveKey } from "#app/ui/focus/keys.ts";
 
 const tabId = (i: number) => `file-tab-${i}`;
 
-// the tab that takes the focus when it is drawn
 const tabAsked = signal<string | null>(null);
 
 function FileTab({
@@ -40,7 +39,6 @@ function FileTab({
     end: () => {
       tabAsked.value = null;
     },
-    // a closed tab leaves the focus on nothing
     from: (focused) => fromNothing(focused) || !!list()?.contains(focused),
     get: () => el.current,
   });
@@ -100,7 +98,7 @@ export function EditorTabs() {
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return; // Alt+Left is the browser's Back
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     const next = roveKey(e, at, list.length, { axis: "x", wrap: true });
     if (next !== null) {
       e.preventDefault();

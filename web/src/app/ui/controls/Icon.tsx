@@ -31,10 +31,7 @@ export const Key = ({ k, mod = false }: { k: string; mod?: boolean }) => (
 
 export const modShortcut = (key: string) => `${isMac ? "Meta" : "Control"}+${key}`;
 
-/**
- * All the labels lie in one grid cell and only `labels[at]` shows, so the control is as wide as its widest label and
- * nothing moves when the label changes. For a text that varies, add the widest it can be.
- */
+/** As wide as its widest label, so nothing moves when it changes. For a text that varies, add the widest it can be. */
 export const Labels = ({ labels, at }: { labels: ComponentChildren[]; at: number }) => (
   <span class="labels">
     {labels.map((l, i) => (

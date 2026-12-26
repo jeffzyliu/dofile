@@ -82,7 +82,6 @@ export function useDrop<T extends HTMLElement = HTMLElement>({ get }: { get?: Ge
       mark(false);
       if (isDropRefused()) return;
 
-      // now: the items are gone after this handler
       send(fromDrop(entriesOf(e.dataTransfer)));
     };
 

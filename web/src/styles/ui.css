@@ -99,7 +99,6 @@ button {
 .i-more {
   --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='3' cy='8' r='1.5'/%3E%3Ccircle cx='8' cy='8' r='1.5'/%3E%3Ccircle cx='13' cy='8' r='1.5'/%3E%3C/svg%3E");
 }
-/* a screen: System, a sun: Light, a moon: Dark */
 .i-theme {
   --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1.7' y='2.2' width='12.6' height='8.8' rx='1.2' fill='none' stroke='black' stroke-width='1.4'/%3E%3Cpath d='M7.3 11h1.4v2.2H7.3zM4.8 13h6.4v1.4H4.8z'/%3E%3C/svg%3E");
 }
@@ -139,7 +138,6 @@ button {
   flex: none;
 }
 
-/* toolbar */
 .toolbar {
   display: flex;
   align-items: center;
@@ -256,7 +254,6 @@ button {
 .btn.primary .dot {
   color: var(--on-accent);
 }
-/* one height, with or without a key chip */
 .toolbar :is(.btn, .theme) {
   height: var(--control);
   padding-block: 0;
@@ -271,7 +268,6 @@ button {
 .spacer {
   flex: 1;
 }
-/* all of a control's labels in one cell: it keeps the widest one's size, so nothing around it moves */
 .labels {
   display: inline-grid;
 }
@@ -286,7 +282,6 @@ button {
 .labels > .label[aria-hidden] {
   visibility: hidden;
 }
-/* UI font: its ⌘ comes from the system font */
 .key {
   font: 400 var(--text-xs) / 1 var(--font-ui);
   padding: 3px 5px 2px;
@@ -328,7 +323,6 @@ button {
   font-size: 15px;
 }
 
-/* panes */
 .pane {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -712,7 +706,6 @@ button {
   text-underline-offset: 3px;
 }
 
-/* log */
 .log {
   font: var(--log) / 1.5 var(--font-mono);
   padding: var(--s2) var(--s3);
@@ -788,7 +781,7 @@ button {
   font-size: 12px;
   font-weight: var(--w-bold-mono);
 }
-/* the page's startup lines */
+
 .log .head {
   display: block;
   color: var(--muted);
@@ -823,7 +816,6 @@ button {
   font: inherit;
 }
 
-/* graph */
 .graph-wrap {
   padding: var(--s3);
   display: flex;
@@ -866,7 +858,6 @@ button {
   outline-offset: 1px;
 }
 
-/* status bar */
 .statusbar {
   display: flex;
   align-items: center;
@@ -897,7 +888,6 @@ button {
   background: var(--accent);
 }
 
-/* banner */
 .banner {
   display: flex;
   gap: var(--s3);
@@ -929,7 +919,6 @@ button {
   margin-top: var(--s2);
 }
 
-/* data */
 .facts {
   display: flex;
   flex-wrap: wrap;
@@ -1064,7 +1053,7 @@ button {
   width: 30%;
 }
 .rs col.act {
-  width: 44px; /* one icon button on touch */
+  width: 44px;
 }
 .rs td {
   padding: 4px var(--s3);
@@ -1245,7 +1234,6 @@ button {
   margin: 0;
 }
 
-/* dialog and sheet */
 .scrim {
   position: absolute;
   inset: 0;
@@ -1356,7 +1344,6 @@ dialog.dialog.sheet {
   color: var(--ink);
 }
 
-/* menu */
 .menu {
   background: var(--surface);
   border: 1px solid var(--border-strong);
@@ -1439,7 +1426,7 @@ dialog.dialog.sheet {
   cursor: default;
   background: none;
 }
-/* placed by script at its trigger */
+
 .menu.floating {
   position: fixed;
   inset: auto;
@@ -1467,7 +1454,6 @@ dialog.dialog.sheet {
   padding: 10px 18px;
   height: auto;
 }
-/* another shape and color, so Break can't be taken for Run */
 .btn.pill {
   border-radius: 999px;
   padding: 10px 16px;
@@ -1509,7 +1495,6 @@ dialog.dialog.sheet {
   background: var(--accent);
 }
 
-/* progress */
 .progress {
   height: 8px;
   border-radius: 4px;
@@ -1580,7 +1565,7 @@ dialog.dialog.sheet {
   }
 }
 
-/* toast: for what asks nothing of the visitor; anything to act on is a banner */
+/* toast */
 .toasts {
   position: fixed;
   left: 50%;

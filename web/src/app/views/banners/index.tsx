@@ -20,11 +20,9 @@ const VIEWS: { [K in BannerName]: { place: Place; phone?: "every"; view: Compone
   reset: { place: "log", view: ResetBanner },
   storage: { place: "editor", view: StorageBanner },
   "store-failed": { place: "editor", phone: "every", view: StoreFailedBanner },
-  // "Download all" is on every view's ⋯
   "download-failed": { place: "editor", phone: "every", view: DownloadFailedBanner },
   "not-text": { place: "files", view: NotTextBanner },
   "save-failed": { place: "editor", view: SaveFailedBanner },
-  // a run from the Log view's command line
   "run-changed": { place: "editor", phone: "every", view: RunChangedBanner },
 };
 

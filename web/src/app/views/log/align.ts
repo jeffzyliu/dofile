@@ -130,10 +130,7 @@ export const opensEndBlock = (line: string) => {
   return PROGRAM.test(rest) || MATA.test(rest);
 };
 
-/**
- * The code after an echo's `. `, `  2. ` (in a loop or a program) or `> ` (a continued line); null for a line that is
- * no echo.
- */
+/** The code after an echo's `. `, `  2. ` or `> `; null for a line that is no echo. */
 export function echoText(l: LogLine): string | null {
   if (l.kind !== "echo") return null;
   const t = l.text;
@@ -218,7 +215,6 @@ export function echoLines(lines: readonly LogLine[], code: string): Map<number, 
 
     const isDotLine = lines[logAt].text.startsWith(". ");
     if (!mayJump && isDotLine && !opens(command)) {
-      // perhaps a nested file's line
       if (endComesFirst[logAt]) continue;
       mayJump = true;
     }

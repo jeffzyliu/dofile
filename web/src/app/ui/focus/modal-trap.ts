@@ -52,7 +52,6 @@ export function useModalTrap<T extends HTMLElement = HTMLElement>(options: Modal
     latest.current.first(el)?.focus();
 
     const onKey = (e: KeyboardEvent) => {
-      // a native dialog is open over this root
       if (document.querySelector("dialog[open]")) return;
       if (e.key === "Escape") {
         if (!latest.current.onEscape) return;

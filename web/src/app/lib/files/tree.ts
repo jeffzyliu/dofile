@@ -9,7 +9,7 @@ const byName = (a: string, b: string) =>
 export interface Row {
   path: string;
   name: string;
-  depth: number; // 0 at the top
+  depth: number;
   dir: boolean;
   size: number;
   expanded?: boolean; // folders only

@@ -2,7 +2,6 @@ import { joinPath } from "#app/lib/files/tree.ts";
 
 import type { Incoming } from "#app/controllers/file-upload.ts";
 
-// the parts of FileSystemEntry used here
 interface Entry {
   isFile: boolean;
   isDirectory: boolean;

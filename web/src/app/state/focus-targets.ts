@@ -51,7 +51,6 @@ export type TargetName = (typeof TARGET_NAMES)[number];
 export function register(
   name: TargetName,
   {
-    // called at each use, so one entry can follow an element that changes
     get,
     key,
     focus = (el) => el.focus(),

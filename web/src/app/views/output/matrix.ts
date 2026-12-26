@@ -1,5 +1,3 @@
-// An open matrix belongs to the results it was read for: after another run its values could be another model's.
-
 import type { Results } from "#app/types.ts";
 
 import type { ResultRow } from "#app/lib/output/format.ts";
@@ -51,7 +49,7 @@ async function copyMatrix(name: string, done: string): Promise<boolean> {
 const copiedTimer: { id?: ReturnType<typeof setTimeout> } = {};
 
 export const NO_ENGINE = "the engine isn't running";
-export const COPIED_MS = 2000; // as on the landing page
+export const COPIED_MS = 2000;
 
 export const matrixFor = (name: string, rs: Results | null): OpenMatrix | null => {
   const m = openMatrices.value[name];

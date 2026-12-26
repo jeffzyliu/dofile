@@ -72,8 +72,8 @@ const hintLine = (text: string, m: Marker) =>
 interface DrawnBlock {
   vnode: VNode;
   isLast: boolean;
-  query: string; // "" when it has no match
-  first: number; // its first match's number
+  query: string;
+  first: number;
   count: number;
   on: number; // the current match, or -1 when it is in another block
 }

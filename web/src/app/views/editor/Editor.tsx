@@ -101,7 +101,7 @@ function runEither() {
 async function goToLine(line: number, path: string | undefined = activeTab.value ?? undefined) {
   if (!path) return;
   await openFile(path);
-  editorAsked.value = { path, line }; // taken once the page has drawn it
+  editorAsked.value = { path, line };
 }
 
 function takeAsk(view: EditorView | null, ask: { path: string; line: number }) {

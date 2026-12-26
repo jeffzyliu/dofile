@@ -13,7 +13,7 @@ type Props = {
   button: string;
   verb: string;
   copyLabel: string;
-  what: string; // for the toast when there is no engine: "import wages.csv"
+  what: string;
   run: (command: string) => unknown;
 };
 

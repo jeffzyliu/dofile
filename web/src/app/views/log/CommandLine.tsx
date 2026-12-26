@@ -23,7 +23,7 @@ import { pastePlan, putBack, runOne } from "./paste-run.ts";
 const field = signal("");
 const recalled = {
   index: -1, // -1: the text being typed
-  typed: "", // what was being typed before ↑
+  typed: "",
 };
 
 async function runPasted(lines: string[]) {

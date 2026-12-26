@@ -9,7 +9,7 @@ const shownPhoneView = signal<PhoneView>("editor");
 const shownLayout = signal<Layout>("desktop");
 
 export const split = signal(saved.get("dofile.split") !== "0");
-export const outputTab = signal<OutputTab>(split.value ? "graph" : "log"); // "log" only unsplit
+export const outputTab = signal<OutputTab>(split.value ? "graph" : "log");
 export const phoneView: ReadonlySignal<PhoneView> = shownPhoneView;
 export function showPhone(view: PhoneView) {
   shownPhoneView.value = view;

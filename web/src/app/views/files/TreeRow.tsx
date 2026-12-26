@@ -150,7 +150,6 @@ export function TreeRow({
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.target !== e.currentTarget) return; // typed in the rename field
-    // Alt+Left is the browser's Back
     if (e.altKey || e.ctrlKey || e.metaKey) return;
 
     const i = rows.indexOf(row);

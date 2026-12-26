@@ -71,7 +71,7 @@
   --text-lg: 1rem;
   --text-xl: 1.375rem;
   --text-2xl: 1.875rem;
-  --code: 0.8125rem; /* 13 px */
+  --code: 0.8125rem;
   --log: 0.78125rem; /* 12.5 px: 80 columns fit in about 600 px */
   --leading: 1.5;
   /* the only weights loaded; bold is a different number in each font */
@@ -92,9 +92,9 @@
   /* control heights, in rem to grow with the text: the toolbar's, and a pane head's */
   --control: 2rem;
   --control-sm: 1.625rem;
-  --strip: 2.1rem; /* the phone strip: the same with or without its ⋯ button */
-  --pane-head: 2.5rem; /* the height of the heads with tabs, so that the others match */
-  --bar: 3px; /* the marker on a line's or row's left edge */
+  --strip: 2.1rem;
+  --pane-head: 2.5rem;
+  --bar: 3px;
   --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
   --disabled-opacity: 0.45;
   --shadow-menu: 0 8px 24px rgb(0 0 0 / 0.16);
@@ -105,17 +105,16 @@
   --z-menu: 10;
   --z-toast: 20;
 
-  /* light */
   --bg: #f7f7f5;
-  --surface: #ffffff; /* panes, editor, log */
-  --surface-2: #efefec; /* pane headers, status bar */
+  --surface: #ffffff;
+  --surface-2: #efefec;
   --ink: #1e2128;
   --muted: #5a606b;
   --border: #d9dbe0;
   --border-strong: #828893; /* control borders (3:1) */
   --accent: #3a4485;
   --on-accent: #ffffff;
-  --accent-soft: #e6e8f3; /* selection, the open file, run lines */
+  --accent-soft: #e6e8f3;
   --accent-hover: #2f3870;
   --error: #b3261e;
   --error-soft: #fbeceb;
@@ -129,7 +128,7 @@
   --tok-macro: #7b3b99;
   --tok-number: var(--ink);
   --graph-card: #ffffff; /* graphs are PNGs with light colors of their own */
-  --graph-card-dark: #1e2227; /* the dark plot theme's own background */
+  --graph-card-dark: #1e2227;
 }
 
 @media (prefers-color-scheme: dark) {

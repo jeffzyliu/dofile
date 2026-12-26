@@ -9,7 +9,7 @@ import type { Line } from "#engine/machine.ts";
 type FailedAction = "browsers" | "try-again" | "reload" | "download-all";
 
 export const GRACE_S = BREAK_GRACE_MS / 1000;
-export const STOPPING_AFTER_S = 1; // how long a Break is pending before its banner shows
+export const STOPPING_AFTER_S = 1;
 
 export const secs = (s: number): string => (s < 10 ? `${s.toFixed(1)} s` : `${Math.round(s)} s`);
 export const ofTotal = (received: number, total: number): string =>

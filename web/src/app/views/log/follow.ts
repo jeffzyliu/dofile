@@ -5,7 +5,6 @@ import { findOpen } from "#app/controllers/log-find.ts";
 const END_SLACK_PX = 8;
 const INPUT_WINDOW_MS = 500; // a scroll this soon after input is the visitor's
 
-/** Stands off while Find is open, which scrolls to its matches itself. */
 export function useFollowEnd({ get }: { get: () => HTMLElement | null }) {
   const isFollowing = useRef(true);
 

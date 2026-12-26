@@ -31,7 +31,6 @@ const NAME: Partial<Record<string, string>> = {
 
 const BREAK_GUARD_MS = 600;
 
-/** `start`: a press starts the engine, not a run. */
 function runState(): {
   label: (typeof RUN)[number];
   disabled: boolean;
@@ -236,7 +235,7 @@ export function PhoneRun() {
         onClick={() => {
           if (Date.now() - st.t0 < BREAK_GUARD_MS) return;
           pressBreak();
-          showPhone("log"); // Break's countdown and outcome show there
+          showPhone("log");
         }}
       >
         <Labels at={RUN.length + 1 + BREAK.indexOf(brk.label)} labels={all} />

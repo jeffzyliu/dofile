@@ -5,7 +5,6 @@ const ECHO = /^\.( |$)/;
 const BODY = /^\s+\d+\.( |$)/; // a loop's or a program's body
 const MORE = /^>( |$)/; // a continued line (///)
 const HINT = /^ {2}→ /;
-// what the page's own code adds to a log
 const NOTE = [
   /^\(path .* in the working folder\)$/,
   /^\(cd .* (in|ignored: no such folder in) the working folder\)$/,
@@ -45,8 +44,8 @@ export function classify(text: string): LogLine[] {
 export interface GrowingText {
   text: string;
   lines: LogLine[];
-  hintFrom: number; // the first line of the hint being read, or -1
-  echoed: boolean; // a command was echoed
+  hintFrom: number;
+  echoed: boolean;
   messageAt: number; // the line that the last line, an r(N);, made an error message, or -1
 }
 export const noText = (): GrowingText => ({ text: "", lines: [], hintFrom: -1, echoed: false, messageAt: -1 });

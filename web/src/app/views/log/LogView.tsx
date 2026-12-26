@@ -30,7 +30,6 @@ const ART = [
   "▀█▄▄▄██  ▀█▄▄▄█▀   ██    ██  ▀█▄  ▀█▄▄▄▄▄",
 ];
 
-/** A function, as drawRunParts is. */
 function logHead(m: Marker) {
   const commit = (ABOUT.engine_commit ?? "").slice(0, 7);
   return (

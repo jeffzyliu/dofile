@@ -98,7 +98,7 @@ export type MenuItem =
       danger?: boolean;
       disabled?: boolean;
       keepOpen?: boolean;
-      checked?: boolean; // a switch
+      checked?: boolean;
       current?: boolean; // the menu opens scrolled to it
     };
 

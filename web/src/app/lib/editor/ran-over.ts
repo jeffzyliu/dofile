@@ -4,8 +4,7 @@ const BOM = "\uFEFF";
 
 type LineBreak = "\r\n" | "\n";
 
-// shown: replaces only the part that differs, which keeps the caret, the selection and the undo history.
-// kept: there are unsaved edits, or the run's version is not text, so the editor's text stays.
+// shown: replaces only the part that differs, which keeps the caret, the selection and the undo history
 type RanOver = { t: "same" } | { t: "shown"; from: number; to: number; insert: string } | { t: "kept"; dirty: boolean };
 
 function lineBreakOf(text: string): LineBreak {
