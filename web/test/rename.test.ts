@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "fake-indexeddb/auto";
+import { bytes, sleep } from "./helpers.ts";
 
 const { S } = await import("./state-all.ts");
 const { store } = await import("#app/controllers/store.ts");
@@ -13,8 +14,6 @@ const R = await import("#app/controllers/file-rename.ts");
 const TS = await import("#app/controllers/file-tree.ts");
 const { cancel } = await import("#app/state/focus-targets.ts");
 
-const enc = (s: string) => new TextEncoder().encode(s);
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // what the store holds (the page's list follows a change a moment later)
 const paths = async () => (await store.list()).map((f) => f.path).sort();
 const NOT_ALLOWED = "That name isn't allowed.";
@@ -30,7 +29,7 @@ connectFiles(store, { persisted: async () => true, persist: async () => true } a
 async function reset(files: Record<string, string> = {}) {
   store.blocked = false;
   for (const f of await store.list()) if (!f.path.includes("/")) await store.remove(f.path);
-  for (const [path, data] of Object.entries(files)) await store.write(path, enc(data));
+  for (const [path, data] of Object.entries(files)) await store.write(path, bytes(data));
   await refresh();
   for (const t of D.tabs.value) D.close(t.path);
   R.renaming.value = null;
@@ -172,7 +171,7 @@ test("a name that cannot be used keeps the field open with the reason under it, 
 
 test("a name the list calls free but the store has: the field says it exists; a source the store has lost: the field says it is not allowed", async () => {
   await reset({ "a.do": "a" });
-  await store.write("b.do", enc("b")); // the list was not read again
+  await store.write("b.do", bytes("b")); // the list was not read again
   R.startRename("a.do");
   await R.endRename("b.do");
   assert.equal(R.renaming.value!.problem, "b.do already exists here.");
@@ -302,7 +301,7 @@ test("Enter in a draft with a name in use keeps the field open with the reason; 
   assert.equal(R.renaming.value!.draft, "file");
   await R.endRename("a.do/y.do");
   assert.equal(R.renaming.value!.problem, "a.do is a file, not a folder.");
-  await store.write("late.do", enc("l"));
+  await store.write("late.do", bytes("l"));
   await R.endRename("late.do");
   assert.equal(R.renaming.value!.problem, "late.do already exists here.");
   assert.deepEqual(await paths(), ["a.do", "data", "data/x.do", "late.do"]);
@@ -333,7 +332,7 @@ test("leaving a draft's field with a name that cannot be used writes the free de
   await R.leaveField(R.renaming.value!, "../x");
   assert.deepEqual(await paths(), ["a.do", "folder", "untitled.do"]);
   assert.match(S.toast.value ?? "", /Made folder instead\.$/);
-  await store.write("b.do", enc("b")); // in the store, not in the list
+  await store.write("b.do", bytes("b")); // in the store, not in the list
   R.startDraft("file", "");
   await R.leaveField(R.renaming.value!, "b.do");
   assert.deepEqual(await paths(), ["a.do", "b.do", "folder", "untitled-2.do", "untitled.do"].sort());

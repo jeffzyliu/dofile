@@ -16,8 +16,9 @@ import { failPart, IDLE_MS, landPart, PART_HEADER, partReason, partRegion, retry
 import { packGraphics } from "#engine/snapshot-build.ts";
 import { graphicsWorker } from "#engine/worker-graphics.ts";
 
+import { sleep, until as waitUntil } from "./helpers.ts";
+
 const brotliWasm = createRequire(import.meta.url)("brotli-wasm");
-const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
 // the worker's [dofile] lines, kept out of the test's output
 const said: string[] = [];
@@ -26,10 +27,7 @@ for (const level of ["info", "warn"] as const)
     said.push(format(...args));
   });
 
-const until = async (ok: () => boolean, what: string, ms = 20 * IDLE_MS) => {
-  for (const end = performance.now() + ms; !ok(); await sleep(5))
-    if (performance.now() > end) assert.fail(`not within ${ms} ms: ${what}`);
-};
+const until = (ok: () => boolean, what: string) => waitUntil(ok, what, { ms: 20 * IDLE_MS });
 
 // Copy n of the part: one file whose first byte is n and the rest noise (so every copy compresses to the same size, the
 // size the build's list gives), packed as the build packs it and brotli-compressed.

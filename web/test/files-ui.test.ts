@@ -10,6 +10,8 @@ import { effect } from "@preact/signals-core";
 
 import type { ClashAnswer, ClashFacts, Incoming } from "#app/controllers/file-upload.ts";
 
+import { bytes, sleep, text, until as waitUntil } from "./helpers.ts";
+
 const { S } = await import("./state-all.ts");
 const { store } = await import("#app/controllers/store.ts");
 const { connectFiles, refresh, reloadFromStore } = await import("#app/controllers/files.ts");
@@ -24,8 +26,6 @@ const P = await import("#app/lib/files/paths.ts");
 const { formatSize } = await import("#app/lib/files/bytes.ts");
 const { fileCommand } = await import("#stata/quote.ts");
 
-const enc = (s: string) => new TextEncoder().encode(s);
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const info = (path: string, size = 1, dir = false) => ({ path, dir, size, mtime: 0 });
 
 // an edit typed in the tab `path`, as the editor's view would make it
@@ -37,7 +37,7 @@ store.blocked = false;
 async function reset(files: Record<string, string | Uint8Array> = {}) {
   for (const f of await store.list()) if (!f.path.includes("/")) await store.remove(f.path);
   for (const [path, data] of Object.entries(files))
-    await store.write(path, typeof data === "string" ? enc(data) : data);
+    await store.write(path, typeof data === "string" ? bytes(data) : data);
   await refresh();
   for (const t of D.tabs.value) D.close(t.path);
   S.closeDialog();
@@ -346,8 +346,8 @@ test("a new .do file and a new folder take the name asked for or the first free 
     "two started together take turns: neither takes the other's name",
   );
   await store.remove("data");
-  await store.write("data/x.do", enc("1"));
-  await store.write("data/y.do", enc("2"));
+  await store.write("data/x.do", bytes("1"));
+  await store.write("data/y.do", bytes("2"));
   await store.write("survey.xlsx", Uint8Array.from([0xff]));
   for (const p of ["data/x.do", "untitled.do", "data/y.do"]) await openFile(p);
   await openFile("survey.xlsx");
@@ -395,16 +395,16 @@ function answering(answers: ClashAnswer[]) {
   });
   return { seen, stop };
 }
-const textOf = async (path: string) => new TextDecoder().decode(await store.read(path));
+const textOf = async (path: string) => text(await store.read(path));
 
 test("upload with no clash: every file written, folders kept, then the toast", async () => {
   const written = await Up.upload([
-    { path: "a.do", data: enc("1") },
-    { path: "pkg/data/b.csv", data: enc("2") },
+    { path: "a.do", data: bytes("1") },
+    { path: "pkg/data/b.csv", data: bytes("2") },
   ]);
   assert.deepEqual(written, ["a.do", "pkg/data/b.csv"]);
   assert.equal(S.toast.value, "2 files uploaded");
-  await Up.upload([{ path: "c.do", data: enc("3") }]);
+  await Up.upload([{ path: "c.do", data: bytes("3") }]);
   assert.equal(S.toast.value, "1 file uploaded");
   assert.equal(S.dialog.value, null);
 });
@@ -416,7 +416,7 @@ test("upload with clashes: the others are written first; each clash asks, Keep m
     { replace: true, isForRest: false }, // b: replace
     { replace: true, isForRest: true }, // c: replace, and d the same without asking
   ]);
-  await Up.upload(["a", "b", "new", "c", "d"].map((n) => ({ path: `${n}.do`, data: enc(`new ${n}`) })));
+  await Up.upload(["a", "b", "new", "c", "d"].map((n) => ({ path: `${n}.do`, data: bytes(`new ${n}`) })));
   stop();
   assert.deepEqual(
     seen.map((s) => s.dialog),
@@ -460,10 +460,10 @@ test("upload: a clash with the same bytes is not asked and not written, and coun
     { replace: false, isForRest: false },
   ]);
   const written = await Up.upload([
-    { path: "a.do", data: enc("same a") },
-    { path: "b.do", data: enc("new b") },
-    { path: "new.do", data: enc("n") },
-    { path: "c.do", data: enc("new c") },
+    { path: "a.do", data: bytes("same a") },
+    { path: "b.do", data: bytes("new b") },
+    { path: "new.do", data: bytes("n") },
+    { path: "c.do", data: bytes("new c") },
   ]);
   stop();
   assert.deepEqual(
@@ -482,7 +482,7 @@ test("upload: a clash with the same bytes is not asked and not written, and coun
   assert.equal((await store.list()).find((f) => f.path === "a.do")!.mtime, before.mtime, "a.do was not written");
   assert.equal(S.toast.value, "3 files uploaded", "a.do counts: the store holds what was uploaded");
   // all identical: nothing asked, the toast still says so
-  await Up.upload([{ path: "a.do", data: enc("same a") }]);
+  await Up.upload([{ path: "a.do", data: bytes("same a") }]);
   assert.equal(S.toast.value, "1 file uploaded");
   assert.equal(S.dialog.value, null);
 });
@@ -494,7 +494,7 @@ test("upload: a clash with the same bytes but open with unsaved edits is still a
   edit("a.do");
   const b = D.stateOf("b.do");
   const { seen, stop } = answering([{ replace: true, isForRest: false }]);
-  await Up.upload(["a", "b"].map((n) => ({ path: `${n}.do`, data: enc(`same ${n}`) })));
+  await Up.upload(["a", "b"].map((n) => ({ path: `${n}.do`, data: bytes(`same ${n}`) })));
   stop();
   assert.deepEqual(
     seen.map((s) => [s.dialog, s.now?.hasUnsavedEdits]),
@@ -513,8 +513,8 @@ test("upload with the sample's words: the dialog's words, 'Sample restored', 'Th
   S.showToast("sentinel"); // the toast is not cleared by hand: what an upload says replaces it
   await Up.upload(
     [
-      { path: "a.do", data: enc("new a") },
-      { path: "b.do", data: enc("same b") },
+      { path: "a.do", data: bytes("new a") },
+      { path: "b.do", data: bytes("same b") },
     ],
     "sample",
   );
@@ -525,14 +525,14 @@ test("upload with the sample's words: the dialog's words, 'Sample restored', 'Th
   // the visitor replaces
   stop();
   const again = answering([{ replace: true, isForRest: false }]);
-  await Up.upload([{ path: "a.do", data: enc("new a") }], "sample");
+  await Up.upload([{ path: "a.do", data: bytes("new a") }], "sample");
   again.stop();
   assert.equal(S.toast.value, "Sample restored");
   // nothing to write, nothing to ask
   await Up.upload(
     [
-      { path: "a.do", data: enc("new a") },
-      { path: "b.do", data: enc("same b") },
+      { path: "a.do", data: bytes("new a") },
+      { path: "b.do", data: bytes("same b") },
     ],
     "sample",
   );
@@ -541,7 +541,7 @@ test("upload with the sample's words: the dialog's words, 'Sample restored', 'Th
   const warn = console.warn;
   console.warn = () => {};
   try {
-    await Up.upload([{ path: "a.do/x", data: enc("1") }], "sample");
+    await Up.upload([{ path: "a.do/x", data: bytes("1") }], "sample");
   } finally {
     console.warn = warn;
   }
@@ -551,7 +551,7 @@ test("upload with the sample's words: the dialog's words, 'Sample restored', 'Th
 test("upload: Esc keeps yours for every clash left and asks no more; Keep mine with Do the same keeps the rest too", async () => {
   await reset({ "a.do": "old a", "b.do": "old b", "c.do": "old c" });
   let { seen, stop } = answering(["stop"]);
-  await Up.upload(["a", "b", "c", "x"].map((n) => ({ path: `${n}.do`, data: enc(`new ${n}`) })));
+  await Up.upload(["a", "b", "c", "x"].map((n) => ({ path: `${n}.do`, data: bytes(`new ${n}`) })));
   stop();
   assert.equal(seen.length, 1);
   assert.deepEqual(await Promise.all(["a", "b", "c", "x"].map((n) => textOf(`${n}.do`))), [
@@ -562,7 +562,7 @@ test("upload: Esc keeps yours for every clash left and asks no more; Keep mine w
   ]);
   assert.equal(S.toast.value, "1 file uploaded");
   ({ seen, stop } = answering([{ replace: false, isForRest: true }]));
-  await Up.upload(["a", "b"].map((n) => ({ path: `${n}.do`, data: enc(`new ${n}`) })));
+  await Up.upload(["a", "b"].map((n) => ({ path: `${n}.do`, data: bytes(`new ${n}`) })));
   stop();
   assert.equal(seen.length, 1);
   assert.deepEqual(await Promise.all(["a", "b"].map((n) => textOf(`${n}.do`))), ["old a", "old b"]);
@@ -578,7 +578,7 @@ test("upload over an open file: the clash says it has unsaved edits; Replace rel
     { replace: true, isForRest: false },
   ]);
   await Up.upload([
-    { path: "a.do", data: enc("new a") },
+    { path: "a.do", data: bytes("new a") },
     { path: "b.do", data: Uint8Array.from([0xff, 0xfe]) },
   ]);
   stop();
@@ -623,7 +623,7 @@ test("typing during an upload's Replace is kept, unsaved, with the banner that n
     { replace: true, isForRest: false },
   ]);
   const more = (path: string) => () => D.update(path, { changes: { from: 0, insert: "more " } });
-  await whileHeld("write", "a.do", () => Up.upload([{ path: "a.do", data: enc("new a") }]), more("a.do"));
+  await whileHeld("write", "a.do", () => Up.upload([{ path: "a.do", data: bytes("new a") }]), more("a.do"));
   await whileHeld("write", "b.do", () => Up.upload([{ path: "b.do", data: NOT_TEXT }]), more("b.do"));
   stop();
   assert.equal(await textOf("a.do"), "new a");
@@ -646,9 +646,9 @@ test("a clash over unsaved edits: text typed after its Replace and before the wr
   await reset({ "a.do": "old a" });
   await openFile("a.do");
   edit("a.do");
-  const done = Up.upload([{ path: "a.do", data: enc("new a") }]);
+  const done = Up.upload([{ path: "a.do", data: bytes("new a") }]);
   await until(() => clashOf() === "a.do", "asked");
-  await store.write("a.do", enc("a run's a"));
+  await store.write("a.do", bytes("a run's a"));
   give({ replace: true, isForRest: false });
   await until(() => clashOf() === "a.do" && !!Up.clashNow()?.changedWhileAsked, "asked again: the file changed");
   const changed = S.dialog.value;
@@ -688,7 +688,7 @@ test("upload over an open tab whose file is gone: a clean tab shows the upload, 
   await whileHeld(
     "write",
     "typed.do",
-    () => Up.upload(["clean", "edited", "typed"].map((n) => ({ path: `${n}.do`, data: enc("new") }))),
+    () => Up.upload(["clean", "edited", "typed"].map((n) => ({ path: `${n}.do`, data: bytes("new") }))),
     () => edit("typed.do"),
   );
   stop();
@@ -747,7 +747,7 @@ test("a Save pressed before an upload's Replace or a Reload took its text, then 
     saves.push(D.save(path)); // its turn comes after the one that is held
     edit(path);
   };
-  await whileHeld("write", "a.do", () => Up.upload([{ path: "a.do", data: enc("new a") }]), saveThenType("a.do"));
+  await whileHeld("write", "a.do", () => Up.upload([{ path: "a.do", data: bytes("new a") }]), saveThenType("a.do"));
   await whileHeld("read", "b.do", () => reloadFromStore("b.do", undefined), saveThenType("b.do"));
   stop();
   assert.deepEqual(await Promise.all(saves), [false, false]);
@@ -941,9 +941,9 @@ test("upload: a file the store refuses is counted in the toast; a path given twi
   console.warn = () => {};
   try {
     await Up.upload([
-      { path: "data", data: enc("a file where a folder is") },
-      { path: "y.do", data: enc("first") },
-      { path: "y.do", data: enc("second") },
+      { path: "data", data: bytes("a file where a folder is") },
+      { path: "y.do", data: bytes("first") },
+      { path: "y.do", data: bytes("second") },
     ]);
   } finally {
     console.warn = warn;
@@ -978,8 +978,8 @@ test("uploads apply in the order of the calls, a read that ends later included (
   const { seen, stop } = answering([{ replace: true, isForRest: false }]);
 
   const first = Up.upload(firstRead);
-  const second = Up.upload(Promise.resolve([{ path: "a.do", data: enc("second drop") }]));
-  endFirstRead([{ path: "a.do", data: enc("first") }]);
+  const second = Up.upload(Promise.resolve([{ path: "a.do", data: bytes("second drop") }]));
+  endFirstRead([{ path: "a.do", data: bytes("first") }]);
   await Promise.all([first, second]);
   stop();
 
@@ -991,16 +991,13 @@ test("uploads apply in the order of the calls, a read that ends later included (
   assert.equal(await textOf("a.do"), "second drop");
 
   await assert.rejects(Up.upload(Promise.reject(new Error("unreadable"))), /unreadable/);
-  await Up.upload([{ path: "b.do", data: enc("b") }]);
+  await Up.upload([{ path: "b.do", data: bytes("b") }]);
   assert.equal(await textOf("b.do"), "b");
 });
 
 // ---- file-upload.ts: the clash flow with other dialogs and other uploads ----
 
-const until = async (ok: () => boolean, what: string) => {
-  for (let i = 0; i < 200 && !ok(); i++) await sleep(5);
-  assert.ok(ok(), what);
-};
+const until = (ok: () => boolean, what: string) => waitUntil(ok, what, { tries: 200 });
 const clashOf = () => (S.dialog.value?.d === "clash" ? S.dialog.value.path : null);
 /** The clash dialog's answer, as ClashDialog gives it: it closes, then answers. */
 const give = (a: ClashAnswer) => {
@@ -1010,11 +1007,11 @@ const give = (a: ClashAnswer) => {
 
 test("a second upload waits for the first: it writes nothing and asks nothing until the first has ended", async () => {
   await reset({ "a.do": "old a", "b.do": "old b" });
-  const first = Up.upload([{ path: "a.do", data: enc("new a") }]);
+  const first = Up.upload([{ path: "a.do", data: bytes("new a") }]);
   await until(() => clashOf() === "a.do", "the first upload asks");
   const second = Up.upload([
-    { path: "b.do", data: enc("new b") },
-    { path: "z.do", data: enc("z") },
+    { path: "b.do", data: bytes("new b") },
+    { path: "z.do", data: bytes("z") },
   ]);
   await sleep(30);
   assert.equal(clashOf(), "a.do", "the second does not replace the first's question");
@@ -1032,7 +1029,7 @@ test("a second upload waits for the first: it writes nothing and asks nothing un
 test("a clash never replaces another dialog: it waits until that one has closed", async () => {
   await reset({ "a.do": "old a" });
   S.openDialog({ d: "download" });
-  const done = Up.upload([{ path: "a.do", data: enc("new a") }]);
+  const done = Up.upload([{ path: "a.do", data: bytes("new a") }]);
   await sleep(30);
   assert.deepEqual(S.dialog.value, { d: "download" });
   S.closeDialog();
@@ -1044,14 +1041,14 @@ test("a clash never replaces another dialog: it waits until that one has closed"
 
 test("another dialog put in the clash's place with no answer keeps yours for every clash left, and the next upload runs", async () => {
   await reset({ "a.do": "old a", "b.do": "old b" });
-  const done = Up.upload(["a", "b", "y"].map((n) => ({ path: `${n}.do`, data: enc(`new ${n}`) })));
+  const done = Up.upload(["a", "b", "y"].map((n) => ({ path: `${n}.do`, data: bytes(`new ${n}`) })));
   await until(() => clashOf() === "a.do", "the clash is asked");
   S.openDialog({ d: "other-tab" }); // as the engine controller does when another tab takes the engine
   assert.deepEqual(await done, ["y.do"]);
   assert.deepEqual(S.dialog.value, { d: "other-tab" }, "the upload's end leaves the other dialog open");
   assert.deepEqual(await Promise.all(["a", "b"].map((n) => textOf(`${n}.do`))), ["old a", "old b"]);
   S.closeDialog();
-  assert.deepEqual(await Up.upload([{ path: "z.do", data: enc("z") }]), ["z.do"], "a later upload is not held up");
+  assert.deepEqual(await Up.upload([{ path: "z.do", data: bytes("z") }]), ["z.do"], "a later upload is not held up");
 });
 
 test("after Do the same with Replace, a clash over an open file with unsaved edits is still asked", async () => {
@@ -1062,7 +1059,7 @@ test("after Do the same with Replace, a clash over an open file with unsaved edi
     { replace: true, isForRest: true }, // a: replace, and the rest the same
     { replace: false, isForRest: false }, // b: asked all the same, as it has unsaved edits: keep it
   ]);
-  await Up.upload(["a", "b", "c"].map((n) => ({ path: `${n}.do`, data: enc(`new ${n}`) })));
+  await Up.upload(["a", "b", "c"].map((n) => ({ path: `${n}.do`, data: bytes(`new ${n}`) })));
   stop();
   assert.deepEqual(
     seen.map((x) => [(x.dialog as { path: string }).path, x.now?.hasUnsavedEdits]),
@@ -1080,7 +1077,7 @@ test("after Esc, or Do the same with Keep mine, a clash over a file with unsaved
     await openFile("b.do");
     edit("b.do");
     const { seen, stop } = answering([first, { replace: true, isForRest: false }]);
-    const done = await Up.upload(["a", "b", "y"].map((n) => ({ path: `${n}.do`, data: enc(`new ${n}`) })));
+    const done = await Up.upload(["a", "b", "y"].map((n) => ({ path: `${n}.do`, data: bytes(`new ${n}`) })));
     stop();
     assert.deepEqual(
       seen.map((x) => (x.dialog as { path: string }).path),
@@ -1099,12 +1096,12 @@ test("another dialog put in the place of a clash, with an unsaved file's clash a
   await reset({ "a.do": "old a", "b.do": "old b" });
   await openFile("b.do");
   edit("b.do");
-  const done = Up.upload(["a", "b", "y"].map((n) => ({ path: `${n}.do`, data: enc(`new ${n}`) })));
+  const done = Up.upload(["a", "b", "y"].map((n) => ({ path: `${n}.do`, data: bytes(`new ${n}`) })));
   await until(() => clashOf() === "a.do", "the clash is asked");
   S.openDialog({ d: "other-tab" }); // another tab took the engine
   assert.deepEqual(await done, ["y.do"], "it does not wait for the other dialog to ask about b.do");
   assert.deepEqual(S.dialog.value, { d: "other-tab" });
-  assert.deepEqual(await Up.upload([{ path: "z.do", data: enc("z") }]), ["z.do"], "a later upload runs");
+  assert.deepEqual(await Up.upload([{ path: "z.do", data: bytes("z") }]), ["z.do"], "a later upload runs");
   S.closeDialog();
   await sleep(30);
   assert.equal(S.dialog.value, null, "no clash is asked once the other dialog has closed");
@@ -1117,8 +1114,8 @@ test("upload: a name with a control character is refused and counted", async () 
   try {
     assert.deepEqual(
       await Up.upload([
-        { path: "ok.do", data: enc("1") },
-        { path: "x.csv\nerase ok.do", data: enc("2") },
+        { path: "ok.do", data: bytes("1") },
+        { path: "x.csv\nerase ok.do", data: bytes("2") },
       ]),
       ["ok.do"],
     );
@@ -1155,7 +1152,7 @@ test("a new file and an upload of the same name: the new file's turn comes first
   const { seen, stop } = answering([{ replace: true, isForRest: false }]);
   try {
     const made = Ops.createEntry("file", "", "a.do");
-    const up = Up.upload([{ path: "a.do", data: enc("uploaded") }]);
+    const up = Up.upload([{ path: "a.do", data: bytes("uploaded") }]);
     await Promise.allSettled([made, up]);
   } finally {
     stop();
@@ -1172,11 +1169,11 @@ test("a new file and an upload of the same name: the new file's turn comes first
 
 test("a clash whose file was saved again while its dialog was open: Replace writes nothing and asks again, with the file's new size; a later clash shows its file as it is when asked; one deleted while asked is written unasked", async () => {
   await reset({ "a.do": "old a", "b.do": "old b", "c.do": "old c" });
-  const done = Up.upload(["a", "b", "c"].map((n) => ({ path: `${n}.do`, data: enc(`new ${n}`) })));
+  const done = Up.upload(["a", "b", "c"].map((n) => ({ path: `${n}.do`, data: bytes(`new ${n}`) })));
   await until(() => clashOf() === "a.do", "a is asked");
   await fileTurn(function* (io) {
-    yield* io.write("a.do", enc("saved again a")); // 13 bytes
-    yield* io.write("b.do", enc("saved again, b")); // 14 bytes
+    yield* io.write("a.do", bytes("saved again a")); // 13 bytes
+    yield* io.write("b.do", bytes("saved again, b")); // 14 bytes
   });
   give({ replace: true, isForRest: false });
   await until(() => clashOf() === "a.do" && Up.clashNow()?.changedWhileAsked === true, "a is asked again");
@@ -1206,10 +1203,10 @@ test("a clash whose file was saved again while its dialog was open: Replace writ
 
 test("after Do the same with Replace, a clash whose file was saved again while asked is asked again; the clashes after it are replaced unasked", async () => {
   await reset({ "a.do": "old a", "b.do": "old b" });
-  const done = Up.upload(["a", "b"].map((n) => ({ path: `${n}.do`, data: enc(`new ${n}`) })));
+  const done = Up.upload(["a", "b"].map((n) => ({ path: `${n}.do`, data: bytes(`new ${n}`) })));
   await until(() => clashOf() === "a.do", "a is asked");
   await fileTurn(function* (io) {
-    yield* io.write("a.do", enc("saved again a"));
+    yield* io.write("a.do", bytes("saved again a"));
   });
   give({ replace: true, isForRest: true });
   await until(() => clashOf() === "a.do" && Up.clashNow()?.changedWhileAsked === true, "a is asked again");
@@ -1245,7 +1242,7 @@ test("after Do the same with Replace, a clash over an open file edited before it
     { replace: false, isForRest: false },
   ]);
   try {
-    assert.deepEqual(await Up.upload(["a", "b"].map((n) => ({ path: `${n}.do`, data: enc(`new ${n}`) }))), ["a.do"]);
+    assert.deepEqual(await Up.upload(["a", "b"].map((n) => ({ path: `${n}.do`, data: bytes(`new ${n}`) }))), ["a.do"]);
   } finally {
     stop();
     store.write = write;
@@ -1271,7 +1268,7 @@ test("after Do the same with Replace, a clash whose file is saved again before i
     if (args[0] === "a.do" && !once) {
       once = true;
       fileTurn(function* (io) {
-        yield* io.write("b.do", enc("saved again b")); // a Save of b.do, after the answer and before b.do's turn
+        yield* io.write("b.do", bytes("saved again b")); // a Save of b.do, after the answer and before b.do's turn
       });
     }
     return w;
@@ -1281,7 +1278,7 @@ test("after Do the same with Replace, a clash whose file is saved again before i
     { replace: true, isForRest: false },
   ]);
   try {
-    assert.deepEqual(await Up.upload(["a", "b"].map((n) => ({ path: `${n}.do`, data: enc(`new ${n}`) }))), [
+    assert.deepEqual(await Up.upload(["a", "b"].map((n) => ({ path: `${n}.do`, data: bytes(`new ${n}`) }))), [
       "a.do",
       "b.do",
     ]);
@@ -1301,7 +1298,7 @@ test("after Do the same with Replace, a clash whose file is saved again before i
 
 test("an upload's Replace of a file whose opening reads the store: the tab ends with what the store ends with", async () => {
   await reset({ "a.do": "old a" });
-  const done = Up.upload([{ path: "a.do", data: enc("new a") }]);
+  const done = Up.upload([{ path: "a.do", data: bytes("new a") }]);
   await until(() => clashOf() === "a.do", "a is asked");
   let ended = false;
   done.then(() => {
@@ -1333,7 +1330,7 @@ test("a clash whose file left the store while its tab kept unsaved edits is aske
   await reset({ "a.do": "old a", "b.do": "old b" });
   await openFile("b.do");
   edit("b.do");
-  const done = Up.upload(["a", "b"].map((n) => ({ path: `${n}.do`, data: enc(`new ${n}`) })));
+  const done = Up.upload(["a", "b"].map((n) => ({ path: `${n}.do`, data: bytes(`new ${n}`) })));
   await until(() => clashOf() === "a.do", "a is asked");
   await store.remove("b.do"); // as a run's erase b.do does: the dirty tab stays (files.ts afterRun)
   give({ replace: true, isForRest: true });
@@ -1351,7 +1348,7 @@ test("a clash whose file left the store while its tab kept unsaved edits is aske
 
 test("a clash waits again for a dialog opened while its file was read: it never replaces one", async () => {
   await reset({ "a.do": "old a", "b.do": "old b" });
-  const done = Up.upload(["a", "b"].map((n) => ({ path: `${n}.do`, data: enc(`new ${n}`) })));
+  const done = Up.upload(["a", "b"].map((n) => ({ path: `${n}.do`, data: bytes(`new ${n}`) })));
   await until(() => clashOf() === "a.do", "a is asked");
   const { read } = store;
   let release = () => {};

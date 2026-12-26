@@ -9,6 +9,8 @@ import { effect } from "@preact/signals-core";
 
 import type { ClashAnswer } from "#app/controllers/file-upload.ts";
 
+import { bytes, text } from "./helpers.ts";
+
 const { S } = await import("./state-all.ts");
 const { store } = await import("#app/controllers/store.ts");
 const { connectFiles, refresh, afterRun, reloadFromStore } = await import("#app/controllers/files.ts");
@@ -19,8 +21,6 @@ const Ops = await import("#app/controllers/file-ops.ts");
 const Up = await import("#app/controllers/file-upload.ts");
 const { fileTurn } = await import("#app/controllers/file-turns.ts");
 
-const enc = (s: string) => new TextEncoder().encode(s);
-const dec = (b: Uint8Array) => new TextDecoder().decode(b);
 const stored = async (path: string) => new TextDecoder("utf-8", { ignoreBOM: true }).decode(await store.read(path));
 const has = async (path: string) => (await store.list()).some((f) => f.path === path);
 const edit = (path: string, insert = "edited ") => D.update(path, { changes: { from: 0, insert } });
@@ -39,7 +39,7 @@ beforeEach(async () => {
 
 /** Open `path` with `text` in the store, as the active tab. */
 async function opened(path: string, text: string) {
-  await store.write(path, enc(text));
+  await store.write(path, bytes(text));
   await refresh();
   await openFile(path);
 }
@@ -206,7 +206,7 @@ test("Save against delete: a delete pressed before it closes the tab, and nothin
 test("Save rule: an upload's Replace of the tab whose turn comes before a pending Save cancels it: the store keeps the upload, the tab shows it clean", async () => {
   await opened("a.do", "mine");
   edit("a.do");
-  const done = Up.upload([{ path: "a.do", data: enc("uploaded") }]);
+  const done = Up.upload([{ path: "a.do", data: bytes("uploaded") }]);
   await asked();
   const open = await hold();
   S.closeDialog();
@@ -225,7 +225,7 @@ test("Save rule: an upload's Replace of the tab whose turn comes before a pendin
 test("an upload's Replace answered while a Save of the tab waits: the Save writes first, the upload asks again (the file changed), and Replace leaves the upload in the store and the tab, clean", async () => {
   await opened("a.do", "mine");
   edit("a.do");
-  const done = Up.upload([{ path: "a.do", data: enc("uploaded") }]);
+  const done = Up.upload([{ path: "a.do", data: bytes("uploaded") }]);
   await asked();
   const open = await hold();
   const edited = D.textOf("a.do");
@@ -240,7 +240,7 @@ test("an upload's Replace answered while a Save of the tab waits: the Save write
   };
   // the held turn ends when the upload's write is issued, or after 50 ms when that write waits for its turn
   store.write = (...args: Parameters<typeof write>) => {
-    writes.push(dec(args[1]));
+    writes.push(text(args[1]));
     const w = write.apply(store, args);
     release();
     return w;
@@ -271,7 +271,7 @@ test("an upload's Replace answered while a Save of the tab waits: the Save write
 test('Save rule: "Reload from the run" whose turn comes before a pending Save of the edited tab cancels it: the store keeps the run\'s text', async () => {
   await opened("out.log", "old");
   edit("out.log");
-  await store.write("out.log", enc("the run's")); // as the run wrote it
+  await store.write("out.log", bytes("the run's")); // as the run wrote it
   S.addBanner({ b: "run-changed", path: "out.log" });
   const open = await hold();
   const reloaded = reloadFromStore("out.log", undefined);
@@ -288,7 +288,7 @@ test('Save rule: "Reload from the run" whose turn comes before a pending Save of
 test("Save rule: a run's text shown in the tab in a turn before a pending Save's cancels the Save: the store keeps the run's text", async () => {
   await opened("t.csv", "old");
   const open = await hold();
-  await store.write("t.csv", enc("the run's")); // the run's write, not a turn
+  await store.write("t.csv", bytes("the run's")); // the run's write, not a turn
   const ran = afterRun([{ name: "t.csv", status: "modified", bytes: 9 }]);
   const saved = D.save("t.csv"); // a clean tab: Save would write
   open();
@@ -303,7 +303,7 @@ test("a run against unsaved edits (afterRun keeps them): a Save pressed while it
   await opened("out.log", "old");
   edit("out.log");
   const open = await hold();
-  await store.write("out.log", enc("the run's"));
+  await store.write("out.log", bytes("the run's"));
   const ran = afterRun([{ name: "out.log", status: "modified", bytes: 9 }]);
   const { write } = store;
   let bannerAtWrite: boolean | null = null;
@@ -354,7 +354,7 @@ function slow() {
 
 test("Save against a run's read (03-F5): a Save pressed while the run's read of its clean tab waits writes nothing; the run's text is shown, clean, and stays in the store", async () => {
   await opened("t.csv", "old");
-  await store.write("t.csv", enc("the run's"));
+  await store.write("t.csv", bytes("the run's"));
   const restore = slow();
   let saved: Promise<boolean>;
   try {
@@ -375,7 +375,7 @@ test("Save against a run's read (03-F5): a Save pressed while the run's read of 
 test("a Save whose turn comes before a reload's writes first: the reload then reads what it wrote, and the tab is clean", async () => {
   await opened("out.log", "old");
   edit("out.log");
-  await store.write("out.log", enc("the run's"));
+  await store.write("out.log", bytes("the run's"));
   const open = await hold();
   const saved = D.save("out.log");
   const reloaded = reloadFromStore("out.log", undefined);
@@ -390,7 +390,7 @@ test("a Save whose turn comes before a reload's writes first: the reload then re
 test("Save rule: a Save pressed while a reload of the edited tab waits on its store read writes nothing; the reload wins", async () => {
   await opened("out.log", "old");
   edit("out.log");
-  await store.write("out.log", enc("the run's"));
+  await store.write("out.log", bytes("the run's"));
   const restore = slow();
   let saved: Promise<boolean>;
   try {

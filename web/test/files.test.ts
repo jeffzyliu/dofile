@@ -17,7 +17,6 @@ import type { FileStore } from "#engine/store.ts";
 import { openStore } from "#engine/store.ts";
 
 import {
-  bytes,
   endWorkers,
   extraWheels,
   live,
@@ -25,11 +24,10 @@ import {
   pendingRows,
   refuseWrites,
   runOn,
-  sleep,
   startWorker,
-  text,
   wheel,
 } from "./harness.ts";
+import { bytes, sleep, text } from "./helpers.ts";
 
 /** An op's answer that is not `{ error }` (the tests read the fields of one they expect to succeed). */
 type Ok<T> = Exclude<T, { error: string }>;

@@ -30,7 +30,7 @@ import type { Ending, Reply } from "#engine/machine.ts";
 
 import type { Builds, Lifecycle, Reader } from "#engine/client.ts";
 
-import { sleep } from "./harness.ts";
+import { sleep } from "./helpers.ts";
 
 // A log item and a banner with every member's fields, for reading in assertions: a test reads the fields of the member
 // it expects.

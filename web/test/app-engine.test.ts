@@ -13,7 +13,8 @@ import { focusRequest } from "#app/state/focus-targets.ts";
 
 import { EngineClient } from "#engine/client.ts";
 
-import { fakeWorker, sleep, starts } from "./harness.ts";
+import { fakeWorker, starts } from "./harness.ts";
+import { sleep } from "./helpers.ts";
 import {
   BUILD,
   banners,

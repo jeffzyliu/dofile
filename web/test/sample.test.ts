@@ -14,6 +14,7 @@ import { effect } from "@preact/signals-core";
 import type { ClashAnswer } from "#app/controllers/file-upload.ts";
 
 import { moduleText } from "../scripts/make-sample.ts";
+import { bytes, text } from "./helpers.ts";
 
 // localStorage and a page's location, which Node lacks: state/saved.ts reads the first at load, sample.ts the second when
 // called
@@ -37,8 +38,6 @@ const Up = await import("#app/controllers/file-upload.ts");
 const { answerClash, clashNow } = Up;
 const sample = await import("#app/controllers/sample.ts");
 
-const enc = (s: string) => new TextEncoder().encode(s);
-const dec = (b: Uint8Array) => new TextDecoder().decode(b);
 const names = async () =>
   (await store.list())
     .filter((f) => !f.dir)
@@ -78,12 +77,12 @@ test("a first visit with an empty store writes the sample and opens analysis.do"
   assert.deepEqual(await names(), ALL);
   assert.equal(D.activeTab.value, "analysis.do");
   assert.equal(D.tabs.value.length, 1);
-  assert.equal(dec(await store.read("analysis.do")), dec(sample.sampleFiles()[0].bytes));
+  assert.equal(text(await store.read("analysis.do")), text(sample.sampleFiles()[0].bytes));
   assert.equal(await sample.seedSample(), false, "only once: the mark is kept");
 });
 
 test("never over a visitor's own files, and a visitor who deleted everything is not given it again", async () => {
-  await store.write("mine.do", enc("display 1"));
+  await store.write("mine.do", bytes("display 1"));
   assert.equal(await sample.seedSample(), false);
   assert.deepEqual(await names(), ["mine.do"]);
   // the mark is set: after a delete-all the sample does not come back by itself
@@ -129,12 +128,12 @@ function answering(answers: ClashAnswer[]) {
 }
 
 test("Restore the sample: missing files are written with no question, other files are left alone, analysis.do opens", async () => {
-  await store.write("mine.do", enc("display 1"));
+  await store.write("mine.do", bytes("display 1"));
   await sample.restoreSample();
   assert.equal(S.dialog.value, null);
   assert.deepEqual(await names(), [...ALL, "mine.do"].sort());
   assert.equal(S.toast.value, "Sample restored");
-  assert.equal(dec(await store.read("mine.do")), "display 1");
+  assert.equal(text(await store.read("mine.do")), "display 1");
   assert.equal(D.activeTab.value, "analysis.do");
   for (const t of D.tabs.value) D.close(t.path);
   S.showToast("sentinel");
@@ -145,7 +144,7 @@ test("Restore the sample: missing files are written with no question, other file
 
 test("Restore the sample asks about a file that differs, in the clash dialog with the sample's words; Keep mine writes nothing, Replace writes the sample's version; analysis.do opens either way", async () => {
   await sample.seedSample();
-  await store.write("helpers.do", enc("* mine"));
+  await store.write("helpers.do", bytes("* mine"));
   await openFile("helpers.do"); // made active
   const mine = D.stateOf("helpers.do");
   const keep = answering([{ replace: false, isForRest: false }]);
@@ -154,15 +153,15 @@ test("Restore the sample asks about a file that differs, in the clash dialog wit
   assert.deepEqual(keep.seen, [
     { dialog: { d: "clash", path: "helpers.do", index: 1, total: 1 }, words: Up.WORDS.sample },
   ]);
-  assert.equal(dec(await store.read("helpers.do")), "* mine", "kept");
+  assert.equal(text(await store.read("helpers.do")), "* mine", "kept");
   assert.equal(D.stateOf("helpers.do"), mine, "not reloaded");
   assert.equal(D.activeTab.value, "analysis.do", "the tab of analysis.do, which the visitor never changed");
   D.activate("helpers.do");
   const replace = answering([{ replace: true, isForRest: false }]);
   await sample.restoreSample();
   replace.stop();
-  assert.equal(dec(await store.read("helpers.do")), dec(sample.sampleFiles()[1].bytes));
-  assert.equal(D.textOf("helpers.do"), dec(sample.sampleFiles()[1].bytes), "the open tab shows the restored text");
+  assert.equal(text(await store.read("helpers.do")), text(sample.sampleFiles()[1].bytes));
+  assert.equal(D.textOf("helpers.do"), text(sample.sampleFiles()[1].bytes), "the open tab shows the restored text");
   assert.equal(S.toast.value, "Sample restored");
   assert.equal(D.activeTab.value, "analysis.do");
 });
@@ -217,19 +216,19 @@ test("Restore the sample asks about a sample file open with unsaved edits, even 
   // the editor is given the file's text as it reads a file: the sample's own form, "\n" and no BOM (its Save then keeps
   // it)
   const given = D.textOf("analysis.do")!;
-  assert.equal(given, dec(sample.sampleFiles()[0].bytes));
+  assert.equal(given, text(sample.sampleFiles()[0].bytes));
   assert.ok(!given.includes("\r") && !given.startsWith("\uFEFF"));
 });
 
 test("Restore the sample over an open tab whose file has \\r\\n and a BOM: the editor is given the sample's text", async () => {
   await sample.seedSample();
-  await store.write("helpers.do", enc("\uFEFF* mine\r\n"));
+  await store.write("helpers.do", bytes("\uFEFF* mine\r\n"));
   await openFile("helpers.do");
   const { stop } = answering([{ replace: true, isForRest: false }]);
   await sample.restoreSample();
   stop();
-  assert.equal(D.stateOf("helpers.do")!.doc.toString(), dec(sample.sampleFiles()[1].bytes));
-  assert.equal(D.textOf("helpers.do"), dec(sample.sampleFiles()[1].bytes), "and Save writes the sample's form");
+  assert.equal(D.stateOf("helpers.do")!.doc.toString(), text(sample.sampleFiles()[1].bytes));
+  assert.equal(D.textOf("helpers.do"), text(sample.sampleFiles()[1].bytes), "and Save writes the sample's form");
 });
 
 // S 19: where the browser may clear the files, the sample's own writes bring no storage banner; the visitor's first
@@ -246,8 +245,8 @@ async function seededWithoutStorage() {
 }
 
 for (const [what, change] of [
-  ["a Save (a write of the visitor's)", () => store.write("analysis.do", enc("* mine\n"))],
-  ["an upload of a new file", () => store.write("mine.do", enc("display 1"))],
+  ["a Save (a write of the visitor's)", () => store.write("analysis.do", bytes("* mine\n"))],
+  ["an upload of a new file", () => store.write("mine.do", bytes("display 1"))],
   ["a run that writes a file", () => afterRun([{ name: "out.csv", status: "created", bytes: 1 }])],
 ] as const) {
   test(`after the first visit's sample, ${what} brings the storage banner`, async () => {
@@ -267,7 +266,7 @@ test("a change of the visitor's made while the first visit's sample is being wri
     connectFiles(store, notKept);
     await keep(notKept); // persisted is false before anything is written
     own(); // the seed starts: it lists the store, then writes
-    await store.write("mine.do", enc("display 1")); // the visitor's upload, while the seed is in progress
+    await store.write("mine.do", bytes("display 1")); // the visitor's upload, while the seed is in progress
     assert.equal(storageBanner(), true);
   } finally {
     await new Promise((r) => setTimeout(r, 50));

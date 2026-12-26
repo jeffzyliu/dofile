@@ -6,7 +6,7 @@ import { mock, test } from "node:test";
 import type { RunHead } from "#app/types.ts";
 import type { Results } from "#engine/types.ts";
 
-import { sleep } from "./harness.ts";
+import { sleep } from "./helpers.ts";
 import type { Later } from "./wiring.ts";
 import {
   addFileGraph,
