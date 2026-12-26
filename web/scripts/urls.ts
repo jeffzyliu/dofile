@@ -34,12 +34,15 @@ for (const [name, url] of [
   if (!/^https?:\/\/[^/]+/.test(url)) throw new Error(`${name} must be a whole http(s) URL: ${url}`);
   if (!url.endsWith("/")) throw new Error(`${name} must end with "/": ${url}`);
 }
-if (urls !== undefined && urls !== "production" && urls !== "local")
+if (urls !== undefined && urls !== "production" && urls !== "local") {
   throw new Error(`DOFILE_URLS must be "production" or "local": ${urls}`);
-if (urls !== undefined && (siteGiven || editorGiven))
+}
+if (urls !== undefined && (siteGiven || editorGiven)) {
   throw new Error(`DOFILE_URLS=${urls} and DOFILE_SITE_URL or DOFILE_EDITOR_URL: give one or the other`);
-if (!siteGiven !== !editorGiven)
+}
+if (!siteGiven !== !editorGiven) {
   throw new Error("DOFILE_SITE_URL and DOFILE_EDITOR_URL go together: give both (or DOFILE_URLS=production or local)");
+}
 
 /** Undefined in a dev or preview server; a build refuses to start without it. */
 export const EDITOR_URL =

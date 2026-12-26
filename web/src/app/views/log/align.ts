@@ -84,20 +84,26 @@ function blocks(code: string[]): { inside: boolean[]; silent: boolean[] } {
       } else if (line.startsWith("/*", i)) {
         comment = true;
         i++;
-      } else if (line.startsWith("//", i)) break;
-      else text += line[i];
+      } else if (line.startsWith("//", i)) {
+        break;
+      } else {
+        text += line[i];
+      }
     }
 
     text = withoutStrings(text);
     if (/^\s*\*/.test(text)) text = "";
 
     const { rest, shown, any } = splitPrefixes(text);
-    if (ends > 0 && /^\s*end\s*$/.test(text)) ends--;
-    else if (PROGRAM.test(rest) || MATA.test(rest)) ends++;
-    else if (!MACRO.test(rest))
+    if (ends > 0 && /^\s*end\s*$/.test(text)) {
+      ends--;
+    } else if (PROGRAM.test(rest) || MATA.test(rest)) {
+      ends++;
+    } else if (!MACRO.test(rest)) {
       for (const c of text) {
-        if (c === "}") open.pop();
-        else if (c === "{")
+        if (c === "}") {
+          open.pop();
+        } else if (c === "{") {
           open.push(
             LOOP.test(rest)
               ? "loop"
@@ -105,7 +111,9 @@ function blocks(code: string[]): { inside: boolean[]; silent: boolean[] } {
                 ? "silent"
                 : "other",
           );
+        }
       }
+    }
   }
   return { inside, silent };
 }
@@ -115,8 +123,11 @@ function atLeast(list: readonly number[], from: number): number {
   let hi = list.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (list[mid] < from) lo = mid + 1;
-    else hi = mid;
+    if (list[mid] < from) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
   }
   return lo;
 }

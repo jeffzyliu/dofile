@@ -36,8 +36,11 @@ export function CommandBar({ made, row, code, button, verb, copyLabel, what, run
         aria-disabled={off ? "true" : undefined}
         onClick={() => {
           if (command === null) return;
-          if (offer !== null) showToast(startFirst(offer, what), "error");
-          else run(command);
+          if (offer !== null) {
+            showToast(startFirst(offer, what), "error");
+          } else {
+            run(command);
+          }
         }}
       >
         {verb}

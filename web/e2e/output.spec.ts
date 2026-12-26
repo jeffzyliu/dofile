@@ -55,8 +55,11 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function showOutputTab(page: Page, outputTab: "graph" | "data" | "results") {
-  if (isPhone(page)) await showPhoneView(page, outputTab as PhoneView);
-  else await page.getByRole("tab", { name: outputTab[0].toUpperCase() + outputTab.slice(1), exact: true }).click();
+  if (isPhone(page)) {
+    await showPhoneView(page, outputTab as PhoneView);
+  } else {
+    await page.getByRole("tab", { name: outputTab[0].toUpperCase() + outputTab.slice(1), exact: true }).click();
+  }
 }
 const copied = (page: Page) => page.evaluate(() => window.__copied);
 const logLength = (page: Page) => page.evaluate(() => window.__dofile.state.log.value.length);

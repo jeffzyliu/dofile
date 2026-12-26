@@ -64,8 +64,9 @@ export async function restoreSample(): Promise<void> {
         () => true,
         () => false,
       )
-    )
+    ) {
       await openFile(SAMPLE_MAIN);
+    }
   } catch (e) {
     console.warn(`[dofile] restore the sample: ${(e as Error)?.message ?? e}`);
     showToast("Couldn't restore the sample", "error");

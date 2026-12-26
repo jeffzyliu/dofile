@@ -612,8 +612,11 @@ copy src.txt other.txt, replace`,
         assert.match((await runOn(eng, writes(name, "the run's file"))).store_error!, /quota/);
         undo();
 
-        if (name === "clashA") await store.write("clashA/x.txt", bytes("the page's x"));
-        else await store.mkdir("clashB");
+        if (name === "clashA") {
+          await store.write("clashA/x.txt", bytes("the page's x"));
+        } else {
+          await store.mkdir("clashB");
+        }
 
         const want =
           name === "clashA"

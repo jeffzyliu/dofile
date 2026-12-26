@@ -44,7 +44,7 @@ function rowItems(row: Row): MenuItem[] {
     },
   });
 
-  if (row.dir)
+  if (row.dir) {
     return [
       { label: "New file here", onSelect: () => startDraft("file", row.path) },
       { label: "New folder", onSelect: () => startDraft("folder", row.path) },
@@ -54,6 +54,7 @@ function rowItems(row: Row): MenuItem[] {
       "rule",
       remove,
     ];
+  }
 
   return [
     {
@@ -169,8 +170,11 @@ export function TreeRow({
     switch (e.key) {
       case "ArrowRight":
         e.preventDefault();
-        if (row.dir && !row.expanded) toggle(row.path, true);
-        else if (row.dir && rows[i + 1]?.depth > row.depth) go(i + 1);
+        if (row.dir && !row.expanded) {
+          toggle(row.path, true);
+        } else if (row.dir && rows[i + 1]?.depth > row.depth) {
+          go(i + 1);
+        }
         return;
       case "ArrowLeft": {
         e.preventDefault();
@@ -223,7 +227,9 @@ export function TreeRow({
         // a second tap leaves the folder for the top one; the second click of a double-click means "open it"
         if (row.dir && currentDir.value === row.path) {
           if (e.detail < 2) currentDir.value = "";
-        } else activate();
+        } else {
+          activate();
+        }
       }}
       onContextMenu={(e) => {
         if (field) return;
@@ -264,8 +270,11 @@ export function TreeRow({
             onClick={(e) => {
               e.stopPropagation();
               const more = e.currentTarget;
-              if (openMenuState.value?.anchor === more) closeMenu();
-              else showMenu(more.closest("li") as HTMLElement, undefined, more);
+              if (openMenuState.value?.anchor === more) {
+                closeMenu();
+              } else {
+                showMenu(more.closest("li") as HTMLElement, undefined, more);
+              }
             }}
           >
             <Icon name="more" />

@@ -42,15 +42,16 @@ test("a first visit lists the sample and opens its main do-file; a later visit d
   await expect.poll(() => stored(page)).toEqual(ALL);
   await expect.poll(() => page.evaluate(() => window.__dofile.state.activeTab.value)).toBe("analysis.do");
   await expect(page.locator(".cm-content")).toContainText("A first look at wages, age and schooling");
-  if (isPhone(page))
+  if (isPhone(page)) {
     await expect(page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Editor" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-  else
+  } else {
     await expect(
       page.getByRole("tree", { name: "Files" }).getByRole("treeitem", { name: /helpers\.do/ }),
     ).toBeVisible();
+  }
 
   await page.evaluate(() => window.__dofile.store.remove("helpers.do"));
   await page.reload();

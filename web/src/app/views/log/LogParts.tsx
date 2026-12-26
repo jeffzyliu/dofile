@@ -40,8 +40,9 @@ function HelpLink({ command, children }: { command: string; children: ComponentC
       aria-disabled={off ? "true" : undefined}
       onKeyDown={ignoreHeldEnter}
       onClick={() => {
-        if (offer !== null) showToast(startFirst(offer, `see ${command}`), "error");
-        else if (runCommand(command).how === "refused") {
+        if (offer !== null) {
+          showToast(startFirst(offer, `see ${command}`), "error");
+        } else if (runCommand(command).how === "refused") {
           const words = refusedRunWords(engine.value.s);
           if (words) showToast(words, "error");
         }
@@ -205,7 +206,7 @@ export function markMatches(text: string, m: Marker): ComponentChildren {
 export function GraphLink({ g }: { g: Graph }) {
   const all = graphs.value;
 
-  if (isPhone.value)
+  if (isPhone.value) {
     return (
       <button
         type="button"
@@ -220,6 +221,7 @@ export function GraphLink({ g }: { g: Graph }) {
         <img src={graphSrc(g)} alt="" />
       </button>
     );
+  }
 
   return (
     <button

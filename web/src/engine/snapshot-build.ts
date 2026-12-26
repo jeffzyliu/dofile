@@ -40,7 +40,9 @@ export function zeroLibraryCopies(py: SnapshotPy): { zeroed: number; bytes: numb
       copy.fill(0);
       zeroed++;
       bytes += size;
-    } else kept++;
+    } else {
+      kept++;
+    }
   }
   return { zeroed, bytes, kept };
 }
@@ -98,8 +100,11 @@ export function bundle(
       if (name === "." || name === "..") continue;
       const full = `${dir}/${name}`;
       const st = py.FS.stat(full);
-      if (py.FS.isDir(st.mode)) walk(full);
-      else if (py.FS.isFile(st.mode) && !isDeadWeight(full.slice(site.length + 1))) files.push(full);
+      if (py.FS.isDir(st.mode)) {
+        walk(full);
+      } else if (py.FS.isFile(st.mode) && !isDeadWeight(full.slice(site.length + 1))) {
+        files.push(full);
+      }
     }
   };
 

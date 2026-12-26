@@ -21,7 +21,9 @@ for (const line of text("web/scripts/snapshot-inputs.txt").split("\n")) {
   if (head) {
     section = head[1]!;
     sections[section] = [];
-  } else sections[section]!.push(line);
+  } else {
+    sections[section]!.push(line);
+  }
 }
 
 test("the table has its two sections, and every pathspec in it names a tracked file", () => {

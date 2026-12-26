@@ -139,8 +139,9 @@ for (const tap of ["a low line", "an empty line", "the last line"] as const)
     const content = page.locator(".cm-content");
     await expect(content).toContainText("summarize");
 
-    if (tap === "a low line") await content.click({ position: { x: 40, y: 600 - (await content.boundingBox())!.y } });
-    else {
+    if (tap === "a low line") {
+      await content.click({ position: { x: 40, y: 600 - (await content.boundingBox())!.y } });
+    } else {
       const lines = content.locator(".cm-line");
       const index = await lines.evaluateAll(
         (ls, empty) =>

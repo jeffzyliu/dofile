@@ -126,8 +126,9 @@ export function partStep(now: Pick<PartRead, "state" | "copy">, facts: PartFacts
     case "online":
     case "again": {
       const heard = event.type === "online" ? { ...facts, listening: false } : facts;
-      if (now.state !== "failed" || (event.type === "again" && event.copy !== now.copy))
+      if (now.state !== "failed" || (event.type === "again" && event.copy !== now.copy)) {
         return { ...none, facts: heard };
+      }
       return { effect: "retry", facts: { ...heard, fetch: fetchOf(now.copy + 1) } };
     }
     case "damaged": {

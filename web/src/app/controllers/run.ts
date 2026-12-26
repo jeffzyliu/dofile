@@ -113,8 +113,9 @@ function engineReady() {
 }
 
 function unlessGone(e: ClientError | undefined) {
-  if (e?.kind !== "no-engine" && e?.kind !== "reset")
+  if (e?.kind !== "no-engine" && e?.kind !== "reset") {
     console.warn(`[dofile] a read of the engine failed: ${e?.message ?? e}`);
+  }
 }
 
 function engineGone() {
@@ -155,10 +156,11 @@ export const handlers: engine.RunHandlers = { began, log: streamed, ended, engin
 export function requestRun(code: string, head: RunHead): Requested {
   if (!engine.run(code, head)) return { how: "refused", done: Promise.resolve(null) };
   const { current } = progress;
-  if (!current)
+  if (!current) {
     throw new Error(
       "a run started and run.ts's began() was not called: the engine controller is not connected to run.ts's handlers (connectRun(handlers))",
     );
+  }
   return { how: "started", done: current.promise };
 }
 
@@ -170,8 +172,9 @@ export function runCommand(text: string): Requested {
   const command = text.trim();
   if (!command) return { how: "refused", done: Promise.resolve(null) };
   const requested = requestRun(command, { kind: "command", fresh_locals: false });
-  if (requested.how === "started" && W.history.value.at(-1) !== command)
+  if (requested.how === "started" && W.history.value.at(-1) !== command) {
     W.history.value = [...W.history.value, command];
+  }
   return requested;
 }
 

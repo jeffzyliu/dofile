@@ -60,13 +60,14 @@ export function showToast(text: string, kind?: "error") {
 }
 export function holdToast(hold: boolean) {
   clearTimeout(toastTimer.id);
-  if (!hold && toastText.value !== null)
+  if (!hold && toastText.value !== null) {
     toastTimer.id = setTimeout(
       () => {
         toastText.value = null;
       },
       toastMs(toastText.value ?? "", toastIsError.value),
     );
+  }
 }
 
 export function addBanner(b: Banner) {

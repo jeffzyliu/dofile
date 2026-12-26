@@ -25,16 +25,22 @@ function themeButton() {
   let theme = stored();
 
   const apply = () => {
-    if (theme === "system") delete document.documentElement.dataset.theme;
-    else document.documentElement.dataset.theme = theme;
+    if (theme === "system") {
+      delete document.documentElement.dataset.theme;
+    } else {
+      document.documentElement.dataset.theme = theme;
+    }
 
     button.setAttribute("aria-label", ARIA[theme]);
     const word = button.querySelector(".label-text");
     if (word) word.textContent = WORD[theme];
 
     try {
-      if (theme === "system") localStorage.removeItem(KEY);
-      else localStorage.setItem(KEY, theme);
+      if (theme === "system") {
+        localStorage.removeItem(KEY);
+      } else {
+        localStorage.setItem(KEY, theme);
+      }
     } catch {
       /* storage refused: the choice lasts until the page closes */
     }

@@ -6,8 +6,9 @@ export const CONTROL = /[\u0000-\u001f\u007f]/;
  * break would start another command. A name with a double quote goes in compound quotes, which `"'` would end.
  */
 export function fileCommand(verb: "use" | "import delimited", path: string): { command: string } | { problem: string } {
-  if (path.includes("`") || CONTROL.test(path) || path.includes(`"'`))
+  if (path.includes("`") || CONTROL.test(path) || path.includes(`"'`)) {
     return { problem: "Its name has a character a command can't use: rename the file." };
+  }
   const text = path.replace(/\$/g, () => "\\$");
   return { command: `${verb} ${path.includes('"') ? `\`"${text}"'` : `"${text}"`}, clear` };
 }

@@ -308,7 +308,7 @@ export function watchFetch({ cache }: { cache?: Cache } = {}): { failed: Promise
     return asWasm(res, url);
   };
 
-  if (realInstantiate)
+  if (realInstantiate) {
     WebAssembly.instantiateStreaming = async (source, imports) => {
       try {
         return await realInstantiate.call(WebAssembly, source, imports);
@@ -319,6 +319,7 @@ export function watchFetch({ cache }: { cache?: Cache } = {}): { failed: Promise
         throw e;
       }
     };
+  }
 
   return {
     failed,

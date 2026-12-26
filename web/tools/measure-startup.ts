@@ -50,10 +50,12 @@ const firstRunDelayMs = Number(arg("--first-run-delay-ms", 0));
 const nets = arg("--nets", "unthrottled,100,30")
   .split(",")
   .map((k) => ({ key: k, ...NETS[k] }));
-if (engine !== "chromium" && nets.some((n) => n.mbps))
+if (engine !== "chromium" && nets.some((n) => n.mbps)) {
   throw new Error(`--engine ${engine}: --nets unthrottled only (the throttle is Chromium's)`);
-if (!existsSync(join(dist, "index.html")))
+}
+if (!existsSync(join(dist, "index.html"))) {
   throw new Error(`no web/${EDITOR_OUT}: run \`npm run build:local\` (after \`npm run snapshot\`)`);
+}
 
 const TYPES: Record<string, string> = {
   ".html": "text/html",
@@ -137,8 +139,9 @@ const watchEngine = () => {
   new MutationObserver(() => {
     const s = document.documentElement.dataset.engine;
     if (s === "asking") window.__dofile.start();
-    if ((s === "ready" || s === "failed" || s === "failed-twice") && !window.__engineAt)
+    if ((s === "ready" || s === "failed" || s === "failed-twice") && !window.__engineAt) {
       window.__engineAt = { s, at: performance.now() };
+    }
   }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-engine"] });
 };
 const secondsToReady = async (page: Page) => {
@@ -178,9 +181,13 @@ const runAndTime = (code: string) =>
       if (!n) return resolve(out);
 
       const poll = () => {
-        if (shown() > before) resolve({ ...out, imageAt: performance.now() });
-        else if (performance.now() - resultAt > imageLimitMs) resolve(out);
-        else requestAnimationFrame(poll);
+        if (shown() > before) {
+          resolve({ ...out, imageAt: performance.now() });
+        } else if (performance.now() - resultAt > imageLimitMs) {
+          resolve(out);
+        } else {
+          requestAnimationFrame(poll);
+        }
       };
       poll();
     });
@@ -194,8 +201,11 @@ const runAtReady = ({ code, delayMs }: { code: string; delayMs: number }) => {
       window.__runAndTime(code).then((r) => {
         window.__firstRun = r;
       });
-    if (delayMs) setTimeout(submit, delayMs);
-    else submit();
+    if (delayMs) {
+      setTimeout(submit, delayMs);
+    } else {
+      submit();
+    }
   }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-engine"] });
 };
 const sec = (ms: number) => Number((ms / 1000).toFixed(2));
@@ -261,7 +271,9 @@ async function visit(
     profiles.push(dir);
     // a profile on disk: Playwright's in-memory WebKit context drops the Cache API on a reload
     ctx = await webkit.launchPersistentContext(dir);
-  } else ctx = await browser.newContext();
+  } else {
+    ctx = await browser.newContext();
+  }
 
   await ctx.addInitScript(watchEngine);
   await ctx.addInitScript(`window.__runAndTime = ${runAndTime.toString()};`);

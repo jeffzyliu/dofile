@@ -270,8 +270,11 @@ export function graphicsWorker(env: GraphicsEnv) {
           break;
       }
     } catch (e) {
-      if (e instanceof ReadFailed) readFailed(e);
-      else dropDamaged(e);
+      if (e instanceof ReadFailed) {
+        readFailed(e);
+      } else {
+        dropDamaged(e);
+      }
       return;
     }
 

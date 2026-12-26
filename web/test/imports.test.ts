@@ -16,7 +16,9 @@ function files(dir: string, ext = /\.(ts|tsx|mjs)$/): string[] {
     for (const e of readdirSync(join(web, d), { withFileTypes: true })) {
       if (e.isDirectory()) {
         if (!SKIP.has(e.name)) walk(join(d, e.name));
-      } else if (ext.test(e.name)) out.push(join(d, e.name));
+      } else if (ext.test(e.name)) {
+        out.push(join(d, e.name));
+      }
     }
   };
 
@@ -76,8 +78,11 @@ function code(text: string, blank = false): string {
       let j = i + 1;
       let inClass = false;
       while (j < n && (inClass || text[j] !== "/") && text[j] !== "\n") {
-        if (text[j] === "[") inClass = true;
-        else if (text[j] === "]") inClass = false;
+        if (text[j] === "[") {
+          inClass = true;
+        } else if (text[j] === "]") {
+          inClass = false;
+        }
         j += text[j] === "\\" ? 2 : 1;
       }
       out += blank ? "//" : text.slice(i, j + 1);
@@ -219,8 +224,11 @@ test("the landing and commands pages (src/site/) load only their own scripts and
 
     for (const r of refs.filter((r) => r.endsWith(".css"))) {
       const target = relative(web, resolve(web, dirname(f), r));
-      if (f.startsWith("src/site/")) assert.match(target, /^src\/(site|styles)\//, `${f} imports ${target}`);
-      else assert.ok(!target.startsWith("src/site/"), `${f} imports ${target}`);
+      if (f.startsWith("src/site/")) {
+        assert.match(target, /^src\/(site|styles)\//, `${f} imports ${target}`);
+      } else {
+        assert.ok(!target.startsWith("src/site/"), `${f} imports ${target}`);
+      }
     }
   }
 });
@@ -313,8 +321,11 @@ test("every :hover rule is inside (hover: hover)", () => {
       } else if (ch === "}") {
         stack.pop();
         buf = "";
-      } else if (ch === ";") buf = "";
-      else buf += ch;
+      } else if (ch === ";") {
+        buf = "";
+      } else {
+        buf += ch;
+      }
     }
   }
 

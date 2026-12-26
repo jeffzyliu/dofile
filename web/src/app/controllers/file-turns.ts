@@ -103,8 +103,9 @@ async function perform<T>(body: (io: Io) => Turn<T>): Promise<T> {
     if (next.done) return next.value;
 
     const request = next.value as unknown as StoreRequest;
-    if (!requests.has(request))
+    if (!requests.has(request)) {
       throw end(new Error("a turn yielded something that is not a store operation: yield* io.<op>(...)"));
+    }
 
     let value: unknown;
     try {

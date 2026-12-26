@@ -27,10 +27,11 @@ export const isSitePage = (path: string) => Object.keys(SITE_FILES).some((p) => 
 
 function editorList(editorSource: string): { download: number } {
   const file = `${editorSource}/start-files.json`;
-  if (!existsSync(file))
+  if (!existsSync(file)) {
     throw new Error(
       `site: no ${file}; build the editor first (\`npm run build\` does both; DOFILE_EDITOR_DIR names an editor built elsewhere)`,
     );
+  }
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
@@ -104,11 +105,12 @@ export function siteFiles(siteDir: string, editorSource: string): Plugin {
       siteOut = outDirOf(config);
       // the site's build empties its folder, and would delete the editor's build inside it
       const fromSite = relative(siteOut, editorSource);
-      if (siteOut === editorSource || (fromSite && !fromSite.startsWith("..") && !isAbsolute(fromSite)))
+      if (siteOut === editorSource || (fromSite && !fromSite.startsWith("..") && !isAbsolute(fromSite))) {
         throw new Error(
           `site: ${siteOut} is or holds the editor's folder ${editorSource}; its index.html is the editor's page. Build the ` +
             "landing and commands pages into another folder (`vite build --mode site --outDir <folder>`), as their own site",
         );
+      }
     },
     closeBundle(error?: Error) {
       if (error) return;

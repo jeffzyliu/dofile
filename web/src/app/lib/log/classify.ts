@@ -71,15 +71,25 @@ export function growText(growing: GrowingText, text: string): number {
     const prev = out[i - 1];
 
     let kind: LineKind = "out";
-    if (ECHO.test(t)) kind = "echo";
+    if (ECHO.test(t)) {
+      kind = "echo";
+    }
     // only under another echo: a row of `list` ("  1. | 3 |") looks the same
-    else if ((BODY.test(t) || MORE.test(t)) && prev?.kind === "echo") kind = "echo";
-    else if (t === "--Break--" || RC.test(t)) kind = "err";
-    else if (HINT.test(t)) kind = "hint";
-    else if (hintFrom >= 0 && /^ {4}/.test(t)) kind = "hint";
-    else if (NOTE.some((re) => re.test(t))) kind = "note";
+    else if ((BODY.test(t) || MORE.test(t)) && prev?.kind === "echo") {
+      kind = "echo";
+    } else if (t === "--Break--" || RC.test(t)) {
+      kind = "err";
+    } else if (HINT.test(t)) {
+      kind = "hint";
+    } else if (hintFrom >= 0 && /^ {4}/.test(t)) {
+      kind = "hint";
+    } else if (NOTE.some((re) => re.test(t))) {
+      kind = "note";
+    }
     // only before the first command: `log using` prints the same lines as output
-    else if (!echoed && (HEADER.test(t) || RULE.test(t))) kind = "note";
+    else if (!echoed && (HEADER.test(t) || RULE.test(t))) {
+      kind = "note";
+    }
 
     if (kind === "echo") echoed = true;
     if (kind === "hint" && hintFrom < 0) hintFrom = i;
@@ -115,7 +125,9 @@ export function hintParts(line: string): HintPart[] {
   if (help) {
     parts.push({ t: "text", text: help[1] }, { t: "help", text: help[2] });
     if (help[3]) parts.push({ t: "text", text: help[3] });
-  } else parts.push({ t: "text", text: m[3] });
+  } else {
+    parts.push({ t: "text", text: m[3] });
+  }
   return parts;
 }
 

@@ -28,11 +28,13 @@ export function startClock(): () => void {
 
     // a new state starts from the true time, not up to one tick late
     if (on) time.value = Date.now();
-    if (!on) stopTimer();
-    else if (timer === undefined)
+    if (!on) {
+      stopTimer();
+    } else if (timer === undefined) {
       timer = setInterval(() => {
         time.value = Date.now();
       }, TICK_MS);
+    }
   });
 
   return () => {

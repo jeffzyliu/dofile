@@ -78,8 +78,9 @@ export function dispatcher(table: OpTable, { post, errorOf, afterResult, afterEr
   return (data: ToWorker) => {
     const entry = Object.hasOwn(table, data.op) ? (table[data.op] as Loose) : undefined;
     entry?.arrived?.();
-    if (entry && !entry.queued) void answer(data, entry);
-    else {
+    if (entry && !entry.queued) {
+      void answer(data, entry);
+    } else {
       queue = queue
         .then(() => answer(data, entry))
         .catch((e) => console.error(`[dofile] the op ${data.op} was not answered`, e));

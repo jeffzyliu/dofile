@@ -38,8 +38,9 @@ export function rove(path: string) {
 
 export function toggle(path: string, open?: boolean) {
   const next = new Set(folded.value);
-  if (open ?? next.has(path)) next.delete(path);
-  else {
+  if (open ?? next.has(path)) {
+    next.delete(path);
+  } else {
     next.add(path);
     if (within(currentDir.value, path)) currentDir.value = parentOf(path);
   }

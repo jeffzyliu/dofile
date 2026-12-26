@@ -124,8 +124,11 @@ async function served(t: TestContext): Promise<string> {
   const names = readdirSync(snapshotDir).filter((f) => f !== "manifest.json");
   const server = createServer((req, res) => {
     const name = new URL(req.url!, "http://localhost").pathname.slice(1);
-    if (!names.includes(name)) res.writeHead(404).end();
-    else createReadStream(join(snapshotDir, name)).pipe(res.writeHead(200));
+    if (!names.includes(name)) {
+      res.writeHead(404).end();
+    } else {
+      createReadStream(join(snapshotDir, name)).pipe(res.writeHead(200));
+    }
   });
 
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

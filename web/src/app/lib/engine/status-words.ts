@@ -68,13 +68,14 @@ export function resetWords(
   const kept = "The data in memory is lost; your files are kept.";
   if (kind === "user") return { head: "You reset the engine.", rest: kept };
 
-  if (kind === "break" && !isolated)
+  if (kind === "break" && !isolated) {
     return {
       head: "Break reset the engine.",
       rest: `This page can't ask a run to stop, so Break resets it. ${kept}`,
     };
+  }
 
-  if (kind === "crash")
+  if (kind === "crash") {
     return {
       head:
         cause === "storage"
@@ -84,6 +85,7 @@ export function resetWords(
             : "The engine crashed and was reset.",
       rest: kept,
     };
+  }
   return { head: `The engine was reset: ${reason}.`, rest: kept };
 }
 

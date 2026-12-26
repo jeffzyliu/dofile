@@ -64,8 +64,9 @@ const runOne = async (c: string) => {
   );
   if (timedOut) timeouts.push(c);
   if (!existsSync(`${out}/${c}.json`)) missing.push(c);
-  if (timedOut || !existsSync(`${out}/${c}.json`))
+  if (timedOut || !existsSync(`${out}/${c}.json`)) {
     console.log(`${timedOut ? "TIMEOUT" : "no result"} ${c} (${((performance.now() - started) / 1000).toFixed(0)} s)`);
+  }
 };
 
 await runShards(cases, shards, runOne);

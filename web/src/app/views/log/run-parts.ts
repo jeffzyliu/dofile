@@ -111,8 +111,9 @@ export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
   const last = runText.drawn;
   const drawn = last?.phone === phone && last.mac === mac && last.code === code ? last : null;
   const isUnchanged = runText.sameLines === Number.POSITIVE_INFINITY;
-  if (drawn && isUnchanged && drawn.graphs.length === graphs.length && drawn.graphs.every((g, i) => g === graphs[i]))
+  if (drawn && isUnchanged && drawn.graphs.length === graphs.length && drawn.graphs.every((g, i) => g === graphs[i])) {
     return drawn.parts;
+  }
 
   const after = new Map<number, RunPart[]>();
   const addAfter = (at: number, part: RunPart) => after.set(at, [...(after.get(at) ?? []), part]);

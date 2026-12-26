@@ -99,8 +99,9 @@ json.dumps({"checks": ok, "probes": probes, "problems": problems})`),
     for (const [label, expr, want] of NATIVE_CHECKS) {
       try {
         const got = py.runPython(expr);
-        if (want !== null && Math.abs(got - want) > 1e-6 * Math.max(1, Math.abs(want)))
+        if (want !== null && Math.abs(got - want) > 1e-6 * Math.max(1, Math.abs(want))) {
           found.problems.push(`native ${label}: ${got}, expected ${want}`);
+        }
       } catch (e) {
         found.problems.push(
           `native ${label}: ${String(e instanceof Error ? e.message : e)
@@ -155,13 +156,14 @@ def run_case(case):
       const r = JSON.parse(py.runPython(`run_case(${JSON.stringify(c)})`));
       results.push(r);
       say(`${r.ok ? "ok  " : "FAIL"} ${r.case} (${r.s} s)`);
-      if (!r.ok)
+      if (!r.ok) {
         say(
           r.why
             .split("\n")
             .map((l: string) => `     ${l}`)
             .join("\n"),
         );
+      }
     }
 
     const failed = results.filter((r) => !r.ok).length;
@@ -206,8 +208,11 @@ const runChild = async (childArgs: string[], limitS: number): Promise<ChildOutco
   const { code, timedOut } = await runScript(fileURLToPath(import.meta.url), ["--child", ...childArgs, ...passArgs], {
     limitS: limitS || undefined,
     onLine: (line) => {
-      if (line.startsWith("RESULT ")) result = JSON.parse(line.slice(7));
-      else console.log(line);
+      if (line.startsWith("RESULT ")) {
+        result = JSON.parse(line.slice(7));
+      } else {
+        console.log(line);
+      }
     },
   });
   return { code, result, timedOut };
@@ -242,8 +247,11 @@ let ran = 0;
 const conformance =
   only === "conformance" || (!only && !wanted)
     ? runChild(["conformance"], 0).then((r) => {
-        if (r.code !== 0 || !r.result) crashed.push("conformance");
-        else if (r.result.failed) problems.push("conformance");
+        if (r.code !== 0 || !r.result) {
+          crashed.push("conformance");
+        } else if (r.result.failed) {
+          problems.push("conformance");
+        }
       })
     : Promise.resolve();
 
@@ -257,8 +265,11 @@ const runCompat = async (c: string) => {
   } else if (r.code !== 0 || !r.result) {
     crashed.push(c);
     console.log(`[${c}] crashed (exit ${r.code}) after ${((performance.now() - started) / 1000).toFixed(0)} s`);
-  } else if (r.result.failed) problems.push(c);
-  else passed.push(c);
+  } else if (r.result.failed) {
+    problems.push(c);
+  } else {
+    passed.push(c);
+  }
 };
 
 await Promise.all([conformance, runShards(only === "conformance" ? [] : cases, shards, runCompat)]);

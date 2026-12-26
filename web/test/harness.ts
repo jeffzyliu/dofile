@@ -95,9 +95,13 @@ export function nodeWorker({
   };
 
   w.on("message", (data) => {
-    if (data?.harness) asks.shift()!(data.harness);
-    else if (data?.workerConsole) onConsole!(data.workerConsole);
-    else port.onmessage?.({ data });
+    if (data?.harness) {
+      asks.shift()!(data.harness);
+    } else if (data?.workerConsole) {
+      onConsole!(data.workerConsole);
+    } else {
+      port.onmessage?.({ data });
+    }
   });
   w.on("error", (e) => port.onerror?.(e));
   return port as typeof port & globalThis.Worker;
@@ -117,8 +121,11 @@ export async function startWorker(
   return new Promise((resolve, reject) =>
     client.start(n, build, (answer) => {
       said.push(answer);
-      if (answer.type === "started") resolve();
-      else if (answer.type !== "stage") reject(answer);
+      if (answer.type === "started") {
+        resolve();
+      } else if (answer.type !== "stage") {
+        reject(answer);
+      }
     }),
   );
 }
@@ -153,10 +160,15 @@ export function fakeWorker(script: Script) {
   return port as FakePort & globalThis.Worker;
 }
 export const starts = (message: Message, post: Post) => {
-  if (message.op === "mount") post({ id: message.id, result: undefined });
-  else if (message.op === "startup") post({ id: message.id, result: { mode: "normal" } });
-  else if (message.op === "boot") post({ id: message.id, result: { dofile: "test" } });
-  else return false;
+  if (message.op === "mount") {
+    post({ id: message.id, result: undefined });
+  } else if (message.op === "startup") {
+    post({ id: message.id, result: { mode: "normal" } });
+  } else if (message.op === "boot") {
+    post({ id: message.id, result: { dofile: "test" } });
+  } else {
+    return false;
+  }
   return true;
 };
 

@@ -49,7 +49,7 @@ export function FileBar() {
 
   const path = tab.path;
 
-  if (!isTable)
+  if (!isTable) {
     return (
       <div class="filebar">
         <span class="what">
@@ -68,6 +68,7 @@ export function FileBar() {
         </button>
       </div>
     );
+  }
 
   const made = fileCommand("import delimited", path);
   return (

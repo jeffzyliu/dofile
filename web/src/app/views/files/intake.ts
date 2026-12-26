@@ -27,8 +27,11 @@ export function entriesOf(dt: DataTransfer): (Entry | File)[] {
     // only a folder goes through its entry: in WebKit the entry of a drop made by script gives no file
     const entry = (item as DataTransferItem & { webkitGetAsEntry?(): Entry | null }).webkitGetAsEntry?.();
     const file = entry?.isDirectory ? null : item.getAsFile();
-    if (file) out.push(file);
-    else if (entry) out.push(entry);
+    if (file) {
+      out.push(file);
+    } else if (entry) {
+      out.push(entry);
+    }
   }
   if (!out.length) out.push(...(dt.files ?? []));
   return out;
@@ -54,8 +57,11 @@ export async function fromDrop(entries: (Entry | File)[]): Promise<Incoming[]> {
   };
 
   for (const e of entries) {
-    if (e instanceof File) out.push(...(await fromFileList([e])));
-    else await walk(e, "");
+    if (e instanceof File) {
+      out.push(...(await fromFileList([e])));
+    } else {
+      await walk(e, "");
+    }
   }
   return out;
 }

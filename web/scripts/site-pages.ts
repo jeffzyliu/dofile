@@ -26,11 +26,13 @@ export function fillTokens(html: string, tokens: { version?: string; engineMB?: 
 
 export function headersFile(editorBase: string | null, noindex = false): string {
   const rules = new Map<string, string[]>();
-  if (editorBase !== null)
+  if (editorBase !== null) {
     rules.set(`${editorBase}*`, [
       "Cross-Origin-Opener-Policy: same-origin",
       "Cross-Origin-Embedder-Policy: require-corp",
     ]);
+  }
+
   if (noindex) rules.set("/*", [...(rules.get("/*") ?? []), "X-Robots-Tag: noindex"]);
 
   if (!rules.size) return "";

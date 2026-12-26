@@ -10,8 +10,9 @@ function markDirty(path: string): void {
 function showTabs(list: EditorTab[], active: string | null, lines = 1): void {
   for (const t of tabs.peek()) close(t.path);
   for (const t of list) {
-    if (t.kind === "dta") addDta(t.path);
-    else {
+    if (t.kind === "dta") {
+      addDta(t.path);
+    } else {
       addText(t.path, "\n".repeat(Math.max(0, lines - 1)));
       if (t.dirty) markDirty(t.path);
     }

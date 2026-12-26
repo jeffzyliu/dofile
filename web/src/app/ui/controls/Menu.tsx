@@ -219,8 +219,11 @@ export function MenuHost() {
 
   const number = (list: MenuItem[]) => {
     for (const item of list)
-      if (typeof item === "object" && "scroll" in item) number(item.scroll);
-      else if (item !== "rule") order.set(item, order.size);
+      if (typeof item === "object" && "scroll" in item) {
+        number(item.scroll);
+      } else if (item !== "rule") {
+        order.set(item, order.size);
+      }
   };
 
   number(items);

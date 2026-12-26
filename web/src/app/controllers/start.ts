@@ -42,8 +42,11 @@ export const noEngine = (): boolean => startOffer(engineState.value) !== null;
 
 export function startEngine(): StartOffer | null {
   const offer = startOffer(engineState.value);
-  if (offer === "prompt" || offer === "take-over") engine.ask();
-  else if (offer === "retry") engine.start();
+  if (offer === "prompt" || offer === "take-over") {
+    engine.ask();
+  } else if (offer === "retry") {
+    engine.start();
+  }
   return offer;
 }
 

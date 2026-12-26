@@ -7,6 +7,9 @@ import { engineRuns } from "#app/state/run.ts";
 import * as eng from "./engine.ts";
 
 export function askReset() {
-  if (resetAsks(engine.value.s, engineRuns.value)) openDialog({ d: "reset" });
-  else eng.reset();
+  if (resetAsks(engine.value.s, engineRuns.value)) {
+    openDialog({ d: "reset" });
+  } else {
+    eng.reset();
+  }
 }

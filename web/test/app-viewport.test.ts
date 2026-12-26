@@ -150,8 +150,11 @@ function keyboardPage({
     tick(ms = 0) {
       clock += ms;
       for (const t of timers.splice(0).sort((a, b) => a.at - b.at))
-        if (t.at <= clock) t.fn();
-        else timers.push(t);
+        if (t.at <= clock) {
+          t.fn();
+        } else {
+          timers.push(t);
+        }
     },
     ...watchViewport({
       vv: vv as VisualViewport,

@@ -51,8 +51,11 @@ function macro(stream: StringStream): void {
   let depth = 1; // macros nest: `a`b''
   while (depth > 0 && !stream.eol()) {
     const c = stream.next();
-    if (c === "`") depth++;
-    else if (c === "'") depth--;
+    if (c === "`") {
+      depth++;
+    } else if (c === "'") {
+      depth--;
+    }
   }
 }
 
@@ -64,8 +67,11 @@ function isCommand(word: string): boolean {
   let hi = SORTED.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (SORTED[mid] < word) lo = mid + 1;
-    else hi = mid;
+    if (SORTED[mid] < word) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
   }
 
   for (let i = lo; i < SORTED.length && SORTED[i].startsWith(word); i++)
@@ -81,20 +87,26 @@ export const stata = StreamLanguage.define<State>({
 
     if (state.comment) {
       while (!stream.eol()) {
-        if (stream.match("/*")) state.comment++;
-        else if (stream.match("*/")) {
+        if (stream.match("/*")) {
+          state.comment++;
+        } else if (stream.match("*/")) {
           if (--state.comment === 0) break;
-        } else stream.next();
+        } else {
+          stream.next();
+        }
       }
       return "comment";
     }
 
     if (state.quote) {
       while (!stream.eol()) {
-        if (stream.match('`"')) state.quote++;
-        else if (stream.match("\"'")) {
+        if (stream.match('`"')) {
+          state.quote++;
+        } else if (stream.match("\"'")) {
           if (--state.quote === 0) break;
-        } else stream.next();
+        } else {
+          stream.next();
+        }
       }
       return "string";
     }

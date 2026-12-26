@@ -8,8 +8,9 @@ export function csvFields(line: string, sep: "," | "\t"): { from: number; to: nu
   let quoted = false;
   for (let i = 0; i <= line.length; i++) {
     const c = line[i];
-    if (c === '"')
-      quoted = !quoted; // "" inside quotes toggles twice: still inside
+    if (c === '"') {
+      quoted = !quoted;
+    } // "" inside quotes toggles twice: still inside
     else if (i === line.length || (c === sep && !quoted)) {
       out.push({ from, to: i, col: out.length });
       from = i + 1;

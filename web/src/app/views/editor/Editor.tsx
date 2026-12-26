@@ -94,8 +94,11 @@ function runEither() {
     return;
   }
 
-  if (selection.value) runSelection(true);
-  else runFile(true);
+  if (selection.value) {
+    runSelection(true);
+  } else {
+    runFile(true);
+  }
 }
 
 async function goToLine(line: number, path: string | undefined = activeTab.value ?? undefined) {

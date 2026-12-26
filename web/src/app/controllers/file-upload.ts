@@ -23,12 +23,13 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 const noDialog = () =>
   new Promise<void>((resolve) => {
     const stop = effect(() => {
-      if (dialog.value === null)
+      if (dialog.value === null) {
         // later, as the first run comes before `stop` is set
         queueMicrotask(() => {
           stop();
           resolve();
         });
+      }
     });
   });
 
@@ -63,8 +64,11 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
     }
 
     writtenPaths.push(item.path);
-    if (isReplace) replaceStored(item.path, item.data, seen, { by: words, notText: "close" });
-    else followStored(item.path, item.data, words);
+    if (isReplace) {
+      replaceStored(item.path, item.data, seen, { by: words, notText: "close" });
+    } else {
+      followStored(item.path, item.data, words);
+    }
     return true;
   }
 
@@ -77,12 +81,16 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
     const storedByPath = new Map((yield* io.list()).map((f) => [f.path, f]));
     for (const item of itemByPath.values()) {
       if (storedByPath.get(item.path)?.dir === false && !CONTROL.test(item.path)) {
-        if (!isOpenUnsaved(item.path) && (yield* holds(io, item))) alreadyStoredCount++;
-        else clashes.push(item);
+        if (!isOpenUnsaved(item.path) && (yield* holds(io, item))) {
+          alreadyStoredCount++;
+        } else {
+          clashes.push(item);
+        }
       } else if (!storedByPath.has(item.path) && isOpenUnsaved(item.path)) {
         clashes.push(item);
-      } else if (typeof (yield* writeItem(io, item, storedByPath.has(item.path) ? undefined : "absent")) === "object")
+      } else if (typeof (yield* writeItem(io, item, storedByPath.has(item.path) ? undefined : "absent")) === "object") {
         clashes.push(item);
+      }
     }
   });
 
@@ -142,8 +150,9 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
 
           lastClashDialog = reply.shown;
           seen = seenText(clash.path);
-          if (reply.answer === "stop") answerForRest = willReplace = false;
-          else {
+          if (reply.answer === "stop") {
+            answerForRest = willReplace = false;
+          } else {
             willReplace = reply.answer.replace;
             if (reply.answer.isForRest) answerForRest = reply.answer.replace;
             if (reply.answer.isForRest && reply.answer.replace) {
@@ -183,9 +192,13 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
   if (lastClashDialog !== null) closeDialog(lastClashDialog);
 
   if (words === "sample") {
-    if (failedCount) showToast("Couldn't restore the sample", "error");
-    else if (writtenPaths.length) showToast("Sample restored");
-    else if (!clashes.length) showToast("The sample is already here");
+    if (failedCount) {
+      showToast("Couldn't restore the sample", "error");
+    } else if (writtenPaths.length) {
+      showToast("Sample restored");
+    } else if (!clashes.length) {
+      showToast("The sample is already here");
+    }
   } else {
     const uploadedCount = writtenPaths.length + alreadyStoredCount;
     if (!uploadedCount && !failedCount) return writtenPaths;

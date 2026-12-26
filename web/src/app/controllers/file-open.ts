@@ -50,8 +50,11 @@ export async function openFile(path: string): Promise<void> {
 
     if (ext === ".png") {
       addFileGraph(path, toBase64(bytes));
-      if (isPhone.value) showFullSize();
-      else outputTab.value = "graph";
+      if (isPhone.value) {
+        showFullSize();
+      } else {
+        outputTab.value = "graph";
+      }
       return;
     }
 

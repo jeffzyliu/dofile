@@ -67,8 +67,9 @@ export function about(
   { wheel }: Pick<BuildInputs, "wheel"> = inputs(),
 ): Pick<About, "dofile" | "engine_commit" | "stata_version"> {
   const version = wheel.split("-")[1];
-  if (!wheel.startsWith("dofile-") || !version)
+  if (!wheel.startsWith("dofile-") || !version) {
     throw new Error(`cannot read the version from the wheel's name: ${wheel}`);
+  }
   const stamp = readFileSync(new URL("../src/dofile/_vendor/opendta/VENDORED", web), "utf8");
   return { dofile: version, engine_commit: /^commit: (\S+)$/m.exec(stamp)?.[1] ?? null, stata_version: 14 };
 }
@@ -94,13 +95,15 @@ export function buildId(
 
 function differences(what: string, record: Partial<BuildInputs>, current: BuildInputs): string[] {
   const why: string[] = [];
-  if (record.wheelHash !== current.wheelHash)
+  if (record.wheelHash !== current.wheelHash) {
     why.push(
       `the dofile wheel differs (${what} ${record.wheelHash?.slice(0, 12)}, build ${current.wheelHash.slice(0, 12)})`,
     );
+  }
 
-  if (!record.extraWheels) why.push(`the ${what} has no record of the extra wheels`);
-  else {
+  if (!record.extraWheels) {
+    why.push(`the ${what} has no record of the extra wheels`);
+  } else {
     const names = [...new Set([...Object.keys(record.extraWheels), ...Object.keys(current.extraWheels)])].sort();
     for (const n of names) {
       if (record.extraWheels[n] !== current.extraWheels[n]) {
@@ -111,8 +114,9 @@ function differences(what: string, record: Partial<BuildInputs>, current: BuildI
     }
   }
 
-  if (record.pyodide !== current.pyodide)
+  if (record.pyodide !== current.pyodide) {
     why.push(`the Pyodide version differs (${what} ${record.pyodide}, build ${current.pyodide})`);
+  }
   return why;
 }
 
@@ -123,8 +127,9 @@ export function staleness(
 ): string | null {
   const why = differences("snapshot", record, current);
   for (const k of Object.keys(asked) as (keyof SnapshotKnobs)[])
-    if (record[k] !== asked[k])
+    if (record[k] !== asked[k]) {
       why.push(`the snapshot was built with ${k} ${record[k] ?? "(not recorded)"}, ${asked[k]} was asked for`);
+    }
   return why.length ? `the snapshot is stale: ${why.join("; ")}. Run \`npm run snapshot\` in web/` : null;
 }
 
@@ -144,8 +149,11 @@ export function stageStaleness(current: BuildInputs, dir: string = publicDir): s
   const why = differences("staged", record, current);
   for (const [path, size] of Object.entries(record.files ?? {})) {
     const have = existsSync(`${dir}/${path}`) ? statSync(`${dir}/${path}`).size : null;
-    if (have === null) why.push(`${path} is missing`);
-    else if (have !== size) why.push(`${path} is ${have} bytes, staged as ${size}`);
+    if (have === null) {
+      why.push(`${path} is missing`);
+    } else if (have !== size) {
+      why.push(`${path} is ${have} bytes, staged as ${size}`);
+    }
   }
   return why.length ? `the staged files are stale: ${why.join("; ")}. ${fix}` : null;
 }

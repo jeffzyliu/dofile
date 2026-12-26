@@ -134,8 +134,11 @@ const textOfDoc = (d: Doc | undefined) => {
 const isOpen = (d: Doc) => records.peek().includes(d);
 
 function updatePart(part: TextPart, spec: TransactionSpec) {
-  if (attached?.part === part) attached.surface.dispatch(spec);
-  else part.state.value = part.state.peek().update(spec).state;
+  if (attached?.part === part) {
+    attached.surface.dispatch(spec);
+  } else {
+    part.state.value = part.state.peek().update(spec).state;
+  }
 }
 
 function clearRunLines(but: RunHead | null) {

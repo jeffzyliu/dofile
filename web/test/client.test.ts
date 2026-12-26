@@ -655,8 +655,11 @@ test("a start that fails at mount or boot says start-failed with the reason; the
 
     const { eng, workers } = scripted(
       (m, post) => {
-        if (m.op === op) post({ id: m.id, error: message, name, type });
-        else starts(m, post);
+        if (m.op === op) {
+          post({ id: m.id, error: message, name, type });
+        } else {
+          starts(m, post);
+        }
       },
       { store },
     );
@@ -1008,12 +1011,13 @@ test("the store's sync posts `sync`, with nothing in it, to the live worker; a s
 test("a run whose op fails in the worker rejects with kind op; the worker stays and the next run works", async () => {
   const { eng, workers } = scripted((m, post) => {
     if (starts(m, post)) return;
-    if (m.op === "run")
+    if (m.op === "run") {
       post(
         m.args.code === "bad"
           ? { id: m.id, error: "MemoryError", name: "PythonError" }
           : { id: m.id, result: { rc: 0, log: "ok" } },
       );
+    }
   });
   await startWorker(eng);
 
@@ -1219,9 +1223,13 @@ test("a start whose step is answered in the same tick as end(): nothing more is 
     const { eng, workers } = scripted(
       (m) => {
         sent.push(m);
-        if (m.op === heldOp) held.push(m);
-        else if (m.op === "mount") workers[0].onmessage!({ data: { id: m.id, result: undefined } });
-        else if (m.op === "boot") workers[0].onmessage!({ data: { id: m.id, result: { dofile: "test" } } });
+        if (m.op === heldOp) {
+          held.push(m);
+        } else if (m.op === "mount") {
+          workers[0].onmessage!({ data: { id: m.id, result: undefined } });
+        } else if (m.op === "boot") {
+          workers[0].onmessage!({ data: { id: m.id, result: { dofile: "test" } } });
+        }
       },
       { store },
     );
@@ -1260,9 +1268,13 @@ test("a start whose step is answered in the same tick as end(): nothing more is 
 
 test("a start that is ended while it waits for `startup` says nothing more, and does not write over the next start's facts", async () => {
   const { eng } = scripted((m, post, _port, index) => {
-    if (m.op === "mount") post({ id: m.id, result: undefined });
-    else if (m.op === "boot") post({ id: m.id, result: { dofile: `worker ${index}` } });
-    else if (m.op === "startup" && index > 0) post({ id: m.id, result: { mode: "normal", worker: index } });
+    if (m.op === "mount") {
+      post({ id: m.id, result: undefined });
+    } else if (m.op === "boot") {
+      post({ id: m.id, result: { dofile: `worker ${index}` } });
+    } else if (m.op === "startup" && index > 0) {
+      post({ id: m.id, result: { mode: "normal", worker: index } });
+    }
   });
 
   const first: Said = [];
@@ -1284,12 +1296,17 @@ test("a start that is ended while it waits for `startup` says nothing more, and 
 test("the facts are the live worker's: a reset leaves none, and a second start shows none of the first start's until its own is complete", async () => {
   let answer: (() => void) | null = null;
   const { eng } = scripted((m, post, _port, index) => {
-    if (m.op === "mount") post({ id: m.id, result: undefined });
-    else if (m.op === "boot") post({ id: m.id, result: { dofile: `worker ${index}` } });
-    else if (m.op === "startup") {
+    if (m.op === "mount") {
+      post({ id: m.id, result: undefined });
+    } else if (m.op === "boot") {
+      post({ id: m.id, result: { dofile: `worker ${index}` } });
+    } else if (m.op === "startup") {
       const said = () => post({ id: m.id, result: { mode: "normal", worker: index } });
-      if (index === 0) said();
-      else answer = said;
+      if (index === 0) {
+        said();
+      } else {
+        answer = said;
+      }
     }
   });
 
@@ -1534,8 +1551,11 @@ function fakeOnline(t: { after(f: () => void): void }) {
   });
 
   t.after(() => {
-    if (had) Object.defineProperty(globalThis, "addEventListener", had);
-    else delete (globalThis as { addEventListener?: unknown }).addEventListener;
+    if (had) {
+      Object.defineProperty(globalThis, "addEventListener", had);
+    } else {
+      delete (globalThis as { addEventListener?: unknown }).addEventListener;
+    }
   });
   return online;
 }
@@ -1804,12 +1824,14 @@ test("a worker that could not open the file store: `started` says so, the store 
     const store = fakeStore();
     const { eng } = scripted(
       (m, post) => {
-        if (m.op === "startup")
+        if (m.op === "startup") {
           post({
             id: m.id,
             result: { mode: "normal", storeError: { name, message, cause: name === "ErrnoError" ? "copy" : "open" } },
           });
-        else starts(m, post);
+        } else {
+          starts(m, post);
+        }
       },
       { store },
     );
@@ -1818,8 +1840,9 @@ test("a worker that could not open the file store: `started` says so, the store 
     await startWorker(eng, null, said).catch(() => {});
     assert.deepEqual(said.at(-1), wanted, name);
     assert.equal(store.sync, null, `${name}: the store is detached`);
-    if (name !== "VersionError")
+    if (name !== "VersionError") {
       assert.deepEqual(eng.storeError, { name, message, cause: name === "ErrnoError" ? "copy" : "open" });
+    }
   }
 });
 

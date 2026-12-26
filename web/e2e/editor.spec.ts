@@ -772,7 +772,9 @@ test("the log's formatting: echoes bold, output normal, errors red and bold, hin
       const hint = await styleOf(page, ".hint");
       expect(hint.color, `${theme}: the hint is muted`).toBe(hint.muted);
       expect(hint.weight).toBe("400");
-    } else await expect(log.locator(".explain")).toContainText("How to fix:");
+    } else {
+      await expect(log.locator(".explain")).toContainText("How to fix:");
+    }
   }
 
   await seedLog(page, [
@@ -787,7 +789,9 @@ test("the log's formatting: echoes bold, output normal, errors red and bold, hin
   if (isPhone(page)) {
     await page.getByRole("button", { name: "Log actions" }).click();
     await page.getByRole("menuitem", { name: "Download log" }).click();
-  } else await page.getByRole("button", { name: "Download log" }).click();
+  } else {
+    await page.getByRole("button", { name: "Download log" }).click();
+  }
 
   const file = await download;
   expect(file.suggestedFilename()).toBe("dofile.log");
@@ -808,8 +812,9 @@ test("Find in the log: every match counted and numbered in the log's order, Ente
   ]);
 
   const phone = isPhone(page);
-  if (phone) await view(page, "Log");
-  else {
+  if (phone) {
+    await view(page, "Log");
+  } else {
     await showUnsplitOutput(page, "graph");
   }
 
@@ -817,15 +822,18 @@ test("Find in the log: every match counted and numbered in the log's order, Ente
   if (phone) {
     await opener.click();
     await page.getByRole("menuitem", { name: "Find" }).click();
-  } else await opener.click();
+  } else {
+    await opener.click();
+  }
 
   const field = page.getByRole("searchbox", { name: "Find in the log" });
   await expect(field).toBeFocused();
-  if (!phone)
+  if (!phone) {
     await expect(page.getByRole("tablist", { name: "Output" }).getByRole("tab", { name: "Log" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
+  }
 
   await field.fill("regress");
   const count = page.locator(".findbar .count");
@@ -1029,8 +1037,9 @@ test("Clear log asks first: Cancel and Esc keep the log and the graphs, Clear lo
   await expect(log).toContainText("Try: help regress");
   expect(await page.evaluate(() => window.__dofile.state.graphs.value.length)).toBe(0);
 
-  if (phone) await expect(opener).toBeFocused();
-  else {
+  if (phone) {
+    await expect(opener).toBeFocused();
+  } else {
     await expect(opener).toBeDisabled();
     await expect(page.locator("body")).not.toBeFocused();
   }
@@ -1065,7 +1074,9 @@ test("Clear log is disabled while there is nothing to clear (the head alone), in
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Log actions" }).click();
     await expect(page.getByRole("menuitem", { name: "Clear log…" })).not.toHaveAttribute("aria-disabled", "true");
-  } else await expect(page.getByRole("button", { name: "Clear log…" })).toBeEnabled();
+  } else {
+    await expect(page.getByRole("button", { name: "Clear log…" })).toBeEnabled();
+  }
 });
 
 test("the error line keeps to its text when the tab is left and shown again", async ({ page }) => {
@@ -1248,8 +1259,11 @@ test("the notes at a run's end wrap in the Log pane, so Go to line stays in view
 
   const widths = isPhone(page) ? [page.viewportSize()!.width] : [1440, 1200, 900, 700];
   for (const width of widths) {
-    if (!isPhone(page)) await page.setViewportSize({ width, height: 800 });
-    else await view(page, "Log");
+    if (!isPhone(page)) {
+      await page.setViewportSize({ width, height: 800 });
+    } else {
+      await view(page, "Log");
+    }
 
     const log = page.getByRole("log", { name: "Log" });
     const go = log.getByRole("button", { name: "Go to line 17" });
@@ -1584,8 +1598,10 @@ test("Run: the run-head, the graph after its echo, the error line marked, Go to 
   if (phone) {
     await expect(page.locator(".phone-strip")).toContainText("r(111)");
     await expect(page.locator(".phone-strip")).toContainText("line 6");
-  } else
+  } else {
     await expect(statusBar(page)).toContainText("Last run: whole file (started with no locals) · r(111) at line 6");
+  }
+
   await log.getByRole("button", { name: "Go to line 6" }).click();
   await expect(page.locator(".cm-content")).toBeFocused();
   await expect(page.locator(".cm-line.cm-err-line")).toHaveText("summarize nosuch");
@@ -1606,8 +1622,12 @@ test("Run: the run-head, the graph after its echo, the error line marked, Go to 
   await page.keyboard.press("Shift+Home");
   await expect.poll(() => page.evaluate(() => window.__dofile.selection.value)).toEqual([7, 7]);
 
-  if (phone) await page.getByRole("button", { name: "Run line 7" }).click();
-  else await page.keyboard.press("ControlOrMeta+Enter");
+  if (phone) {
+    await page.getByRole("button", { name: "Run line 7" }).click();
+  } else {
+    await page.keyboard.press("ControlOrMeta+Enter");
+  }
+
   await ready(page);
 
   await expect.poll(() => page.evaluate(() => window.__dofile.state.lastRun.value?.kind)).toBe("selection");
@@ -1814,7 +1834,9 @@ test("Break: the run stops before a line, with a note, Go to line and no error m
   if (isPhone(page)) {
     const pill = page.locator(".btn.stop.pill .label:not([aria-hidden]) .pill-time");
     await expect(pill).toHaveText(/^\d+(\.\d)? s$/);
-  } else await expect(statusBar(page)).toContainText(/Running · \d/);
+  } else {
+    await expect(statusBar(page)).toContainText(/Running · \d/);
+  }
 
   const log = page.getByRole("log", { name: "Log" });
 
@@ -1828,7 +1850,9 @@ test("Break: the run stops before a line, with a note, Go to line and no error m
     await view(page, "Editor");
     await page.locator(".btn.stop.pill").click();
     await expect(views(page).getByRole("tab", { name: "Log" })).toHaveAttribute("aria-selected", "true");
-  } else await page.evaluate(() => window.__dofile.breakRun());
+  } else {
+    await page.evaluate(() => window.__dofile.breakRun());
+  }
 
   await ready(page);
   await expect.poll(() => page.evaluate(() => window.__dofile.state.lastRun.value?.rc)).toBe(1);

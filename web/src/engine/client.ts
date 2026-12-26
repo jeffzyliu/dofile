@@ -298,8 +298,10 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     if (part?.region) this.#showGraphics(part);
 
     const files = list.files.filter((f) => f.download);
-    if (part && !part.region)
+    if (part && !part.region) {
       files.push({ path: part.url, size: part.file.size, compressed: part.file.size, download: true });
+    }
+
     const total = list.download - (part?.region ? part.file.size : 0);
     const got = new Map<StartFile, number>();
     let received = 0;
@@ -345,8 +347,9 @@ export class EngineClient implements Reader, Lifecycle, Builds {
         count(f, n);
       }
 
-      if (n !== f.size)
+      if (n !== f.size) {
         throw fail(`${url}: ${n} bytes arrived, the build's list says ${f.size}`, "failed", { reason: "download" });
+      }
 
       // a browser compiles a .wasm while it arrives only when it has this type
       const type = f.path.endsWith(".wasm")
@@ -436,8 +439,10 @@ export class EngineClient implements Reader, Lifecycle, Builds {
 
     if (step.effect === "retry") this.#writePart(part, () => retryPart(region));
     if (step.effect === "land" && event.type === "fetched") this.#writePart(part, () => landPart(region, event.bytes));
-    if (step.effect === "fail" && event.type === "fetch-failed")
+    if (step.effect === "fail" && event.type === "fetch-failed") {
       this.#writePart(part, () => failPart(region, partReason(event.why)));
+    }
+
     if (step.effect === "fail-damaged") {
       const why = "the graphics files arrived damaged twice in a row; they are fetched again when next needed";
       void this.#uncache(part);
@@ -446,8 +451,9 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     }
 
     if ((step.effect === "fetch" || step.effect === "retry") && part.fetch) void this.#fetchGraphics(part, part.fetch);
-    if (part.listening && !listening)
+    if (part.listening && !listening) {
       globalThis.addEventListener?.("online", () => this.#partEvent(part, { type: "online" }), { once: true });
+    }
   }
 
   async #uncache(part: GraphicsPart): Promise<void> {
@@ -490,14 +496,16 @@ export class EngineClient implements Reader, Lifecycle, Builds {
         bytes = await this.#downloadGraphics(part, fetch, fresh);
       }
 
-      if (bytes.length !== part.file.size)
+      if (bytes.length !== part.file.size) {
         throw new Error(`${part.url}: ${bytes.length} bytes arrived, the build's list says ${part.file.size}`);
+      }
 
       // cached only beside start files that are cached already
-      if (!hit && cache && (await cache.match(part.heapURL)))
+      if (!hit && cache && (await cache.match(part.heapURL))) {
         await cache
           .put(part.url, new Response(bytes, { headers: { "Content-Type": "application/octet-stream" } }))
           .catch((e: any) => console.warn(`[dofile] graphics part not cached: ${e?.name}: ${e?.message}`));
+      }
     } catch (e: any) {
       why = `the graphics files could not be downloaded (${e?.message ?? e}); they are fetched again when next needed`;
     }
@@ -576,8 +584,9 @@ export class EngineClient implements Reader, Lifecycle, Builds {
 
     worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
       if ("stage" in data) return reply({ type: "stage", stage: data.stage });
-      if ("folderError" in data)
+      if ("folderError" in data) {
         return reply({ type: "crashed", cause: "folder", reason: "unknown", detail: data.folderError });
+      }
 
       if ("uncaught" in data) {
         const { message, ...error } = data.uncaught;
@@ -597,7 +606,7 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       if ("log" in data) return p.onLog?.(data.log);
 
       live.pending.delete(data.id);
-      if ("error" in data)
+      if ("error" in data) {
         p.reject(
           fail(data.error, "op", {
             name: data.name ?? "Error",
@@ -605,7 +614,9 @@ export class EngineClient implements Reader, Lifecycle, Builds {
             ...(data.saved && { saved: data.saved }),
           }),
         );
-      else p.resolve(data.result);
+      } else {
+        p.resolve(data.result);
+      }
     };
 
     worker.onerror = (e: any) => {
@@ -660,8 +671,9 @@ export class EngineClient implements Reader, Lifecycle, Builds {
         if (storeError) this.store?.attach(null);
 
         // another tab, on a newer build, has upgraded the store
-        if (storeError?.name === "VersionError")
+        if (storeError?.name === "VersionError") {
           return reply({ type: "start-failed", reason: "updated", detail: storeError.message });
+        }
 
         live.facts = { about, startup, storeError };
         reply(storeError ? { type: "started", storeFailure: storeError.cause } : { type: "started" });
@@ -717,8 +729,11 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     // Pyodide reads the buffer, then writes 0: a SIGINT stored between the two is lost (about 1 Break in 100 in
     // WebKit). So it is repeated until the run answers; one too many does no harm.
     const again = setInterval(() => {
-      if (this.#live !== live || live.run !== run) clearInterval(again);
-      else Atomics.store(buffer, 0, SIGINT);
+      if (this.#live !== live || live.run !== run) {
+        clearInterval(again);
+      } else {
+        Atomics.store(buffer, 0, SIGINT);
+      }
     }, SIGINT_REPEAT_MS);
   }
 

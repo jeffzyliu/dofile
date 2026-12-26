@@ -96,8 +96,11 @@ export async function serve(upstream: number, rewrite = (html: string) => html) 
         waiting.set(id, ({ value, error }) => {
           clearTimeout(timer);
           waiting.delete(id);
-          if (error === undefined) resolve(value as R);
-          else reject(new Error(`in the page: ${error}`));
+          if (error === undefined) {
+            resolve(value as R);
+          } else {
+            reject(new Error(`in the page: ${error}`));
+          }
         });
 
         queue.push({ id, code: `(${fn})(${args.map((a) => JSON.stringify(a) ?? "undefined").join()})` });

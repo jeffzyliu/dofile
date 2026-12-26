@@ -9,8 +9,11 @@ export const saved = {
   },
   set(key: string, value: string | null) {
     try {
-      if (value === null) globalThis.localStorage?.removeItem(key);
-      else globalThis.localStorage?.setItem(key, value);
+      if (value === null) {
+        globalThis.localStorage?.removeItem(key);
+      } else {
+        globalThis.localStorage?.setItem(key, value);
+      }
     } catch {}
   },
 };

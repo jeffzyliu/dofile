@@ -158,11 +158,12 @@ test("tabs: a second file opens a second tab; a tab with no edits closes at once
     if (isPhone(page)) {
       await page.getByRole("button", { name: /a\.do, unsaved changes\. Open files/ }).click();
       await page.getByRole("menuitem", { name: "Close a.do" }).click();
-    } else
+    } else {
       await page
         .getByRole("tablist", { name: "Open files" })
         .getByRole("tab", { name: /^a\.do/ })
         .press("Delete");
+    }
     await expect(ask).toBeVisible();
   };
 
@@ -192,9 +193,12 @@ test("tabs: a second file opens a second tab; a tab with no edits closes at once
   await expect.poll(() => openTabs(page)).toEqual(["b.do"]);
   await expect(toastOf(page)).toHaveText("Saved a.do");
 
-  if (!isPhone(page))
+  if (!isPhone(page)) {
     await expect(page.getByRole("tablist", { name: "Open files" }).getByRole("tab", { name: "b.do" })).toBeFocused();
-  else await expect(page.locator(".cm-content")).toBeFocused();
+  } else {
+    await expect(page.locator(".cm-content")).toBeFocused();
+  }
+
   await settle(page);
   expect(await movesOf(page)).toEqual(isPhone(page) ? ["textbox:2"] : ["tab:b.do×"]);
 
@@ -202,11 +206,12 @@ test("tabs: a second file opens a second tab; a tab with no edits closes at once
   await row(page, /^a\.do/).click();
   await expect.poll(() => openTabs(page)).toEqual(["b.do", "a.do"]);
   await markDirty(page, "a.do");
-  if (!isPhone(page))
+  if (!isPhone(page)) {
     await page
       .getByRole("tablist", { name: "Open files" })
       .getByRole("tab", { name: /^a\.do/ })
       .focus();
+  }
 
   await again();
   await recordMoves(page);

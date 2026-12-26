@@ -144,8 +144,9 @@ export function startRename(path: string, draft?: Renaming["draft"]) {
 /** Draws the field at once and writes nothing yet: iOS raises the keyboard only for a focus made inside the tap. */
 export function startDraft(kind: keyof typeof NEW_NAMES, dir: string) {
   const what = kind === "file" ? "file" : "folder";
-  if (store.blocked)
+  if (store.blocked) {
     return fail(`New ${what}`, `Couldn't create the ${what}`)(new Error("the files are another tab's"));
+  }
 
   unfold(dir);
   currentDir.value = dir;

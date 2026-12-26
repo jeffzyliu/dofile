@@ -52,23 +52,28 @@ function* renameNow(io: Io, from: string, to: string, progress: { isRenamed: boo
     throw e;
   } finally {
     // a rename that times out ends this body with no error (file-turns.ts), and the store may still do it
-    if (progress.isRenamed) tabsAside.close();
-    else tabsAside.putBack({ mayGetFile: !isRefused });
+    if (progress.isRenamed) {
+      tabsAside.close();
+    } else {
+      tabsAside.putBack({ mayGetFile: !isRefused });
+    }
   }
 
   const before = new Set(tabs.value.map((t) => t.path));
   runMoved(from, to);
 
   for (const b of banners.value)
-    if (b.b === "reset" && b.run?.path !== undefined && within(b.run.path, from))
+    if (b.b === "reset" && b.run?.path !== undefined && within(b.run.path, from)) {
       addBanner({ ...b, run: { ...b.run, path: movedPath(b.run.path, from, to) } });
+    }
 
   // read before any tab moves, so that none shows its new name as the wrong kind meanwhile
   const reads = new Map<string, { was: string; text: string | null | Error }>();
   for (const t of tabs.value.filter((t) => within(t.path, from))) {
     const p = movedPath(t.path, from, to);
-    if (kindOf(p) === "text" && willRetype(t.path, "text"))
+    if (kindOf(p) === "text" && willRetype(t.path, "text")) {
       reads.set(p, { was: t.path, text: new Error("the store did not give the file") });
+    }
   }
 
   try {
@@ -92,9 +97,11 @@ function moveTabs(
     for (const p of moved(from, to)) {
       const kind = kindOf(p);
       if (!willRetype(p, kind)) continue;
-      if (kind === null) close(p);
-      else if (kind === "dta") retype(p);
-      else {
+      if (kind === null) {
+        close(p);
+      } else if (kind === "dta") {
+        retype(p);
+      } else {
         const text = reads.get(p)?.text;
         if (text === undefined) continue;
         if (text instanceof Error) {
@@ -103,8 +110,11 @@ function moveTabs(
           continue;
         }
         noteNotText(p, text);
-        if (text === null) close(p);
-        else retype(p, text);
+        if (text === null) {
+          close(p);
+        } else {
+          retype(p, text);
+        }
       }
     }
   });
@@ -155,13 +165,16 @@ export async function createEntry(kind: keyof typeof NEW_NAMES, dir = "", name?:
     const taken = [...listed, ...tabs.value].map((f) => f.path);
     const path = name === undefined ? freePath(dir, NEW_NAMES[kind], taken) : joinPath(dir, name);
     const there = listed.find((f) => f.path === path) ?? null;
-    if (there || isOpenUnsaved(path) || (kind === "folder" && tabs.value.some((t) => t.path === path)))
+    if (there || isOpenUnsaved(path) || (kind === "folder" && tabs.value.some((t) => t.path === path))) {
       throw new StoreConflict(`${path} already exists`, there);
+    }
 
     if (kind === "file") {
       yield* io.write(path, new Uint8Array(0), "absent");
       followEmptied(path);
-    } else yield* io.mkdir(path);
+    } else {
+      yield* io.mkdir(path);
+    }
     return path;
   });
 }
@@ -193,8 +206,11 @@ export async function zipFolder(dir: string): Promise<File> {
 export async function downloadEntry(path: string): Promise<void> {
   const info = files.value.find((f) => f.path === path);
   try {
-    if (info?.dir) saveAs(await zipFolder(path));
-    else saveAs(new File([new Uint8Array(await store.read(path))], baseName(path)));
+    if (info?.dir) {
+      saveAs(await zipFolder(path));
+    } else {
+      saveAs(new File([new Uint8Array(await store.read(path))], baseName(path)));
+    }
   } catch (e) {
     console.warn(`[dofile] download ${path}: ${(e as Error)?.message ?? e}`);
     say(`${baseName(path)} couldn't be downloaded`);

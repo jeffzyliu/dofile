@@ -26,8 +26,9 @@ export default async function globalSetup() {
     );
 
   const startFiles = new URL("start-files.json", LOCAL_EDITOR_URL).href;
-  if ((await get(startFiles)) !== readFileSync(new URL("start-files.json", folder(EDITOR_OUT)), "utf8"))
+  if ((await get(startFiles)) !== readFileSync(new URL("start-files.json", folder(EDITOR_OUT)), "utf8")) {
     throw stale(startFiles, EDITOR_OUT);
+  }
 
   const landing = await get(LOCAL_SITE_URL);
   if (landing !== readFileSync(new URL("index.html", folder(SITE_OUT)), "utf8")) throw stale(LOCAL_SITE_URL, SITE_OUT);
@@ -35,6 +36,7 @@ export default async function globalSetup() {
 
   const assets = new URL("assets/", folder(EDITOR_OUT));
   const scripts = readdirSync(assets).filter((f) => f.endsWith(".js"));
-  if (!scripts.some((f) => readFileSync(new URL(f, assets), "utf8").includes(LOCAL_SITE_URL)))
+  if (!scripts.some((f) => readFileSync(new URL(f, assets), "utf8").includes(LOCAL_SITE_URL))) {
     throw wrongAddresses(`web/${EDITOR_OUT}/assets`);
+  }
 }

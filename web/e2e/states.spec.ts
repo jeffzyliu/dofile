@@ -321,8 +321,11 @@ test("a banner that goes with the focus in it hands the focus on: the editor, or
   const more = page.getByRole("button", { name: "More actions" });
 
   const handedOn = async () => {
-    if (phone) await expect(more).toBeFocused();
-    else await expect.poll(() => inEditor(page)).toBe(true);
+    if (phone) {
+      await expect(more).toBeFocused();
+    } else {
+      await expect.poll(() => inEditor(page)).toBe(true);
+    }
   };
   const run = { kind: "command", fresh_locals: false };
 
@@ -368,8 +371,11 @@ test("the editor's and the Files pane's banners hand the focus on too: save-fail
     await page.keyboard.press("Enter");
     await expect(press).toHaveCount(0);
 
-    if (phone && view !== "editor") await expect(more, `${banner.b}: ${button}`).toBeFocused();
-    else await expect.poll(() => inEditor(page), `${banner.b}: ${button}`).toBe(true);
+    if (phone && view !== "editor") {
+      await expect(more, `${banner.b}: ${button}`).toBeFocused();
+    } else {
+      await expect.poll(() => inEditor(page), `${banner.b}: ${button}`).toBe(true);
+    }
   }
 });
 
@@ -411,8 +417,11 @@ test("the storage, store-failed and download-failed banners hand the focus on to
     await dismiss.focus();
     await page.keyboard.press("Enter");
     await expect(dismiss).toHaveCount(0);
-    if (phone && view !== "editor") await expect(more, banner.b).toBeFocused();
-    else await expect.poll(() => inEditor(page), banner.b).toBe(true);
+    if (phone && view !== "editor") {
+      await expect(more, banner.b).toBeFocused();
+    } else {
+      await expect.poll(() => inEditor(page), banner.b).toBe(true);
+    }
   }
 });
 
@@ -433,8 +442,11 @@ test("a dialog whose opener has left the page gives the focus to the editor, or 
   await showEngine(page, { s: "none" });
   await expect(dlg).toHaveCount(0);
 
-  if (phone) await expect(page.getByRole("button", { name: "More actions" })).toBeFocused();
-  else await expect.poll(() => inEditor(page)).toBe(true);
+  if (phone) {
+    await expect(page.getByRole("button", { name: "More actions" })).toBeFocused();
+  } else {
+    await expect.poll(() => inEditor(page)).toBe(true);
+  }
 });
 
 test("with a .dta tab active, a banner that goes with the focus hands it to that tab, in one move", async ({
@@ -551,8 +563,11 @@ test("one clock: the Break pill, the status bar and the banners agree, and Stopp
   for (let k = 0; k <= 50; k++) {
     const t = fmt(9000 + 100 * k);
     await expect(banner.locator("b").first()).toHaveText(t);
-    if (isPhone(page)) await expect(pill).toHaveText(t);
-    else await expect(status).toHaveText(new RegExp(`· ${t.replace(".", "\\.")}$`));
+    if (isPhone(page)) {
+      await expect(pill).toHaveText(t);
+    } else {
+      await expect(status).toHaveText(new RegExp(`· ${t.replace(".", "\\.")}$`));
+    }
     await page.clock.runFor(100);
   }
 
@@ -574,8 +589,12 @@ test("one clock: the Break pill, the status bar and the banners agree, and Stopp
 
       await expect(statusBar(page)).toContainText(` ${fmt(20_000 + 100 * k)}`);
     }
-    if (k < 10) await expect(keep).toHaveCount(0);
-    else if (k > 10) await expect(keep).toBeFocused();
+    if (k < 10) {
+      await expect(keep).toHaveCount(0);
+    } else if (k > 10) {
+      await expect(keep).toBeFocused();
+    }
+
     await page.clock.runFor(100);
   }
 

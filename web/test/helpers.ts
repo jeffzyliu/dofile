@@ -43,8 +43,9 @@ export async function until(ok: () => boolean, what: string | (() => string), bu
   const end = "ms" in budget ? performance.now() + budget.ms : Infinity;
   const tries = "tries" in budget ? budget.tries : Infinity;
   for (let i = 0; !ok(); i++) {
-    if (i >= tries || performance.now() > end)
+    if (i >= tries || performance.now() > end) {
       assert.fail(`gave up (${JSON.stringify(budget)}): ${typeof what === "string" ? what : what()}`);
+    }
     await sleep(every);
   }
 }

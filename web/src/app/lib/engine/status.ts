@@ -132,8 +132,9 @@ export function statusParts(i: StatusInput, form: StatusForm): StatusPart[] {
       { t: "affiliation", short: "Not affiliated with StataCorp", full: AFFILIATION },
     );
 
-    if (engineLoading(st)) parts.push({ t: "note", text: "You can edit and upload while it starts" });
-    else if (i.persisted !== null) {
+    if (engineLoading(st)) {
+      parts.push({ t: "note", text: "You can edit and upload while it starts" });
+    } else if (i.persisted !== null) {
       parts.push({
         t: "note",
         text: i.persisted ? "Files are kept in this browser" : "Files may be cleared by this browser",

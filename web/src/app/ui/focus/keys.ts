@@ -21,10 +21,16 @@ export function roveKey(
   const across = axis !== "y";
   const down = axis !== "x";
   let to: number;
-  if (e.key === "Home") to = 0;
-  else if (e.key === "End") to = count - 1;
-  else if ((across && e.key === "ArrowRight") || (down && e.key === "ArrowDown")) to = at + 1;
-  else if ((across && e.key === "ArrowLeft") || (down && e.key === "ArrowUp")) to = at - 1;
-  else return null;
+  if (e.key === "Home") {
+    to = 0;
+  } else if (e.key === "End") {
+    to = count - 1;
+  } else if ((across && e.key === "ArrowRight") || (down && e.key === "ArrowDown")) {
+    to = at + 1;
+  } else if ((across && e.key === "ArrowLeft") || (down && e.key === "ArrowUp")) {
+    to = at - 1;
+  } else {
+    return null;
+  }
   return wrap ? ((to % count) + count) % count : Math.min(Math.max(to, 0), count - 1);
 }
