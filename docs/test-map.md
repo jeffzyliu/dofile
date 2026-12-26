@@ -150,8 +150,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
 - `app-clock.test.ts`: the clock of the run, Break and start timers (`app/state/clock.ts`): ticking only while a run or a load is on, and `startClock()`'s stop.
 - `app-theme-tabs.test.ts`: the theme button and `startTheme`; strict UTF-8 (`decodeText`).
 - `app-dta.test.ts`: `readDta` (`app/controllers/dta.ts`): one describe_file per .dta file and version, even when its tab is mounted again
-- `command-bar.test.ts`: `barButton` (`app/controllers/start.ts`), the off and disabled rule of the Import and Load buttons.
   while the first is pending; a failed call is asked again.
+- `command-bar.test.ts`: `barButton` (`app/controllers/start.ts`), the off and disabled rule of the Import and Load buttons.
 - `app-matrix.test.ts`: the Results tab's matrix protocol (`app/views/output/matrix.ts`): a read's loading entry and answer, an error,
   the answer dropped when the results were replaced, the matrix hidden or read again meanwhile; the request names the
   results' run, and a refused answer (or results replaced before it) opens and copies nothing and says so; Copy of an
@@ -221,14 +221,14 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   the keystroke typed while it waits, a refusal's banner, a rename or a delete before it, a rename while it writes, a
   rename that retypes its tab, and the Save rule (an upload's Replace, "Reload from the run", a run's text shown cancel a
   pending Save; a run that keeps the edits does not), a Save pressed while a reload's or a run's read waits (cancelled: the
-  read's turn comes first, 03-F5) or before it (it writes, and the read takes its text), and an upload's Replace answered
+  read's turn comes first) or before it (it writes, and the read takes its text), and an upload's Replace answered
   while a Save waits (the Save writes first; the upload asks again, and Replace leaves the upload, clean).
   It pins what a Save writes (the text when pressed, under the tab's name and in the form that name takes) and where its
   outcome lands (dot, noted form, banners, toast and spoken failure on the tab it took, by the name it has then; nothing
   on a tab closed or reopened since).
 - `turns.test.ts`: the order of the page's file changes (`app/controllers/file-turns.ts`) over fake-indexeddb: a turn body's store
   calls and errors (one thrown at once too), a yield that is not a store operation and a turn started inside a body refused, the time limit
-  (`TurnTimeout`; the late write still applied, before the next turn's calls), the store's own order (02-F10), Delete
+  (`TurnTimeout`; the late write still applied, before the next turn's calls), the store's own order, Delete
   all's list taken in its turn.
 - `promise-queue.test.ts`: the queue behind turns and uploads (`app/lib/async/promise-queue.ts`): one
   task at a time in order, each call's value, a failed task rejects its call and the queue goes on, two queues
@@ -241,9 +241,9 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   (`about`, `startup`, `storeError`) are the live worker's, none after an ending or before a start is complete.
   - The lazy graphics part's page side, with a shared buffer: the header pending, then landed with the bytes; damaged:
     dropped from the Cache, a copy counted, fetched again with `cache: "reload"`; a second damaged copy in a row fails the
-    part with no fetch until a graph's `again`, and drops it from the Cache (decision B); failed: the reason written,
-    then the worker's `again` and the browser's `online` fetch it again, with one `online` listener per part (decision
-    B's failure sets it too). An `again` or `damaged` from an ended worker, or naming a copy the page has replaced (two
+    part with no fetch until a graph's `again`, and drops it from the Cache; failed: the reason written,
+    then the worker's `again` and the browser's `online` fetch it again, with one `online` listener per part (that
+    failure sets it too). An `again` or `damaged` from an ended worker, or naming a copy the page has replaced (two
     graphs saying one damage, race 13's late `damaged`, a late `again`), is dropped. The progress the listeners see, read
     from the region (a miss with its bytes, a damage, a failed re-fetch, a retry, a Cache hit); an older build's part, its
     download still on its way, says nothing to them, and once failed is not fetched again when the browser is back
@@ -281,7 +281,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   the fresh copy waits, not saying it, and the fresh copy is written while idle); damage the page has not acted on is
   said by the next graph, and the one after waits rather than unpack that copy again; a read of the part that throws is
   not damage, in a graph, an idle step or the browser decoder's own task: nothing is posted, the graph's reason promises
-  no fetch, no error escapes, and that copy is drawn or written later; finding 15: a warm step's throw is a warning that
+  no fetch, no error escapes, and that copy is drawn or written later; a warm step's throw is a warning that
   stops the warm-up (no `damaged`, no further step), and a graph draws.
 - `store.test.ts`: IndexedDB file store: journalling, transactions and recovery, zip, `persist()`, engine lock; `write`'s
   expectation (`StoreConflict`), `info`, two writes in one millisecond.
@@ -327,7 +327,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
     blocks).
   - Pasted lines: joined, stopping at a refused or failed line or before a block.
   - The held-Enter rule, the error mark's rule, Save's key on several layouts.
-  - A file's form that Save keeps (`formOf`, `lineBreakOf`, `dropsBom`, `savedForm`); a run's version of an open file.
+  - A file's form that Save keeps (`formOf`, `savedForm`); a run's version of an open file.
 - `straighten.test.ts`: straight quotes for typed text (`src/stata/straighten.ts`): which `inputType`s count, the caret
   kept.
 - `output.test.ts`: the Output tabs' logic (`app/lib/output/format.ts`, and sizes: `app/lib/files/bytes.ts`): number formats, missing values, a matrix as text,
