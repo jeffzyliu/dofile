@@ -1,7 +1,9 @@
-# Code style
+---
+paths:
+  - "web/**/*.{ts,tsx,css,grit}"
+---
 
-How we write TypeScript and UI code. Nothing here is about one project: a project's own names, files, checks and exceptions
-belong in its own documents.
+# Code style (web/)
 
 ## Comments
 
@@ -47,41 +49,6 @@ exports.
   - a file meant to be read from top to bottom keeps its order, with each helper beside what it serves, and says so;
   - a file written as a story, with few exports for its length, ends with one `export { ... }` list.
 - **A section heading moves with its items:** after a reorder, check that each still heads what it names.
-
-## Shared UI pieces
-
-Shared components and hooks are a small library: a consumer learns one contract.
-
-- **A component that draws its own element owns it.** It takes no element. One that exposes its root takes the standard
-  `ref` prop.
-- **A hook that acts on an element takes a function that finds it,** never a ref or an element, and calls it when the
-  element is used (a layout effect, an event handler), never while rendering.
-- **A hook returns the ref to attach.** A consumer makes a ref only for its own use.
-- **A function called at event time with the element in hand takes the element.**
-- **Options are one object after what is acted on,** never a list of positional flags or a boolean positional parameter.
-
-## Naming
-
-- **A name states nothing false.** Text is not a path, `next` is not the last, `At` is a time or a position, `MB`
-  is not MiB.
-- **One word per concept, one concept per word.** A project's glossary fixes its domain words.
-- **Length follows lifetime.** A `const` in a callback or a function under about ten lines may be short. A `let`,
-  module state, or anything live across a loop or an `await` says what it holds.
-- **The kind is in the name:** `...Count`, plurals, `...Paths`, `xByKey`, and the unit (`Ms`, `S`, `Px`,
-  `Bytes`, `Mib`). A 1-based position is a `number`, not an `index`.
-- **Booleans:** a bare adjective is fine when the owner supplies the subject or it mirrors a DOM attribute
-  (`disabled`, `open`). Otherwise `is`, `has`, `can`, `will` or a participle with its context. Never
-  negated, never a bare noun or verb.
-- **Functions:** an action is a verb; a pure derivation may be a noun; a notification is past tense (`ended`); a
-  predicate is `is`, `has` or `can`. A participle never names something that returns a non-boolean or has effects.
-- **A promise executor's callbacks** are `resolve` and `reject` (`_` for an unused first one).
-- **Two index spaces get two names.**
-- **A field and the local that feeds it share a name.** A name from another system (a wire format) stays as it is and is
-  translated once.
-- **Short names are a closed list,** kept by the project.
-- **No type name shadows a DOM global** (`Event`, `Request`, `Storage`).
-- **A name that needs five words** is a sign to extract.
-- **A rename has its own commit,** never shared with a spacing change.
 
 ## Imports
 

@@ -7,7 +7,9 @@ dist/
 .pytest_cache/
 .dofile/
 tests_opendta/compat/out/
-.claude/
+# everything local but the rules
+.claude/*
+!.claude/rules/
 # screenshots of other people's sites, for the moodboard only (links in docs/design/moodboard/README.md)
 docs/design/moodboard/refs/
 # candidate fonts for the specimen; fetched by the command in docs/design/specimen/README.md

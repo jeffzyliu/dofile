@@ -552,7 +552,7 @@ Pull requests into `audit/3-close`, in series, each reviewed in a fresh context.
 | 4 | `ui/` and `views/` | the same, with the view folders of (c) addendum 2 (and their root, `#views/*`) and `cardTheme` moved to `lib/`; then `useFilenamingConvention` and one import rule per layer, as errors |
 | 5 | Exports last | `useExportsLast` as an error, with the marked exceptions of (a)'s addendum |
 | 6 | State modules | shapes W and A of (b), no loose top-level `let`, effects started from `main.tsx`, and the guard test that every writable signal is in `S` |
-| 7 | The glossary | `web/CLAUDE.md`'s words applied across `web/` and SPEC section 6 |
+| 7 | The glossary | the words of `.claude/rules/web-naming.md` applied across `web/` and SPEC section 6 |
 
 - **A file moves once, to its final path and name.** This replaces the separate rename step of the summary's order: two
   passes would rewrite every importer twice. A move's commit changes only paths, specifiers and the docs that name them,

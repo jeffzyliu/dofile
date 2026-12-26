@@ -40,43 +40,41 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   `npm run format` at the end of a task or before a commit, not after every edit. A `// @ts-expect-error` covers one
   line: if Biome would split the statement under it, put a `// biome-ignore format:` line above.
   `src/stata/commands.json` is generated (`npm run commands`, which CI checks) and not formatted.
-- **TypeScript that Node can run as is.** `src/engine/`, the controllers, `test/`, `e2e/`, `scripts/` and the two configs have real annotations (no JSDoc
-  types; one `tsconfig.json` covers them all); Node strips the types, so imports spell the `.ts` extension and only erasable syntax is allowed (no `enum`,
-  `namespace` or constructor parameter properties; `npm run check` enforces it). The engine's types are
-  `src/engine/types.ts`; keep them and SPEC section 6 in step.
-- **Code style: `web/STYLE.md`.** Read it, and the Glossary below, before writing or reviewing code here. What a tool
-  checks is written only in the tool: `biome.json`, `biome/architecture.grit` and the tests named below.
+- **TypeScript that Node can run as is.** Node strips the types, so only erasable syntax is allowed. The engine's types
+  are `src/engine/types.ts`; keep them and SPEC section 6 in step.
+- **Code style and the glossary: `.claude/rules/web-*.md`** (code style, names, components and hooks). Claude Code loads
+  each one when it reads a file the rule covers; anyone else reads them before writing or reviewing code here. What a
+  tool checks is written only in the tool: `biome.json`, `biome/architecture.grit` and the tests named below.
 - **State.** One module of signals per owner, in `src/app/state/` (`engine.ts`, `files.ts`, `run.ts`, `layout.ts`,
-  `notices.ts`, `saved.ts`, `theme.ts`, `clock.ts`; `output.ts`: the Output tabs; `focus-targets.ts`: who takes the focus), except the open tabs:
-  `src/app/controllers/documents.ts` keeps one record per tab, its `tabs`, `activeTab` and `selection` are computeds over them,
-  and a tab changes only through its functions (it needs no view; the editor attaches its view on mount). A state module
-  imports only types, `src/app/lib/` (code with no state, in groups by what it is about), `engine/types.ts`, the signals package and other state modules. It has one of two shapes: a controller owns the state (read-only exports and one `...Writer` object,
-  which only that controller names), or the module does (private signals and exported functions that write them); `run.ts` has both. The views' own signals
-  (`split`, `outputTab` and `wrap` in `layout.ts`, and `output.ts`'s) are exported writable. No module of `state/`,
-  `lib/`, `ui/` or `views/` has a top-level `let`; a controller has at most one, for its run-time data (a record when it is more than one value). None starts
-  anything when imported: `main.tsx` calls the `start...()` functions. The tests read
-  the modules joined as `S` (`test/state-all.ts`); the test hook's `state` is the same join, with the controllers' writable signals (`resetState()` resets them all). A signal with one owner is exported `ReadonlySignal`, so a view
-  that assigns it fails `npm run check`. The controllers (`src/app/controllers/engine.ts`, `run.ts`, `files.ts`, `start.ts`) are `.ts`
-  files that import no `.tsx`, tested in Node (`test/app-*.test.ts`, on `test/wiring.ts`; each file starts from
-  `resetState()`). Views read signals and call the controllers' actions; they never call the transport or the machine.
-  Dialogs and banners go through the registries `views/dialogs/index.tsx` and `views/banners/index.tsx`, one view per kind; shared UI pieces are in `src/app/ui/`.
-- **Views.** `src/app/views/App.tsx` places the views. A folder there is a boundary: its `index.tsx` exports one component,
-  imported as `#views/<folder>`, and nothing else in it is imported from outside. A view takes only its direct children: what two
-  views need goes down a layer (`ui/`, `controllers/`, `state/`, `lib/`), and `App.tsx` hands one view to another as a prop
-  (a pane's `banners`). A phone piece sits next to its desktop counterpart, and components read `isPhone` rather than take a `phone` prop. Toolbar buttons share one
-  height (`--control` in `tokens.css`), a pane head's controls another (`--control-sm`).
-- **One state machine decides the engine's state: `src/engine/machine.ts`.** `transition(machine, event)` is pure (type
-  imports only, no clock, timer, console or top-level `let`/`var`; the time comes in the event) and returns the next state
-  and the effects. Its state names are the `engine` signal's, `<html data-engine>`'s and SPEC section 5's. **Nothing
-  outside it decides a state**: no counter or flag in the transport or the controllers. A view asks
-  `src/app/lib/engine/predicates.ts` (`engineUp`, `runOn`, `takesRun`, ...) about a group of states rather than spell the set
-  (`test/imports.test.ts` finds most such sets); it may compare one state's name to choose what it draws (`RunControls.tsx`,
-  `EngineBanners.tsx`, `DownloadDialog.tsx`).
-  The groups are written once, in `machine.ts`'s `GROUPS`; `predicates.ts` and `app/controllers/engine.ts` are the only files in `src/app/` that
-  import machine values. A control that exists to send an event asks `accepts(state, type)` (`takesRun`). To add a
-  state, event or effect, change its tables (and place the state in SPEC section 5's states x groups table); the compiler and
-  `test/machine.test.ts` then say what else must follow. After a change to a cell, run
-  `PRINT_SPEC_MATRIX=1 node --test test/machine.test.ts` and paste the tables into SPEC section 5 (a test compares them).
+  `notices.ts`, `saved.ts`, `theme.ts`, `clock.ts`; `output.ts`: the Output tabs; `focus-targets.ts`: who takes the
+  focus), except the open tabs: `src/app/controllers/documents.ts` keeps one record per tab, its `tabs`, `activeTab` and
+  `selection` are computeds over them, and a tab changes only through its functions (it needs no view; the editor
+  attaches its view on mount). A state module has one of two shapes: a controller owns the state (read-only exports and
+  one `...Writer` object), or the module does (private signals and exported functions that write them); `run.ts` has
+  both. The views' own signals (`split`, `outputTab` and `wrap` in `layout.ts`, and `output.ts`'s) are exported
+  writable. A controller keeps its run-time data in one top-level `let` (a record when it is more than one value).
+  Importing a module starts nothing: `main.tsx` calls the `start...()` functions. The tests read the modules joined as
+  `S` (`test/state-all.ts`); the test hook's `state` is the same join, with the controllers' writable signals
+  (`resetState()` resets them all). A signal with one owner is exported `ReadonlySignal`. The controllers
+  (`src/app/controllers/`) are tested in Node (`test/app-*.test.ts`, on `test/wiring.ts`; each file starts from
+  `resetState()`). Views read signals and call the controllers' actions. Dialogs and banners go through the registries
+  `views/dialogs/index.tsx` and `views/banners/index.tsx`, one view per kind; shared UI pieces are in `src/app/ui/`.
+- **Views.** `src/app/views/App.tsx` places the views. A folder there is a boundary, entered by its `index.tsx`. What
+  two views need goes down a layer (`ui/`, `controllers/`, `state/`, `lib/`), and `App.tsx` hands one view to another as
+  a prop (a pane's `banners`). A phone piece sits next to its desktop counterpart, and components read `isPhone` rather
+  than take a `phone` prop. Toolbar buttons share one height (`--control` in `tokens.css`), a pane head's controls
+  another (`--control-sm`).
+- **One state machine decides the engine's state: `src/engine/machine.ts`.** `transition(machine, event)` is pure (the
+  time comes in the event) and returns the next state and the effects. Its state names are the `engine` signal's, `<html
+  data-engine>`'s and SPEC section 5's. **Nothing outside it decides a state**: no counter or flag in the transport or
+  the controllers. A view asks `src/app/lib/engine/predicates.ts` (`engineUp`, `runOn`, `takesRun`, ...) about a group
+  of states rather than spell the set; it may compare one state's name to choose what it draws (`RunControls.tsx`,
+  `EngineBanners.tsx`, `DownloadDialog.tsx`). The groups are written once, in `machine.ts`'s `GROUPS`; `predicates.ts`
+  and `app/controllers/engine.ts` are the only files in `src/app/` that import machine values. A control that exists to
+  send an event asks `accepts(state, type)` (`takesRun`). To add a state, event or effect, change its tables (and place
+  the state in SPEC section 5's states x groups table); the compiler and `test/machine.test.ts` then say what else must
+  follow. After a change to a cell, run `PRINT_SPEC_MATRIX=1 node --test test/machine.test.ts` and paste the tables into
+  SPEC section 5 (a test compares them).
 - **Who constructs, who connects, who decides.** Only `src/main.tsx` makes the transport (`EngineClient`,
   `src/engine/client.ts`) and the engine lock and calls `connectFiles`, `connectRun`, `connectEngine` and `open()`. The
   transport decides nothing. The controller `src/app/controllers/engine.ts` feeds events in, performs effects, and writes the
@@ -146,23 +144,6 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   (`scripts/site-pages.ts`); an unknown one fails `test/site.test.ts`.
 - **The sample** is `sample/`; `npm run sample` rebuilds its data and the generated `src/app/controllers/sample-files.ts` (a test
   fails when it is stale). Under `?test` the first-visit sample is off unless the URL has `?sample`.
-
-## Glossary
-
-One word per concept. Names that cross a boundary (the worker protocol, `start-files.json`, state tags, SPEC, the DOM)
-keep their spelling. Biome bans the old names that are never right; these need judgment:
-
-- **`ticket`:** the number of a request the machine issued.
-- **`unpack`, `decoder`:** decompression, and which one does it. `decode` is for text.
-- **`built`, `buildId`:** a build's number and its string. **`Build`:** what `mount` needs of the start files.
-- **`browser`:** the Python module `dofile.browser`, never the web browser.
-- **`EditorTab`:** a file open in the editor; `tab` alone only in editor and files code, `editorTab` elsewhere.
-  **`outputTab`:** a tab of the Output pane. **`phoneView`:** what the phone's bottom bar picks. **`browserTab`,
-  `otherTab`:** tabs of the web browser.
-- **`engineLock`:** the Web Lock that lets one browser tab own the engine.
-- **`run`:** a run's record; a count says what it counts (`engineRuns`, `runsInFlight`).
-- **`snapshotStart`, `snapshotURL`, `snapshotFiles`, `heap`:** whether a start uses the snapshot, its folder, its files,
-  and the memory image in it.
 
 ## Python files the page runs (`src/dofile/`, web demo only)
 
