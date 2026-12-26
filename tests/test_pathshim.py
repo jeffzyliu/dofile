@@ -16,6 +16,7 @@ PREFIXES = {"windows": r"C:\Users\alice\proj", "posix": "/nonexistent/alice/proj
 
 @pytest.fixture
 def shim(tmp_path):
+    pathshim.start_run()
     for d in ("data", "out", "code"):
         (tmp_path / d).mkdir()
     (tmp_path / "code" / "sub.do").write_text("display 40 + 2\n")
@@ -184,6 +185,92 @@ def test_a_write_goes_to_the_paths_folder_not_to_a_same_named_file_above_it(shim
     assert case == "erase" or "out/d.dta in the working folder)" in r.log  # capture hides the note
     assert (root / "d.dta").read_bytes() == raw
     assert (root / "out" / "d.dta").exists() == (case != "erase")
+
+
+@pytest.mark.parametrize("prefix", PREFIXES)
+@pytest.mark.parametrize("case", FOLDER_WINS)
+def test_a_write_to_a_folder_that_is_not_here_leaves_a_same_named_file_at_the_top(shim, case, prefix):
+    eng, root = shim
+    raw = (root / "data" / "d.dta").read_bytes()
+    (root / "d.dta").write_bytes(raw)
+    folder = PREFIXES[prefix] + "/output"
+    (root / "code" / "save.do").write_text(FOLDER_WINS["save"].replace("{F}", folder))
+    code = FOLDER_WINS[case].replace("{F}", folder).removeprefix("capture ")
+    r = eng.run(code)
+    assert (root / "d.dta").read_bytes() == raw
+    assert r.rc == (601 if case == "erase" else 602), r.log
+    assert 'there is no folder "output" here' in r.log
+
+
+def test_a_refused_write_goes_through_once_its_folder_is_made(shim):
+    eng, root = shim
+    (root / "d.dta").write_bytes(b"mine")
+    save = "clear\nset obs 1\ngen z = 1\nsave {P}/output/d, replace".replace("{P}", PREFIXES["windows"])
+    assert eng.run(save).rc == 602
+    assert eng.run("mkdir output\n" + save).rc == 0
+    assert (root / "output" / "d.dta").exists() and (root / "d.dta").read_bytes() == b"mine"
+
+
+OUTSIDE = ("../output/d.dta", "D:\\d.dta", "D:/d.dta", "/d.dta", "../" * 40 + "d.dta")
+
+
+@pytest.mark.parametrize("path", OUTSIDE)
+def test_a_write_out_of_the_working_folder_leaves_a_same_named_file_at_the_top(shim, path):
+    eng, root = shim
+    (root / "d.dta").write_bytes(b"mine")
+    r = eng.run(f'clear\nset obs 1\ngen z = 1\nsave "{path}", replace')
+    assert r.rc == 602 and 'no folder ""' not in r.log, r.log
+    assert eng.run(f'erase "{path}"').rc == 601
+    assert (root / "d.dta").read_bytes() == b"mine"
+
+
+def test_more_writes_that_leave_the_files_at_the_top(shim):
+    eng, root = shim
+    (root / "d.dta").write_bytes(b"mine")
+    (root / "t.txt").write_bytes("é".encode("latin-1"))
+    for drive in ("C:\\", "C:/", "C:"):
+        assert eng.run(f'copy data/d.dta "{drive}", replace').rc == 602, drive
+    if os.sep == "/":
+        assert eng.run(f'use data/d, clear\nsave "C:{root}/d.dta", replace').rc == 602, (
+            "not this root, a drive's folder"
+        )
+    assert eng.run('unicode encoding set latin1\nunicode translate "C:\\proj\\output\\*.txt"').rc == 602
+    assert (root / "d.dta").read_bytes() == b"mine" and (root / "t.txt").read_bytes() == "é".encode("latin-1")
+
+
+def test_a_run_may_write_again_and_erase_the_file_it_made_at_the_top_itself(shim):
+    eng, root = shim
+    save = 'use data/d, clear\nforvalues i = 1/2 {\nsave "C:\\proj\\output\\all", replace\n}'
+    log = 'log using "C:\\proj\\output\\l.log", text replace\nlog close\nlog using "C:\\proj\\output\\l.log", append\nlog close'
+    r = eng.run(f'{save}\n{log}\nerase "C:\\proj\\output\\all.dta"')
+    assert r.rc == 0 and not (root / "all.dta").exists() and (root / "l.log").exists(), r.log
+    pathshim.start_run()
+    assert eng.run(log).rc == 602
+
+
+def test_the_advice_is_relative_to_the_current_folder(shim):
+    eng, root = shim
+    (root / "d.dta").write_bytes(b"mine")
+    r = eng.run('cd data\nuse d, clear\nsave "C:\\proj\\output\\d.dta", replace')
+    assert r.rc == 602 and "by its path here: ../d.dta" in r.log, r.log
+
+
+def test_zipfile_saving_a_name_without_zip_goes_to_its_own_folder(shim):
+    eng, root = shim
+    for name in ("data.zip", "z.zip"):
+        (root / name).write_bytes(b"mine")
+    assert eng.run('zipfile data, saving("C:\\proj\\out\\data", replace)').rc == 0
+    assert (root / "out" / "data.zip").exists()
+    assert eng.run('zipfile data, saving("C:\\proj\\output\\z", replace)').rc == 602
+    assert (root / "data.zip").read_bytes() == b"mine" and (root / "z.zip").read_bytes() == b"mine"
+
+
+def test_zipfile_and_unicode_analyze_only_read_what_they_name(shim):
+    eng, root = shim
+    (root / "d.dta").write_bytes((root / "data" / "d.dta").read_bytes())
+    assert eng.run('zipfile "C:\\proj\\output\\d.dta", saving(d.zip)').rc == 0
+    r = eng.run('unicode analyze "C:\\proj\\output\\d.dta"')
+    assert "there is no folder" not in r.log, r.log
 
 
 def test_a_read_still_finds_a_file_uploaded_without_its_folder(shim):

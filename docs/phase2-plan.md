@@ -198,8 +198,10 @@ build spec; `README.md` holds every round of feedback).
 2. **The path shim** (browser only, PATCH-3, `src/dofile/pathshim.py`): relative paths resolve in `/work`; an absolute path maps
    to its longest tail that exists in `/work` (`C:\Users\me\proj\data\x.dta` → `data/x.dta`, else `x.dta`); a new file goes to
    the longest tail whose folder exists, else gets its file name, and a command that may write or delete prefers that folder
-   to a same-named file above it; the log notes each mapped path. `cd` to a folder inside `/work` works, otherwise it prints a note (not rc 199:
-   real do-files start with `cd`). In the CLI and MCP server absolute paths stay real and the sandbox refuses them (rc 603).
+   to a same-named file above it; if that folder is not here and the top folder has a file of that name, the command stops
+   (r(602), an erase r(601)), unless this run made that file (2026-12-26, a stopgap: the icebox has its gaps and the question behind it); the log
+   notes each mapped path. `cd` to a folder inside `/work` works, otherwise it prints a note (not rc 199: real do-files start
+   with `cd`). In the CLI and MCP server absolute paths stay real and the sandbox refuses them (rc 603).
    Only `shell` and `webuse` are denied in the page. Unquoted Windows paths in `mkdir`/`rmdir`/`copy`/`dir` lose their
    backslashes (ODT-26, open).
 3. **UI framework: Preact with signals** (2026-11-10), on the project's own `ui.css`, no component library. Plain TypeScript was

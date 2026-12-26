@@ -34,8 +34,9 @@ def _split(args: str) -> tuple[list[str], str]:
     return [strip_outer_quotes(w) for w in words], opt
 
 
-def _path(t: str) -> Path:
-    return user_path(Path(os.path.expanduser(strip_outer_quotes(t))))
+def _path(t: str, writes: bool | None = None, ext: str = "") -> Path:
+    p = Path(os.path.expanduser(strip_outer_quotes(t)))
+    return user_path(p.with_suffix(ext) if ext and p.suffix == "" else p, writes)
 
 
 # ---------------------------------------------------------------------------
@@ -238,14 +239,12 @@ def cmd_zipfile(s: "Session", args: str) -> None:
     sv = str(o["saving"])
     c = find_top(sv, ",")
     name, rep = (sv, "") if c == -1 else (sv[:c], sv[c + 1:])
-    target = _path(name.strip())
-    if target.suffix == "":
-        target = target.with_suffix(".zip")
+    target = _path(name.strip(), writes=True, ext=".zip")
     if target.exists() and "replace" not in rep:
         raise StataError(602, f"file {target} already exists")
     files: list[Path] = []
     for w in words:
-        p = _path(w)
+        p = _path(w, writes=False)
         hits = sorted(p.parent.glob(p.name)) if any(ch in p.name for ch in "*?[") else [p]
         for h in hits:
             if not h.exists():

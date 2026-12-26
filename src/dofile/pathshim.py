@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import dataclasses
+import glob
 import os
 import posixpath
 import re
@@ -26,6 +27,28 @@ _SAVED = re.compile(r"""\s*(?:`"(.*?)"'|"([^"]*)"|([^,()"]*)[,)])""")  # the fil
 _saved: dict = {}  # the commands as they were before install()
 
 
+_made: set[str] = set()  # the full paths whose files this run itself put in the top folder
+
+
+class OtherFolder(Exception):
+    """A write or delete whose own folder is not here, while the top folder has a file of that name."""
+
+    def __init__(self, folder: str, hit: str) -> None:
+        name, here = posixpath.basename(hit), os.path.relpath(hit).replace(os.sep, "/")
+        super().__init__(
+            f'there is no folder "{folder}" here, and the {name} in the top folder may be a different file. '
+            f'Make the folder "{folder}" in the top folder first, or name the file by its path here: {here}'
+            if folder
+            else f"its folder is not here, and the {name} in the top folder may be a different file. "
+            f"Name the file by its path here: {here}"
+        )
+
+
+def start_run() -> None:
+    """A file the last run made may have been replaced since, by an upload."""
+    _made.clear()
+
+
 def _inside(path: str, folder: str) -> bool:
     return path == folder or path.startswith(folder.rstrip("/") + "/")
 
@@ -38,7 +61,7 @@ def _key(path: str, mod=os.path) -> str:
 
 def _candidates(text: str, root: str) -> tuple[str, list[str]]:
     """The path as a normalized absolute path, and the tails of it under root, longest first."""
-    t = _DRIVE.sub("", text.replace("\\", "/"), count=1)
+    t = _DRIVE.sub("", text.replace("\\", "/"), count=1) or "/"  # a bare `D:` is the drive's root
     if text[:1] == "~":
         t = "/" + t[1:]  # someone else's home folder
     full = posixpath.normpath(posixpath.join(os.getcwd(), t))
@@ -53,6 +76,7 @@ def resolve(text: str, root: str, reading: bool = False) -> tuple[str, bool]:
     path is mapped to the longest tail of it that exists under root (`data/x.dta`, else `x.dta`), or, for a new file, the
     longest tail whose folder exists. A path that is written or deleted (_writes) takes a tail whose folder exists over a
     shorter one that exists: saving to `C:\\proj\\clean\\x.dta` with a `clean` folder must not replace the `x.dta` above it.
+    With no `clean` folder either, an `x.dta` at the top may be another file: OtherFolder.
     Paths under root, temp files and paths that exist as written are left alone.
     """
     root = os.path.realpath(root)
@@ -60,13 +84,21 @@ def resolve(text: str, root: str, reading: bool = False) -> tuple[str, bool]:
     if os.path.exists(text) or (os.path.isabs(text) and _inside(_key(os.path.realpath(text)), tmp)):  # tempfiles
         return text, False
     full, tails = _candidates(text, root)
-    if _inside(full, root):
+    other_drive = _DRIVE.match(text) and not _DRIVE.match(root)  # `C:\work` is not the page's /work
+    if _inside(full, root) and not other_drive:
         return full, False  # relative, maybe with backslashes or `..` that stays inside
     if not tails:
+        if not reading:
+            raise OtherFolder("", root)
         return root, True
     found = next((c for c in tails if os.path.exists(c)), None) if reading else None
     # a new file, or a write: the last tail always fits
-    return found or next(c for c in tails if os.path.exists(c) or os.path.isdir(posixpath.dirname(c))), True
+    hit = found or next(c for c in tails if os.path.exists(c) or os.path.isdir(posixpath.dirname(c)))
+    if not reading and hit == tails[-1] and full not in _made:
+        if os.path.isfile(hit) or (re.search(r"[*?]", hit) and glob.glob(hit)):
+            raise OtherFolder(posixpath.basename(posixpath.dirname(full)), hit)
+        _made.add(full)
+    return hit, True
 
 
 def _writes(name: str, args: str, path: Path) -> bool:
@@ -77,17 +109,20 @@ def _writes(name: str, args: str, path: Path) -> bool:
     for saving in _SAVING.finditer(args):  # a title may hold one too
         rest = args[saving.end() :]
         m = _SAVED.match(rest)
-        if (
-            path.stem in rest
-            if m is None
-            else Path(next(g for g in m.groups() if g is not None).strip()).stem == path.stem
-        ):
+        if m is None:
+            if path.stem in rest:
+                return True
+            continue
+        saved = Path(next(g for g in m.groups() if g is not None).strip())
+        if saved.stem == path.stem:
             return True
     first = args.split(maxsplit=1)[0] if args.strip() else ""
     if name in READS:
         return name == "confirm" and first == "new"  # as the write it asks about
     if name == "graph":
         return not any(sub.startswith(first) and len(first) >= n for sub, n in READS_GRAPH)
+    if name == "unicode" and first and "analyze".startswith(first):
+        return False
     if name == "file":
         return any("write".startswith(w) for w in args.rpartition(",")[2].split())
     if name in COPIES:
@@ -99,6 +134,7 @@ def _writes(name: str, args: str, path: Path) -> bool:
 def install(root: str, note: Callable[[str], None]) -> None:
     """Map user paths into `root` and replace `cd`. `note` writes one line to the log."""
     from ._vendor.opendta.commands import registry
+    from ._vendor.opendta.core.errors import StataError
     from ._vendor.opendta.lang.words import strip_outer_quotes
     from ._vendor.opendta.session import Session  # noqa: F401  (registers all commands)
 
@@ -119,7 +155,12 @@ def install(root: str, note: Callable[[str], None]) -> None:
         s = str(p)
         if writes is None:  # none running: the page asks about a file (describe_file)
             writes = bool(running) and _writes(*running[-1], p)
-        hit, mapped = resolve(s, root, reading=not writes)
+        try:
+            hit, mapped = resolve(s, root, reading=not writes)
+        except OtherFolder as e:
+            erases = bool(running) and running[-1][0] in ("erase", "rm")
+            # explain=False: the engine's own advice for r(602) is to add `replace`
+            raise StataError(601 if erases else 602, f"{s}: {e}", explain=False) from None
         if mapped:
             note(f"(path {s} is {posixpath.relpath(hit, root)} in the working folder)")
         return Path(hit)

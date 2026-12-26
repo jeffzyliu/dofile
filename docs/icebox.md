@@ -134,6 +134,26 @@ estimated splits) are the study's, not checked again here.
     "(deleted)" mark below);
   - step 4's C 14: a clash over an open file with unsaved edits is asked again after "Do the same" with Replace;
   - Delete and "Delete all files…" close a tab with unsaved edits, and the dialogs do not mention the edits (2026-12-25).
+- **Full paths from another computer: decide with the page's design and axioms as a whole** (the maintainer, 2026-12-26). The
+  axiom: the page mirrors no real filesystem, and paths are relative to its own virtual one. `src/dofile/pathshim.py` guesses
+  against it: `C:\proj\data\x.dta` becomes the longest tail of the path that is here. The maintainer: "it feels unsafe, period,
+  to have hidden path shimming going on in the background". Asking the visitor once which folder their files stand for was
+  proposed and set aside as out of scope and likely to contradict other features. What the guessing still does:
+  - a read may take another file of the same name (`C:\proj\clean\x.dta` reads the only `x.dta` here), with only a note in the log;
+  - `cd` to a folder that is not here is skipped with a note, so a plain `save x.dta, replace` after it may replace the
+    `x.dta` of the current folder;
+  - two folders of one name are one: with only `out` here, `C:\p\2019\out\x.dta` and `C:\p\2020\out\x.dta` are both `out/x.dta`,
+    and the second save replaces the first;
+  - the stopgap refuses a full-path save over a file in the top folder when the path's own folder is not here, so also the
+    second run of a do-file that saved it there itself (within one run it may);
+  - `checksum ..., save` writes its `.sum` beside the file it read, outside the check; `irf set` counts as a write;
+  - `saving()` with a full path is not mapped in `simulate`, `jackknife`, `permute` and `rolling` (r(603)), and `bootstrap` writes no
+    file and says nothing;
+  - `export sasxport` also replaces the `.sas` file beside its `.xpt`, outside the check (rc 199 in the page today: no pandas);
+  - a file saved to `/tmp` is reported as saved and never kept.
+- **Two tabs, one store: ownership is not in the database.** After a take-over, an old tab whose page is frozen for seconds
+  while its worker goes on can still store its run over the new tab's save. Seen only in a test with a made delay. The fix is an
+  owner number checked in the transaction of `applyRun` (`web/src/engine/store.ts`). 2026-12-26.
 - **A store call that lands after its 30 s timeout.** The page takes it as failed (`controllers/file-turns.ts`). After such a rename onto
   the name of an open tab whose file is gone, that tab still shows its old text as saved, and a Save writes it over the
   renamed file. It takes a store stuck for 30 s. 2026-12-25.
