@@ -11,16 +11,7 @@ import type { LastRun, RunHead } from "#app/types.ts";
 
 import { CSV_COLORS, csvFields } from "#app/lib/editor/csv.ts";
 import { lineDeleted, onLastRun, onRunStart } from "#app/lib/editor/error-mark.ts";
-import {
-  dropsBom,
-  editorText,
-  fileText,
-  followRun,
-  formOf,
-  lineBreakOf,
-  PLAIN,
-  savedForm,
-} from "#app/lib/editor/ran-over.ts";
+import { editorText, fileText, followRun, formOf, savedForm } from "#app/lib/editor/ran-over.ts";
 import { classify, hintParts, plainLog, runError } from "#app/lib/log/classify.ts";
 import {
   jumpLine,
@@ -875,28 +866,28 @@ test("a run's version of an open file (lib/editor/ran-over.ts): compared with li
 });
 
 test("a file's form (lib/editor/ran-over.ts): its line break, the more common one, \\n on a tie or with none, and its BOM; noted when it opens; Save writes it back, byte for byte", () => {
-  assert.equal(lineBreakOf("a\r\nb\r\n"), "\r\n");
-  assert.equal(lineBreakOf("a\nb\n"), "\n");
+  assert.equal(formOf("a\r\nb\r\n").br, "\r\n");
+  assert.equal(formOf("a\nb\n").br, "\n");
   // mixed: the more common one; a tie is "\n"
-  assert.equal(lineBreakOf("a\r\nb\r\nc\n"), "\r\n");
-  assert.equal(lineBreakOf("a\nb\nc\r\n"), "\n");
-  assert.equal(lineBreakOf("a\r\nb\n"), "\n");
+  assert.equal(formOf("a\r\nb\r\nc\n").br, "\r\n");
+  assert.equal(formOf("a\nb\nc\r\n").br, "\n");
+  assert.equal(formOf("a\r\nb\n").br, "\n");
   // empty, or no line break at all: "\n"
-  assert.equal(lineBreakOf(""), "\n");
-  assert.equal(lineBreakOf("display 1"), "\n");
+  assert.equal(formOf("").br, "\n");
+  assert.equal(formOf("display 1").br, "\n");
   // a lone "\r" (old Mac) is not counted: such a file is "\n" (the editor holds its breaks as "\n" already)
-  assert.equal(lineBreakOf("a\rb\r"), "\n");
-  assert.equal(lineBreakOf("a\rb\rc\r\n"), "\r\n");
+  assert.equal(formOf("a\rb\r").br, "\n");
+  assert.equal(formOf("a\rb\rc\r\n").br, "\r\n");
   // a BOM: noted, and never in the editor's text (what Run sends and the comparisons use)
   assert.deepEqual(formOf("\uFEFFa\r\nb\r\n"), { br: "\r\n", bom: true });
   assert.deepEqual(formOf("a\nb\n"), { br: "\n", bom: false });
-  assert.deepEqual(formOf(""), PLAIN);
+  assert.deepEqual(formOf(""), { br: "\n", bom: false });
   assert.equal(editorText("\uFEFFa\r\nb\r\n"), "a\nb\n");
   assert.equal(editorText("a\uFEFF"), "a\uFEFF", "only a leading BOM");
   assert.deepEqual(followRun("a\n", "a\n", "\uFEFFa\n"), { t: "same" }, "the same rows with a BOM: the same text");
   // writing back: the editor's text in the noted form
   assert.equal(fileText("a\nb\n", { br: "\r\n", bom: false }, "t.csv"), "a\r\nb\r\n");
-  assert.equal(fileText("a\nb\n", PLAIN, "t.csv"), "a\nb\n");
+  assert.equal(fileText("a\nb\n", { br: "\n", bom: false }, "t.csv"), "a\nb\n");
   assert.equal(fileText("", { br: "\r\n", bom: false }, "t.csv"), "");
   assert.equal(fileText("a\nb\n", { br: "\r\n", bom: true }, "t.csv"), "\uFEFFa\r\nb\r\n");
   assert.equal(fileText("", { br: "\n", bom: true }, "notes.txt"), "\uFEFF");
@@ -909,11 +900,11 @@ test("a file's form (lib/editor/ran-over.ts): its line break, the more common on
   // a do-file or an ado-file (by the name it is saved under, case ignored) is written without its BOM, its line break
   // kept: the engine reads a BOM as part of the first command
   for (const path of ["a.do", "dir/b.DO", "prog.ado", "X.Ado"]) {
-    assert.equal(dropsBom(path), true, path);
+    assert.equal(savedForm({ br: "\n", bom: true }, path).bom, false, path);
     assert.equal(fileText("a\nb", { br: "\r\n", bom: true }, path), "a\r\nb", path);
   }
   for (const path of ["t.csv", "notes.txt", "a.do.txt", "do", "a.dofile", "a.dta.log", "x.ado.bak"]) {
-    assert.equal(dropsBom(path), false, path);
+    assert.equal(savedForm({ br: "\n", bom: true }, path).bom, true, path);
     assert.equal(fileText("a\nb", { br: "\n", bom: true }, path), "\uFEFFa\nb", path);
   }
   // the form noted after a Save is the one written: a do-file's BOM is gone, another file's stays
