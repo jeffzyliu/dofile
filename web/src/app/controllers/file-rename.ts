@@ -86,11 +86,13 @@ async function endDraft(field: Renaming, name: string | null, leaving: boolean) 
     progress.isEnding = false;
   }
 
-  if (problem)
+  if (problem) {
     // the reason line is gone with the field
     showToast(`${problem} Made ${baseName(newPath)} instead.`);
-  // a folder the name went through may be folded
-  else if (askedName?.includes("/")) unfold(parentOf(newPath));
+  } else if (askedName?.includes("/")) {
+    // a folder the name went through may be folded
+    unfold(parentOf(newPath));
+  }
 
   // leaving: the visitor's tap decides what is open and where the focus is
   // a store failure is openFile's to report

@@ -272,7 +272,10 @@ export function MenuHost() {
       e.preventDefault();
       e.stopPropagation();
       closeMenu();
-    } else if (e.key === "Tab") closeMenu(); // focus back on the trigger first, then the browser's Tab moves on from it
+    } else if (e.key === "Tab") {
+      // focus back on the trigger first, then the browser's Tab moves on from it
+      closeMenu();
+    }
   };
 
   const pick = (item: Leaf, el: HTMLElement) => {

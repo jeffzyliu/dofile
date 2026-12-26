@@ -58,9 +58,10 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
       if (CONTROL.test(item.path)) throw new Error("a name with a control character");
       yield* io.write(item.path, item.data, expected);
     } catch (e) {
-      if (isConflict(e) && e.found === null && expected !== "absent")
+      if (isConflict(e) && e.found === null && expected !== "absent") {
         // deleted since it was asked about: written unasked
         return yield* writeItem(io, item, undefined, isReplace, seen);
+      }
       if (isConflict(e) && e.found?.dir === false) return e.found;
       failedCount++;
       console.warn(`[dofile] upload ${item.path}: ${(e as Error)?.message ?? e}`);
