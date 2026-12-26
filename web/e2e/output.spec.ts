@@ -13,6 +13,7 @@ import { engineState, expect, isPhone, putFiles, ready, startEngine, test, toast
 import type { PhoneView } from "./seed.ts";
 import {
   addBanner,
+  clearToast,
   closeDialog,
   openDialog,
   seedGraphs,
@@ -53,7 +54,6 @@ async function showTab(page: Page, tab: "graph" | "data" | "results") {
   else await page.getByRole("tab", { name: tab[0].toUpperCase() + tab.slice(1), exact: true }).click();
 }
 const copied = (page: Page) => page.evaluate(() => window.__copied);
-const toastText = (page: Page) => page.evaluate(() => document.querySelector(".toast")?.textContent ?? null);
 const logLength = (page: Page) => page.evaluate(() => window.__dofile.state.log.value.length);
 async function run(page: Page, code: string) {
   const r = await page.evaluate((code) => window.__dofile.run(code), code);
@@ -549,7 +549,17 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
   await expect(rowOf("e(rank)").locator("td").first()).toHaveCSS("cursor", "auto");
   await expect(rowOf("e(rank)").locator(".val")).toHaveCSS("cursor", "text");
   const copiesBefore = (await copied(page)).length;
-  const toastBefore = await toastText(page);
+  // the toast of the copy above lasts 4 s, less than these steps can take: it is cleared, and every toast from here on is
+  // recorded, one that has gone again by the end too
+  await clearToast(page);
+  await expect(toastOf(page)).toHaveCount(0);
+  await page.evaluate(() => {
+    const w = window as unknown as { __toasts: string[] };
+    w.__toasts = [];
+    window.__dofile.state.toast.subscribe((text) => {
+      if (text !== null) w.__toasts.push(text);
+    });
+  });
   if (isPhone(page)) {
     await expect(copyBtn("e(rank)")).toHaveCSS("opacity", "1");
     await rowOf("e(rank)").locator("td").first().tap();
@@ -579,7 +589,7 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
     await expect(copyBtn("e(rank)")).toHaveCSS("opacity", "0");
   }
   expect((await copied(page)).length, "a click on a scalar row copies nothing").toBe(copiesBefore);
-  expect(await toastText(page)).toBe(toastBefore);
+  expect(await page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts), "no toast").toEqual([]);
   // each row's icon is a Tab stop: Tab from a later group's head reaches its first row's icon, the row tinted, all digits
   const tab = browserName === "webkit" ? "Alt+Tab" : "Tab"; // Safari's Tab skips buttons unless Option is held
   await page.getByRole("button", { name: /^Locals/ }).focus();
