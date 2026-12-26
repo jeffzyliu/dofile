@@ -17,7 +17,9 @@ const STARTED = "started";
 const DONE = "1";
 
 const isOfSample = (f: FileInfo) =>
-  f.dir ? SAMPLE_PATHS.some((p) => p !== f.path && within(p, f.path)) : SAMPLE_PATHS.includes(f.path);
+  sampleFiles().some((s) =>
+    f.dir ? s.path !== f.path && within(s.path, f.path) : s.path === f.path && s.bytes.length === f.size,
+  );
 
 /** False when the store holds anything but what a seed cut short left there. */
 async function put(): Promise<boolean> {

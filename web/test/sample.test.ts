@@ -100,6 +100,12 @@ test("a first visit cut short: the next one writes the files that are missing", 
   assert.deepEqual(await names(), before);
 
   await empty();
+  await cutShort();
+  await store.write("analysis.do", bytes("the visitor's own, of the sample's name"));
+  assert.equal(await sample.seedSample(), false);
+  assert.deepEqual(await names(), ["analysis.do"]);
+
+  await empty();
   await store.write("analysis.do", bytes("the visitor's own, with no mark kept"));
   assert.equal(await sample.seedSample(), false);
   assert.deepEqual(await names(), ["analysis.do"]);
