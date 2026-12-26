@@ -5,20 +5,24 @@ before writing or reviewing code in `web/`. A rule that a check enforces names t
 
 ## Comments
 
-**Comments are sparse; the code says the rest.**
+**No comment by default.** A comment stays only if someone competent, reading the code, its names and its types, would
+still be confused or make a wrong change without it. Make the code or the name say it first.
 
-- **File header:** 1-3 lines on the file's role, only when the name does not say it. No inventory of files, callers or
-  signals.
-- **JSDoc:** only what the name and types leave out (units, what null means, an ordering, why), directly above its
-  declaration. For parameters and the result use TSDoc tags (`@param name - ...`, `@returns ...`) without `{type}`;
-  explain a destructured options parameter's fields in prose.
-- **Inline:** only a non-obvious why (a browser quirk, a race, a workaround) or a field's unit or meaning (`// ms`).
-- **One place per fact** (a type first, then a test name, `web/CLAUDE.md`, a doc): point to it ("the plain logic:
-  tree.ts"); never restate it or describe another file.
-- **No history or provenance** (steps, issue IDs, dates, review rounds: git has them) and no links into
-  `docs/archive/`.
-- **Hard-won knowledge** (browser quirks, measured numbers, why a simpler way failed) stays on the line that handles
-  it, shortened.
+What earns its place, in as few words as it takes:
+
+- **Strange code that must stay strange:** it looks wrong or needless, and tidying it would break something (a browser
+  quirk, a race, a workaround). Say what breaks. Strange code with no such reason is a smell: rewrite it.
+- **What the types cannot say:** a unit, what null means, an order that matters.
+- **A guide to a core idea,** in the engine, the state machine and the generator-based turns: a short comment that
+  teaches a reader the design (why the page fetches for the worker, what a ticket is for). Once, where the idea lives.
+- **A file header,** 1-3 lines, when the name does not say the file's role.
+
+What goes: a restatement of the code, a list of what a function does or who calls it, a description of another file, a
+fact said elsewhere, history (git has it), and links into `docs/archive/`.
+
+**Tool directives** (`biome-ignore`, `@vite-ignore`) are near zero: the finding means the code is wrong or the rule is.
+Fix that one; a rule that is wrong for a kind of file is changed in `biome.json`. `@ts-expect-error` in a type test is an
+assertion, not a directive.
 
 ## Functions
 
