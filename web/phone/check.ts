@@ -46,20 +46,25 @@ function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number })
   const tap = async (selector: string, text?: string | RegExp) => {
     const name = `${selector}${text ? ` ${text}` : ""}`;
     const like = typeof text === "string" ? exactly(text) : text?.source;
+
     const at = await waitFor(`${name}, at rest and with nothing over it`, () =>
       ask(
         async (selector, like) => {
           const el = window.__phone.find(selector, like);
           if (!el) return null;
+
           el.scrollIntoView({ block: "nearest", inline: "nearest" });
+
           const middle = () => {
             const r = el.getBoundingClientRect();
             return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
           };
+
           const before = middle();
           await new Promise((resolve) => setTimeout(resolve, 100));
           const { x, y } = middle();
           if (x !== before.x || y !== before.y || !el.contains(document.elementFromPoint(x, y))) return null;
+
           window.__phone.tap = null;
           return { x: x - visualViewport!.offsetLeft, y: y - visualViewport!.offsetTop };
         },
@@ -67,6 +72,7 @@ function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number })
         like,
       ),
     );
+
     await phone.tap(origin.x + at.x, origin.y + at.y);
     const landed = await waitFor(`the tap on ${name}`, () =>
       ask((selector) => {
@@ -75,6 +81,7 @@ function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number })
         return t && { on: Boolean(on), engine: t.engine, target: t.target.outerHTML.slice(0, 80) };
       }, selector),
     );
+
     if (!landed.on) throw new Error(`the tap on ${name} landed on ${landed.target}`);
     return landed.engine;
   };
@@ -115,12 +122,15 @@ function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number })
       const frame = () => new Promise(requestAnimationFrame);
       await frame();
       await frame();
+
       const toast = document.querySelector(".toast")!;
       await Promise.all(toast.getAnimations().map((a) => a.finished));
+
       const box = (selector: string) => {
         const r = document.querySelector(selector)?.getBoundingClientRect();
         return r?.width ? { top: r.top, bottom: r.bottom } : null;
       };
+
       return {
         toast: box(".toast")!,
         line: box(".cmdline"),
@@ -135,7 +145,9 @@ function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number })
       const el = document.querySelector<HTMLElement>(".phone-strip")!;
       const parts = [...el.children].filter((c) => c.getBoundingClientRect().width > 0 && !c.matches(".spacer"));
       const boxes = parts.map((c) => c.getBoundingClientRect());
-      const said = parts.filter((c) => !c.matches(".strip-actions")); // not the view's own menu at the strip's end
+
+      // not the view's own menu at the strip's end
+      const said = parts.filter((c) => !c.matches(".strip-actions"));
       return {
         text: said.map((c) => c.textContent!.trim()).join(" | "),
         overflow: el.scrollWidth - el.clientWidth,
@@ -144,6 +156,7 @@ function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number })
         wrapped: parts.some((c) => c.getClientRects().length > 1),
       };
     });
+
     check(`the strip's words, ${what}`, s.text, wording.test(s.text));
     check(
       `the strip fits, ${what}`,
@@ -162,10 +175,13 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
     async (d) => {
       same("the page's width", await d.ask(() => innerWidth), WIDTH_PX);
       same("cross-origin isolated", await d.ask(() => crossOriginIsolated), true);
+
       await d.until("the download prompt", () => document.documentElement.dataset.engine === "asking", 60_000);
       await d.strip("with no engine", /^No engine yet$/);
+
       await d.tap("button", /^Download \d+ MB$/); // the size differs between builds
       await d.ready();
+
       const said = await d.ask(() => window.__phone.strips);
       const known =
         /^(Loading|No engine yet|Starting · (downloading|.+ \(step \d of \d\) · \d+\.\d s)|Ready)(Engine \d+ MB)?(Graphs loading.*)?$/;
@@ -189,10 +205,12 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       await d.closed("Log");
       await d.tap(".cmdline .field");
       await d.keyboard(true);
+
       const m = await d.measure();
       same("the tab bar", m.tabs, null);
       near("the command line's foot", m.line!.bottom, m.foot);
       near("the toast's foot", m.toast.bottom, m.line!.top - GAP_PX);
+
       const top = await d.keyboardTop();
       check(
         "the visible area ends above the keyboard's top on the screen",
@@ -218,9 +236,11 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       await d.closed("Editor");
       await d.tap(".cm-content");
       await d.keyboard(true);
+
       const m = await d.measure();
       same("the tab bar", m.tabs, null);
       near("the toast's foot", m.toast.bottom, m.foot - GAP_PX);
+
       const top = await d.keyboardTop();
       check(
         "the visible area ends above the keyboard's top on the screen",
@@ -236,6 +256,7 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
         const text = "display 1\ndisplay 2\nsummarize nosuch\ndisplay 4\n";
         await window.__dofile.store.write("wrong.do", new TextEncoder().encode(text));
       });
+
       await d.closed("Files");
       await d.tap('[role=treeitem][title="wrong.do"] .name');
       await d.until("wrong.do open", () => window.__dofile.state.activeTab.value === "wrong.do");
@@ -251,11 +272,13 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       await d.until("renamed.do in the list", () =>
         Boolean(document.querySelector('[role=treeitem][title="renamed.do"]')),
       );
+
       await d.closed("Log");
       await d.tap(".phone-strip .jump");
       await d.until("the Editor view", () => window.__dofile.state.phoneView.value === "editor");
       await d.until("the caret in the editor", () => Boolean(document.activeElement?.matches(".cm-content")));
       same("the file shown", await d.ask(() => window.__dofile.state.activeTab.value), "renamed.do");
+
       const caret = () =>
         d.ask(() => getSelection()?.anchorNode?.parentElement?.closest(".cm-line")?.textContent ?? null);
       same("the caret's line", await caret(), "summarize nosuch");
@@ -277,7 +300,9 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       await d.ready();
       await d.strip("after a run that worked", /^Last run: \d+\.\d\d s \| Engine \d+ MB$/);
       await d.closed("Results");
-      await d.tap("tr:not(.sect ~ .sect ~ tr) .fold", /^Matrices/); // e()'s (the first section); then their number
+
+      // e()'s (the first section); then their number
+      await d.tap("tr:not(.sect ~ .sect ~ tr) .fold", /^Matrices/);
       await d.until("the Copy button", () => Boolean(window.__phone.find("button", "^Copy e\\(b\\)$")));
 
       await d.ask(() => {
@@ -286,6 +311,7 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       });
       await d.until("the run", () => document.documentElement.dataset.engine === "running");
       await d.strip("in a run", /^Running( \| Engine \d+ MB)?$/);
+
       await d.view("Results"); // a phone's run opens the Log
       same("the engine at the tap on Copy", await d.tap("button", "Copy e(b)"), "running");
       await d.ready();
@@ -297,6 +323,7 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       await d.ask(() => {
         window.__phone.toasts = [];
       });
+
       await d.closed("Results");
       await d.tap("button", "Copy e(b)");
       await d.until("a toast", () => window.__phone.toasts.length > 0);
@@ -332,6 +359,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const)
 
 async function main() {
   if (process.platform !== "darwin") throw new Error("the phone check needs a Mac with Xcode's iOS simulator");
+
   const given = arg("--app", null);
   const app = given ? resolve(given) : web;
   if (!given)
@@ -339,9 +367,11 @@ async function main() {
       cwd: web,
       stdio: "inherit",
     });
+
   if (!existsSync(resolve(app, EDITOR_OUT, "index.html"))) throw new Error(`no build in ${app}/${EDITOR_OUT}`);
 
   mkdirSync(folder, { recursive: true });
+
   // Xcode's cache
   for (const f of readdirSync(folder)) if (f !== "build") rmSync(resolve(folder, f), { recursive: true });
 
@@ -352,6 +382,7 @@ async function main() {
     { cwd: app, stdio: ["ignore", "ignore", "inherit"] },
   );
   undo.push(() => preview.kill());
+
   await waitFor("the preview server", () => {
     if (preview.exitCode !== null) throw new Error("the preview server ended");
     return fetch(`http://localhost:${port}/`).then(
@@ -359,6 +390,7 @@ async function main() {
       () => false,
     );
   });
+
   const server = await serve(port);
   undo.push(server.close);
   const phone = await startPhone(folder);
@@ -370,11 +402,13 @@ async function main() {
   phone.open(`http://localhost:${server.port}${BLANK}`);
   await phone.activate();
   await waitFor("Safari", () => server.ask(() => document.readyState === "complete").catch(() => false), 60_000);
+
   const seen = await waitFor("the first tap", async () => {
     await phone.tap(at.x, at.y);
     return server.ask(() => window.__phone.tap && { x: window.__phone.tap.x, y: window.__phone.tap.y });
   });
   const origin = { x: at.x - seen.x, y: at.y - seen.y };
+
   await server.ask(() => {
     setTimeout(() => location.assign("/?test&sample")); // once this is answered
   });
@@ -389,8 +423,10 @@ async function main() {
       check("the case ran to its end", String(e), false);
       if (i === 0) throw new Error("the page did not start: the other cases need it", { cause: e });
     }
+
     phone.screenshot(resolve(folder, `case-${i}.png`));
   }
+
   console.log(failures ? `${failures} checks failed (${folder})` : "every check passed");
 }
 

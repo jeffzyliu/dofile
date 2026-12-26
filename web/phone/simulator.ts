@@ -26,6 +26,7 @@ function sweep() {
   const { devices } = JSON.parse(simctl("list", "devices", "--json")) as {
     devices: Record<string, { name: string; udid: string }[]>;
   };
+
   for (const { name, udid } of Object.values(devices).flat())
     if (name.startsWith(NAME) && !alive(Number(name.slice(NAME.length)))) simctl("delete", udid);
 }
@@ -35,6 +36,7 @@ function newestRuntime() {
   const { runtimes } = JSON.parse(simctl("list", "runtimes", "--json")) as {
     runtimes: { platform: string; version: string; identifier: string; isAvailable: boolean }[];
   };
+
   const ios = runtimes
     .filter((r) => r.platform === "iOS" && r.isAvailable)
     .sort((a, b) => a.version.localeCompare(b.version, "en", { numeric: true }));
@@ -48,6 +50,7 @@ export async function startPhone(folder: string) {
   sweep();
   const runtime = newestRuntime();
   const udid = simctl("create", `${NAME}${process.pid}`, DEVICE, runtime.identifier);
+
   let driver: ChildProcess | undefined;
   const remove = () => {
     if (driver?.exitCode === null) driver.kill("SIGKILL");
@@ -57,6 +60,7 @@ export async function startPhone(folder: string) {
   try {
     simctl("boot", udid);
     simctl("bootstatus", udid);
+
     // a new phone's first keyboard shows a lesson on sliding over the keys, in place of the keys
     simctl(
       ...["spawn", udid, "defaults", "write", "com.apple.keyboard.preferences"],
@@ -68,6 +72,7 @@ export async function startPhone(folder: string) {
     const commandFile = resolve(folder, "command.json");
     rmSync(commandFile, { force: true });
     rmSync(resolve(folder, "answer-0.txt"), { force: true });
+
     driver = spawn(
       "xcodebuild",
       [
@@ -76,6 +81,7 @@ export async function startPhone(folder: string) {
       ],
       { stdio: ["ignore", log, log], env: { ...process.env, TEST_RUNNER_PHONE_DIR: folder } },
     );
+
     closeSync(log);
     const running = driver;
 
@@ -94,13 +100,17 @@ export async function startPhone(folder: string) {
       rmSync(file);
       return text;
     };
+
     let sent = 0;
     const send = (command: { do: string; x?: number; y?: number; text?: string }) => {
       const id = ++sent;
       writeFileSync(`${commandFile}.new`, JSON.stringify({ id, ...command }));
-      renameSync(`${commandFile}.new`, commandFile); // whole or not there: the driver reads it at any moment
+
+      // whole or not there: the driver reads it at any moment
+      renameSync(`${commandFile}.new`, commandFile);
       return answered(id, 60_000);
     };
+
     await answered(0, 300_000); // the driver's build is in it
 
     return {

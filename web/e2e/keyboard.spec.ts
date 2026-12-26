@@ -35,9 +35,11 @@ test("the keyboard's layout: with the keyboard open, .app is the visible area fr
 }) => {
   await open(page);
   await expect(page.locator(`#${KBLOG_ID}`)).toHaveCount(0);
+
   await showPhoneView(page, "log", { toast: "Saved analysis.do" });
   await keyboard(page, 400);
   await twoFrames(page);
+
   expect(await rect(page, ".app")).toEqual({ top: 0, bottom: 400, height: 400 });
   expect(await rect(page, ".views")).toBeNull(); // the tab bar is hidden
   const cmdline = (await rect(page, ".cmdline"))!;
@@ -45,12 +47,14 @@ test("the keyboard's layout: with the keyboard open, .app is the visible area fr
   const toast = (await rect(page, ".toast"))!;
   expect(toast.bottom).toBeLessThanOrEqual(cmdline.top);
   expect(toast.top).toBeGreaterThanOrEqual(0);
+
   // the keyboard closes: .app fills the window again
   await page.evaluate(() => {
     const root = document.documentElement;
     root.style.removeProperty("--vv-height");
     delete root.dataset.keyboard;
   });
+
   await twoFrames(page);
   expect(await rect(page, ".app")).toEqual({ top: 0, bottom: PHONE.height, height: PHONE.height });
 });
@@ -60,14 +64,18 @@ test("the keyboard's layout: the full-size graph view covers the visible area wi
 }) => {
   const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
   await open(page);
+
   await seedGraphs(page, [{ n: 1, png: PNG, theme: "light", from: "run", runId: 1, command: "scatter y x", line: 1 }], {
     full: true,
   });
+
   await expect(page.getByRole("dialog", { name: "Full-size graph" })).toBeVisible();
+
   // the view takes the focus, and viewport.ts looks again (no keyboard here) before the next line
   await twoFrames(page);
   await keyboard(page, 400);
   await twoFrames(page);
+
   const viewer = (await rect(page, ".viewer"))!;
   expect(viewer.top).toBeLessThanOrEqual(0); // the visible area, 0 to 400 px, is covered
   expect(viewer.bottom).toBeGreaterThanOrEqual(400);
@@ -80,12 +88,17 @@ test("a tap on the phone's command line focuses it without scrolling the page, t
   hasTouch,
 }) => {
   test.skip(!hasTouch, "taps need a touch profile");
+
   await open(page);
-  await showPhoneView(page, "log", { engine: { s: "ready" } }); // with no engine the field is read-only
+
+  // with no engine the field is read-only
+  await showPhoneView(page, "log", { engine: { s: "ready" } });
   const field = page.getByRole("textbox", { name: "Command" });
+
   await field.fill("display 1");
   await field.evaluate((el) => (el as HTMLInputElement).blur());
   await field.tap();
+
   await expect(field).toBeFocused();
   expect(await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.value.length])).toEqual([9, 9]);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -94,8 +107,10 @@ test("a tap on the phone's command line focuses it without scrolling the page, t
 test("?kblog: the overlay lists the events, takes no taps, and is not there without the flag", async ({ page }) => {
   await open(page, "&kblog");
   const log = page.locator(`#${KBLOG_ID}`);
+
   await expect(log).toBeVisible();
   await expect(log).toContainText("start");
+
   // the taps go through it, to what is under it
   const through = await page.evaluate((id) => {
     const box = document.getElementById(id)!.getBoundingClientRect();
@@ -104,6 +119,7 @@ test("?kblog: the overlay lists the events, takes no taps, and is not there with
   }, KBLOG_ID);
   expect(through.pointer).toBe("none");
   expect(through.under).not.toBe(KBLOG_ID);
+
   // a focus is listed
   await showPhoneView(page, "log");
   await page.getByRole("textbox", { name: "Command" }).focus();
@@ -138,6 +154,7 @@ for (const tap of ["a low line", "an empty line", "the last line"] as const)
     await open(page, "&sample");
     const content = page.locator(".cm-content");
     await expect(content).toContainText("summarize");
+
     if (tap === "a low line") await content.click({ position: { x: 40, y: 600 - (await content.boundingBox())!.y } });
     else {
       const lines = content.locator(".cm-line");
@@ -153,7 +170,9 @@ for (const tap of ["a low line", "an empty line", "the last line"] as const)
       );
       await lines.nth(index).click();
     }
+
     await twoFrames(page);
+
     // the bottom of the caret's line (the caret's own box is empty on an empty line), and whether it is shown above the
     // keyboard: 20 px clear (the line is a few px taller than the caret, whose margin is 24), or, with the editor
     // scrolled to its end so it can go no further, inside the editor
@@ -166,7 +185,9 @@ for (const tap of ["a low line", "an empty line", "the last line"] as const)
         const atEnd = scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight - 1;
         return { bottom, shown: bottom <= 400 - 20 || (atEnd && bottom <= scroller.getBoundingClientRect().bottom) };
       });
+
     expect((await caret()).bottom).toBeGreaterThan(400); // under the coming keyboard
+
     await resizeViewport(page, 400);
     expect(await page.evaluate(() => "keyboard" in document.documentElement.dataset)).toBe(true);
     await twoFrames(page); // CodeMirror scrolls in its next measure
@@ -183,28 +204,34 @@ test("a new file's name field and its reason line are inside the list's visible 
   await standInViewport(page);
   await open(page);
   await unblocked(page);
+
   await page.evaluate(async () => {
     const { store } = window.__dofile;
     for (let i = 0; i < 40; i++)
       await store.write(`a${String(i).padStart(2, "0")}.do`, new TextEncoder().encode("1\n"));
   });
+
   await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Files" }).click();
   await page.getByRole("button", { name: /^New file/ }).click();
   const field = page.getByRole("textbox", { name: /^New name for/ });
   await expect(field).toBeFocused();
+
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("a00.do");
   await page.keyboard.press("Enter"); // a name in use: the reason line shows under the field
   await expect(page.locator(".rename-problem")).toBeVisible();
+
   await resizeViewport(page, 400);
   expect(await page.evaluate(() => "keyboard" in document.documentElement.dataset)).toBe(true);
   await twoFrames(page);
+
   const inside = (sel: string) =>
     page.evaluate((s) => {
       const b = document.querySelector(s)!.getBoundingClientRect();
       const body = document.querySelector(".files-body")!.getBoundingClientRect();
       return b.top >= body.top - 1 && b.bottom <= Math.min(body.bottom, 400) + 1;
     }, sel);
+
   expect(await inside(".rename-field")).toBe(true);
   expect(await inside(".rename-problem")).toBe(true);
 });
@@ -218,6 +245,7 @@ test("with the keyboard open a touchmove is cancelled unless a scroller under th
 }) => {
   await standInViewport(page);
   await open(page);
+
   await page.evaluate(() => {
     const box = document.createElement("div"); // a scroller with room, over a bar's place
     box.id = "scroller";
@@ -225,11 +253,13 @@ test("with the keyboard open a touchmove is cancelled unless a scroller under th
     box.innerHTML = '<div id="inner" style="height:500px"></div>';
     document.body.append(box);
   });
+
   /** Whether a touchmove on `sel` that moves the finger by `dy` px (up when positive) and `dx` (left) was cancelled. */
   const cancelled = (sel: string, dy: number, dx = 0) =>
     page.evaluate(
       ([s, d, h]) => {
         const target = document.querySelector(s as string)!;
+
         // a plain Event with a `touches` list: WebKit has no Touch constructor and Firefox no TouchEvent
         const fire = (type: string, y: number) => {
           const e = new Event(type, { bubbles: true, cancelable: true });
@@ -239,25 +269,32 @@ test("with the keyboard open a touchmove is cancelled unless a scroller under th
           target.dispatchEvent(e);
           return e.defaultPrevented;
         };
+
         fire("touchstart", 300);
         return fire("touchmove", 300 - (d as number));
       },
       [sel, dy, dx],
     );
+
   expect(await cancelled(".topbar", 40)).toBe(false); // no keyboard yet
+
   await resizeViewport(page, 400);
   expect(await page.evaluate(() => "keyboard" in document.documentElement.dataset)).toBe(true);
   expect(await cancelled(".topbar", 40)).toBe(true); // a bar cannot scroll
   expect(await cancelled("html", -40)).toBe(true); // nor the page's edge
   expect(await cancelled("#scroller", 40)).toBe(false); // room to go on
   expect(await cancelled("#scroller", -40)).toBe(true); // at its start, dragged further
-  expect(await cancelled("#inner", 40)).toBe(false); // a touch on a child: the walk up finds the scroller
+
+  // a touch on a child: the walk up finds the scroller
+  expect(await cancelled("#inner", 40)).toBe(false);
   expect(await cancelled("#inner", -40)).toBe(true);
+
   // a move too short to give an axis is judged on both: a scroller that can go on is not cancelled, a bar is
   expect(await cancelled("#scroller", 0)).toBe(false);
   expect(await cancelled("#scroller", 1, 2)).toBe(false);
   expect(await cancelled(".topbar", 0)).toBe(true);
   expect(await cancelled(".topbar", 1, 2)).toBe(true);
+
   // selected text (a selection handle's drag) is left to the browser, but not what holds it: the page, .app, or the
   // text's common parent are still cancelled. A caret alone is not a selection.
   await page.evaluate(() => {
@@ -273,6 +310,7 @@ test("with the keyboard open a touchmove is cancelled unless a scroller under th
   await page.evaluate(() => getSelection()!.collapseToStart());
   expect(await cancelled("#w1", 40)).toBe(true);
   await page.evaluate(() => document.getElementById("para")!.remove());
+
   // the same in a text field, whose selection getSelection() does not show
   await page.evaluate(() => {
     const input = Object.assign(document.createElement("input"), { id: "field", value: "display 1" });
@@ -282,6 +320,7 @@ test("with the keyboard open a touchmove is cancelled unless a scroller under th
   expect(await cancelled("#field", 40)).toBe(false);
   await page.evaluate(() => (document.getElementById("field") as HTMLInputElement).setSelectionRange(3, 3));
   expect(await cancelled("#field", 40)).toBe(true);
+
   await resizeViewport(page, PHONE.height);
   expect(await page.evaluate(() => "keyboard" in document.documentElement.dataset)).toBe(false);
   expect(await cancelled(".topbar", 40)).toBe(false);

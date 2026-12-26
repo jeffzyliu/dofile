@@ -30,6 +30,7 @@ export async function startEngine(page: Page) {
       { timeout: 30_000 },
     )
     .toBe(true);
+
   await page.evaluate(() => {
     if (document.documentElement.dataset.engine === "asking") window.__dofile.start();
   });
@@ -63,6 +64,7 @@ export async function withProfile(
     isMobile: u.isMobile,
     hasTouch: u.hasTouch,
   });
+
   try {
     await keepFiles(context);
     await use(context);

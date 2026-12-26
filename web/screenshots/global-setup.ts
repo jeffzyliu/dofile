@@ -11,10 +11,12 @@ export default async function globalSetup() {
     (r) => (r.ok ? r.text() : `status ${r.status}`),
     (e) => String(e),
   );
+
   if (served !== readFileSync(resolve(out, "start-files.json"), "utf8"))
     throw new Error(
       `${LOCAL_EDITOR_URL} does not serve ${out}: another server is on that port, or the build is not there. Set E2E_PORT to a free port.`,
     );
+
   const assets = resolve(out, "assets");
   if (
     !readdirSync(assets).some(
