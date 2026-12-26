@@ -269,8 +269,7 @@ test("engine worker: files, run, describe, matrix, Break, a new worker after end
         }
         return before;
       };
-      // 1. With r() as the visitor's code left it. What the fingerprint sees: data in a sort order, r() and e() with
-      //    their
+      // 1. With r() as the visitor's code left it. What the fingerprint sees: data in a sort order, r() and e() with their
       // matrices, macros, a user matrix, files.
       const first = await unchangedByEveryReadOp(false);
       assert.match(first.log, /sorted by: y x/);
@@ -557,8 +556,8 @@ test("a heap cap on a snapshot start: small objects fill the heap, the run ends 
   await startWorker(eng, await eng.build());
   // Globals of 1000 characters: each pass adds about 115 MB of strings, none of them large enough to be refused alone.
   // The heap fills wherever the next allocation is: in a command (r(909)), or in the interpreter's own work
-  // between commands (a loop, or Python looking up a module file: OSError ENOMEM), which was rc 9999 and, with the
-  // ballast still held, a PythonError "Error in sys.excepthook: MemoryError" out of the run. After the first refusal
+  // between commands (a loop, or Python looking up a module file: OSError ENOMEM); unhandled, that is rc 9999 or a
+  // PythonError out of the run. After the first refusal
   // the heap stays full, so more passes meet the other places too. Each ends as r(909) (or fits); the page's memory
   // query still answers.
   const big = "x".repeat(1000);

@@ -1,5 +1,5 @@
-// The stand-in transport, store and engine lock, and the wiring of the controllers (src/app/controllers/engine.ts, run.ts, files.ts)
-// that the app-*.test.ts files share.
+// The stand-in transport, store and engine lock, and the wiring of the controllers (src/app/controllers/engine.ts,
+// run.ts, files.ts) that the app-*.test.ts files share.
 //
 // Every wiring ends with the drop record as the test expects it: empty, unless the test provokes a race and names the
 // events that must be dropped (expectDrops). It is asserted when the wiring is replaced (setUp) and when the test ends
@@ -280,8 +280,8 @@ export type Wiring = {
   transport?: Reader & Lifecycle & Builds;
 };
 export let client: FakeTransport, store: ReturnType<typeof fakeStore>, lock: ReturnType<typeof fakeLock>;
-/** A new wiring: a transport (the stand-in, unless the test gives one), a store (blocked, as app/controllers/store.ts opens it) and
- *  a engine lock. open() then starts the machine. */
+/** A new wiring: a transport (the stand-in, unless the test gives one), a store (blocked, as app/controllers/store.ts
+ *  opens it) and an engine lock. open() then starts the machine. */
 export function wire({
   free = true,
   snapshotStart = true,
@@ -309,7 +309,8 @@ export function setUp(opts: Wiring = {}) {
   wire(opts);
 }
 
-/** The writable signals of the state modules: every exported signal that takes an assignment (a computed one does not). */
+/** The writable signals of the state modules: every exported signal that takes an assignment (a computed one does
+ *  not). */
 const initial = new Map<string, unknown>();
 const writables = Object.entries(S).filter(([, v]) => {
   const proto = v !== null && typeof v === "object" ? Object.getPrototypeOf(v) : null;
@@ -317,8 +318,9 @@ const writables = Object.entries(S).filter(([, v]) => {
 }) as [string, Signal<unknown>][];
 for (const [name, signal] of writables) initial.set(name, structuredClone(signal.peek()));
 
-/** Every writable signal of `S` (src/app/dev/hook-state.ts) back to its value at load, the controllers' own state, the stand-ins and the drop
- *  record: a new wiring that nothing of an earlier test can reach. A signal added to one of them is reset too. */
+/** Every writable signal of `S` (src/app/dev/hook-state.ts) back to its value at load, the controllers' own state, the
+ *  stand-ins and the drop record: a new wiring that nothing of an earlier test can reach. A signal added to one of them
+ *  is reset too. */
 export function resetState() {
   stored.clear();
   dropsWanted = [];
@@ -331,7 +333,8 @@ export function resetState() {
   clearLog();
 }
 
-/** The states whose `engine` value had a ticket key: view() (controllers/engine.ts) lists each field, so there are none. */
+/** The states whose `engine` value had a ticket key: view() (controllers/engine.ts) lists each field, so there are
+ *  none. */
 const ticketed = new Set<EngineStateName>();
 S.engine.subscribe((st) => {
   if ("ticket" in st) ticketed.add(st.s);

@@ -1,7 +1,7 @@
 // worker-graphics.ts's record with a fake engine: the shared region is real (lazy-part.ts) and the part a small brotli
-// file; Python, the engine's calls and the page are fakes. Node has the browser's decoder (DecompressionStream "brotli");
-// heldDecoder holds it until the test lets it go. Each test's worker gets its own fakes, so a timer it leaves behind
-// touches nothing another test reads.
+// file; Python, the engine's calls and the page are fakes. Node has the browser's decoder (DecompressionStream
+// "brotli"); heldDecoder holds it until the test lets it go. Each test's worker gets its own fakes, so a timer it
+// leaves behind touches nothing another test reads.
 
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -131,7 +131,8 @@ function part({
   };
 }
 
-/** Each copy of the part's bytes out of the region (a read with them) throws, as an allocation that fails would, until restored. */
+/** Each copy of the part's bytes out of the region (a read with them) throws, as an allocation that fails would, until
+ *  restored. */
 function failReads(t: TestContext) {
   const slice = Uint8Array.prototype.slice;
   return t.mock.method(Uint8Array.prototype, "slice", function (this: Uint8Array, start?: number, end?: number) {

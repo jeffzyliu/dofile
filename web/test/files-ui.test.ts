@@ -1,6 +1,5 @@
-// The plain logic of src/app/controllers/file-*.ts and src/app/lib/files/ on the real store module over fake-indexeddb, no DOM: tree rows and names
-// (tree.ts), opening a file (file-open.ts), rename, new and delete (file-ops.ts), and upload (file-upload.ts). The tabs and their
-// documents are the real controllers/documents.ts, with no view.
+// The page's file actions (tree rows, open, rename, new, delete, upload) on the real store module over fake-indexeddb,
+// with no DOM and no editor view; the tabs and their documents are the real controllers/documents.ts.
 
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
@@ -1087,7 +1086,7 @@ test("after Esc, or Do the same with Keep mine, a clash over a file with unsaved
 });
 
 test("another dialog put in the place of a clash, with an unsaved file's clash after it: the upload ends at once and the next one runs", {
-  timeout: 10_000, // the bug this guards against left the upload waiting for ever
+  timeout: 10_000, // an upload left waiting would never end
 }, async () => {
   await reset({ "a.do": "old a", "b.do": "old b" });
   await openFile("b.do");

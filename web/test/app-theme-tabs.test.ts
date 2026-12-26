@@ -1,4 +1,4 @@
-// The theme, the open tabs and strict UTF-8 decoding.
+// The theme button and strict UTF-8 decoding.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";

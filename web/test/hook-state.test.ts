@@ -1,5 +1,5 @@
-// The e2e hook's `state` has every name the specs read or call: a name a spec uses that no state module exports fails here
-// (the type check sees it only through a spec that compiles).
+// The e2e hook's `state` has every name the specs read or call: a name a spec uses that no state module exports fails
+// here (the type check sees it only through a spec that compiles).
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

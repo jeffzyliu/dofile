@@ -1,6 +1,6 @@
-// The focus targets of the file tree, Find and the folded list's button, and where the focus goes after a tab closes
-// (controllers/file-tree.ts, controllers/close-focus.ts, controllers/log-find.ts): what each call asks the registry for, and which element takes it.
-// The elements are stand-ins with the members the registry and the requests' `from` rules read.
+// Which element takes the focus for the file tree, Find, the folded list's button and after a tab closes, and what each
+// call asks the registry for. The elements are stand-ins with the members the registry and the requests' `from` rules
+// read.
 
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";

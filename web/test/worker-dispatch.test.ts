@@ -32,7 +32,8 @@ const ERRNO = { ENOENT: 44, EISDIR: 31 };
 /** A stand-in entry: its result need not be the op's. */
 type Stand = Partial<Omit<OpEntry<Op>, "handle">> & { handle?: (args: unknown, id: number) => unknown };
 
-/** Every op answers undefined in the queue, but those given. A post fails as a browser's does on what it cannot clone. */
+/** Every op answers undefined in the queue, but those given. A post fails as a browser's does on what it cannot
+ *  clone. */
 function setup(entries: Partial<Record<Op, Stand>> = {}, hooks: Partial<DispatchHooks> = {}) {
   const posted: { message: unknown; transfer: Transferable[] }[] = [];
   const events: string[] = [];

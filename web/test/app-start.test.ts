@@ -1,4 +1,4 @@
-// Pasting lines and the Start engine action (src/app/controllers/start.ts), in each engine state.
+// Pasting lines (views/log/paste-run.ts) and the Start engine action (controllers/start.ts), in each engine state.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";

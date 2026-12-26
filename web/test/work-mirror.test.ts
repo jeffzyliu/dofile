@@ -1,5 +1,5 @@
-// The worker's /work mirror (src/engine/work-mirror.ts) on an in-memory file system and a fake store; files.test.ts runs
-// it in the real worker over IndexedDB. The last tests here use the real store with a quota on all it holds.
+// The worker's /work mirror (src/engine/work-mirror.ts) on an in-memory file system and a fake store; files.test.ts
+// runs it in the real worker over IndexedDB. The last tests here use the real store with a quota on all it holds.
 
 import assert from "node:assert/strict";
 import { posix } from "node:path";
@@ -314,7 +314,8 @@ test("a run's deletions wait until all its files are kept: the store never loses
   assert.deepEqual(describeChanges(store.applied.at(-1)), ["created out", "created out/new.dta", "removed old.dta"]);
 });
 
-// A quota on all the store holds, as a browser's: what each applyRun leaves is in `kept` (path -> bytes, null a folder).
+// A quota on all the store holds, as a browser's: what each applyRun leaves is in `kept` (path -> bytes, null a
+// folder).
 function limitTotal(store: ReturnType<typeof fakeStore>, quota: number, had: Record<string, number> = {}) {
   const kept = new Map<string, number | null>(Object.entries(had));
   const { applyRun } = store;
@@ -495,8 +496,9 @@ test("pathInRoot refuses a path outside /work", async () => {
 // ---- over the real store ----
 
 /** A mirror over the real store, which holds `files` and, as a browser's, at most `quota` bytes (now.quota changes it).
- *  `run` is one run of a do-file; `now.beforeSave` is called before each of its transactions (the page's edits meanwhile;
- *  what it throws, the store throws). `restart` is a new worker: an empty /work, and a mirror that copies the store. */
+ *  `run` is one run of a do-file; `now.beforeSave` is called before each of its transactions (the page's edits
+ *  meanwhile; what it throws, the store throws). `restart` is a new worker: an empty /work, and a mirror that copies
+ *  the store. */
 async function overStore(quota: number, files: Record<string, number> = {}) {
   const store = openStore({ indexedDB: new IDBFactory() });
   const now = { quota, beforeSave: async (_nth: number) => {} };

@@ -1,5 +1,5 @@
-// The inline rename and the draft rows (controllers/file-rename.ts) over fake-indexeddb: how a field starts, and how Enter, Esc and
-// leaving it end, as the focus request and the tree's state show them.
+// The inline rename and the draft rows (controllers/file-rename.ts) over fake-indexeddb: how a field starts, and how
+// Enter, Esc and leaving it end, as the focus request and the tree's state show them.
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import "fake-indexeddb/auto";

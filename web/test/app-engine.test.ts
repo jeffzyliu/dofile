@@ -1,5 +1,5 @@
-// The engine controller (src/app/controllers/engine.ts): the page load, the download, the start, failures, the engine lock, Break and
-// resets, on the stand-in transport.
+// The engine controller (src/app/controllers/engine.ts): the page load, the download, the start, failures, the engine
+// lock, Break and resets, on the stand-in transport.
 
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";

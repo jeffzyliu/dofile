@@ -1,5 +1,5 @@
-// What the log draws after a run's lines (views/log/run-parts.ts): graph links, the unsaved-do note, a phone's hint block and
-// wide-table hint, Go to line, the end notes. No DOM: the view that draws the parts is LogParts.tsx.
+// What the log draws after a run's lines (views/log/run-parts.ts): graph links, the unsaved-do note, a phone's hint
+// block and wide-table hint, Go to line, the end notes. No DOM: the view that draws the parts is LogParts.tsx.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -51,7 +51,7 @@ test("a graph's link goes after the end of its command's echo, or after the last
   const log = text(". scatter x y\n. display 1\n1\n");
   const placed = (line: number | undefined) =>
     shape(runParts(log, { ...desktop, graphs: [{ ...graph(1, line ?? 0), line } as Graph] }));
-  // the code's line 1 is the first command: no sent code for a run-head, so the one echo of a command run is its code
+  // no line: the link goes after the last line with text
   assert.deepEqual(placed(undefined), [
     "echo:. scatter x y",
     "\\n",

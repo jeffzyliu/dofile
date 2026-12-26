@@ -1,5 +1,6 @@
-// The order of the page's file changes (src/app/controllers/file-turns.ts) on the real store module over fake-indexeddb, no view:
-// how a turn's body runs, what it is refused, its time limit, the store's own order, and the turns of the file actions.
+// The order of the page's file changes (src/app/controllers/file-turns.ts) on the real store module over
+// fake-indexeddb, no view: how a turn's body runs, what it is refused, its time limit, the store's own order, and the
+// turns of the file actions.
 
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";

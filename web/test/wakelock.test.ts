@@ -1,5 +1,5 @@
-// The screen wake lock (src/app/controllers/wakelock.ts) with a fake `wakeLock` and a fake document: the sentinels, the visibility
-// and the engine state are all driven here.
+// The screen wake lock (src/app/controllers/wakelock.ts) with a fake `wakeLock` and a fake document: the sentinels, the
+// visibility and the engine state are all driven here.
 import assert from "node:assert/strict";
 import test from "node:test";
 

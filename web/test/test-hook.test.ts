@@ -14,7 +14,8 @@ const walk = (dir: string): string[] =>
   );
 const all = walk(".");
 
-// Any way to name a module: from "x", a bare import "x", import("x") or export ... from "x", with or without the extension.
+// Any way to name a module: from "x", a bare import "x", import("x") or export ... from "x", with or without the
+// extension.
 const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
 const names = (text: string, name: string) =>
   new RegExp(`(?:\\bfrom\\s*|\\bimport\\s*\\(?\\s*)["'][^"']*/${name}(?:\\.ts)?["']`).test(text);

@@ -1,5 +1,5 @@
-// scripts/stage.ts writes public/ and build-id.ts's stageStaleness() reads it back: a stale or damaged staging is told with its fix.
-// Stages into a temporary folder, never into public/. Needs the wheel `npm test` builds (pretest).
+// scripts/stage.ts writes public/ and build-id.ts's stageStaleness() reads it back: a stale or damaged staging is told
+// with its fix. Stages into a temporary folder, never into public/. Needs the wheel `npm test` builds (pretest).
 
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -15,7 +15,8 @@ test("stage: the wheels and Pyodide's runtime are copied, the record is written 
   const dir = mkdtempSync(join(tmpdir(), "dofile-stage-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const now = inputs();
-  // what an earlier stage left: another dofile wheel, a Pyodide file the runtime no longer has, a record of other inputs
+  // what an earlier stage left: another dofile wheel, a Pyodide file the runtime no longer has, a record of other
+  // inputs
   mkdirSync(`${dir}/pyodide`);
   writeFileSync(`${dir}/dofile-0.0.1-py3-none-any.whl`, "old");
   writeFileSync(`${dir}/pyodide/gone.js`, "old");

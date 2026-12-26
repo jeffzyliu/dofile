@@ -1,5 +1,5 @@
-// What the status bar and the phone's strip say (lib/engine/status.ts): each engine state's words in both forms, the last
-// run's words, the memory, the graphics ring, and which parts only the desktop's bar has. No DOM.
+// What the status bar and the phone's strip say (lib/engine/status.ts): each engine state's words in both forms, the
+// last run's words, the memory, the graphics ring, and which parts only the desktop's bar has. No DOM.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 

@@ -1,5 +1,5 @@
-// The open tabs and their documents (src/app/controllers/documents.ts) with no view, and with a stand-in view: one record
-// per tab, `tabs`, `activeTab`, `selection` and the dot derived from the records.
+// The open tabs and their documents (src/app/controllers/documents.ts) with no view, and with a stand-in view: one
+// record per tab, `tabs`, `activeTab`, `selection` and the dot derived from the records.
 
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";

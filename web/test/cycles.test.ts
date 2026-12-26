@@ -1,6 +1,6 @@
 // The import graph of src has no cycle, type-only imports included: a module that imports back a module that
-// imports it can be loaded half-made, and a type that lives in the registry (views/dialogs/, views/banners/) pulls every view
-// into the cycle. A file lists what it imports from; a cycle is a group of files that each reach the others.
+// imports it can be loaded half-made, and a type that lives in the registry (views/dialogs/, views/banners/) pulls
+// every view into the cycle. A file lists what it imports from; a cycle is a group of files that each reach the others.
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -38,7 +38,8 @@ function graph(files: string[]): Map<string, string[]> {
   );
 }
 
-/** The groups of two or more files that reach one another (strongly connected components, Tarjan), as paths from src. */
+/** The groups of two or more files that reach one another (strongly connected components, Tarjan), as paths from
+ *  src. */
 function cycles(g: Map<string, string[]>): string[][] {
   const index = new Map<string, number>();
   const low = new Map<string, number>();

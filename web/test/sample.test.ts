@@ -1,7 +1,7 @@
-// The sample project's page logic (src/app/controllers/sample.ts) on the real store over fake-indexeddb, no DOM: the first visit
-// writes it into an empty store and opens analysis.do, and never over a visitor's own files; "Restore the sample" is an
-// upload of it. Also: the generated module is what scripts/make-sample.ts makes from web/sample/, and the files hold
-// only our own words.
+// The sample project's page logic (src/app/controllers/sample.ts) on the real store over fake-indexeddb, no DOM: the
+// first visit writes it into an empty store and opens analysis.do, and never over a visitor's own files; "Restore the
+// sample" is an upload of it. Also: the generated module is what scripts/make-sample.ts makes from web/sample/, and the
+// files hold only our own words.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -16,8 +16,8 @@ import type { ClashAnswer } from "#app/controllers/file-upload.ts";
 import { moduleText } from "../scripts/make-sample.ts";
 import { bytes, sleep, text } from "./helpers.ts";
 
-// localStorage and a page's location, which Node lacks: state/saved.ts reads the first at load, sample.ts the second when
-// called
+// localStorage and a page's location, which Node lacks: state/saved.ts reads the first at load, sample.ts the second
+// when called
 const memory = new Map<string, string>();
 Object.assign(globalThis, {
   localStorage: {
@@ -231,7 +231,7 @@ test("Restore the sample over an open tab whose file has \\r\\n and a BOM: the e
   assert.equal(D.textOf("helpers.do"), text(sample.sampleFiles()[1].bytes), "and Save writes the sample's form");
 });
 
-// S 19: where the browser may clear the files, the sample's own writes bring no storage banner; the visitor's first
+// Where the browser may clear the files, the sample's own writes bring no storage banner; the visitor's first
 // change does
 async function seededWithoutStorage() {
   connectFiles(store, notKept);

@@ -1,5 +1,5 @@
-// The focus registry (state/focus-targets.ts): what a request or a call does for a target that is there, gone, hidden or
-// not yet drawn. The elements are stand-ins with the four members the registry reads.
+// The focus registry (state/focus-targets.ts): what a request or a call does for a target that is there, gone, hidden
+// or not yet drawn. The elements are stand-ins with the four members the registry reads.
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";

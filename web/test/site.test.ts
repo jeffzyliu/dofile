@@ -95,7 +95,7 @@ test("the pages' links: the editor's address from the build, the site's pages by
     // a preload's href is a file of the page's own (the build rewrites ./src/ to the hashed asset), not a link
     const preloads = [...html.matchAll(/<link rel="preload" href="([^"]*)"/g)].map((m) => m[1]);
     for (const h of preloads) assert.match(h, /^\.\/src\/styles\/fonts\/[\w-]+\.woff2$/, `${f}: preload ${h}`);
-    // so is an icon's (the editor's are checked in the next test)
+    // so is an icon's (the editor's are checked in the icons test below)
     const icons = [...html.matchAll(/<link rel="(?:icon|apple-touch-icon)" href="([^"]*)"/g)].map((m) => m[1]);
     const hrefs = [...html.matchAll(/href="([^"]*)"/g)]
       .map((m) => m[1])
@@ -214,8 +214,7 @@ test("the editor's location is one setting: scripts/urls.ts, read by the config,
   // (an HTML attribute), followed by anything but a letter or digit ("/app/", "/app?test", "/app.html", "/app#x").
   // Comments may name it. Read: the sources (CSS and JSON too), the scripts, the e2e tests, the configs, the pages, the
   // workflows and the local actions (.github/actions/). A path made by joining strings ("/" + "app") is not caught:
-  // never write one. The editor is at the root of its own origin, so the check runs on "/app/", where it was before it
-  // had an origin.
+  // never write one. The check is for "/app/" because the editor is at the root of its own origin.
   const walk = (dir: string): string[] =>
     readdirSync(fileURLToPath(new URL(`../${dir}`, import.meta.url)), { withFileTypes: true }).flatMap((e) =>
       e.isDirectory()

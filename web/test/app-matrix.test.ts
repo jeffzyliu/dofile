@@ -1,5 +1,5 @@
-// The Results tab's matrix protocol (src/app/views/output/matrix.ts): a read's answer, the answer that is stale, an error,
-// Copy of an open and a closed matrix, and the copied check's timer.
+// The Results tab's matrix protocol (src/app/views/output/matrix.ts): a read's answer, the answer that is stale, an
+// error, Copy of an open and a closed matrix, and the copied check's timer.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";

@@ -751,7 +751,8 @@ test("a worker's error is said as `crashed`, with the reason; the transport neit
   });
   assert.equal(made, 1, "no restart: that is the machine's to say (RESET, then TWICE)");
   assert.notEqual(eng.worker, null, "and it is not ended until the machine says so");
-  // what a browser gives the page when the worker did not say it itself: no name, `error` null, and the text decides nothing
+  // what a browser gives the page when the worker did not say it itself: no name, `error` null, and the text decides
+  // nothing
   const { eng: quiet, workers: quietWorkers } = scripted(starts);
   const quietSaid: Said = [];
   await startWorker(quiet, null, quietSaid);
@@ -1418,7 +1419,7 @@ test("graphics part: one `online` listener per part: a failure sets it, and agai
   page.say("damaged"); // copy 2
   await f.release();
   await ended("landed", 4);
-  page.say("damaged"); // copy 3, fetched right after a damaged copy: decision B
+  page.say("damaged"); // copy 3, fetched right after a damaged copy: the part fails
   assert.equal(page.states.at(-1), "failed");
   assert.equal(online.length, 1, "decision B's failure waits for the browser too");
 
@@ -1527,7 +1528,7 @@ test("graphics part: an `again` or `damaged` naming a copy the page has replaced
   assert.equal(f.modes.length, 2);
   assert.deepEqual(page.header(), [PART_LANDED, PART.size, 1], "copy 1 kept");
 
-  page.say("damaged", 1); // right after a damaged copy: decision B
+  page.say("damaged", 1); // right after a damaged copy: the part fails
   page.say("again", 1);
   await f.release();
   await until(() => page.states.at(-1) === "failed" && f.modes.length === 3, "copy 2 failed");

@@ -1,5 +1,6 @@
-// The plain logic of src/app/lib/engine/status-words.ts: when Reset asks, which file the reset banner runs again, the reset and
-// running banner words, the stopping countdown, the action each failed reason gets, the times, and the drafted notes.
+// The plain logic of src/app/lib/engine/status-words.ts and predicates.ts and of views/log/notes.ts: when Reset asks,
+// which file the reset banner runs again, the banner words, the stopping countdown, the action each failed reason gets,
+// the times, the run-error notes and the engine-state predicates.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -137,7 +138,7 @@ test("the engine-state predicates over all sixteen states", () => {
   assert.deepEqual(members(engineLoading), ["starting-list", "starting-worker"]);
   assert.deepEqual(members(workerReachable), ["starting-worker", "ready", "running", "breaking", "waiting"]);
   assert.deepEqual(members(otherTab), ["other-tab-idle", "other-tab-taking"]);
-  // the controls that send an event read the machine's table: it must agree with what they replaced
+  // the controls that send an event read the machine's table: takesRun is ready alone, takesReset every engine up
   assert.deepEqual(members(takesRun), ["ready"]);
   assert.deepEqual(members(takesReset), members(engineUp));
 });

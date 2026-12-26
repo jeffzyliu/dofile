@@ -1,5 +1,5 @@
-// Save (src/app/controllers/documents.ts save) on the real store module over fake-indexeddb, no view: its turn against a
-// rename and a delete, and the Save rule (docs/design/workspace.md, section 3): a reload, "Reload from the run", an
+// Save (src/app/controllers/documents.ts save) on the real store module over fake-indexeddb, no view: its turn against
+// a rename and a delete, and the Save rule (docs/design/workspace.md, section 3): a reload, "Reload from the run", an
 // upload's Replace or a run's text shown in the tab cancels a pending Save of that tab.
 
 import assert from "node:assert/strict";
@@ -436,8 +436,8 @@ test("a run against unsaved edits (afterRun keeps them): a Save pressed while it
   assert.deepEqual(S.banners.value, [], "the run-changed banner goes with the Save");
 });
 
-/** The store's reads answer after 10 ms and its writes after 30 ms, each issued at once (the store's order); `readIssued`
- *  resolves when the next read is issued. Returns the undo. */
+/** The store's reads answer after 10 ms and its writes after 30 ms, each issued at once (the store's order);
+ *  `readIssued` resolves when the next read is issued. Returns the undo. */
 let readIssued: Promise<void> = Promise.resolve();
 function delayStore() {
   const { read, write } = store;

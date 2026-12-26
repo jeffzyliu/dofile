@@ -1,6 +1,6 @@
 // The editor's and the log's logic with no DOM: the .log tokenizer (lib/log/classify.ts), where a code line is echoed
-// (views/log/align.ts), pasted lines (views/log/paste.ts), .csv columns (lib/editor/csv.ts), what a run does to an open tab
-// (lib/editor/ran-over.ts), and the run-head, status bar and Break pill words (lib/run/words.ts).
+// (views/log/align.ts), pasted lines (views/log/paste.ts), .csv columns (lib/editor/csv.ts), what a run does to an open
+// tab (lib/editor/ran-over.ts), and the run-head, status bar and Break pill words (lib/run/words.ts).
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -551,8 +551,8 @@ test("nestedTarget and unsavedTarget: the file a do or include runs, and the ope
   assert.equal(unsavedTarget("C:/proj/clean.do", ["code/clean.do"]), "code/clean.do");
   assert.equal(unsavedTarget("clean.do", ["a/clean.do", "b/clean.do"]), null, "two files of that name: neither");
   assert.equal(unsavedTarget("clean.do", []), null);
-  // the log's echo of a nested do in each of its forms, as run-parts.ts reads it for the nested-do note: a top-level `. `, a
-  // loop's or a program's body line `  2. `
+  // the log's echo of a nested do in each of its forms, as run-parts.ts reads it for the nested-do note: a top-level
+  // `. `, a loop's or a program's body line `  2. `
   const target = (log: string) =>
     classify(log).map((l) => {
       const x = echoText(l);
@@ -997,7 +997,7 @@ test("which key press is Run (keys.ts isRunKey): Ctrl or Cmd with Enter, no Alt,
 test("the roving-key rule (ui/focus/keys.ts roveKey), the rows of axis and wrap a widget can ask for (both axes, one axis; wrap, stop)", () => {
   const press = (key: string, o: object = {}) => ({ key, altKey: false, ctrlKey: false, metaKey: false, ...o });
   const rows: { axis: RoveAxis; wrap: boolean; moves: [string, number | null][] }[] = [
-    // from the middle of three places (at 1), from the first (at 0) and from the last (at 2)
+    // from the middle of three places (at 1); the ends and "no place" follow the table
     {
       axis: "both",
       wrap: true,

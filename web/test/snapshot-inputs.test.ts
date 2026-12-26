@@ -1,5 +1,6 @@
-// scripts/snapshot-inputs.txt is the one list of what the memory snapshot is made of and checked by; web.yml (the snapshot
-// job's trigger) and .github/actions/build-web (the cache key) read it through snapshot-inputs.sh. Needs a git checkout.
+// scripts/snapshot-inputs.txt is the one list of what the memory snapshot is made of and checked by; web.yml (the
+// snapshot job's trigger) and .github/actions/build-web (the cache key) read it through snapshot-inputs.sh. Needs a git
+// checkout.
 
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";

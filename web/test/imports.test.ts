@@ -1,7 +1,7 @@
-// The contracts that no type and no lint rule can hold, checked on the source text and the import graph of web/src (and,
-// where said, the whole of web/). The text is read with comments removed, and where a rule counts a word in code, with the
-// strings' contents removed too. Rules a file path can state (who imports whom, who calls what, who names a writer) are
-// in biome.json and biome/architecture.grit; the writable signals are checked by test/signals.types.ts.
+// The contracts that no type and no lint rule can hold, checked on the source text and the import graph of web/src
+// (and, where said, the whole of web/). The text is read with comments removed, and where a rule counts a word in code,
+// with the strings' contents removed too. Rules a file path can state (who imports whom, who calls what, who names a
+// writer) are in biome.json and biome/architecture.grit; the writable signals are checked by test/signals.types.ts.
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
