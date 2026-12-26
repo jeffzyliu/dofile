@@ -1,8 +1,6 @@
 language js(jsx)
 
-// The architecture rules that read code, not text: a Biome plugin, one diagnostic per match. Which files each rule
-// covers is the regex on $filename. A rule that breaks fails npm run check and lint:strict: fix the code, unless the
-// rule has changed (web/CLAUDE.md, "Architecture rules").
+// The architecture rules (web/CLAUDE.md) that need the syntax tree. A regex on $filename says which files a rule covers.
 
 // A default import (import x from "...") is not matched: the pattern also takes "import type" lines, and no module in
 // src/ has a default export, so tsc catches it.
@@ -16,7 +14,6 @@ pattern value_import($source) {
 }
 
 or {
-  // No cast round the Ticket brand: only machine.ts makes a ticket (its one cast is counted by test/imports.test.ts).
   `$_ as $type` as $m where {
     $type <: or {
       `any`,
@@ -25,12 +22,10 @@ or {
     $filename <: r".*/(?:src/.*|test/machine\.test\.ts)$",
     register_diagnostic(span=$m, message="no cast to any or never in src/ or the machine's test: a Ticket is made only in machine.ts")
   },
-  // machine.ts is pure: type imports only, no random number (the clock, timers and console are noRestrictedGlobals).
   value_import($source) as $m where {
     $filename <: r".*/src/engine/machine\.ts$",
     register_diagnostic(span=$m, message="machine.ts imports types only")
   },
-  // focus-targets.ts holds no hook, as a value or a type import: the Node tests import it.
   or {
     value_import($source),
     `import type { $_ } from $source`
@@ -43,14 +38,11 @@ or {
     $filename <: r".*/src/engine/machine\.ts$",
     register_diagnostic(span=$m, message="machine.ts is pure: no random number")
   },
-  // The page's code takes only types from the transport: it never calls it, nor imports the Worker's entry.
   value_import($source) as $m where {
     $filename <: r".*/src/app/.*",
     $source <: r".*engine/(?:client|worker).*",
     register_diagnostic(span=$m, message="src/app/ takes only types from the transport (import type)")
   },
-  // Only main.tsx makes the transport and the Worker, connects the controllers, takes the engine lock, starts the page's
-  // effects and calls open().
   or {
     `new EngineClient($_)`,
     `new Worker($_)`,
@@ -67,13 +59,11 @@ or {
     $filename <: not r".*/src/main\.tsx$",
     register_diagnostic(span=$m, message="only src/main.tsx constructs the transport and the Worker, connects the controllers, takes the engine lock, starts the page's effects and calls open()")
   },
-  // The store is opened once on each thread: in the page's store.ts and on the Worker's side (worker*.ts).
   `openStore($_)` as $m where {
     $filename <: r".*/src/.*",
     $filename <: not r".*/src/(?:engine/worker[^/]*|app/controllers/store\.ts)$",
     register_diagnostic(span=$m, message="openStore() is called only in src/app/controllers/store.ts (the page) and src/engine/worker*.ts (the Worker)")
   },
-  // Events enter the machine in one place: the controller calls transition() and initial().
   or {
     `transition($_)`,
     `initial($_)`
@@ -82,7 +72,6 @@ or {
     $filename <: not r".*/src/(?:app/controllers/engine\.ts|engine/machine\.ts)$",
     register_diagnostic(span=$m, message="only the engine controller (src/app/controllers/engine.ts) calls transition() and initial()")
   },
-  // A tab takes the store's text only through file-follow.ts, which keeps what the visitor typed and did not agree to drop.
   or {
     `import { $names } from $source` where { $names <: r"(?s).*\b(?:ranOver|reload)\b.*" },
     `export { $names } from $source` where { $names <: r"(?s).*\b(?:ranOver|reload)\b.*" },
@@ -96,7 +85,6 @@ or {
     $source <: r".*controllers/documents.*|.*\./documents.*",
     register_diagnostic(span=$m, message="only controllers/file-follow.ts calls documents.ts's reload() and ranOver(): call replaceStored() or followStored()")
   },
-  // Each signal has one writer: a writer object is named only by its state module and its owner.
   `engineWriter` as $m where {
     $filename <: r".*/src/.*",
     $filename <: not r".*/src/app/(?:state|controllers)/engine\.ts$",
@@ -112,8 +100,6 @@ or {
     $filename <: not r".*/src/app/(?:state|controllers)/files\.ts$",
     register_diagnostic(span=$m, message="filesWriter is named only by state/files.ts and controllers/files.ts")
   },
-  // The controller's queue has one way in: enqueue(), called from dispatch() and reply() only; nothing else puts an
-  // event into the queue, and nothing replaces it: connectEngine() makes a new one with each wiring.
   `enqueue($_)` as $m where {
     $filename <: r".*/src/app/controllers/engine\.ts$",
     $m <: not within JsFunctionDeclaration(id=`dispatch`),
@@ -133,7 +119,6 @@ or {
     $m <: not within JsFunctionDeclaration(id=`enqueue`),
     register_diagnostic(span=$m, message="the queue is pushed to only in enqueue()")
   },
-  // The controller's reply() answers with the ticket of its own effect, and the engine signal is written from view().
   `$_ as $t` as $m where {
     $filename <: r".*/src/app/controllers/engine\.ts$",
     $m <: within `const reply = $_`,
@@ -153,15 +138,12 @@ or {
     $filename <: r".*/src/app/controllers/engine\.ts$",
     register_diagnostic(span=$m, message="the queue is never replaced: connectEngine() makes a new one with each wiring")
   },
-  // The Worker is posted to in one place: EngineClient's #send.
   `$_.postMessage($_)` as $m where {
     $filename <: r".*/src/engine/.*",
     $filename <: not r".*/src/engine/worker\.ts$",
     $m <: not within JsMethodClassMember(name=`#send`),
     register_diagnostic(span=$m, message="the page posts to the Worker only in #send")
   },
-  // One door for the page's file changes: in src/app/ the store is written only through a turn's Io (controllers/file-turns.ts), so
-  // each write is ordered with the tabs that follow it.
   // test/imports.test.ts keeps the store under its own name in src/app/ (no renamed import, copy or destructuring).
   or {
     JsStaticMemberExpression(),
@@ -186,14 +168,11 @@ or {
     },
     register_diagnostic(span=$m, message="the page writes the store only through a turn's Io (controllers/file-turns.ts fileTurn)")
   },
-  // The turns' store is set only where files.ts is connected (connectFiles).
   `turnsOn($_)` as $m where {
     $filename <: r".*/src/.*",
     $filename <: not r".*/src/app/controllers/files\.ts$",
     register_diagnostic(span=$m, message="only connectFiles (src/app/controllers/files.ts) sets the turns' store: turnsOn()")
   },
-  // A focus move or a store write is not made from a timer's callback: the e2e helper settle(page) waits for tasks,
-  // microtasks, effects and frames, not for a timer of more than about 50 ms (a requestAnimationFrame is allowed).
   or {
     `$_.focus()`,
     `$_.focus($_)`,
@@ -213,9 +192,7 @@ or {
     },
     register_diagnostic(span=$m, message="no focus move or store write inside a setTimeout or setInterval callback in src/app/ (e2e settle() does not wait for a timer): use a microtask, an effect or a frame")
   },
-  // Every button that Start engine turns into Run keeps ignoring a held Enter: one that is aria-disabled (never
-  // disabled, so it keeps the focus) in the run controls, the command line and the log; and the phone's Break pill,
-  // which takes the Run button's place. Not in views/dialogs/: a dialog ignores a held Enter itself (ui/controls/Dialog.tsx).
+  // Start engine turns into Run under a held Enter, which would then start a run. A dialog handles that itself.
   `<button $props>$_</button>` as $m where {
     $filename <: r".*/src/app/views/.*",
     $filename <: not r".*/src/app/views/dialogs/.*",
@@ -226,8 +203,7 @@ or {
     $props <: not contains `onKeyDown={ignoreHeldEnter}`,
     register_diagnostic(span=$m, message="a Run or Break pill button (aria-disabled, or .pill) in views/ ignores a held Enter: onKeyDown={ignoreHeldEnter}")
   },
-  // A function, method or arrow whose return type is written Promise<...> is async. Syntactic only: an inferred
-  // return type is not seen. A text test on the node finds the keyword, with or without class modifiers before it.
+  // Sees only a written return type, not an inferred one.
   or {
     JsFunctionDeclaration(return_type_annotation=TsReturnTypeAnnotation(ty=TsReferenceType(name=`Promise`))),
     JsFunctionExpression(return_type_annotation=TsReturnTypeAnnotation(ty=TsReferenceType(name=`Promise`))),
@@ -238,7 +214,7 @@ or {
     $m <: not r"(?s)^(?:(?:static|public|private|protected|override)\s+)*async\b.*",
     register_diagnostic(span=$m, message="a function with a Promise<...> return type is async: add async. Where it must not be (it returns one cached promise each time, a promise-like object with more methods, or throws synchronously on purpose), put // biome-ignore lint/plugin: <reason> above it")
   },
-  // The glossary's words (web/CLAUDE.md): a name that was replaced does not come back. Names in declarations only.
+  // Declarations only, so a wrong name is reported once.
   or {
     JsIdentifierBinding(),
     TsIdentifierBinding(),
