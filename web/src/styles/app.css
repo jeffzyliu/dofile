@@ -1,6 +1,8 @@
 /* The editor page's layout, around the components of ui.css. Desktop from 1200 px, with the file list folded away from
    700, and the phone below. */
 
+/* ---------- The page ---------- */
+
 :root {
   color-scheme: light dark;
 }
@@ -49,6 +51,8 @@ body {
   }
 }
 
+/* ---------- Toolbar ---------- */
+
 /* The toolbar is one row that never moves: the run buttons keep their place unseen, and if it cannot fit (a large
    default font) it scrolls rather than widen the page. */
 .run-ctl.unseen {
@@ -67,6 +71,16 @@ body {
     display: none;
   }
 }
+
+.pill-time {
+  margin-left: var(--s2);
+  padding-left: var(--s2);
+  border-left: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+  font: 400 var(--text-sm) / 1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Panes, on a desktop and on a phone ---------- */
 
 .main {
   display: grid;
@@ -96,36 +110,8 @@ body {
 .pane-body > * {
   min-height: 0;
 }
-.log-body {
-  overflow: auto;
-  overscroll-behavior-x: none;
-}
-.log-body > * {
-  flex: none; /* the body scrolls, so its children are never shrunk to it */
-}
-.log-body .log {
-  overflow: visible;
-  padding-bottom: var(--s4);
-}
-.banners:empty {
-  display: none;
-}
-.banners > .banner:first-child {
-  margin-top: var(--s2);
-}
-.editor-host {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
 .pane {
   --pane-inner: calc(var(--radius-lg) - 1px);
-}
-.editor-host:focus-visible {
-  box-shadow: inset 0 0 0 1px var(--accent);
-  outline: 2px solid transparent;
-  border-radius: 0 0 var(--pane-inner) var(--pane-inner);
 }
 
 .fold-toggle {
@@ -168,20 +154,6 @@ body {
     color: CanvasText;
     background: Canvas;
   }
-}
-.files-pane:focus-visible {
-  box-shadow: inset 0 0 0 1px var(--accent);
-  outline: 2px solid transparent;
-  border-radius: inherit;
-}
-.log-body .log:focus-visible,
-.cmdline .field:focus-visible {
-  box-shadow: inset 0 0 0 1px var(--accent);
-  border-radius: inherit;
-}
-.cmdline .field:focus-visible {
-  border-radius: var(--radius);
-  border-color: var(--accent);
 }
 @media (max-width: 1199.98px) {
   .main {
@@ -230,19 +202,39 @@ body {
 .app[data-layout="phone"] .views {
   grid-row: 4;
 }
-
-.editor-slot {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
+/* the toast is placed above these. The tab bar is exactly --tabbar-h: 8 + 44 + 8 px, its edge and the safe area */
+.app[data-layout="phone"] {
+  --cmdline-h: 3.25rem;
+  --tabbar-h: calc(61px + env(safe-area-inset-bottom, 0px));
 }
 
+/* ---------- Banners and toasts ---------- */
+
+.banners:empty {
+  display: none;
+}
+.banners > .banner:first-child {
+  margin-top: var(--s2);
+}
+
+.app[data-layout="phone"] .toasts {
+  bottom: calc(var(--tabbar-h) + var(--s2));
+}
 /* the keyboard covers the bottom of the layout viewport, so the toast goes by the visible area */
 :root[data-keyboard] .app[data-layout="phone"] .toasts {
   bottom: auto;
+  top: calc(var(--vv-height) - var(--s2));
   transform: translate(-50%, -100%);
 }
+.app[data-layout="phone"]:has(.log-pane:not([hidden])) .toasts {
+  bottom: calc(var(--cmdline-h) + var(--tabbar-h) + var(--s2));
+}
+:root[data-keyboard] .app[data-layout="phone"]:has(.log-pane:not([hidden])) .toasts {
+  bottom: auto;
+  top: calc(var(--vv-height) - var(--cmdline-h) - var(--s2));
+}
+
+/* ---------- Shared by several views ---------- */
 
 /* No key hints on a phone, though the keys still work. A menu's hint is hidden from sight only, so the item's name
    keeps it. */
@@ -261,50 +253,6 @@ body {
   border: 0;
 }
 
-/* the background of OpenDTA's dark scheme (graphics/scheme.py), so the card melts into the picture */
-.graph-card[data-theme="dark"] {
-  background: var(--graph-card-dark);
-}
-.graph-card[data-theme="dark"] img,
-.log button.inline-graph[data-theme="dark"] img {
-  border: 1px solid var(--border-strong);
-}
-
-.out-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
-.out-scroll .scroll-x,
-.dta-view .scroll-x,
-.grid-wrap {
-  overflow-x: auto;
-}
-.grid-wrap {
-  padding: 0 var(--s3) var(--s3);
-}
-.rs .mat .grid-wrap {
-  padding: 0;
-}
-.out-scroll .note,
-.dta-view .note {
-  margin: 0;
-  padding: var(--s2) var(--s3);
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-.out-scroll .note code,
-.dta-view .note code {
-  color: var(--ink);
-}
-
-.subhead h3 {
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  margin: 0;
-}
-
 .link-btn {
   color: var(--accent);
   text-decoration: underline;
@@ -318,215 +266,12 @@ body {
   text-decoration: none;
 }
 
-input.filter {
-  display: block;
-  width: calc(100% - 2 * var(--s3));
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--text-sm);
-}
-input.filter::placeholder {
-  color: var(--muted);
-}
-.grid td.str {
-  text-align: left;
-}
-.grid td.open {
-  white-space: pre-wrap;
-  max-width: 60ch;
-}
-.cell-cut {
-  font: inherit;
-  text-align: inherit;
-}
-.cell-cut.open {
-  display: block;
-  max-height: 16em;
-  overflow: auto;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
+/* ---------- Files ---------- */
 
-.graph-foot {
-  flex-wrap: wrap;
-}
-.thumbs {
-  display: flex;
-  gap: var(--s2);
-  margin: 0;
-  border: 0;
-  padding: 3px;
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
-}
-.thumb {
-  flex: none;
-  padding: 0;
-}
-.foot-title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.viewer {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-menu);
-  display: flex;
-  flex-direction: column;
-  background: var(--bg);
-  color: var(--ink);
-}
-.viewer:focus-visible {
-  box-shadow: none;
-  outline: none;
-} /* it holds the focus for the keys; a ring around the page would say nothing */
-.viewer .vhead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s3);
-  padding: var(--s2) var(--s3);
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-  font-size: var(--text-sm);
-}
-.viewer .vtitle {
-  font-weight: var(--w-bold-ui);
-}
-.viewer .vsaid {
-  color: var(--ok);
-}
-.viewer .vbody {
-  flex: 1;
-  display: flex;
-  gap: var(--s3);
-  padding: var(--s3);
-  min-height: 0;
-}
-.viewer .vbody .graph-card {
-  flex: 1;
-  min-width: 0;
-}
-.viewer .strip {
-  width: 76px;
-  overflow-y: auto;
-}
-.viewer .strip .thumbs {
-  flex-direction: column;
-  overflow-x: visible;
-}
-.viewer .strip .thumb {
-  width: 66px;
-  height: 48px;
-}
-.viewer .vfoot {
-  display: none;
-}
-@media (max-width: 699.98px) {
-  .viewer .vbody {
-    flex-direction: column;
-  }
-  .viewer .strip {
-    width: auto;
-    overflow-y: visible;
-    overflow-x: auto;
-  }
-  .viewer .strip .thumbs {
-    flex-direction: row;
-    justify-content: center;
-  }
-  .viewer .vfoot {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--s2);
-    padding: var(--s2) var(--s3);
-    border-top: 1px solid var(--border);
-    background: var(--surface);
-  }
-  .viewer .vfoot .btn {
-    justify-content: center;
-    min-height: 44px;
-  }
-  .viewer .vclose .key {
-    display: none;
-  }
-}
-
-.dta-view {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.dta-view .bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2);
-  padding: var(--s2) var(--s3);
-  border-bottom: 1px solid var(--border);
-  font-size: var(--text-sm);
-  color: var(--muted);
-}
-.dta-view .bar b {
-  color: var(--ink);
-}
-.dta-view .bar .cmd {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font: var(--log) / 1.4 var(--font-mono);
-  color: var(--ink);
-}
-.dta-body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
-
-/* a finger: 44 px */
-@media (pointer: coarse) {
-  .rs .row td,
-  .rs .grp td,
-  .out-scroll .t td,
-  .dta-view .t td {
-    height: 44px;
-  }
-  .rs .copy {
-    width: 44px;
-    height: 44px;
-  }
-  .rs .fold,
-  .rs .rowfold,
-  .t .var,
-  .link-btn {
-    padding-block: 11px;
-  }
-  .cell-cut {
-    min-height: 44px;
-  }
-}
-
-/* forced colors drop fills and shadows, so these marks get a system color */
-@media (forced-colors: active) {
-  .thumb.on {
-    outline: 2px solid Highlight;
-  }
-  .grid td.picked {
-    border-bottom: 1px solid Highlight;
-  }
-  .rs :is(.row:has(:focus-visible), .focusrow) td:first-child {
-    border-left: var(--bar) solid Highlight;
-  }
-}
-@media (forced-colors: active) and (hover: hover) {
-  .rs .row:hover td:first-child {
-    border-left: var(--bar) solid Highlight;
-  }
+.files-pane:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  outline: 2px solid transparent;
+  border-radius: inherit;
 }
 
 .files-body {
@@ -613,6 +358,45 @@ input.filter::placeholder {
   border-color: var(--accent);
   color: var(--ink);
 }
+@media (forced-colors: active) {
+  /* a system color is kept in forced colors. No forced-color-adjust: it is inherited, and the rows would lose theirs */
+  .files-pane[data-drop],
+  .files-pane[data-drop] .dropzone {
+    border-color: Highlight;
+  }
+  .files-pane[data-drop] {
+    box-shadow: none;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .rename-field {
+    border-color: Highlight;
+  }
+  .rename-field[aria-invalid="true"] {
+    border: 2px solid Mark;
+  }
+}
+
+/* ---------- Editor: tabs, file bar, text ---------- */
+
+.editor-host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.editor-host:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  outline: 2px solid transparent;
+  border-radius: 0 0 var(--pane-inner) var(--pane-inner);
+}
+
+.editor-slot {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 .file-tabs {
   overflow-x: auto;
   scrollbar-width: thin;
@@ -686,22 +470,6 @@ input.filter::placeholder {
   gap: 6px;
 }
 @media (forced-colors: active) {
-  /* a system color is kept in forced colors. No forced-color-adjust: it is inherited, and the rows would lose theirs */
-  .files-pane[data-drop],
-  .files-pane[data-drop] .dropzone {
-    border-color: Highlight;
-  }
-  .files-pane[data-drop] {
-    box-shadow: none;
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
-  .rename-field {
-    border-color: Highlight;
-  }
-  .rename-field[aria-invalid="true"] {
-    border: 2px solid Mark;
-  }
   .filebar {
     border-bottom-color: CanvasText;
   }
@@ -824,6 +592,309 @@ input.filter::placeholder {
   box-shadow: inset 0 0 0 2px var(--accent);
   outline: 2px solid transparent;
 }
+/* 16 px again, for the editor's text and its numbers, so they stay in line */
+@media (max-width: 699.98px) {
+  .editor-cm .cm-editor {
+    font-size: max(16px, var(--code));
+  }
+}
+@media (forced-colors: active) {
+  .editor-cm .cm-sel-line {
+    border-left: 2px solid Highlight;
+  }
+  .editor-cm .cm-editor.cm-focused::after {
+    box-shadow: none;
+    border: 2px solid Highlight;
+  }
+  .editor-cm .cm-run-line,
+  .editor-cm .cm-gutterElement.cm-run-n {
+    border-left: var(--bar) solid Highlight;
+  }
+  .editor-cm .cm-err-line,
+  .editor-cm .cm-gutterElement.cm-err-n {
+    forced-color-adjust: none;
+    background: Mark;
+    color: MarkText;
+  }
+}
+
+/* ---------- Output, and the view of a .dta file ---------- */
+
+/* the background of OpenDTA's dark scheme (graphics/scheme.py), so the card melts into the picture */
+.graph-card[data-theme="dark"] {
+  background: var(--graph-card-dark);
+}
+.graph-card[data-theme="dark"] img,
+.log button.inline-graph[data-theme="dark"] img {
+  border: 1px solid var(--border-strong);
+}
+
+.out-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.out-scroll .scroll-x,
+.dta-view .scroll-x,
+.grid-wrap {
+  overflow-x: auto;
+}
+.grid-wrap {
+  padding: 0 var(--s3) var(--s3);
+}
+.rs .mat .grid-wrap {
+  padding: 0;
+}
+.out-scroll .note,
+.dta-view .note {
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.out-scroll .note code,
+.dta-view .note code {
+  color: var(--ink);
+}
+
+.subhead h3 {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  margin: 0;
+}
+
+input.filter {
+  display: block;
+  width: calc(100% - 2 * var(--s3));
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+input.filter::placeholder {
+  color: var(--muted);
+}
+.grid td.str {
+  text-align: left;
+}
+.grid td.open {
+  white-space: pre-wrap;
+  max-width: 60ch;
+}
+.cell-cut {
+  font: inherit;
+  text-align: inherit;
+}
+.cell-cut.open {
+  display: block;
+  max-height: 16em;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.graph-foot {
+  flex-wrap: wrap;
+}
+.thumbs {
+  display: flex;
+  gap: var(--s2);
+  margin: 0;
+  border: 0;
+  padding: 3px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.thumb {
+  flex: none;
+  padding: 0;
+}
+.foot-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dta-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.dta-view .bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.dta-view .bar b {
+  color: var(--ink);
+}
+.dta-view .bar .cmd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: var(--log) / 1.4 var(--font-mono);
+  color: var(--ink);
+}
+.dta-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* a finger: 44 px */
+@media (pointer: coarse) {
+  .rs .row td,
+  .rs .grp td,
+  .out-scroll .t td,
+  .dta-view .t td {
+    height: 44px;
+  }
+  .rs .copy {
+    width: 44px;
+    height: 44px;
+  }
+  .rs .fold,
+  .rs .rowfold,
+  .t .var,
+  .link-btn {
+    padding-block: 11px;
+  }
+  .cell-cut {
+    min-height: 44px;
+  }
+}
+
+/* forced colors drop fills and shadows, so these marks get a system color */
+@media (forced-colors: active) {
+  .thumb.on {
+    outline: 2px solid Highlight;
+  }
+  .grid td.picked {
+    border-bottom: 1px solid Highlight;
+  }
+  .rs :is(.row:has(:focus-visible), .focusrow) td:first-child {
+    border-left: var(--bar) solid Highlight;
+  }
+}
+@media (forced-colors: active) and (hover: hover) {
+  .rs .row:hover td:first-child {
+    border-left: var(--bar) solid Highlight;
+  }
+}
+
+/* ---------- The full-size graph ---------- */
+
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-menu);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+}
+.viewer:focus-visible {
+  box-shadow: none;
+  outline: none;
+} /* it holds the focus for the keys; a ring around the page would say nothing */
+.viewer .vhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+.viewer .vtitle {
+  font-weight: var(--w-bold-ui);
+}
+.viewer .vsaid {
+  color: var(--ok);
+}
+.viewer .vbody {
+  flex: 1;
+  display: flex;
+  gap: var(--s3);
+  padding: var(--s3);
+  min-height: 0;
+}
+.viewer .vbody .graph-card {
+  flex: 1;
+  min-width: 0;
+}
+.viewer .strip {
+  width: 76px;
+  overflow-y: auto;
+}
+.viewer .strip .thumbs {
+  flex-direction: column;
+  overflow-x: visible;
+}
+.viewer .strip .thumb {
+  width: 66px;
+  height: 48px;
+}
+.viewer .vfoot {
+  display: none;
+}
+@media (max-width: 699.98px) {
+  .viewer .vbody {
+    flex-direction: column;
+  }
+  .viewer .strip {
+    width: auto;
+    overflow-y: visible;
+    overflow-x: auto;
+  }
+  .viewer .strip .thumbs {
+    flex-direction: row;
+    justify-content: center;
+  }
+  .viewer .vfoot {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--s2);
+    padding: var(--s2) var(--s3);
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .viewer .vfoot .btn {
+    justify-content: center;
+    min-height: 44px;
+  }
+  .viewer .vclose .key {
+    display: none;
+  }
+}
+
+/* ---------- Log ---------- */
+
+.log-body {
+  overflow: auto;
+  overscroll-behavior-x: none;
+}
+.log-body > * {
+  flex: none; /* the body scrolls, so its children are never shrunk to it */
+}
+.log-body .log {
+  overflow: visible;
+  padding-bottom: var(--s4);
+}
+.log-body .log:focus-visible,
+.cmdline .field:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  border-radius: inherit;
+}
 
 .log button.glink {
   font-family: var(--font-ui);
@@ -907,13 +978,75 @@ input.filter::placeholder {
 .art-drop {
   text-shadow: 1px 1px 0 var(--border-strong);
 }
+.log button.inline-graph {
+  display: block;
+  width: calc(100% - 2px);
+  max-width: 480px;
+  height: 150px;
+  margin: var(--s1) 0;
+  padding: var(--s1);
+  background: var(--graph-card);
+  border-radius: var(--radius);
+}
+.log button.inline-graph[data-theme="dark"] {
+  background: var(--graph-card-dark);
+}
+.log button.inline-graph img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.log .explain {
+  display: block;
+  white-space: normal;
+  max-width: 60ch;
+  margin: var(--s1) 0;
+  padding: var(--s2) var(--s3);
+  border-left: var(--bar) solid var(--error);
+  background: var(--error-soft);
+  border-radius: var(--radius);
+  font: var(--text-sm) / 1.45 var(--font-ui);
+  color: var(--ink);
+}
+.log .explain b {
+  font-weight: var(--w-bold-ui);
+}
+.log .hscroll {
+  display: block;
+  font: var(--text-xs) / 1.6 var(--font-ui);
+  color: var(--muted);
+}
+.log.wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.log.wrap .head {
+  white-space: pre-wrap; /* pre made it wider than a 390 px phone's log */
+  overflow-wrap: normal;
+}
+.log.wrap .head .art {
+  white-space: pre;
+}
+/* a box for each block, for the speed of the layout (LogParts.tsx) */
+.log .lines {
+  display: block;
+}
+.log .endnote {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (forced-colors: active) {
+  .log mark.on {
+    outline-color: Highlight;
+  }
+}
 
-.pill-time {
-  margin-left: var(--s2);
-  padding-left: var(--s2);
-  border-left: 1px solid color-mix(in srgb, currentColor 50%, transparent);
-  font: 400 var(--text-sm) / 1 var(--font-ui);
-  font-variant-numeric: tabular-nums;
+/* ---------- Command line ---------- */
+
+.cmdline .field:focus-visible {
+  border-radius: var(--radius);
+  border-color: var(--accent);
 }
 
 .cmdline .field {
@@ -976,6 +1109,14 @@ input.filter::placeholder {
   color: var(--muted);
   cursor: default;
 }
+.app[data-layout="phone"] .cmdline {
+  height: var(--cmdline-h);
+  box-sizing: border-box;
+  padding-block: 4px; /* room for the 44 px Run button */
+}
+
+/* ---------- Status bar, and the phone strip ---------- */
+
 .statusbar .last-run {
   white-space: nowrap;
   overflow: hidden;
@@ -1070,115 +1211,8 @@ input.filter::placeholder {
   color: var(--error);
   font-weight: var(--w-bold-ui);
 }
-.log button.inline-graph {
-  display: block;
-  width: calc(100% - 2px);
-  max-width: 480px;
-  height: 150px;
-  margin: var(--s1) 0;
-  padding: var(--s1);
-  background: var(--graph-card);
-  border-radius: var(--radius);
-}
-.log button.inline-graph[data-theme="dark"] {
-  background: var(--graph-card-dark);
-}
-.log button.inline-graph img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.log .explain {
-  display: block;
-  white-space: normal;
-  max-width: 60ch;
-  margin: var(--s1) 0;
-  padding: var(--s2) var(--s3);
-  border-left: var(--bar) solid var(--error);
-  background: var(--error-soft);
-  border-radius: var(--radius);
-  font: var(--text-sm) / 1.45 var(--font-ui);
-  color: var(--ink);
-}
-.log .explain b {
-  font-weight: var(--w-bold-ui);
-}
-.log .hscroll {
-  display: block;
-  font: var(--text-xs) / 1.6 var(--font-ui);
-  color: var(--muted);
-}
-.log.wrap {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.log.wrap .head {
-  white-space: pre-wrap; /* pre made it wider than a 390 px phone's log */
-  overflow-wrap: normal;
-}
-.log.wrap .head .art {
-  white-space: pre;
-}
-/* a box for each block, for the speed of the layout (LogParts.tsx) */
-.log .lines {
-  display: block;
-}
-.log .endnote {
-  display: block;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-/* the toast is placed above these. The tab bar is exactly --tabbar-h: 8 + 44 + 8 px, its edge and the safe area */
-.app[data-layout="phone"] {
-  --cmdline-h: 3.25rem;
-  --tabbar-h: calc(61px + env(safe-area-inset-bottom, 0px));
-}
-.app[data-layout="phone"] .cmdline {
-  height: var(--cmdline-h);
-  box-sizing: border-box;
-  padding-block: 4px; /* room for the 44 px Run button */
-}
-.app[data-layout="phone"] .toasts {
-  bottom: calc(var(--tabbar-h) + var(--s2));
-}
-:root[data-keyboard] .app[data-layout="phone"] .toasts {
-  top: calc(var(--vv-height) - var(--s2));
-}
-.app[data-layout="phone"]:has(.log-pane:not([hidden])) .toasts {
-  bottom: calc(var(--cmdline-h) + var(--tabbar-h) + var(--s2));
-}
-:root[data-keyboard] .app[data-layout="phone"]:has(.log-pane:not([hidden])) .toasts {
-  bottom: auto;
-  top: calc(var(--vv-height) - var(--cmdline-h) - var(--s2));
-}
-/* 16 px again, for the editor's text and its numbers, so they stay in line */
-@media (max-width: 699.98px) {
-  .editor-cm .cm-editor {
-    font-size: max(16px, var(--code));
-  }
-}
-@media (forced-colors: active) {
-  .editor-cm .cm-sel-line {
-    border-left: 2px solid Highlight;
-  }
-  .editor-cm .cm-editor.cm-focused::after {
-    box-shadow: none;
-    border: 2px solid Highlight;
-  }
-  .editor-cm .cm-run-line,
-  .editor-cm .cm-gutterElement.cm-run-n {
-    border-left: var(--bar) solid Highlight;
-  }
-  .editor-cm .cm-err-line,
-  .editor-cm .cm-gutterElement.cm-err-n {
-    forced-color-adjust: none;
-    background: Mark;
-    color: MarkText;
-  }
-  .log mark.on {
-    outline-color: Highlight;
-  }
-}
+
+/* ---------- Dialogs ---------- */
 
 .dialog .row {
   display: flex;

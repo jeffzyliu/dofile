@@ -20,10 +20,10 @@ share styles with the live page. The other verdicts stay recommendations.
 | # | Item | Size | Status |
 |---|---|---|---|
 | 1 | The leftovers: #228, #229, #230 | S to M | merged |
-| 2 | R4-3: the 38 rules only the mockups use leave `ui.css`; the mockups and the component sheet load `docs/design/frozen/` | S | the pull request that adds this line |
-| 3 | R4-1: the phone width stated once, through `data-layout` | S | next |
-| 4 | R4-2: `app.css` sorted into one section per area, rules moved and not changed | M | next |
-| 5 | R4-4: the 17 selectors that are in both sheets, each brought to one | S to M | after R4-2 |
+| 2 | R4-3: the 38 rules only the mockups use leave `ui.css`; the mockups and the component sheet load `docs/design/frozen/` | S | #232 |
+| 3 | R4-2: `app.css` sorted into one section per area, rules moved and not changed | M | the pull request that adds this line |
+| 4 | R4-1: the phone width stated once, through `data-layout` | S | optional: a test already holds the copies together |
+| 5 | R4-4: the 17 selectors that are in both sheets, each brought to one | S to M | optional: when a change touches one of them |
 | - | Optional: `e2e/faults.ts`, one helper for the store faults that specs plant by hand | S | when a spec next needs one |
 
 S is one small pull request; M is one with its own review.
