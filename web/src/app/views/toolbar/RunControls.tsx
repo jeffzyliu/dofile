@@ -44,8 +44,9 @@ function runState(): {
 
   if (offer !== null) {
     // a start that cannot be tried again from here; a take-over in progress keeps the label the button had
-    if (offer === "off" && s !== "other-tab-taking")
+    if (offer === "off" && s !== "other-tab-taking") {
       return { label: "Not started", disabled: true, busy: false, start: false };
+    }
     return { label: "Start engine", disabled: offer === "off", busy: false, start: true };
   }
 
@@ -76,13 +77,19 @@ function pressRun(run: ReturnType<typeof runState>, go: () => void) {
   if (run.disabled) {
     const words = run.reason ?? refusedRunWords(engine.value.s);
     if (words) showToast(words, "error");
-  } else if (run.start) startEngine();
-  else go();
+  } else if (run.start) {
+    startEngine();
+  } else {
+    go();
+  }
 }
 
 const pressBreak = () => {
-  if (engine.value.s === "waiting") eng.reset();
-  else eng.breakRun();
+  if (engine.value.s === "waiting") {
+    eng.reset();
+  } else {
+    eng.breakRun();
+  }
 };
 
 function unavailable(reason: string): string {

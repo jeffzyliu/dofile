@@ -90,8 +90,9 @@ function fakeStore(copy: StoreCopy = { infos: [], data: [] }) {
     async applyRun(changes: RunChange[]): Promise<AppliedRun> {
       store.applied.push(changes);
       if (store.refuse) throw store.refuse;
-      if (changes.reduce((n, c) => n + (c.data?.length ?? 0), 0) > store.quota)
+      if (changes.reduce((n, c) => n + (c.data?.length ?? 0), 0) > store.quota) {
         throw Object.assign(new Error("quota"), { name: "QuotaExceededError" });
+      }
       const resync = store.resync;
       store.resync = noResync();
       return { files: changes.map((c) => ({ name: c.path, status: c.status, bytes: c.size })), skipped: [], resync };
@@ -345,8 +346,11 @@ function limitTotal(store: ReturnType<typeof fakeStore>, quota: number, had: Rec
   store.applyRun = async (changes) => {
     const next = new Map(kept);
     for (const c of changes) {
-      if (c.status === "removed") next.delete(c.path);
-      else next.set(c.path, c.dir ? null : c.size);
+      if (c.status === "removed") {
+        next.delete(c.path);
+      } else {
+        next.set(c.path, c.dir ? null : c.size);
+      }
     }
     store.quota = [...next.values()].reduce<number>((n, size) => n + (size ?? 0), 0) > quota ? -1 : quota;
     const applied = await applyRun(changes);
@@ -655,8 +659,11 @@ test("a folder the page writes in while a run's files are saved apart stays, tho
     now.beforeSave = async (nth) => {
       if (nth !== 2) return;
       await store.remove("huge");
-      if (pageEdits === "write") await store.write("out/n", new Uint8Array(3));
-      else await store.mkdir("out/n");
+      if (pageEdits === "write") {
+        await store.write("out/n", new Uint8Array(3));
+      } else {
+        await store.mkdir("out/n");
+      }
     };
 
     await run(() => {
@@ -719,8 +726,12 @@ for (const pageEdit of ["remove", "rename"] as const)
       write("huge", 200);
     });
 
-    if (pageEdit === "remove") await store.remove("out/a");
-    else await store.rename("out/a", "a2");
+    if (pageEdit === "remove") {
+      await store.remove("out/a");
+    } else {
+      await store.rename("out/a", "a2");
+    }
+
     await mirror.sync();
 
     now.quota = Number.POSITIVE_INFINITY;
@@ -827,8 +838,11 @@ async function sequence(seed: number, steps: string[]) {
       if (there?.dir) mirrored.remove(path);
       const size = pick([0, 1, 3, 20, 60, 150]);
       steps.push(`  write ${path} ${size}`);
-      if (!size && there?.dir === false) there.data = new Uint8Array();
-      else mirrored.write(path, size, ++fill % 256);
+      if (!size && there?.dir === false) {
+        there.data = new Uint8Array();
+      } else {
+        mirrored.write(path, size, ++fill % 256);
+      }
     }
   };
 
@@ -850,10 +864,15 @@ async function sequence(seed: number, steps: string[]) {
     const what = pick(["write", "write", "mkdir", "remove", "rename"]);
 
     try {
-      if (what === "write") await store.write(path, new Uint8Array(size).fill(++fill % 256));
-      else if (what === "mkdir") await store.mkdir(path);
-      else if (what === "remove") await store.remove(there);
-      else await store.rename(there, path);
+      if (what === "write") {
+        await store.write(path, new Uint8Array(size).fill(++fill % 256));
+      } else if (what === "mkdir") {
+        await store.mkdir(path);
+      } else if (what === "remove") {
+        await store.remove(there);
+      } else {
+        await store.rename(there, path);
+      }
     } catch {
       return;
     }
@@ -970,8 +989,12 @@ async function sequence(seed: number, steps: string[]) {
     }
 
     if (edited.length) continue;
-    if (failed) assert.ok(result.store_error, "the store's error is said");
-    else assert.equal(owing, owes, "store_error says whether a file is owed");
+    if (failed) {
+      assert.ok(result.store_error, "the store's error is said");
+    } else {
+      assert.equal(owing, owes, "store_error says whether a file is owed");
+    }
+
     if (failed) continue;
     const full = [...has.values()].reduce((sum, body) => sum + bytesOf(body), 0);
     for (const [path, body] of inWork) {

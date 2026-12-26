@@ -78,8 +78,12 @@ if (command === "baseline") {
   const sha = out("git", ["rev-parse", "--verify", `${commit}^{commit}`]);
 
   try {
-    if (existsSync(worktree)) out("git", ["checkout", "--detach", sha], worktree);
-    else out("git", ["worktree", "add", "--detach", worktree, sha]);
+    if (existsSync(worktree)) {
+      out("git", ["checkout", "--detach", sha], worktree);
+    } else {
+      out("git", ["worktree", "add", "--detach", worktree, sha]);
+    }
+
     const wtWeb = resolve(worktree, "web");
 
     const stamp = resolve(wtWeb, "node_modules/.shots-lock");
@@ -102,12 +106,15 @@ if (command === "baseline") {
   console.log(`baseline of ${sha} in ${dir}`);
 } else if (command === "compare") {
   let app = take("--app");
-  if (app) app = resolve(app);
-  else {
+  if (app) {
+    app = resolve(app);
+  } else {
     sh(BUILD, web);
     app = web;
   }
   takeScreenshots(app, false);
 } else if (command === "clean") {
   if (existsSync(worktree)) out("git", ["worktree", "remove", "--force", worktree]);
-} else throw new Error("usage: node scripts/shots.ts baseline <commit> | compare | clean (all on E2E_PORT's worktree)");
+} else {
+  throw new Error("usage: node scripts/shots.ts baseline <commit> | compare | clean (all on E2E_PORT's worktree)");
+}

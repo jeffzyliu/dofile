@@ -83,8 +83,9 @@ const DB_NAME = "dofile";
 
 function checkPath(path: string): string {
   const parts = typeof path === "string" ? path.split("/") : [""];
-  if (parts[0] === HIDDEN || parts.some((p) => p === "" || p === "." || p === ".."))
+  if (parts[0] === HIDDEN || parts.some((p) => p === "" || p === "." || p === "..")) {
     throw new Error(`not in the working folder: ${path}`);
+  }
   return path;
 }
 
@@ -232,8 +233,10 @@ export class FileStore {
         expect !== undefined &&
         expect !== "absent" &&
         (old?.dir !== false || old.size !== expect.size || old.mtime !== expect.mtime)
-      )
+      ) {
         throw new StoreConflict(`${path} changed since it was read`, old ?? null);
+      }
+
       if (old?.dir) throw new Error(`${path} is a folder`);
 
       const info: FileInfo = {
@@ -358,8 +361,11 @@ export class FileStore {
       const put: string[] = []; // what it wrote, made or renamed something to
 
       for (const r of rows) {
-        if (r.op === "mkdir") made.push(r.path);
-        else deep.push(r.path, ...(r.to ? [r.to] : []));
+        if (r.op === "mkdir") {
+          made.push(r.path);
+        } else {
+          deep.push(r.path, ...(r.to ? [r.to] : []));
+        }
         if (r.op === "rename" || r.op === "remove") gone.push(r.path);
         if (r.op !== "remove") put.push(r.to ?? r.path);
       }
@@ -380,10 +386,13 @@ export class FileStore {
         }
 
         if (above(c.path)) {
-          if (c.dir && c.status === "removed") emptied.push(c.path);
-          else if (c.dir) {
+          if (c.dir && c.status === "removed") {
+            emptied.push(c.path);
+          } else if (c.dir) {
             if (!(await req(info.get(c.path)))) info.put({ path: c.path, dir: true, size: 0, mtime: c.mtime });
-          } else replace.push(c.path);
+          } else {
+            replace.push(c.path);
+          }
           continue;
         }
 
@@ -392,8 +401,11 @@ export class FileStore {
           data.delete(c.path);
         } else {
           info.put({ path: c.path, dir: c.dir, size: c.size, mtime: c.mtime });
-          if (c.dir) data.delete(c.path);
-          else data.put(exact(c.data!), c.path);
+          if (c.dir) {
+            data.delete(c.path);
+          } else {
+            data.put(exact(c.data!), c.path);
+          }
         }
 
         if (!c.dir) written.push({ name: c.path, status: c.status, bytes: c.status === "removed" ? 0 : c.size });

@@ -30,8 +30,11 @@ export function replaceStored(
 
   const text = decodeText(bytes, true);
   if (isUnchanged(path, seen) && (text !== null || notText === "close")) {
-    if (text === null) close(path);
-    else reload(path, text);
+    if (text === null) {
+      close(path);
+    } else {
+      reload(path, text);
+    }
     return true;
   }
 

@@ -24,8 +24,11 @@ for (const f of Object.keys(base)) {
   for (const [id, b] of Object.entries(base[f].tests)) {
     const w = wasm[f].tests[id];
     count[b.outcome] = (count[b.outcome] ?? 0) + 1;
-    if (!w) diffs.push({ id, base: b.outcome, wasm: "(not run)", why: "" });
-    else if (w.outcome !== b.outcome) diffs.push({ id, base: b.outcome, wasm: w.outcome, why: w.why });
+    if (!w) {
+      diffs.push({ id, base: b.outcome, wasm: "(not run)", why: "" });
+    } else if (w.outcome !== b.outcome) {
+      diffs.push({ id, base: b.outcome, wasm: w.outcome, why: w.why });
+    }
     if (w && b.s > 0.05) slow.push({ id, ratio: w.s / b.s, b: b.s, w: w.s });
   }
   for (const id of Object.keys(wasm[f].tests))

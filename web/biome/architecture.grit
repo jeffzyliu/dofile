@@ -214,6 +214,22 @@ or {
     $names <: r"(?s).*\b(?:test|expect)\b.*",
     register_diagnostic(span=$m, message="a spec takes test and expect from e2e/fixtures.ts: its fixture keeps the files and retries a stalled first goto")
   },
+  or {
+    JsIfStatement(consequent=$body) as $m where {
+      $m <: not JsIfStatement(else_clause=.),
+      $body <: not JsBlockStatement()
+    },
+    JsIfStatement(consequent=$body) as $m where { $m <: r"(?s).*\n.*", $body <: not JsBlockStatement() },
+    JsElseClause(alternate=JsIfStatement(consequent=$body)) as $m where { $body <: not JsBlockStatement() },
+    JsElseClause(alternate=$body) as $m where {
+      $body <: not or {
+        JsBlockStatement(),
+        JsIfStatement()
+      }
+    }
+  } where {
+    register_diagnostic(span=$m, message="an if that has an else, or takes more than one line, has braces on every branch")
+  },
   // Sees only a written return type, not an inferred one.
   or {
     JsFunctionDeclaration(return_type_annotation=TsReturnTypeAnnotation(ty=TsReferenceType(name=`Promise`))),

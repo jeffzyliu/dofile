@@ -694,21 +694,23 @@ async function main() {
 
   const given = arg("--app", null);
   const app = given ? resolve(given) : web;
-  if (!given)
+  if (!given) {
     execFileSync("sh", ["-c", "SNAPSHOT_QUALITY=5 npm run snapshot && DOFILE_URLS=local npm run build"], {
       cwd: web,
       stdio: "inherit",
     });
+  }
 
   for (const out of [EDITOR_OUT, SITE_OUT])
     if (!existsSync(resolve(app, out, "index.html"))) throw new Error(`no build in ${app}/${out}`);
 
   // the check's server replaces this link: any other would take the phone out of the check, even to production
   for (const page of ["index.html", "commands/index.html"])
-    if (!readFileSync(resolve(app, SITE_OUT, page), "utf8").includes(`href="${LOCAL_EDITOR_URL}"`))
+    if (!readFileSync(resolve(app, SITE_OUT, page), "utf8").includes(`href="${LOCAL_EDITOR_URL}"`)) {
       throw new Error(
         `${SITE_OUT}/${page} does not link to ${LOCAL_EDITOR_URL}: build with DOFILE_URLS=local and this E2E_PORT`,
       );
+    }
 
   mkdirSync(folder, { recursive: true });
 

@@ -48,8 +48,11 @@ export function Dialog({ title, children, actions, role = "dialog", onCancel, de
   const onClose = () => {
     if (closing.current) return;
     const d = ref.current;
-    if (cancel.current) cancel.current();
-    else if (d?.isConnected && !d.open) d.showModal();
+    if (cancel.current) {
+      cancel.current();
+    } else if (d?.isConnected && !d.open) {
+      d.showModal();
+    }
   };
 
   return (

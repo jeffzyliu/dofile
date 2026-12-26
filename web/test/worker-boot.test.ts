@@ -21,8 +21,11 @@ const realFetch = globalThis.fetch;
 const realCaches = Object.getOwnPropertyDescriptor(globalThis, "caches");
 afterEach(() => {
   globalThis.fetch = realFetch;
-  if (realCaches) Object.defineProperty(globalThis, "caches", realCaches);
-  else delete (globalThis as { caches?: CacheStorage }).caches;
+  if (realCaches) {
+    Object.defineProperty(globalThis, "caches", realCaches);
+  } else {
+    delete (globalThis as { caches?: CacheStorage }).caches;
+  }
 });
 
 const named = (name: string, message = name) => Object.assign(new Error(message), { name });

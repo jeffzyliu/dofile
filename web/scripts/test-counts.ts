@@ -30,13 +30,15 @@ const countUnit = async (): Promise<void> => {
           child.on("close", () => {
             const n = /^# tests (\d+)$/m.exec(out)?.[1];
             const failed = Number(/^# fail (\d+)$/m.exec(out)?.[1] ?? 1);
-            if (n === undefined || failed > 0)
+            if (n === undefined || failed > 0) {
               reject(
                 new Error(
                   `${file} failed, so its count is not a count (npm test shows why; the engine tests need \`npm run wheel\` first)`,
                 ),
               );
-            else resolve([file, Number(n)]);
+            } else {
+              resolve([file, Number(n)]);
+            }
           });
         }),
     ),

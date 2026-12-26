@@ -218,8 +218,11 @@ test("the controller on the real transport, with a scripted worker: ready, a run
       const quiet = silent;
       const worker = fakeWorker((m, post) => {
         if (quiet || starts(m, post)) return;
-        if (m.op === "run") answerRun.push((r) => post({ id: m.id, result: r }));
-        else if (m.op !== "describe_file") post({ id: m.id, result: { op: m.op } });
+        if (m.op === "run") {
+          answerRun.push((r) => post({ id: m.id, result: r }));
+        } else if (m.op !== "describe_file") {
+          post({ id: m.id, result: { op: m.op } });
+        }
       });
       workers.push(worker);
       return worker;

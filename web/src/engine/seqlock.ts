@@ -46,8 +46,9 @@ export type SeqReader = {
 export type SeqRead<T> = { seq: number; value: T } | { seq: number; busy: true };
 
 export function seqRegion(sab: SharedArrayBuffer, wordCount: number): SeqRegion {
-  if (!Number.isInteger(wordCount) || wordCount < 1 || wordCount * 4 > sab.byteLength)
+  if (!Number.isInteger(wordCount) || wordCount < 1 || wordCount * 4 > sab.byteLength) {
     throw new RangeError(`a region of ${sab.byteLength} bytes cannot hold ${wordCount} words`);
+  }
   const region = Object.freeze({}) as SeqRegion;
   viewsByRegion.set(region, {
     words: new Int32Array(sab, 0, wordCount),

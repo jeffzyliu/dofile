@@ -24,7 +24,7 @@ if (hasFlag("--child")) {
   const file = arg("--child", "");
 
   // for an iPhone's navigator.userAgent, Pyodide's loader makes no WebAssembly trampoline function
-  if (hasFlag("--ios"))
+  if (hasFlag("--ios")) {
     Object.defineProperty(globalThis, "navigator", {
       configurable: true,
       value: {
@@ -33,6 +33,7 @@ if (hasFlag("--child")) {
         maxTouchPoints: 5,
       },
     });
+  }
 
   const py = (await loadPyodide({ stdout: (s) => console.log(s), stderr: (s) => console.log(s) })) as SnapshotPy;
   await py.loadPackage(["pytest", "numpy", "scipy", "matplotlib"], { messageCallback: () => {} });

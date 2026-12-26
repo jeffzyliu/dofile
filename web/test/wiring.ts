@@ -194,8 +194,11 @@ export class FakeTransport implements Reader, Lifecycle, Builds {
   }
   run(ticket: number, args: Ops["run"]["args"], onLog: (text: string) => void) {
     const done = later<RunResult>();
-    if (this.live?.ticket === ticket) this.live.runs.push({ args, onLog, done });
-    else done.reject(failure("the engine is not running", { kind: "no-engine" }));
+    if (this.live?.ticket === ticket) {
+      this.live.runs.push({ args, onLog, done });
+    } else {
+      done.reject(failure("the engine is not running", { kind: "no-engine" }));
+    }
     return done;
   }
   interrupt(ticket: number) {
@@ -333,8 +336,11 @@ export async function load(opts?: Wiring) {
   await tick();
 }
 export async function begin() {
-  if (S.engine.value.s === "downloading") client.dl.done.resolve(DONE);
-  else client.buildFetch.resolve(BUILD);
+  if (S.engine.value.s === "downloading") {
+    client.dl.done.resolve(DONE);
+  } else {
+    client.buildFetch.resolve(BUILD);
+  }
   await tick();
   state("starting-worker");
 }

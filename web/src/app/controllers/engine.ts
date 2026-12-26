@@ -256,12 +256,13 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: EngineLock, handl
       .then(
         (done) => say({ type: "download-done", build: done.build }),
         (e) => {
-          if (e?.name !== "AbortError")
+          if (e?.name !== "AbortError") {
             say({
               type: "download-failed",
               reason: failReason(e),
               detail: String(e?.message ?? e),
             });
+          }
         },
       );
   }
@@ -276,8 +277,9 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: EngineLock, handl
         (result) => say({ type: "run-ended", result }),
         (e: ClientError) => {
           // an ending came from the machine, which has already cut the run
-          if (!ENDINGS.has(e?.kind))
+          if (!ENDINGS.has(e?.kind)) {
             say({ type: "run-failed", message: String(e?.message ?? e), ...(e?.saved && { saved: e.saved }) });
+          }
         },
       );
   }
@@ -414,10 +416,11 @@ function keepWaiting(): void {
 
 /** False when the engine was not ready: the run is dropped, not kept for later. */
 function run(code: string, head: RunHead): boolean {
-  if (wiring?.stepping)
+  if (wiring?.stepping) {
     throw new Error(
       "run() was called while a step of the engine's state machine is in progress: call it after the step, for example when the run's promise has resolved",
     );
+  }
   return dispatch({ type: "run", code, head })?.outcome === "taken";
 }
 

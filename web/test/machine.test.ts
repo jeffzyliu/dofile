@@ -1223,8 +1223,11 @@ test("the matrix built from transition() has the grid's cells: not valid, stale,
   for (const r of ROWS) {
     for (const t of TYPES) {
       const name = gridRow(r)[t];
-      if (name === "·" || name === "STALE") assert.equal(fromCode[r][t], name, `${r} x ${t}`);
-      else assert.match(fromCode[r][t], /^[a-z-]+( \| [a-z-]+)*$/, `${r} x ${t}`);
+      if (name === "·" || name === "STALE") {
+        assert.equal(fromCode[r][t], name, `${r} x ${t}`);
+      } else {
+        assert.match(fromCode[r][t], /^[a-z-]+( \| [a-z-]+)*$/, `${r} x ${t}`);
+      }
     }
   }
 
@@ -1321,9 +1324,11 @@ test("SPEC section 5's transition matrix is the matrix built from transition(): 
       const key = `${r} x ${t}`;
       const got = spec.cells.get(key);
       known.add(key);
-      if (got === undefined) problems.push(`${key}: missing in SPEC`);
-      else if (asSet(got) !== asSet(fromCode[r][t]))
+      if (got === undefined) {
+        problems.push(`${key}: missing in SPEC`);
+      } else if (asSet(got) !== asSet(fromCode[r][t])) {
         problems.push(`${key}: SPEC says "${got}", transition() gives "${fromCode[r][t]}"`);
+      }
     }
   }
 
@@ -1858,7 +1863,9 @@ test("property: no run is held: send-run comes only from a run in ready, with th
         [{ code: m.event.code, head: m.event.head }],
         says(m),
       );
-    } else assert.equal(sends.length, 0, says(m));
+    } else {
+      assert.equal(sends.length, 0, says(m));
+    }
     assert.ok(!JSON.stringify(m.step.machine.state).includes('"code"'), `${says(m)}: a state with a run's code`);
   }
 
@@ -1910,8 +1917,9 @@ test("property: every exit from breaking cancels the Break timer, before any end
     const names = m.step.effects.map((e) => e.do);
     if (a === "breaking" && b !== "breaking") {
       assert.equal(count(m.step, "cancel-break-timer"), 1, says(m));
-      if (names.includes("end-worker"))
+      if (names.includes("end-worker")) {
         assert.ok(names.indexOf("cancel-break-timer") < names.indexOf("end-worker"), `${says(m)}: before end-worker`);
+      }
     } else {
       assert.equal(count(m.step, "cancel-break-timer"), 0, says(m));
     }
@@ -1954,13 +1962,15 @@ test("property: one live worker: start-worker only from downloading and starting
       assert.deepEqual([b.s, liveWorker(b)], ["starting-worker", starts[0].ticket], says(m));
     }
 
-    if (was !== null && liveWorker(b) !== was)
+    if (was !== null && liveWorker(b) !== was) {
       assert.deepEqual(
         ends.map((e) => e.ticket),
         [was],
         says(m),
       );
-    else assert.deepEqual(ends, [], says(m));
+    } else {
+      assert.deepEqual(ends, [], says(m));
+    }
   }
 });
 

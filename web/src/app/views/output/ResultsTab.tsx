@@ -37,12 +37,13 @@ const endsSelection = (e: MouseEvent, box: Element) => {
 
 function MatrixGrid({ entry, name }: { entry: OpenMatrix; name: string }) {
   if (entry.status === "loading") return <span class="muted">Reading {name}…</span>;
-  if (entry.status === "error")
+  if (entry.status === "error") {
     return (
       <span class="muted">
         Couldn't read {name}: {entry.message}
       </span>
     );
+  }
 
   const { rows, cols, data } = entry.matrix;
   const cut = rows.length > MAX_ROWS || cols.length > MAX_COLS;
@@ -103,8 +104,11 @@ function Row({ row }: { row: ResultRow }) {
   const long = isMatrix ? size : full(row.value);
 
   const toggle = () => {
-    if (open) closeMatrix(row.matrix as string);
-    else void readMatrix(row.matrix as string);
+    if (open) {
+      closeMatrix(row.matrix as string);
+    } else {
+      void readMatrix(row.matrix as string);
+    }
   };
 
   const copyKey = (e: KeyboardEvent) => {

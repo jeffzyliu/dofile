@@ -56,8 +56,9 @@ export function listStartFiles(
   if (existsSync(`${dir}/index.html`)) add("index.html", false);
   if (existsSync(`${dir}/assets`)) {
     for (const name of readdirSync(`${dir}/assets`, { recursive: true }).map(String).sort()) {
-      if (statSync(`${dir}/assets/${name}`).isFile())
+      if (statSync(`${dir}/assets/${name}`).isFile()) {
         add(`assets/${name.replaceAll("\\", "/")}`, name.endsWith(".wasm"));
+      }
     }
   }
 

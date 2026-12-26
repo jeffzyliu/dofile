@@ -425,12 +425,14 @@ test("a damaged part found while idle: the Cache entry is dropped and the part f
   let hits = 0;
 
   await page.route(PART, async (route) => {
-    if (++hits === 1)
+    if (++hits === 1) {
       await route.fulfill({
         body: Buffer.alloc(list.snapshot.graphics.size, 7),
         contentType: "application/octet-stream",
       });
-    else await route.continue();
+    } else {
+      await route.continue();
+    }
   });
 
   await page.goto("?test");
@@ -456,12 +458,14 @@ test("without a SharedArrayBuffer, a damaged part fails the start as a damaged h
   let hits = 0;
 
   await page.route(PART, async (route) => {
-    if (++hits === 1)
+    if (++hits === 1) {
       await route.fulfill({
         body: Buffer.alloc(list.snapshot.graphics.size, 7),
         contentType: "application/octet-stream",
       });
-    else await route.continue();
+    } else {
+      await route.continue();
+    }
   });
 
   await page.goto("?test=manual");

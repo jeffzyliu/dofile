@@ -119,8 +119,12 @@ test('races 1 to 3: a page retry anywhere inside a graph\'s read of a failed par
 
       const where = `retry after read ${after}, waitMs ${waitMs}`;
       assert.ok(readCount >= after, `${where}: the retry was made`);
-      if (waitMs === 0) assert.ok("busy" in read, `${where}: busy`);
-      else assert.deepEqual("value" in read && read.value, { state: "pending", copy: 2 }, `${where}: the new snapshot`);
+      if (waitMs === 0) {
+        assert.ok("busy" in read, `${where}: busy`);
+      } else {
+        assert.deepEqual("value" in read && read.value, { state: "pending", copy: 2 }, `${where}: the new snapshot`);
+      }
+
       const answer = typeof step === "object" ? step.giveUp : "pending";
       assert.notEqual(answer, "", `${where}: never the answer for written`);
     }

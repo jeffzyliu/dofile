@@ -115,8 +115,11 @@ test("a page write between the reader's two counter reads: the copy is read agai
       );
 
       assert.ok(wrote, `the write was made after step ${after}`);
-      if (waitMs === 0) assert.ok("busy" in read, `after step ${after}, no time left: busy`);
-      else assert.deepEqual("value" in read && read.value, { words: [2, 2, 2], bytes: [2, 2] }, `after step ${after}`);
+      if (waitMs === 0) {
+        assert.ok("busy" in read, `after step ${after}, no time left: busy`);
+      } else {
+        assert.deepEqual("value" in read && read.value, { words: [2, 2, 2], bytes: [2, 2] }, `after step ${after}`);
+      }
     }
   }
 });

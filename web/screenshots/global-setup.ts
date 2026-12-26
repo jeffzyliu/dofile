@@ -10,18 +10,20 @@ export default async function globalSetup() {
     (e) => String(e),
   );
 
-  if (served !== readFileSync(resolve(out, "start-files.json"), "utf8"))
+  if (served !== readFileSync(resolve(out, "start-files.json"), "utf8")) {
     throw new Error(
       `${LOCAL_EDITOR_URL} does not serve ${out}: another server is on that port, or the build is not there. Set E2E_PORT to a free port.`,
     );
+  }
 
   const assets = resolve(out, "assets");
   if (
     !readdirSync(assets).some(
       (f) => f.endsWith(".js") && readFileSync(resolve(assets, f), "utf8").includes(LOCAL_SITE_URL),
     )
-  )
+  ) {
     throw new Error(
       `${out} was built for other addresses than the local ones: build it with DOFILE_URLS=local and E2E_PORT=${Number(new URL(LOCAL_EDITOR_URL).port) - 1}.`,
     );
+  }
 }

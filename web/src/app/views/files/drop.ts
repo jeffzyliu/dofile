@@ -45,8 +45,11 @@ export function useDrop<T extends HTMLElement = HTMLElement>({ get }: { get?: Ge
     let depth = 0; // dragenter and dragleave fire for each element inside
 
     const mark = (on: boolean) => {
-      if (on) pane.dataset.drop = "";
-      else delete pane.dataset.drop;
+      if (on) {
+        pane.dataset.drop = "";
+      } else {
+        delete pane.dataset.drop;
+      }
     };
 
     const isDropRefused = () => dialog.value !== null || store.blocked;

@@ -20,8 +20,11 @@ export function resolveImport(from: string, spec: string): string | null {
     assert.ok(root, `${from}: ${spec} has no root in package.json`);
     const [name, { dir, tail }] = root;
     file = join(dir, spec.slice(name.length) + tail);
-  } else if (spec.startsWith(".")) file = resolve(dirname(from), spec);
-  else return null;
+  } else if (spec.startsWith(".")) {
+    file = resolve(dirname(from), spec);
+  } else {
+    return null;
+  }
 
   assert.ok(existsSync(file) && statSync(file).isFile(), `${from}: cannot resolve ${spec}`);
   return file;

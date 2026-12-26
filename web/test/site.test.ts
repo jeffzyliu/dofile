@@ -124,8 +124,11 @@ async function withGlobals(globals: Record<string, unknown>, body: () => Promise
     await body();
   } finally {
     for (const [k, d] of before) {
-      if (d) Object.defineProperty(globalThis, k, d);
-      else Reflect.deleteProperty(globalThis, k);
+      if (d) {
+        Object.defineProperty(globalThis, k, d);
+      } else {
+        Reflect.deleteProperty(globalThis, k);
+      }
     }
   }
 }

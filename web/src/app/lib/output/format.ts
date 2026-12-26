@@ -159,7 +159,7 @@ export function sections(results: Results | null, macros: Macros | null): Result
     if (out.length || locals.length || globals.length) {
       const groups: ResultGroup[] = [];
 
-      if (locals.length)
+      if (locals.length) {
         groups.push({
           id: "m.locals",
           title: "Locals",
@@ -167,8 +167,9 @@ export function sections(results: Results | null, macros: Macros | null): Result
           open: true,
           rows: locals.map(([n, v]) => ({ key: `local ${n}`, name: `\`${n}'`, value: v })),
         });
+      }
 
-      if (globals.length)
+      if (globals.length) {
         groups.push({
           id: "m.globals",
           title: "Globals",
@@ -176,6 +177,7 @@ export function sections(results: Results | null, macros: Macros | null): Result
           open: false,
           rows: globals.map(([n, v]) => ({ key: `global ${n}`, name: `$${n}`, value: v })),
         });
+      }
 
       if (groups.length) out.push({ id: "m", title: "Locals and globals", changed: false, groups });
     }

@@ -19,21 +19,24 @@ export async function problems(site: string, editor: string, get: typeof fetch =
   };
 
   const landing = await load(site);
-  if (landing)
+  if (landing) {
     try {
-      if (!(await landing.text()).includes(`href="${editor}"`))
+      if (!(await landing.text()).includes(`href="${editor}"`)) {
         out.push(`${site}: "Open the editor" does not link to ${editor}`);
+      }
     } catch (e) {
       out.push(`${site}: ${e}`);
     }
+  }
 
   const app = await load(editor);
   for (const [name, value] of [
     ["Cross-Origin-Opener-Policy", "same-origin"],
     ["Cross-Origin-Embedder-Policy", "require-corp"],
   ])
-    if (app && app.headers.get(name) !== value)
+    if (app && app.headers.get(name) !== value) {
       out.push(`${editor}: ${name} is ${app.headers.get(name) ?? "missing"}, not ${value} (the editor's _headers)`);
+    }
   return out;
 }
 
@@ -42,8 +45,9 @@ if (import.meta.main) {
   const at = args.indexOf("--wait");
   const waitS = at < 0 ? 60 : Number(args.splice(at, 2)[1]);
   const [site = PRODUCTION_SITE_URL, editor = PRODUCTION_EDITOR_URL] = args;
-  if (args.length % 2 || !(waitS >= 0))
+  if (args.length % 2 || !(waitS >= 0)) {
     throw new Error("usage: node scripts/smoke.ts [<site URL> <editor URL>] [--wait <s>]");
+  }
 
   const until = Date.now() + waitS * 1000;
   for (;;) {

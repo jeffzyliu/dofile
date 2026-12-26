@@ -355,21 +355,24 @@ test("the toolbar does not move: its box and every button's box are the same in 
           const seen = await page.evaluate(() =>
             [...document.querySelectorAll("header.toolbar .run-ctl")].map((e) => getComputedStyle(e).visibility),
           );
-          if (width === 390)
+          if (width === 390) {
             expect(
               await page.locator("header.toolbar.topbar .run-ctl").count(),
               "the phone's top bar holds PhoneRun's button",
             ).toBeGreaterThan(0);
+          }
+
           const want = st.s.startsWith("other-tab") ? "hidden" : "visible";
           expect(seen.length, "the toolbar's run controls").toBeGreaterThan(0);
           expect(seen, `the toolbar's run controls in ${st.s} at ${width} px`).toEqual(seen.map(() => want));
         }
 
-        if (tab && !sel)
+        if (tab && !sel) {
           labels[st.s] = await page.evaluate(
             () =>
               document.querySelector("header.toolbar .run-ctl .label:not([aria-hidden])")?.textContent?.trim() ?? "",
           );
+        }
       }
     }
 
@@ -577,7 +580,9 @@ test("a failed Download all shows one banner with Try again, on every phone view
   if ((page.viewportSize()?.width ?? 0) < 700) {
     await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Files" }).click();
     await page.getByRole("button", { name: "File actions" }).click();
-  } else await page.getByRole("button", { name: "More actions" }).click();
+  } else {
+    await page.getByRole("button", { name: "More actions" }).click();
+  }
 
   await page.getByRole("menuitem", { name: "Download all (.zip)" }).click();
 
@@ -808,9 +813,10 @@ test("the status bar's 'Not affiliated with StataCorp': in sight from 1200 px wi
 
     expect(fit, st.s).toEqual({ overflow: false, state: false, lastRun: false });
     expect(await height(), st.s).toBe(shown);
-    if (st.s === "ready")
+    if (st.s === "ready") {
       await expect(bar).toContainText(
         "Last run: whole file (started with no locals) · r(9999) at line 9999 · 59 min 59 s",
       );
+    }
   }
 });

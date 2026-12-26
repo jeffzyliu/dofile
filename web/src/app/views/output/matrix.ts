@@ -13,8 +13,11 @@ import { call } from "#app/controllers/engine.ts";
 
 function setMatrix(name: string, m: OpenMatrix | null) {
   const next = { ...openMatrices.value };
-  if (m) next[name] = m;
-  else delete next[name];
+  if (m) {
+    next[name] = m;
+  } else {
+    delete next[name];
+  }
   openMatrices.value = next;
 }
 

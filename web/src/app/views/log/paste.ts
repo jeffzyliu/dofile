@@ -12,7 +12,9 @@ function opensComment(line: string): boolean {
     } else if (depth && text.startsWith("*/", i)) {
       depth--;
       i++;
-    } else if (!depth && text.startsWith("//", i)) break;
+    } else if (!depth && text.startsWith("//", i)) {
+      break;
+    }
   }
   return depth > 0;
 }

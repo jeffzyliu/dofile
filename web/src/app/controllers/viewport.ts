@@ -45,11 +45,13 @@ function revealCaret() {
   const view = editor ? EditorView.findFromDOM(editor) : null;
   // CodeMirror's own scroll waits for the final layout, and finds the caret on an empty line, where a DOM range has no
   // box
-  if (view)
+  if (view) {
     view.dispatch({
       effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "nearest", yMargin: CARET_MARGIN }),
     });
-  else if (active?.matches?.("input, textarea") && isTextField(active)) active.scrollIntoView({ block: "nearest" });
+  } else if (active?.matches?.("input, textarea") && isTextField(active)) {
+    active.scrollIntoView({ block: "nearest" });
+  }
 }
 
 /** A keyboard is about 260 px or more; Safari's toolbars change the height by less. */

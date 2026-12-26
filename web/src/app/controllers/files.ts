@@ -33,8 +33,9 @@ type Connection = {
 let connection: Connection | null = null;
 
 function changed(row?: PendingRow) {
-  if (!connection || (row && connection.seeding.has(row.path)) || connection.warned || persisted.value !== false)
+  if (!connection || (row && connection.seeding.has(row.path)) || connection.warned || persisted.value !== false) {
     return;
+  }
   connection.warned = true;
   Notices.addBanner({ b: "storage" });
 }

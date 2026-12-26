@@ -361,8 +361,9 @@ function END(m: In<Grouped<"runOn">>, result: RunResult): Step {
 
 function FAIL(m: In<Grouped<"engineStarting">>, reason: FailReason, detail: string): Step {
   const effects: Effect[] = [];
-  if (m.state.s === "starting-worker")
+  if (m.state.s === "starting-worker") {
     effects.push({ do: "end-worker", ticket: m.state.ticket, ending: { kind: "failed", reason: detail } });
+  }
   effects.push(
     { do: "close-dialog", dialog: "download", focusEditor: false },
     { do: "say", line: "failed" },
@@ -408,12 +409,13 @@ function RESET(
   );
 
   // an engine that was never ready had nothing to lose, so the visitor is not told
-  if (isIn("engineUp", old))
+  if (isIn("engineUp", old)) {
     effects.push(
       { do: "add-reset-banner", reason, kind, cause, run: isIn("runOn", old) ? old.run : null },
       { do: "say", line: "reset" },
       { do: "engine-gone" },
     );
+  }
 
   if (isIn("runOn", old)) effects.push({ do: "end-run", result: cutResult(lost(reason), kind) });
 

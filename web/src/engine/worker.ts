@@ -123,8 +123,11 @@ const table: OpTable = {
       return about;
     },
     answered(failed, error) {
-      if (failed) bootDone.reject(error);
-      else bootDone.resolve();
+      if (failed) {
+        bootDone.reject(error);
+      } else {
+        bootDone.resolve();
+      }
     },
   },
   startup: {
@@ -261,8 +264,9 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
     Object.assign(result, await mirror!.saveRun(before));
 
     const k = result.timing;
-    if (k)
+    if (k) {
       result.timing = { ...k, parse: (t1 - t0) / 1000 - k.engine - k.encode, save: (performance.now() - t1) / 1000 };
+    }
     return result;
   }
 }
@@ -273,8 +277,11 @@ const CRASHED = "the engine crashed during the run, so your stored files are as 
 async function saveFailedRun(before: FileInfo[], e: unknown): Promise<unknown> {
   let saved: SavedRun = { files: [], skipped: [] };
   try {
-    if (pythonDied()) saved.store_error = CRASHED;
-    else saved = await mirror!.saveRun(before);
+    if (pythonDied()) {
+      saved.store_error = CRASHED;
+    } else {
+      saved = await mirror!.saveRun(before);
+    }
   } catch (why) {
     saved.store_error = errorForPage(why).message;
   }

@@ -40,8 +40,11 @@ export function startTheme(root = globalThis.document?.documentElement): () => v
   const stopEffect = effect(() => {
     const t = theme.value;
     if (root) {
-      if (t === "system") delete root.dataset.theme;
-      else root.dataset.theme = t;
+      if (t === "system") {
+        delete root.dataset.theme;
+      } else {
+        root.dataset.theme = t;
+      }
     }
     saved.set("dofile.theme", t === "system" ? null : t);
   });

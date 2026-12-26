@@ -50,8 +50,10 @@ async function open(page: Page, url = "?test=manual&sample") {
   );
 
   await page.goto(url);
-  if (url.startsWith("?test=manual"))
+  if (url.startsWith("?test=manual")) {
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
+  }
+
   await unblocked(page);
   await expect.poll(() => page.evaluate(() => window.__dofile.state.activeTab.value)).toBe("analysis.do");
   await expect(page.locator(".cm-content")).toContainText("A first look at wages, age and schooling");
@@ -96,8 +98,9 @@ async function shot(page: Page, name: string, mask: Locator[] = []) {
     const diff = m ? Number(m[1]) : -1;
     record(name, diff, allow);
 
-    if (diff < 0 || diff > allow)
+    if (diff < 0 || diff > allow) {
       await expect.soft(page, name).toHaveScreenshot(expected, { mask, maxDiffPixels: allow });
+    }
   }
 }
 
@@ -127,12 +130,20 @@ test("ready with the sample, then a run: the engine walk (log, results table, gr
   await view(page, "log");
   await pinned(page, "log-after-run", ran);
 
-  if (isPhone(page)) await showPhoneView(page, "results");
-  else await page.getByRole("tab", { name: "Results", exact: true }).click();
+  if (isPhone(page)) {
+    await showPhoneView(page, "results");
+  } else {
+    await page.getByRole("tab", { name: "Results", exact: true }).click();
+  }
+
   await pinned(page, "results-table", ran);
 
-  if (isPhone(page)) await showPhoneView(page, "data");
-  else await page.getByRole("tab", { name: "Data", exact: true }).click();
+  if (isPhone(page)) {
+    await showPhoneView(page, "data");
+  } else {
+    await page.getByRole("tab", { name: "Data", exact: true }).click();
+  }
+
   await expect(page.getByRole("table").first()).toBeVisible();
   await pinned(page, "data-tab", ran);
 

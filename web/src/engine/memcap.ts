@@ -39,8 +39,9 @@ export function chooseCap({ userAgent, maxTouchPoints, mobile, deviceMemory }: D
   const ios = /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
   if (ios) return { mib: PHONE_CAP_MIB, why: `iOS or iPadOS${ignored}` };
   if (mobile === true) return { mib: PHONE_CAP_MIB, why: `a mobile browser (userAgentData.mobile)${ignored}` };
-  if (deviceMemory !== undefined && deviceMemory <= 4)
+  if (deviceMemory !== undefined && deviceMemory <= 4) {
     return { mib: PHONE_CAP_MIB, why: `deviceMemory ${deviceMemory} GB (4 or less)${ignored}` };
+  }
   return { mib: 0, why: `not iOS, not a mobile browser, deviceMemory ${deviceMemory ?? "n/a"}${ignored}` };
 }
 

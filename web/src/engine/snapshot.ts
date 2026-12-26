@@ -43,8 +43,9 @@ const HEAP_MAX_PATCH = ["getHeapMax=()=>4294901760", 'getHeapMax=()=>Module["dof
 
 function replaceAll(src: string, pairs: readonly (readonly string[])[]): string {
   for (const [from, to] of pairs) {
-    if (!src.includes(from))
+    if (!src.includes(from)) {
       throw snapshotError("pyodide.asm.mjs is not the version the snapshot patch was written for");
+    }
     src = src.replace(from, to);
   }
   return src;
@@ -141,8 +142,9 @@ export function writeGraphics(py: PyodideAPI, raw: Uint8Array): number {
   const n = new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getUint32(0, true);
   const index: BundleIndex = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + n)));
   const at = 4 + n;
-  if (at + index.reduce((s, f) => s + f.size, 0) !== raw.length)
+  if (at + index.reduce((s, f) => s + f.size, 0) !== raw.length) {
     throw snapshotError("snapshot: the graphics part's files do not add up to its size");
+  }
   writeFiles(py.FS, index, raw.subarray(at));
   py.runPython("import importlib; importlib.invalidate_caches()");
   return index.length;
@@ -236,8 +238,10 @@ export function* unpackWasmSteps(
       code = r.code;
     } while (code === Code.NeedsMoreOutput);
 
-    if (code !== Code.NeedsMoreInput && code !== Code.ResultSuccess)
+    if (code !== Code.NeedsMoreInput && code !== Code.ResultSuccess) {
       throw snapshotError(`snapshot: brotli decompression failed (code ${code})`);
+    }
+
     if (inAt + inStep < input.length) yield at;
   }
 

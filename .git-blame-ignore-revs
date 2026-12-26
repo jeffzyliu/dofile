@@ -13,3 +13,5 @@ a4567afcef6474aae818e36d7d5b98b9a06c40e3
 0c3b57e0b21a8579c75871fe510c984f0d5827fc
 f4e4fd26f58a9ce021dbb54cda5345f0571be2a1
 490157cfc0fe552bc2d52547b2ee771775a902d6
+# braces on the branches of an if, by a script: the minified code is the same
+f15bbf636cc002670e416eef47cdde64cf677e06

@@ -12,8 +12,11 @@ export const filesOpen = signal(false);
 
 export function foldFiles(open: boolean) {
   filesOpen.value = open;
-  if (!open) focusNow("files-toggle");
-  else focusTree(true);
+  if (!open) {
+    focusNow("files-toggle");
+  } else {
+    focusTree(true);
+  }
 }
 
 export function onFilesKey(

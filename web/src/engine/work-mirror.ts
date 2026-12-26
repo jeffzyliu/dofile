@@ -217,8 +217,9 @@ export class WorkMirror {
           owedBefore.has(path) &&
           !this.#unsaved.has(path) &&
           !applied.resync.paths.includes(path)
-        )
+        ) {
           saved.skipped.push(path);
+        }
       return true;
     };
 
