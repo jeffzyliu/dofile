@@ -54,7 +54,7 @@ const io: Io = {
   rename: (from, to) => op(`rename ${from}`, () => turns.store.rename(from, to)),
   remove: (path) => op(`remove ${path}`, () => turns.store.remove(path)),
   // in an object: as a bare promise, the runner would wait for it
-  issue: (path, data) => op(`issue ${path}`, async () => ({ answer: turns.store.write(path, data) })),
+  issue: (path, data, expect) => op(`issue ${path}`, async () => ({ answer: turns.store.write(path, data, expect) })),
 };
 
 const turnQueue = new SequentialPromiseQueue();
@@ -142,8 +142,10 @@ export interface Io {
   /**
    * Starts a write without waiting, so a slow one holds up no other turn; the caller awaits `answer` after its turn.
    */
-  issue(path: string, data: Uint8Array): Turn<Issued>;
+  issue(path: string, data: Uint8Array, expect?: Expectation): Turn<Issued>;
 }
+
+export const isTimeout = (e: unknown): boolean => e instanceof TurnTimeout;
 
 export function turnsOn(s: Target): void {
   turns.store = s;

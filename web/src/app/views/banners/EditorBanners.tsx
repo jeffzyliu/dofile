@@ -15,6 +15,7 @@ const CHANGED_BY = {
   "other-tab": { who: "Another tab", theirFile: "the file the other tab saved", button: "Reload the saved file" },
   upload: { who: "The upload", theirFile: "the uploaded file", button: "Reload the uploaded file" },
   sample: { who: "Restoring the sample", theirFile: "the sample's file", button: "Reload the sample's file" },
+  rename: { who: "The rename", theirFile: "the renamed file", button: "Reload the renamed file" },
 };
 
 export const RunChangedBanner = ({ banner }: { banner: BannerOf<"run-changed"> }) => {

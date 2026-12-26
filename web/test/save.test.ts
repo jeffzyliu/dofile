@@ -101,6 +101,52 @@ test("Save writes the tab's text in the file's form and clears the dot and the b
   assert.equal(tab("win.csv")?.dirty, false, "the saved text is what Save wrote");
 });
 
+for (const when of ["before", "after"] as const)
+  test(`a rename that lands after its time limit, onto an open tab whose file is gone: a Save pressed ${when} it lands does not write over the renamed file`, async (t) => {
+    await openWithText("a.do", "theirs");
+    await openWithText("b.do", "old");
+    await store.remove("b.do");
+    await refresh();
+
+    const { rename } = store;
+    let land = () => {};
+    const landing = new Promise<void>((resolve) => {
+      land = resolve;
+    });
+    let landed: Promise<void> | null = null;
+    store.rename = (from, to) => {
+      landed = landing.then(() => rename.call(store, from, to));
+      return landed;
+    };
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    try {
+      const refused = assert.rejects(Ops.renameEntry("a.do", "b.do"), { name: "TurnTimeout" });
+      for (let i = 0; i < 50 && !landed; i++) await new Promise((resolve) => setImmediate(resolve));
+      t.mock.timers.tick(31_000);
+      await refused;
+    } finally {
+      t.mock.timers.reset();
+      store.rename = rename;
+    }
+
+    edit("b.do", "mine ");
+    land();
+    if (when === "after") {
+      await landed;
+      await until(() => S.banners.value.length > 0, "the banner", { tries: 400 });
+      assert.deepEqual(S.banners.value, [{ b: "run-changed", path: "b.do", by: "rename" }]);
+    } else {
+      assert.equal(await D.save("b.do"), false);
+      await until(() => S.banners.value.some((b) => b.b === "run-changed"), "the banner", { tries: 400 });
+    }
+    assert.equal(await stored("b.do"), "theirs");
+    assert.equal(D.textOf("b.do"), "mine old");
+
+    assert.equal(await D.save("b.do"), true, "with the banner shown, Save replaces it knowingly");
+    assert.equal(await stored("b.do"), "mine old");
+    assert.deepEqual(S.banners.value, []);
+  });
+
 test("Save: no tab, or a .dta tab, saves nothing; a store that refuses gives the save-failed banner, which a Save that works removes, and no other tab's", async () => {
   assert.equal(await D.save("none.do"), false);
   D.addDta("w.dta");

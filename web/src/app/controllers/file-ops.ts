@@ -43,13 +43,17 @@ function* renameNow(io: Io, from: string, to: string, progress: { isRenamed: boo
   if (leftTabs.some((t) => isOpenUnsaved(t.path))) throw new StoreConflict(`${to} already exists`, null);
 
   const tabsAside = setAside(leftTabs.map((t) => t.path).filter((p) => newPaths.has(p)));
+  let isRefused = false;
   try {
     yield* io.rename(from, to);
     progress.isRenamed = true;
+  } catch (e) {
+    isRefused = true;
+    throw e;
   } finally {
-    // not in a catch: a rename that times out ends this body with no error (file-turns.ts)
+    // a rename that times out ends this body with no error (file-turns.ts), and the store may still do it
     if (progress.isRenamed) tabsAside.close();
-    else tabsAside.putBack();
+    else tabsAside.putBack({ mayGetFile: !isRefused });
   }
 
   const before = new Set(tabs.value.map((t) => t.path));

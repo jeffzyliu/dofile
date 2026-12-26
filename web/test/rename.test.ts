@@ -185,19 +185,13 @@ test("a name that cannot be used keeps the field open with the reason under it, 
   assert.deepEqual(await paths(), ["a.do", "b.do"]);
 });
 
-test("a name the list calls free but the store has: the field says it exists; a source the store has lost, or a store that fails: the field says the rename failed", async () => {
+test("a name the list calls free but the store has: the field says it exists; a store that fails: the field says so", async () => {
   await reset({ "a.do": "a" });
   await store.write("b.do", bytes("b"));
 
   R.startRename("a.do");
   await R.endRename("b.do");
   assert.equal(R.renaming.value!.problem, "b.do already exists here.");
-
-  await reset({ "a.do": "a" });
-  R.startRename("a.do");
-  await store.remove("a.do");
-  await R.endRename("c.do");
-  assert.equal(R.renaming.value!.problem, "Couldn't rename a.do. Try again.");
 
   await reset({ "a.do": "a" });
   const { rename } = store;
@@ -211,6 +205,78 @@ test("a name the list calls free but the store has: the field says it exists; a 
     store.rename = rename;
   }
   assert.equal(R.renaming.value!.problem, "Couldn't rename a.do. Try again.");
+});
+
+test("a rename whose file is gone says so in a toast and closes the field, a folder renamed a moment before included", async () => {
+  await reset({ "a.do": "a" });
+  R.startRename("a.do");
+  await store.remove("a.do");
+  await R.endRename("c.do");
+  assert.equal(S.toast.value, "Couldn't rename a.do: it was moved or deleted.");
+  assert.equal(S.toastError.value, true);
+  assert.equal(R.renaming.value, null);
+  assert.deepEqual(TS.focusWanted.value, { path: null, anywhere: false });
+
+  await reset({ "data/x.do": "x" });
+  R.startRename("data");
+  const first = R.endRename("input");
+  R.startRename("data/x.do");
+  await Promise.all([first, R.endRename("y.do")]);
+  assert.equal(S.toast.value, "Couldn't rename x.do: it was moved or deleted.");
+  assert.equal(R.renaming.value, null);
+});
+
+test("a rename that fails after another field was opened says so in a toast and leaves that field alone", async () => {
+  await reset({ "a.do": "a", "c.do": "c" });
+  const { rename } = store;
+  store.rename = async () => {
+    throw new DOMException("the disk is full", "QuotaExceededError");
+  };
+  try {
+    R.startRename("a.do");
+    const slow = R.endRename("b.do");
+    R.startRename("c.do");
+    await slow;
+  } finally {
+    store.rename = rename;
+  }
+  assert.equal(S.toast.value, "Couldn't rename a.do. Try again.");
+  assert.equal(R.renaming.value!.path, "c.do");
+  assert.equal(R.renaming.value!.problem, null);
+
+  await store.write("late.do", bytes("l"));
+  R.startRename("a.do");
+  const taken = R.endRename("late.do");
+  R.startRename("c.do");
+  await taken;
+  assert.equal(S.toast.value, "Couldn't rename a.do: late.do already exists here.");
+});
+
+test("a rename while another tab has the files, and one the store does not answer in time, each say what happened", async (t) => {
+  await reset({ "a.do": "a" });
+  R.startRename("a.do");
+  store.blocked = true;
+  await R.endRename("b.do");
+  store.blocked = false;
+  assert.equal(R.renaming.value!.problem, "Couldn't rename a.do: dofile is open in another tab.");
+
+  const { rename } = store;
+  let isAsked = false;
+  store.rename = () => {
+    isAsked = true;
+    return new Promise(() => {});
+  };
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const slow = R.endRename("b.do");
+    for (let i = 0; i < 50 && !isAsked; i++) await new Promise((resolve) => setImmediate(resolve));
+    t.mock.timers.tick(31_000);
+    await slow;
+  } finally {
+    t.mock.timers.reset();
+    store.rename = rename;
+  }
+  assert.equal(R.renaming.value!.problem, "Renaming a.do is taking too long. It may still be renamed.");
 });
 
 test("Enter in a field while another file's rename is still being written: both are renamed", async () => {

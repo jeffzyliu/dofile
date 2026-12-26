@@ -1,5 +1,6 @@
 import type { FileChange, FileInfo, PendingRow } from "#engine/types.ts";
 
+import { within } from "#app/lib/files/paths.ts";
 import { saveAs } from "#app/lib/files/save-as.ts";
 import { baseName } from "#app/lib/files/tree.ts";
 
@@ -8,7 +9,7 @@ import * as Notices from "#app/state/notices.ts";
 
 import { keepFiles } from "#engine/lock.ts";
 
-import { seenText, tabs } from "./documents.ts";
+import { mayGetFile, seenText, tabs } from "./documents.ts";
 import type { Writer } from "./file-follow.ts";
 import { followStored, replaceStored } from "./file-follow.ts";
 import { fileTurn, turnsOn } from "./file-turns.ts";
@@ -60,6 +61,10 @@ async function followOpen(path: string, by: Writer) {
   });
 }
 
+function followLateRename(to: string) {
+  for (const t of tabs.value) if (within(t.path, to) && mayGetFile(t.path)) void followOpen(t.path, "rename");
+}
+
 export function connectFiles(
   s: Store & Parameters<typeof turnsOn>[0],
   manager: KeptStorage = globalThis.navigator?.storage,
@@ -69,6 +74,7 @@ export function connectFiles(
   s.onChange = (row) => {
     changed(row);
     void refresh();
+    if (row?.op === "rename") followLateRename(row.to!);
   };
 }
 

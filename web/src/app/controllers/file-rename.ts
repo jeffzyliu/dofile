@@ -13,6 +13,7 @@ import { tabs } from "./documents.ts";
 import { openFile } from "./file-open.ts";
 import { createEntry, fail, NEW_NAMES, renameEntry } from "./file-ops.ts";
 import { currentDir, focusRow, focusTree, rovingPath, unfold } from "./file-tree.ts";
+import { isTimeout } from "./file-turns.ts";
 import { refresh } from "./files.ts";
 import { store } from "./store.ts";
 
@@ -22,8 +23,30 @@ const progress = {
 };
 
 function keepOpen(field: Renaming, problem: string) {
-  if (renaming.value?.id === field.id) renaming.value = { ...field, problem };
+  if (renaming.value?.id !== field.id) return showToast(problem, "error");
+  renaming.value = { ...field, problem };
   say(problem);
+}
+
+async function endFailedRename(field: Renaming, name: string, e: unknown) {
+  const couldNot = `Couldn't rename ${baseName(field.path)}`;
+  if (isConflict(e)) {
+    const exists = `${name} already exists here.`;
+    return keepOpen(field, renaming.value?.id === field.id ? exists : `${couldNot}: ${exists}`);
+  }
+
+  console.warn(`[dofile] rename ${field.path}: ${(e as Error)?.message ?? e}`);
+  if (isTimeout(e))
+    return keepOpen(field, `Renaming ${baseName(field.path)} is taking too long. It may still be renamed.`);
+  if (store.blocked) return keepOpen(field, `${couldNot}: dofile is open in another tab.`);
+
+  await refresh();
+  if (files.value.some((f) => f.path === field.path)) return keepOpen(field, `${couldNot}. Try again.`);
+
+  showToast(`${couldNot}: it was moved or deleted.`, "error");
+  if (renaming.value?.id !== field.id) return;
+  renaming.value = null;
+  focusTree();
 }
 
 /** Leaving the field always makes something: a name that cannot be used gives way to the default one. */
@@ -138,9 +161,8 @@ export async function endRename(name: string | null, leaving = false) {
     try {
       await renameEntry(field.path, newPath);
     } catch (e) {
-      if (isConflict(e)) return keepOpen(field, `${name} already exists here.`);
-      console.warn(`[dofile] rename ${field.path}: ${(e as Error)?.message ?? e}`);
-      return keepOpen(field, `Couldn't rename ${baseName(field.path)}. Try again.`);
+      await endFailedRename(field, name!, e);
+      return;
     } finally {
       progress.ending.delete(field.id);
     }
