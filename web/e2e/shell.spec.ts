@@ -197,14 +197,14 @@ test("a file store of a newer version (another page upgraded it): the start fail
   await page.goto("?test");
   await page.evaluate(
     () =>
-      new Promise((ok, no) => {
+      new Promise((resolve, reject) => {
         const r = indexedDB.open("dofile", 2);
         r.onsuccess = () => {
           r.result.close();
-          ok(null);
+          resolve(null);
         };
-        r.onerror = () => no(r.error);
-        r.onblocked = () => no(new Error("blocked"));
+        r.onerror = () => reject(r.error);
+        r.onblocked = () => reject(new Error("blocked"));
       }),
   );
   await startEngine(page);

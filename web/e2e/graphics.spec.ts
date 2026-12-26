@@ -32,8 +32,8 @@ const run = async (page: Page, code: string) => {
 /** Hold the part's request until release(); count its requests. */
 async function holdPart(page: Page) {
   let release!: () => void;
-  const held = new Promise<void>((ok) => {
-    release = ok;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
   });
   const seen = { hits: 0 };
   await page.route(PART, async (route) => {
@@ -117,12 +117,12 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
   lines.length = stamped.length = 0;
   // sent from the page itself: a poll notices "ready" up to 1 s late, past the part's idle wait (IDLE_MS)
   await page.addInitScript(() => {
-    window.__runAtReady = new Promise((done) => {
+    window.__runAtReady = new Promise((resolve) => {
       new MutationObserver((_, observer) => {
         if (document.documentElement?.dataset.engine !== "ready") return;
         observer.disconnect();
         window.__runAtReadySent = Date.now();
-        done(window.__dofile.run("display 1"));
+        resolve(window.__dofile.run("display 1"));
       }).observe(document, { attributes: true, subtree: true, attributeFilter: ["data-engine"] });
     });
   });

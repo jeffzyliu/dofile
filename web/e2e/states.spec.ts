@@ -292,12 +292,12 @@ test("Reset during a run always asks, even before the run has any data or result
 test("a banner that goes with the focus in it hands the focus on: the editor, or More actions when it is hidden", async ({
   page,
 }) => {
-  const ph = isPhone(page);
+  const phone = isPhone(page);
   // on a phone the log is its own view, so the editor is hidden there: More actions takes the focus
-  if (ph) await showPhoneView(page, "log");
+  if (phone) await showPhoneView(page, "log");
   const more = page.getByRole("button", { name: "More actions" });
   const handedOn = async () => {
-    if (ph) await expect(more).toBeFocused();
+    if (phone) await expect(more).toBeFocused();
     else await expect.poll(() => inEditor(page)).toBe(true);
   };
   const run = { kind: "command", fresh_locals: false };
@@ -319,7 +319,7 @@ test("a banner that goes with the focus in it hands the focus on: the editor, or
 test("the editor's and the Files pane's banners hand the focus on too: save-failed, run-changed (Dismiss, Reload from the run), not-text", async ({
   page,
 }) => {
-  const ph = isPhone(page);
+  const phone = isPhone(page);
   const more = page.getByRole("button", { name: "More actions" });
   // run-changed with no such file open or stored: "Reload from the run" reads nothing and only dismisses it
   const cases: { banner: Banner; words: string; button?: string; view?: PhoneView }[] = [
@@ -334,14 +334,14 @@ test("the editor's and the Files pane's banners hand the focus on too: save-fail
     { banner: { b: "not-text", path: "s.xlsx" }, words: "s.xlsx can't be opened in the editor.", view: "files" },
   ];
   for (const { banner, words, button = "Dismiss", view = "editor" } of cases) {
-    if (ph) await showPhoneView(page, view);
+    if (phone) await showPhoneView(page, view);
     await addBanner(page, banner);
     const press = bannerOf(page, words).getByRole("button", { name: button });
     await press.focus(); // the keyboard's way: a click does not focus a button in Safari
     await page.keyboard.press("Enter");
     await expect(press).toHaveCount(0);
     // on a phone the Files view hides the editor: More actions takes the focus there
-    if (ph && view !== "editor") await expect(more, `${banner.b}: ${button}`).toBeFocused();
+    if (phone && view !== "editor") await expect(more, `${banner.b}: ${button}`).toBeFocused();
     else await expect.poll(() => inEditor(page), `${banner.b}: ${button}`).toBe(true);
   }
 });
@@ -365,7 +365,7 @@ test("a Reload that finds the file is no longer text: the banner stays in other 
 test("the storage, store-failed and download-failed banners hand the focus on too, dismissed by keyboard", async ({
   page,
 }) => {
-  const ph = isPhone(page);
+  const phone = isPhone(page);
   const more = page.getByRole("button", { name: "More actions" });
   const cases: { banner: Banner; words: string; view: PhoneView }[] = [
     { banner: { b: "store-failed", cause: "open" }, words: "Your files couldn't be opened:", view: "log" },
@@ -374,14 +374,14 @@ test("the storage, store-failed and download-failed banners hand the focus on to
   ];
   for (const { banner, words, view } of cases) {
     // on a phone the log is its own view, so the editor is hidden there: More actions takes the focus
-    if (ph) await showPhoneView(page, view);
+    if (phone) await showPhoneView(page, view);
     await addBanner(page, banner);
     // on a phone every view draws these banners; the hidden views' copies are display: none
     const dismiss = page.locator(".banner:visible", { hasText: words }).getByRole("button", { name: "Dismiss" });
     await dismiss.focus(); // the keyboard's way: a click does not focus a button in Safari
     await page.keyboard.press("Enter");
     await expect(dismiss).toHaveCount(0);
-    if (ph && view !== "editor") await expect(more, banner.b).toBeFocused();
+    if (phone && view !== "editor") await expect(more, banner.b).toBeFocused();
     else await expect.poll(() => inEditor(page), banner.b).toBe(true);
   }
 });
@@ -389,8 +389,8 @@ test("the storage, store-failed and download-failed banners hand the focus on to
 test("a dialog whose opener has left the page gives the focus to the editor, or More actions, not to the page", async ({
   page,
 }) => {
-  const ph = isPhone(page);
-  if (ph) await showPhoneView(page, "log");
+  const phone = isPhone(page);
+  if (phone) await showPhoneView(page, "log");
   const run = { kind: "command", fresh_locals: false };
   await showEngine(page, { s: "breaking", run, t0: Date.now() - 9000, resetAt: Date.now() + 3000 });
   await expect(page.getByRole("button", { name: "Don't reset: wait for it" })).toBeFocused();
@@ -402,7 +402,7 @@ test("a dialog whose opener has left the page gives the focus to the editor, or 
   await closeDialog(page);
   await showEngine(page, { s: "none" });
   await expect(dlg).toHaveCount(0);
-  if (ph) await expect(page.getByRole("button", { name: "More actions" })).toBeFocused();
+  if (phone) await expect(page.getByRole("button", { name: "More actions" })).toBeFocused();
   else await expect.poll(() => inEditor(page)).toBe(true);
 });
 

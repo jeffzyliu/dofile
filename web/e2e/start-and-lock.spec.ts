@@ -428,13 +428,13 @@ test("engine lock: a second tab gets no engine and writes nothing; taking over e
   retryFirstGoto(second);
   second.on("pageerror", (e) => console.log(`second tab error: ${e.message}`));
   await second.goto("?test");
-  const otherTab = (p: Page) => p.getByRole("alertdialog", { name: "dofile is open in another tab" });
-  await expect(otherTab(second)).toBeVisible();
+  const otherTabDialog = (p: Page) => p.getByRole("alertdialog", { name: "dofile is open in another tab" });
+  await expect(otherTabDialog(second)).toBeVisible();
   expect(await state(second)).toBe("other-tab-idle");
   // two buttons; "Close editor" has the first focus, so a stray Enter does not take over
-  await expect(otherTab(second).getByRole("button")).toHaveText(["Close editor", "Use dofile in this tab"]);
-  await expect(otherTab(second)).toContainText("The other tab keeps its data until you take over here.");
-  await expect(otherTab(second).getByRole("button", { name: "Close editor" })).toBeFocused();
+  await expect(otherTabDialog(second).getByRole("button")).toHaveText(["Close editor", "Use dofile in this tab"]);
+  await expect(otherTabDialog(second)).toContainText("The other tab keeps its data until you take over here.");
+  await expect(otherTabDialog(second).getByRole("button", { name: "Close editor" })).toBeFocused();
   expect(await second.evaluate(() => window.__dofile.engine.worker)).toBeNull(); // no engine
   await expect(toolbarOf(second).getByRole("button", { name: /^Run/ })).toHaveCount(0);
   const refused = await second.evaluate(() =>
@@ -446,20 +446,20 @@ test("engine lock: a second tab gets no engine and writes nothing; taking over e
   expect(refused).toContain("open in another tab");
   // Esc does not dismiss it
   await second.keyboard.press("Escape");
-  await expect(otherTab(second)).toBeVisible();
+  await expect(otherTabDialog(second)).toBeVisible();
   // the first tab is untouched: its engine runs, and its files are as they were
   await runSample(page);
   expect((await page.evaluate(() => window.__dofile.store.list())).map((f) => f.path).sort()).toEqual(["first-tab.do"]);
 
   // "Use dofile in this tab": the second tab takes the lock; the first one ends its worker and shows the same dialog
-  await otherTab(second).getByRole("button", { name: "Use dofile in this tab" }).click();
-  await expect(otherTab(page)).toBeVisible({ timeout: 30_000 });
+  await otherTabDialog(second).getByRole("button", { name: "Use dofile in this tab" }).click();
+  await expect(otherTabDialog(page)).toBeVisible({ timeout: 30_000 });
   expect(await state(page)).toBe("other-tab-idle");
   expect(await page.evaluate(() => window.__dofile.engine.worker)).toBeNull();
   await expect.poll(() => state(second)).not.toMatch(/^(other-tab|checking)/); // it has taken over and decided
   await startEngine(second); // the first tab filled the Cache, so it starts; a browser that kept nothing asks
   await ready(second);
-  await expect(otherTab(second)).toBeHidden();
+  await expect(otherTabDialog(second)).toBeHidden();
   await expect.poll(() => paths(second)).toEqual(["first-tab.do"]); // the same files
   await runSample(second);
   // the tab that lost the lock writes nothing now
@@ -476,7 +476,7 @@ test("engine lock: a second tab gets no engine and writes nothing; taking over e
 
   // "Close editor" leaves for the landing page, and the landing page is what answers (e2e/landing.spec.ts too)
   const leaving = page.waitForRequest((r) => r.isNavigationRequest() && r.url() === LOCAL_SITE_URL); // the site's origin: "/" is a path of the editor's too
-  await otherTab(page).getByRole("button", { name: "Close editor" }).click();
+  await otherTabDialog(page).getByRole("button", { name: "Close editor" }).click();
   await leaving;
   await expect(page.getByRole("heading", { level: 2, name: "Browsers that work" })).toBeVisible();
 });

@@ -229,8 +229,8 @@ test("Save in the close-tab dialog, cancelled while the file is written: the tab
     const { store } = window.__dofile;
     const write = store.write.bind(store);
     store.write = async (...args) => {
-      await new Promise<void>((done) => {
-        (window as unknown as { release: () => void }).release = done;
+      await new Promise<void>((resolve) => {
+        (window as unknown as { release: () => void }).release = resolve;
       });
       return write(...args);
     };
@@ -320,7 +320,7 @@ test("a renamed row drawn after the visitor clicked into the editor leaves the f
     const s = window.__dofile.store;
     const real = s.list;
     let answer!: () => void;
-    const gate = new Promise<void>((ok) => (answer = ok));
+    const gate = new Promise<void>((resolve) => (answer = resolve));
     (window as any).__answer = () => {
       s.list = real;
       answer();
@@ -356,7 +356,7 @@ test("a renamed row drawn after the visitor clicked another row leaves the focus
     const s = window.__dofile.store;
     const real = s.list;
     let answer!: () => void;
-    const gate = new Promise<void>((ok) => (answer = ok));
+    const gate = new Promise<void>((resolve) => (answer = resolve));
     (window as any).__answer = () => {
       s.list = real;
       answer();
@@ -810,12 +810,12 @@ test("New folder: a draft too; Enter writes the typed name and opens no tab; Esc
 const plus = (page: Page) => page.getByRole("button", { name: /^New file( in .+)?$/ });
 const levelOf = (field: ReturnType<Page["locator"]>) =>
   field.evaluate((el) => el.closest("li")?.getAttribute("aria-level"));
-const tree3 = { "a.do": "1\n", "data/c.do": "3\n", "data/deep/d.do": "4\n" };
+const NESTED_FILES = { "a.do": "1\n", "data/c.do": "3\n", "data/deep/d.do": "4\n" };
 
 test("a folder's menu: New file here and New folder unfold a folded folder, draw the field inside it, and write the name under it", async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   const data = row(page, /^data\//);
   const ask = async (item: string) => {
     await data.locator(".caret").click(); // folds it
@@ -849,7 +849,7 @@ test("a folder's menu: New file here and New folder unfold a folded folder, draw
 test('the "+": the current folder (a tap on a folder\'s name, or on a file in it), else the top; its label names the folder', async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   const field = nameField(page, "untitled.do");
   // nothing tapped yet: the top
   await expect(plus(page)).toHaveAccessibleName("New file");
@@ -890,7 +890,7 @@ test('the "+": the current folder (a tap on a folder\'s name, or on a file in it
 test("a folder's caret folds without selecting, a tap on its name selects and never folds; folding the current folder or one above it", async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   const data = row(page, /^data\//);
   const deep = row(page, /^deep\//);
   const current = tree(page).locator('[aria-current="true"]');
@@ -926,7 +926,7 @@ test("a folder's caret folds without selecting, a tap on its name selects and ne
 
 // A second tap on the current folder's name makes the top current (the way back that VoiceOver's activation has); it never folds.
 test("a tap on the name of the current folder makes the top current and does not fold it", async ({ page }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   const data = row(page, /^data\//);
   await data.click();
   await expect(data).toHaveAttribute("aria-current", "true");
@@ -941,7 +941,7 @@ test("a tap on the name of the current folder makes the top current and does not
 
 // A double-click on a folder (the desktop habit for "open it") leaves it current: its second click is not a second tap.
 test("a double-click on a folder makes it current and unfolds it", async ({ page }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   const data = row(page, /^data\//);
   await data.dblclick();
   await expect(data).toHaveAttribute("aria-current", "true");
@@ -951,7 +951,7 @@ test("a double-click on a folder makes it current and unfolds it", async ({ page
 
 // "Outline, no fill" (the maintainer): the current folder has a thin outline and no tint, so only the open file's row has the fill.
 test("the current folder is outlined with no fill; only the open file's row is filled", async ({ page }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   await row(page, /^c\.do/).click(); // opens data/c.do: its folder is current too
   await showFiles(page);
   const style = (loc: ReturnType<typeof row>) =>
@@ -967,7 +967,7 @@ test("the current folder is outlined with no fill; only the open file's row is f
 test("Enter and Space on a folder select and unfold it, and never fold it; a tap on the empty space makes the top current", async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   const data = row(page, /^data\//);
   await data.focus();
   await page.keyboard.press("ArrowLeft");
@@ -992,7 +992,7 @@ test("Enter and Space on a folder select and unfold it, and never fold it; a tap
 test("a tap on a file makes its folder current; renaming the current folder keeps it current, deleting it makes the top", async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   const data = row(page, /^data\//);
   await row(page, /^c\.do/).click();
   await showFiles(page);
@@ -1022,7 +1022,7 @@ test("a tap on a file makes its folder current; renaming the current folder keep
 test("deleting a nested current folder makes the folder above it current, in the highlight and in the label", async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   await row(page, /^deep\//).click();
   await expect(plus(page)).toHaveAccessibleName("New file in data/deep/");
   await row(page, /^deep\//).click({ button: "right" });
@@ -1038,7 +1038,7 @@ test("the current folder in forced colors: a Highlight outline and no fill (Chro
   browserName,
 }) => {
   test.skip(browserName !== "chromium", "Playwright's forced-colors emulation is Chromium's");
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   await page.emulateMedia({ forcedColors: "active" });
   await row(page, /^data\//).click();
   // the inset box-shadow is dropped in forced colors, so the outline is a real one; the fill stays the row's own
@@ -1063,7 +1063,7 @@ test("the current folder in forced colors: a Highlight outline and no fill (Chro
 test('the "+" twice from a folder\'s file row: both drafts are in the folder (the first is a row that is not written yet)', async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   await row(page, /^c\.do/).click();
   await showFiles(page);
   await plus(page).click();
@@ -1075,7 +1075,7 @@ test('the "+" twice from a folder\'s file row: both drafts are in the folder (th
     const w = window as any;
     const s = w.__dofile.store;
     const write = s.write.bind(s);
-    const held = new Promise<void>((ok) => (w.__release = ok));
+    const held = new Promise<void>((resolve) => (w.__release = resolve));
     s.write = (...a: unknown[]) => held.then(() => write(...a));
   });
   await plus(page).click(); // the mousedown leaves the first field: it is written (when released)
@@ -1091,7 +1091,7 @@ test('the "+" twice from a folder\'s file row: both drafts are in the folder (th
 test('the "+" after a typed name was written by leaving the field: the next draft is in the same folder', async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   await row(page, /^a\.do/).click(); // the open file
   await showFiles(page);
   await row(page, /^c\.do/).click();
@@ -1118,7 +1118,7 @@ test('the "+" after a typed name was written by leaving the field: the next draf
 test("a draft's Esc, from a folder's menu or the \"+\": the focus goes back to the row it came from, not the open file's", async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   await row(page, /^a\.do/).click(); // the open file
   await showFiles(page);
   const data = row(page, /^data\//);
@@ -1359,7 +1359,7 @@ const keepsCurrent = async (page: Page) => {
 test('Upload, and Upload a folder, cancelled: the current folder stays, and the "+" still names it', async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   await row(page, /^data\//).click();
   await expect(plus(page)).toHaveAccessibleName("New file in data/");
   const upload = page.locator(".dropzone").getByRole("button", { name: "Upload" });
@@ -1378,7 +1378,7 @@ test('Upload, and Upload a folder, cancelled: the current folder stays, and the 
 test("the Files menu's Upload files, cancelled, opens the dropzone's picker (one file or several): the current folder stays", async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   await row(page, /^data\//).click();
   await expect(plus(page)).toHaveAccessibleName("New file in data/");
   const chooser = page.waitForEvent("filechooser");
@@ -1390,7 +1390,7 @@ test("the Files menu's Upload files, cancelled, opens the dropzone's picker (one
 test("the head menu's New .do file and New folder, and the dropzone's New .do file, make the entry in the current folder", async ({
   page,
 }) => {
-  await setUp(page, tree3);
+  await setUp(page, NESTED_FILES);
   const data = row(page, /^data\//);
   const select = async () => {
     if ((await data.getAttribute("aria-current")) !== "true") await data.click(); // a second tap would make the top current

@@ -31,15 +31,15 @@ export const showEngine = (page: Page, engine: EngineSeed, dialog?: Dialog) =>
   );
 
 /** Show a view of the phone's bottom bar, and in the same step a toast and/or an engine state. */
-export const showPhoneView = (page: Page, tab: PhoneView, also: { toast?: string; engine?: EngineSeed } = {}) =>
+export const showPhoneView = (page: Page, phoneView: PhoneView, also: { toast?: string; engine?: EngineSeed } = {}) =>
   page.evaluate(
     (v) => {
       const S = window.__dofile.state;
-      S.showPhone(v.tab);
+      S.showPhone(v.phoneView);
       if (v.also.engine) (S.engine as Writable<"engine">).value = v.also.engine as EngineState;
       if (v.also.toast !== undefined) S.showToast(v.also.toast);
     },
-    { tab, also },
+    { phoneView, also },
   );
 
 /** The theme, as the page sets it (signal and `data-theme`). */
@@ -50,11 +50,11 @@ export const showTheme = (page: Page, theme: "light" | "dark") =>
   }, theme);
 
 /** The Output pane unsplit (the log is a tab of it), showing `tab`. */
-export const showUnsplitOutput = (page: Page, tab: "graph" | "log") =>
+export const showUnsplitOutput = (page: Page, outputTab: "graph" | "log") =>
   page.evaluate((t) => {
     window.__dofile.state.split.value = false;
     window.__dofile.state.outputTab.value = t;
-  }, tab);
+  }, outputTab);
 
 export const openDialog = (page: Page, dialog: Dialog) =>
   page.evaluate((d) => {

@@ -199,7 +199,7 @@ test("the default start: from the memory snapshot, runs native code and a graph,
 // big allocation fails inside Python as MemoryError, which the engine reports as r(909), and the data and the engine
 // stay. The iPhone project is capped by its user agent (750 MB) in every other test too. 400 MB is above the restored
 // heap (130 MB) and under what 10 million doubles and the copies `generate` makes need (about 1 GB uncapped).
-const CAP_MB = 400;
+const CAP_MIB = 400;
 async function overTheCap(page: Page, query: string) {
   const logged: string[] = [];
   page.on("console", (m) => logged.push(m.text()));
@@ -207,13 +207,13 @@ async function overTheCap(page: Page, query: string) {
   await page.goto(query);
   await startEngine(page);
   await ready(page);
-  expect(logged).toContain(`[dofile] engine memory cap: ${CAP_MB} MB, ?memcap=${CAP_MB}`);
+  expect(logged).toContain(`[dofile] engine memory cap: ${CAP_MIB} MB, ?memcap=${CAP_MIB}`);
   await run(page, "clear\nset obs 10000000");
   const r = await run(page, "generate double x1 = runiform()", 909);
   expect(r.error).toBe("op. sys. refuses to provide memory");
   expect(r.log).toContain("r(909);");
   const { heap_bytes } = await page.evaluate(() => window.__dofile.engine.query("memory"));
-  expect(heap_bytes).toBeLessThanOrEqual(CAP_MB * 1024 * 1024);
+  expect(heap_bytes).toBeLessThanOrEqual(CAP_MIB * 1024 * 1024);
   // an ordinary error: the engine is alive and ready (no reset), the data is kept, and a small command runs
   expect(await engineState(page)).toBe("ready");
   const after = await run(page, "describe, short\ndisplay 1+1");
@@ -226,7 +226,7 @@ async function overTheCap(page: Page, query: string) {
 
 test("?memcap=400: a big allocation fails as r(909) with the data kept and the engine alive", async ({ page }) => {
   test.setTimeout(120_000);
-  await overTheCap(page, `?test&memcap=${CAP_MB}`);
+  await overTheCap(page, `?test&memcap=${CAP_MIB}`);
 });
 
 // The same cap on the normal boot (Pyodide's own loader from the CDN, patched in the worker). Chromium only: the normal boot
@@ -237,7 +237,7 @@ test("?snapshot=0&memcap=400: the normal boot is capped too", async ({ page, bro
     "the normal boot is slow and CDN-bound; the cap's code does not differ by browser",
   );
   test.setTimeout(300_000);
-  await overTheCap(page, `?snapshot=0&test&memcap=${CAP_MB}`);
+  await overTheCap(page, `?snapshot=0&test&memcap=${CAP_MIB}`);
 });
 
 // Browsers refuse a buffer with a RangeError. Refused here in the worker's script: the unpacked heap and site-packages are

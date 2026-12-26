@@ -73,7 +73,7 @@ export const ready = (page: Page) => expect.poll(() => engineState(page), { time
 
 /** Two animation frames: what a signal change renders has been laid out. */
 export const twoFrames = (page: Page) =>
-  page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
 /** Load every face the stylesheet declares, before a test that measures boxes. document.fonts.ready is not enough: it
  *  resolves while a face that nothing on screen uses yet is still unloaded, and what is measured while such a face loads is
@@ -97,7 +97,7 @@ export const loadFonts = async (page: Page) => {
  *  Call it after the event the late thing would follow (an expect that the first, expected move happened). */
 export const settle = (page: Page, { store = false }: { store?: boolean } = {}) =>
   page.evaluate(async (store) => {
-    const frame = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+    const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
     for (let i = 0; i < 3; i++) await frame();
     if (store) {
       await window.__dofile.store.list();

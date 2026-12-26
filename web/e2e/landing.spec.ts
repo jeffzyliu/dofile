@@ -110,12 +110,12 @@ test("the failed-start banner's Browsers that work opens the landing page's sect
   });
   const popup = context.waitForEvent("page");
   await page.getByRole("link", { name: "Browsers that work" }).click();
-  const tab = await popup;
-  await tab.waitForLoadState();
-  expect(where(tab.url())).toBe(SITE);
-  expect(new URL(tab.url()).hash).toBe("#browsers");
-  await expect(tab.getByRole("heading", { level: 2, name: "Browsers that work" })).toBeVisible();
-  await expect(tab.locator("#browsers")).toBeInViewport();
+  const browserTab = await popup;
+  await browserTab.waitForLoadState();
+  expect(where(browserTab.url())).toBe(SITE);
+  expect(new URL(browserTab.url()).hash).toBe("#browsers");
+  await expect(browserTab.getByRole("heading", { level: 2, name: "Browsers that work" })).toBeVisible();
+  await expect(browserTab.locator("#browsers")).toBeInViewport();
 });
 
 test("the commands page is one link away, and back", async ({ page }) => {

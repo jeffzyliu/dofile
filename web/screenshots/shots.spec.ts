@@ -67,7 +67,7 @@ async function open(page: Page, url = "?test=manual&sample") {
 }
 
 /** A phone shows one view at a time; on a desktop every pane is in sight and this does nothing. */
-const view = (page: Page, tab: PhoneView) => (isPhone(page) ? showPhoneView(page, tab) : Promise.resolve());
+const view = (page: Page, phoneView: PhoneView) => (isPhone(page) ? showPhoneView(page, phoneView) : Promise.resolve());
 
 /** The pixels a state may differ by, for a state that cannot be made to hold still (a state that will not hold still
  *  is dropped, not loosened: an entry here needs its measured maximum over 10 or more compares, plus a stated margin, and
@@ -313,8 +313,8 @@ for (const [name, banner] of BANNERS)
     await addBanner(page, banner);
     // a phone's banner is in the views that show its kind (the reset banner is not in the Editor view): the first that has it
     const seen = page.locator(".banner:visible");
-    for (const tab of ["editor", "log", "files", "data", "results"] as const) {
-      await view(page, tab);
+    for (const phoneView of ["editor", "log", "files", "data", "results"] as const) {
+      await view(page, phoneView);
       if (await seen.count()) break;
     }
     await expect(seen.first()).toBeVisible();
@@ -338,10 +338,10 @@ for (const [name, state] of FAILED_STATES)
   });
 
 // the phone's three views (the desktop's panes are in "ready-sample" and the states above)
-for (const tab of ["files", "editor", "log"] as const)
-  test(`phone view: ${tab}`, async ({ page }) => {
+for (const phoneView of ["files", "editor", "log"] as const)
+  test(`phone view: ${phoneView}`, async ({ page }) => {
     test.skip(!isPhone(page), "the phone's views");
     await open(page);
-    await showPhoneView(page, tab);
-    await shot(page, `phone-view-${tab}`);
+    await showPhoneView(page, phoneView);
+    await shot(page, `phone-view-${phoneView}`);
   });

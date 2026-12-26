@@ -48,10 +48,10 @@ test.beforeEach(async ({ page }) => {
 });
 
 /** Show an Output tab: the Output tablist on a desktop, the phone's bottom bar (its `phoneView` signal, set by `showPhone`) on a phone. */
-async function showTab(page: Page, tab: "graph" | "data" | "results") {
+async function showOutputTab(page: Page, outputTab: "graph" | "data" | "results") {
   if (isPhone(page))
-    await showPhoneView(page, tab as PhoneView); // never "graph": the phone has no Graph tab
-  else await page.getByRole("tab", { name: tab[0].toUpperCase() + tab.slice(1), exact: true }).click();
+    await showPhoneView(page, outputTab as PhoneView); // never "graph": the phone has no Graph tab
+  else await page.getByRole("tab", { name: outputTab[0].toUpperCase() + outputTab.slice(1), exact: true }).click();
 }
 const copied = (page: Page) => page.evaluate(() => window.__copied);
 const logLength = (page: Page) => page.evaluate(() => window.__dofile.state.log.value.length);
@@ -65,17 +65,17 @@ test("the empty states, and the reset wording of the Data tab", async ({ page })
   await page.goto("?test=manual");
   await expect.poll(() => page.evaluate(() => document.documentElement.dataset.engine)).toBe("none");
   if (!isPhone(page)) {
-    await showTab(page, "graph");
+    await showOutputTab(page, "graph");
     await expect(page.getByText("No graphs yet")).toBeVisible();
     await expect(page.locator(".empty code")).toHaveText("scatter wage educ");
     await expect(page.getByText("A .png from the file list opens here too.", { exact: false })).toBeVisible();
   }
-  await showTab(page, "data");
+  await showOutputTab(page, "data");
   await expect(page.getByText("No data in memory")).toBeVisible();
   await expect(page.getByText("Load a .dta from the file list, or run", { exact: false })).toBeVisible();
   await addBanner(page, { b: "reset", reason: "test", kind: "user", cause: null, run: null });
   await expect(page.getByText("The engine was reset, so no data is in memory")).toBeVisible();
-  await showTab(page, "results");
+  await showOutputTab(page, "results");
   await expect(page.getByText("No results yet")).toBeVisible();
   await expect(page.getByText("e() and r() appear after an estimation", { exact: false })).toBeVisible();
 });
@@ -118,7 +118,7 @@ test("the full-size view: its first focus is the view, not Close; Tab and Shift+
     await seedGraphs(page, [{ n: 1, png: PIXEL, theme: "light", from: "run", command: "scatter y x" }], { full: true });
   } else {
     await seedGraphs(page, [{ n: 1, png: PIXEL, theme: "light", from: "run", command: "scatter y x" }]);
-    await showTab(page, "graph");
+    await showOutputTab(page, "graph");
     const open = page.getByRole("button", { name: "Open full size" });
     await open.focus();
     await page.keyboard.press("Space"); // a Space that opened the view must not press Close, the first button
@@ -149,7 +149,7 @@ test("the full-size view whose opener has left the page gives the focus to the e
   await page.goto("?test=manual");
   await expect.poll(() => engineState(page)).toBe("none");
   await seedGraphs(page, [{ n: 1, png: PIXEL, theme: "light", from: "run", command: "scatter y x" }]);
-  await showTab(page, "graph");
+  await showOutputTab(page, "graph");
   await page.getByRole("button", { name: "Open full size" }).click();
   const viewer = page.getByRole("dialog", { name: "Full-size graph" });
   await expect(viewer).toBeFocused();
@@ -265,7 +265,7 @@ test("Copy of a closed matrix pressed while a run goes on is refused when that r
   await startEngine(page);
   await ready(page);
   await run(page, "clear\nset obs 20\ngenerate x = _n\ngenerate y = x + mod(_n, 3)\nquietly regress y x");
-  await showTab(page, "results");
+  await showOutputTab(page, "results");
   await page
     .getByRole("button", { name: /^Matrices/ })
     .first()
@@ -277,7 +277,7 @@ test("Copy of a closed matrix pressed while a run goes on is refused when that r
   // the matrix is read after the run that is on its way (the engine answers one op at a time, in order)
   const slow = page.evaluate(() => window.__dofile.run("sleep 1500\nquietly regress y"));
   await expect.poll(() => engineState(page)).toBe("running");
-  await showTab(page, "results"); // a phone's run opened the Log
+  await showOutputTab(page, "results"); // a phone's run opened the Log
   await copyBtn.click();
   expect((await slow)!.rc).toBe(0);
   await expect(toastOf(page)).toHaveText("The results changed: copy again");
@@ -320,7 +320,7 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
 
   // ---- Graph, and the full-size view ----
   if (!isPhone(page)) {
-    await showTab(page, "graph");
+    await showOutputTab(page, "graph");
     const img = page.locator(".graph-wrap .graph-card img");
     await expect(img).toHaveAttribute("alt", "Graph 3: scatter wage educ"); // two graphs share a command: the number is added
     await expect(page.locator(".foot-title")).toHaveText("graph 3 of 3 · scatter wage educ");
@@ -378,7 +378,7 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
   }
 
   // ---- Data ----
-  await showTab(page, "data");
+  await showOutputTab(page, "data");
   const facts = page.locator(".facts");
   await expect(facts).toContainText("160 obs");
   await expect(facts).toContainText("35 vars");
@@ -471,13 +471,13 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
   await expect(subhead).toContainText("first 100 of 160 rows");
   expect(await logLength(page)).toBe(before.log);
   // the tab keeps its state when it is shown again
-  await showTab(page, "results");
-  await showTab(page, "data");
+  await showOutputTab(page, "results");
+  await showOutputTab(page, "data");
   await expect(page.locator(".t button.var[aria-current='true']")).toHaveText("zz30");
   await expect(page.locator(".grid tbody tr")).toHaveCount(100);
 
   // ---- Results ----
-  await showTab(page, "results");
+  await showOutputTab(page, "results");
   const sect = page.locator(".rs .sect");
   await expect(sect.first()).toContainText("e() · regress");
   await expect(sect.first()).toContainText("changed by the last run");
@@ -709,7 +709,7 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
   await caret.click();
   await expect(grid).toBeVisible();
   await run(page, "quietly summarize wage");
-  await showTab(page, "results");
+  await showOutputTab(page, "results");
   await expect(page.locator(".rs .mat")).toHaveCount(0);
   await expect(caret).toHaveAttribute("aria-expanded", "false");
   await expect(sect.filter({ hasText: /^r\(\)/ })).toHaveCount(1);
@@ -734,7 +734,7 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
   await view.getByRole("button", { name: "Load" }).click();
   await expect(toastOf(page)).toHaveText("Loaded wages.dta");
   expect(await page.evaluate(() => window.__dofile.state.history.value.at(-1))).toBe('use "wages.dta", clear');
-  await showTab(page, "data");
+  await showOutputTab(page, "data");
   await expect(page.locator(".facts")).toContainText("160 obs");
   await expect(page.locator(".facts")).toContainText("from wages.dta");
 });

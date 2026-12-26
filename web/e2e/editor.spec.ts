@@ -113,7 +113,7 @@ test("the editor: typing marks the tab unsaved, Ctrl/Cmd+S saves it with a toast
       return e.defaultPrevented;
     };
     const prevented = [fire(false), fire(true), fire(true)];
-    await new Promise((ok) => setTimeout(ok)); // a Save issues its write in its turn (controllers/file-turns.ts fileTurn)
+    await new Promise((resolve) => setTimeout(resolve)); // a Save issues its write in its turn (controllers/file-turns.ts fileTurn)
     s.write = real;
     return { writes, prevented };
   });
@@ -409,7 +409,7 @@ test("a rename while Save writes: the save follows the tab to its new name (clea
       const s = window.__dofile.store as any;
       const real = s.write;
       let answer!: () => void;
-      const gate = new Promise<void>((ok) => (answer = ok));
+      const gate = new Promise<void>((resolve) => (answer = resolve));
       (window as any).__answer = answer;
       s.write = (...a: unknown[]) => {
         s.write = real;
@@ -528,7 +528,7 @@ const holdAnswer = (page: Page, method: "rename" | "remove") =>
     const s = window.__dofile.store as any;
     const real = s[method];
     let answer!: () => void;
-    const gate = new Promise<void>((ok) => (answer = ok));
+    const gate = new Promise<void>((resolve) => (answer = resolve));
     (window as any).__answer = answer;
     s[method] = (...a: unknown[]) => {
       s[method] = real;
@@ -2066,8 +2066,8 @@ test("while the engine starts, a command is refused with words and the draft sta
   let release = () => {};
   let requests = 0;
   const hold = () => {
-    const gate = new Promise<void>((ok) => {
-      release = ok;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
     });
     return gate;
   };
