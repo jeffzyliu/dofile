@@ -189,7 +189,10 @@ or {
     `store.rename($_)`,
     `store.remove($_)`,
     `store.change($_)`,
-    `store.applyRun($_)`
+    `store.applyRun($_)`,
+    `focusNow($...)`,
+    `fileTurn($...)`,
+    `save($...)`
   } as $m where {
     $filename <: r".*/src/app/.*",
     $m <: within or {

@@ -176,7 +176,7 @@ test("the full-size view whose opener has left the page gives the focus to the e
   await expect(viewer).toBeFocused();
 
   await page.evaluate(() => {
-    window.__dofile.state.outputTab.value = "data";
+    window.__dofile.state.showOutputTab("data");
   });
   await expect(page.getByRole("button", { name: "Open full size" })).toHaveCount(0);
 

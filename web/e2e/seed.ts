@@ -46,8 +46,8 @@ export const showTheme = (page: Page, theme: "light" | "dark") =>
 
 export const showUnsplitOutput = (page: Page, outputTab: "graph" | "log") =>
   page.evaluate((t) => {
-    window.__dofile.state.split.value = false;
-    window.__dofile.state.outputTab.value = t;
+    window.__dofile.state.setSplit(false);
+    window.__dofile.state.showOutputTab(t);
   }, outputTab);
 
 export const openDialog = (page: Page, dialog: Dialog) =>

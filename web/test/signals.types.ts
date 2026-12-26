@@ -10,7 +10,6 @@ type Writable<T> = Same<OnlyValue<T>, { -readonly [K in keyof OnlyValue<T>]: Onl
 type Flags = { [K in keyof S]: "value" extends keyof S[K] ? Writable<S[K]> : false };
 type WritableSignals = { [K in keyof Flags]: Flags[K] extends true ? K : never }[keyof Flags];
 
-type LayoutSignals = "split" | "outputTab" | "wrap";
 type OutputSignals =
   | "filterText"
   | "focusVar"
@@ -31,6 +30,4 @@ type ControllerSignals =
   | "findOpen"
   | "findText";
 
-export type OnlyTheViewsOwnSignalsAreWritable = Expect<
-  Same<WritableSignals, LayoutSignals | OutputSignals | ControllerSignals>
->;
+export type OnlyTheViewsOwnSignalsAreWritable = Expect<Same<WritableSignals, OutputSignals | ControllerSignals>>;

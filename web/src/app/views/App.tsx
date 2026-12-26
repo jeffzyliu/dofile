@@ -1,7 +1,7 @@
 // One tree for every width, so the editor and the log are never mounted twice; app.css arranges it.
 import { OUTPUT_TABS } from "#app/lib/output/tabs.ts";
 
-import { isPhone, layout, outputTab, phoneView, showPhone, split } from "#app/state/layout.ts";
+import { isPhone, layout, outputTab, phoneView, showOutputTab, showPhone, split } from "#app/state/layout.ts";
 
 import { activeTab, tabs } from "#app/controllers/documents.ts";
 import { filesOpen } from "#app/controllers/file-fold.ts";
@@ -32,15 +32,7 @@ function OutputPane() {
   return (
     <section class="pane out-pane" aria-label="Graph, data and results">
       <div class="pane-head">
-        <Tablist
-          label="Output"
-          idPrefix="out"
-          tabs={[...OUTPUT_TABS]}
-          value={tab}
-          onChange={(t) => {
-            outputTab.value = t;
-          }}
-        />
+        <Tablist label="Output" idPrefix="out" tabs={[...OUTPUT_TABS]} value={tab} onChange={showOutputTab} />
       </div>
       <div class="pane-body" {...tabpanelProps("out", tab)}>
         <OutputPanel tab={tab} />

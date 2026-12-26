@@ -24,8 +24,8 @@ export default defineConfig({
     { name: "chromium", use: devices["Desktop Chrome"] },
     { name: "firefox", use: devices["Desktop Firefox"] },
     // On Linux, WebKit now and then cancels the first navigation to a page with Cross-Origin-Opener-Policy (WebKit bug
-    // 325840, Playwright issue 42957), and page.goto then waits out the whole test timeout. The test still fails, but
-    // after a minute, not ten.
+    // 325840, Playwright issue 42957), and page.goto then waits out its timeout: a minute, not the test's ten, before
+    // e2e/fixtures.ts tries again.
     { name: "webkit", use: { ...devices["Desktop Safari"], navigationTimeout: 60_000 } },
     { name: "iphone", use: { ...devices["iPhone 15"], navigationTimeout: 60_000 } },
   ],

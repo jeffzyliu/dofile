@@ -63,6 +63,13 @@ test("a read the engine refuses (the results changed) is closed again and says s
   assert.equal(S.toast.value, "The results changed: open it again");
 });
 
+test("a call that throws in the engine is not NO_ENGINE", async () => {
+  const rs = await held();
+  const read = readMatrix("e(b)");
+  client.waiting[0].reject(Object.assign(new Error("Traceback"), { kind: "op" }));
+  assert.deepEqual(await read, { for: rs, status: "error", message: "the engine couldn't read it" });
+});
+
 test("a call that throws is NO_ENGINE; no results is no read", async () => {
   const rs = await held();
   const read = readMatrix("e(b)");

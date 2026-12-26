@@ -152,7 +152,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
 - `app-dta.test.ts`: `readDta` (`app/controllers/dta.ts`): one describe_file per .dta file and version, even when its tab is mounted again
   while the first is pending; a failed call is asked again.
 - `command-bar.test.ts`: `barButton` (`app/controllers/start.ts`), the off and disabled rule of the Import and Load buttons.
-- `app-matrix.test.ts`: the Results tab's matrix protocol (`app/views/output/matrix.ts`): a read's loading entry and answer, an error,
+- `app-matrix.test.ts`: the Results tab's matrix protocol (`app/views/output/matrix.ts`): a read's loading entry and answer, an error (the engine's own, or no engine),
   the answer dropped when the results were replaced, the matrix hidden or read again meanwhile; the request names the
   results' run, and a refused answer (or results replaced before it) opens and copies nothing and says so; Copy of an
   open and a closed matrix; the copied check's timer.
@@ -322,6 +322,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
 - `layout.test.ts`: the layout's actions (`state/layout.ts`, no DOM): Wrap lines flips the signal and keeps "1" in localStorage
   only while on; Split and Unsplit keep the choice and leave the Output tab the pane can show (Unsplit: the Log; Split:
   Graph instead of the Log tab, Data and Results as they were).
+- `breakpoints.test.ts`: `main.tsx` and the editor's stylesheets turn to the phone layout at one width.
 - `fold.test.ts`: the folded file list's moves (`controllers/file-fold.ts`, a stand-in registered as the `files-toggle` target; the list's focus move is read from
   `focusWanted`, `app/dev/focus-wanted.ts`): opening focuses the list from anywhere, folding focuses the button, Esc folds only an open list whose button
   is drawn and only when no handler used the key.
@@ -393,7 +394,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   `snapshot-inputs.test.ts` read the import graph through it.
 - `test-hook.test.ts`: only `main.tsx`'s flagged dynamic import reaches `app/dev/test-hook.ts` (the seeds and `hook-state.ts` are imported by it alone), and nothing else writes `data-engine` or `window.__dofile`. The built page is checked in `start-and-lock.spec.ts`.
 - `hook-state.test.ts`: `hookState()` (`src/app/dev/hook-state.ts`, which `app/dev/test-hook.ts` gives the e2e hook and `state-all.ts` gives the tests as `S`) has every name the specs read as `state.<name>`, every signal a state module exports, and every one a controller exports that takes an assignment.
-- `signals.types.ts` (not run: `npm run check` compiles it): the writable signals of `S` are named: the layout's, the Output tabs' and those a view and a controller share.
+- `signals.types.ts` (not run: `npm run check` compiles it): the writable signals of `S` are named: the Output tabs' and those a view and a controller share.
 - `seqlock.types.ts` (not run: `npm run check` compiles it): `writeSeq` refuses an asynchronous write and one that
   returns a value; `readSeq` refuses an asynchronous or thenable result; `failPart` refuses a plain string as its
   `PartReason`.
