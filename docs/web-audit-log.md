@@ -675,8 +675,6 @@ them:
 - `check-snapshot --timeout 0` means no limit, and a limit of 0 in `scripts/lib/shards.ts` ends a case at once.
 - The reset of the echoes kept in `run-parts.ts` has no test, and neither has the removal of the download's `abort` listener
   (`client.ts`).
-- **Braces.** `STYLE.md` asks for them on a conditional with an `else` or over several lines; about 200 places lack them (a line
-  search, not a parser). Adding them changes code, so the spacing pass left them.
 - Labels of the drawings ("S 9", "P/.csv") are gone from the CSS and remain in TypeScript comments; `STYLE.md` does not say
   whether they may stay.
 - Three exported lists declare several names in one statement (`state/notices.ts`, `engine/lazy-part.ts`); Biome lets them pass.

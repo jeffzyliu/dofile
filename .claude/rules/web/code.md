@@ -32,7 +32,6 @@ that opens one.**
 - A blank line before and after a multi-line local function, and after a multi-line `if`, `for` or `try` block.
   No blank line before a lone closing `return` or `continue`.
 - A trailing comment that pushes its line past about 100 columns moves to its own line above.
-- Braces on a conditional that has an `else` or spans more than one line; one-line guards stay.
 - In tests, a blank line between set-up, action and assertions.
 - Related declarations are grouped by blank lines.
 
