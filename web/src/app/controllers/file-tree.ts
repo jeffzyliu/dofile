@@ -7,7 +7,7 @@ import { files } from "#app/state/files.ts";
 import type { From } from "#app/state/focus-targets.ts";
 import { ask, cancel, focusRequest, fromAnywhere, fromNothing, shownElement } from "#app/state/focus-targets.ts";
 
-/** Only while the focus is in the tree, or on nothing, as after a rename field goes. */
+// a rename field that goes leaves the focus on nothing
 const fromTree: From = (at) => fromNothing(at) || !!at?.closest('[role="tree"]');
 
 export const folded = signal<ReadonlySet<string>>(new Set());
@@ -52,5 +52,5 @@ export function unfold(dir: string) {
   folded.value = next;
 }
 
-/** The current folder may have been deleted: then the nearest one above it. */
+// the current folder may have been deleted
 export const newFileDir = () => folderOrAbove(currentDir.value, files.value);

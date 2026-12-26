@@ -1,4 +1,3 @@
-// Needs the network: micropip fetches openpyxl from PyPI. The SNAPSHOT_ settings are in build-id.ts, knobs().
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -26,8 +25,7 @@ const OUT = process.env.SNAPSHOT_OUT
   ? `${process.env.SNAPSHOT_OUT.replace(/\/*$/, "")}/`
   : fileURLToPath(new URL("public/snapshot/", here));
 
-// PYTHONOPTIMIZE=2: a smaller heap, with no docstrings or asserts. It is part of the heap, so it also holds after the
-// restore.
+// PYTHONOPTIMIZE=2 makes the heap smaller. The setting is part of the heap, so it also holds after the restore.
 const settings = knobs();
 const stripDocs = settings.optimize === 2;
 
@@ -196,7 +194,7 @@ lap(
   `compressed with brotli quality ${quality}: snapshot ${(heapBr.length / 1e6).toFixed(1)} MB, bundle ${(bundleBr.length / 1e6).toFixed(1)} MB`,
 );
 
-// decoded with the page's own decoder, so that a bad build fails here and not in a visitor's browser
+// a bad build must fail here, not in a visitor's browser
 const brotli = createRequire(import.meta.url)("brotli-wasm");
 const unpacked: [string, Uint8Array, Uint8Array][] = [
   ["snapshot", heapBr, heap],

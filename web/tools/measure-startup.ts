@@ -1,10 +1,6 @@
-// Time until the engine is ready, for a first visit and a return visit (a reload in the same browser context), by
-// network speed. Needs `npm run snapshot`, then `npm run build:local`. Writes docs/img/startup-times.json, which
-// docs/img/make-startup-times.mjs draws.
-//
 //   node tools/measure-startup.ts [--reps 3] [--nets unthrottled,100,30] [--modes normal,snapshot] [--out FILE]
-//                                    [--first-run display,graph] [--during-import display,graph] [--import-delay-ms 100]
-//                                    [--first-run-delay-ms 0] [--engine chromium|webkit|firefox]
+//     [--first-run display,graph] [--during-import display,graph] [--import-delay-ms 100]
+//     [--first-run-delay-ms 0] [--engine chromium|webkit|firefox]
 //
 // --engine: WebKit and Firefox run unthrottled only, since the throttle is Chromium's DevTools protocol.
 // --first-run: a run submitted the moment the engine is ready (or --first-run-delay-ms later), timed from the page's
@@ -13,8 +9,8 @@
 // import runs. If `warmedBeforeSubmit` is true, the import was already over and the row is no measure of it.
 //
 // The pages come from a small server that does what a real host does (brotli, caching, isolation headers); `vite
-// preview` does not, and gives other numbers. Pyodide's runtime comes from the real CDN, so the unthrottled rows depend
-// on this machine's connection.
+// preview` does not, and gives other numbers. The normal boot takes Pyodide from the real CDN, so its unthrottled rows
+// depend on this machine's connection.
 
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -124,7 +120,6 @@ const server = createServer((req, res) => {
   res.end(payload);
 });
 await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-// listening on a port: an address object, not a pipe name
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
 const browser = await ENGINES[engine].launch();
@@ -159,7 +154,6 @@ const secondsToReady = async (page: Page) => {
   return Number((at / 1000).toFixed(2));
 };
 
-// The cold visit waits for the graphics part to land before the reload, which would kill its fetch.
 type StartList = { built: string; snapshot?: Record<string, { size: number }> };
 const startList: StartList = JSON.parse(readFileSync(join(dist, "start-files.json"), "utf8"));
 const lazy = Boolean(startList.snapshot?.graphics);
@@ -317,7 +311,6 @@ async function visit(
     }
   };
 
-  // ?test gives the state for a failure's message
   const url = `${base}/?test${mode === "snapshot" ? "" : "&snapshot=0"}`;
   served.bytes = 0;
   await page.goto(url);
@@ -326,7 +319,7 @@ async function visit(
 
   if (during) {
     if (!lazy) throw new Error("--during-import needs a lazy build (a graphics part in start-files.json)");
-    await partLine("landed");
+    await partLine("landed"); // a reload would kill the part's fetch
     const coldParts = partNotes.length;
 
     await page.reload();

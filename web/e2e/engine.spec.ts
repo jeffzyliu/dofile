@@ -299,8 +299,8 @@ test("a streamed run: the log shows its lines in order while the run goes, and t
   ).toBeGreaterThanOrEqual(4);
 });
 
-// A measurement, not a check: DOFILE_STREAM_BENCH=1 turns it on. Each chunk replaces the log's item, so its caches miss
-// and the whole text is split again. 10 ms of work per line, since lines printed in one burst arrive as few chunks.
+// Each chunk replaces the log's item, so its caches miss and the whole text is split again. 10 ms of work per line,
+// since lines printed in one burst arrive as few chunks.
 test("a long streamed run: the log's cost per chunk (a measurement, DOFILE_STREAM_BENCH=1)", async ({ page }, info) => {
   test.skip(!process.env.DOFILE_STREAM_BENCH, "a measurement: set DOFILE_STREAM_BENCH=1");
 

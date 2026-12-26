@@ -1,11 +1,9 @@
-// The engine restored from a built snapshot, with the page's restore code, must give the normal engine's results.
 //   npm run check-snapshot [-- options]
 //   --only conformance|compat    the corpus and the probes, or the Stata 14 reference cases
 //   --cases a,b,c                only those reference cases
 //   --shards 4  --timeout 300    processes at a time; seconds for each case
 //   --dir PATH                   another snapshot folder
 //   --normal [--pandas]          the normal engine instead; with pandas, which the page does not load
-// Exit 1 for any difference, timeout or crash; 2 for an unknown case, or a missing or stale snapshot.
 
 import { existsSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -182,7 +180,6 @@ def run_case(case):
 }
 
 // ---- the parent ----
-// a snapshot of another wheel or Pyodide would check the old engine
 if (!hasFlag("--normal")) {
   const record = readManifest(dir);
   const why = record ? staleness(record, inputs()) : `no snapshot in ${dir}`;

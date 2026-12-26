@@ -59,7 +59,6 @@ const matching = (lines: Line[], pattern: RegExp) => lines.filter((l) => pattern
 
 const until = (check: () => boolean, said: () => string, ms = 60_000) => waitUntil(check, said, { ms }, 50);
 
-/** A hang would otherwise end only at the test's timeout. */
 async function within<T>(promise: Promise<T>, said: () => string, ms = 60_000): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {

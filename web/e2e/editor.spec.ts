@@ -1183,8 +1183,8 @@ test("a tab keeps its place in its text: shown again after another tab, and on a
   const near = (y: number) => async () => Math.abs((await top()) - y);
 
   const scrollTo = async (y: number) => {
-    // A tab just shown still has a scroll to restore, at CodeMirror's next measure. A scrollTop set before that is
-    // undone, so set it again until it holds.
+    // A tab just shown restores its scroll at CodeMirror's next measure, which undoes a scrollTop set before it: set it
+    // until it holds.
     await expect
       .poll(async () => {
         await scroller.evaluate((e, y) => {
@@ -1269,7 +1269,6 @@ test("the notes at a run's end wrap in the Log pane, so Go to line stays in view
         note: note.right <= box.right + 0.5,
         link: link.right <= box.right + 0.5 && link.left >= box.left,
 
-        // the link may wrap under the note
         noBlankLine: next.top - Math.max(note.bottom, link.bottom) < next.height / 2,
       };
     });
@@ -1796,9 +1795,8 @@ test("Ctrl/Cmd+Enter: a checkbox, a button or a contenteditable=false area does 
 test("Break: the run stops before a line, with a note, Go to line and no error mark; the Break pill's time on a phone", async ({
   page,
 }) => {
-  // No end, so that Break always lands inside the loop: one of fixed length ran out first on a busy machine. It prints
-  // now and then so that the test can wait until the run is in the loop, since a Break before the worker takes the run
-  // stops before line 1.
+  // No end, so that Break always lands inside the loop. It prints now and then so that the test can wait until the
+  // run is in it: a Break before the worker takes the run stops before line 1.
   await setUp(
     page,
     {
@@ -1952,7 +1950,6 @@ test("the log follows the end while pasted lines run one after another (the runn
     await expect(toastOf(page)).toHaveCount(0, { timeout: 15_000 });
   }
 
-  // a wheel event stands in for the visitor's input
   await log.evaluate((pre) => {
     pre.parentElement!.dispatchEvent(new WheelEvent("wheel", { deltaY: -500, bubbles: true }));
     pre.parentElement!.scrollTop = 0;
@@ -1992,7 +1989,6 @@ test("the command line: Enter runs and clears, ↑ recalls; a paste of lines run
       dt.setData("text/plain", text);
       let e: Event = new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true });
       if ((e as ClipboardEvent).clipboardData?.getData("text/plain") !== text) {
-        // Firefox: a made-up ClipboardEvent carries no data
         e = new Event("paste", { bubbles: true, cancelable: true });
         Object.defineProperty(e, "clipboardData", { value: dt });
       }
@@ -2215,7 +2211,7 @@ test("with no engine nothing offers to run: Run is Start engine and Ctrl/Cmd+Ent
   await expect(prompt).toBeVisible();
   await expect(prompt.getByRole("button", { name: /^Download/ })).toBeFocused();
 
-  await page.keyboard.down("Enter"); // the key is still down: a repeat
+  await page.keyboard.down("Enter");
   await page.keyboard.down("Enter");
   await page.keyboard.up("Enter");
   await page.keyboard.up(mod);
@@ -2308,7 +2304,6 @@ test("while the engine starts, a command is refused with words and the draft sta
 
   await clear();
 
-  // force: Playwright won't click an aria-disabled button
   await run.click({ force: true });
   await expect(toast).toHaveText(STARTING);
   await expect(field).toHaveValue("sysuse auto");
@@ -2416,7 +2411,6 @@ test("with no engine Import and the log's help links are off: aria-disabled and 
   await imp.focus();
   await expect(imp).toBeFocused();
 
-  // force: Playwright won't click an aria-disabled button
   await imp.click({ force: true });
   await expect(toast).toHaveText("Start the engine to import t.csv");
   await quiet();
@@ -2639,7 +2633,6 @@ test("a file's form follows the store's text the editor takes: a run's version (
   expect(await storedText(page, "x.csv")).toBe("a\r\n9\r\nmine!");
   await expect(bannerOf(page, "The run changed x.csv.")).toHaveCount(0);
 
-  // the store's version changes once more behind the editor, as another writer would
   await page.keyboard.type("?");
   const r2 = await page.evaluate(
     (code) => window.__dofile.run(code),
@@ -2777,8 +2770,7 @@ test("Ctrl/Cmd+Enter that the engine does not take says why in a toast and start
   expect(await engineState(page)).toBe("running");
   await page.evaluate(() => window.__dofile.breakRun());
 
-  // rc 9998: the loop did not stop within the grace, so the engine was reset (seen once in 20 Firefox runs with six
-  // workers)
+  // rc 9998: the loop did not stop within the grace, so the engine was reset
   expect([1, 9998]).toContain((await loop)?.rc);
   await ready(page);
 });

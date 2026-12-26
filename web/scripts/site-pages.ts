@@ -25,10 +25,7 @@ export function fillTokens(html: string, tokens: { version?: string; engineMB?: 
   return out;
 }
 
-/**
- * Cloudflare's `_headers` format. `editorBase`: the path to isolate, which Break needs; null for a folder without the
- * editor.
- */
+/** `editorBase`: the path to isolate, which Break needs; null for a folder without the editor. */
 export function headersFile(editorBase: string | null, noindex = false): string {
   const rules = new Map<string, string[]>();
   if (editorBase !== null)

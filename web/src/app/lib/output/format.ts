@@ -53,7 +53,6 @@ export const count = (n: number) => n.toLocaleString("en-US");
 
 export const CELL_MAX = 60;
 
-/** A strL can be thousands of characters, with line breaks. */
 export function cutCell(value: string): { text: string; cut: boolean; title: string } {
   const lines = value.includes("\n") || value.includes("\r");
   const flat = lines ? value.replace(/\r\n|\r|\n/g, "↵ ") : value;

@@ -1,8 +1,5 @@
-//   npm run shots:baseline -- <commit> [--dir <folder>] [playwright args]    build the commit, take its screenshots
-//   npm run shots [-- --dir <folder>] [--app <web folder>] [playwright args]  build this tree, compare with the baseline
-//   node scripts/shots.ts clean                                              remove the baseline's worktree
-// The worktree and the .shots/ folder are named by E2E_PORT, so two runs never share one. Both commands use this
-// checkout's spec.
+// The worktree and the .shots/ folder are named by E2E_PORT, so two runs never share one. The baseline is an old build
+// seen through this checkout's spec.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";

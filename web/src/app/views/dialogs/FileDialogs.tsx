@@ -170,7 +170,6 @@ export function CloseTabDialog({ dialog: d }: { dialog: DialogOf<"close-tab"> })
     saving.current = true;
     const saved = await saveTab(d.path);
 
-    // false: cancelled meanwhile, or another dialog replaced it
     const isStillAsked = closeDialog(d);
     if (!isStillAsked || !saved || hasEdits(d.path)) return;
     closeTab(d.path);

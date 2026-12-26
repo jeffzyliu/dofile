@@ -18,6 +18,7 @@ import { LANDING_URL, snapshotStart } from "#app/env.ts";
 
 import { useNow } from "./download-clock.ts";
 
+// the graphics part counts too, though it arrives after the start
 const size = engineBytes ? `${megabytes(engineBytes, 0)} MB` : null;
 
 function ProgressDialog() {
@@ -36,7 +37,6 @@ function ProgressDialog() {
   const elapsedS = busy ? Math.max(0, (now - st.t0) / 1000) : 0;
   const stepNo = current ? stages.indexOf(current) + 1 : 0;
 
-  // it follows the start, so it is not in the bar
   const part = graphicsPart.value;
   const later = part && part.state !== "landed" ? `${megabytes(part.total, 1)} MB` : null;
   return (

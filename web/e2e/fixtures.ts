@@ -1,7 +1,5 @@
 // Playwright's `test`, with two changes to every page of the test's context: persisted() answers true, since a test
 // browser's false would add the storage banner as soon as the files change, and a stalled first goto is retried.
-// `test.use({ persisted: false })` gives the browser's own answers. A context or page that the test makes itself needs
-// keepFiles(context) or retryFirstGoto(page).
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -104,8 +102,7 @@ export const twoFrames = (page: Page) =>
   page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
 // For a test that measures boxes. document.fonts.ready is not enough: it resolves while a face that nothing on screen
-// uses yet is still unloaded, and what is measured then is in a fallback font (the desktop wordmark: 62.0 px wide
-// against 60.2).
+// uses yet is still unloaded, and what is measured then is in a fallback font.
 export const loadFonts = async (page: Page) => {
   const faces = await page.evaluate(async () => (await Promise.all([...document.fonts].map((f) => f.load()))).length);
   expect(faces, "the stylesheet's faces").toBe(8); // four Latin subsets, four complete files

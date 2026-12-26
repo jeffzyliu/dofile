@@ -47,7 +47,7 @@ async function uploadNow(items: Incoming[], words: WordsOf): Promise<string[]> {
     item: Incoming,
     expected?: Expectation,
     isReplace = false,
-    seen = seenText(item.path),
+    seen = seenText(item.path), // read before the write, so that what is typed during it is kept
   ): Turn<boolean | FileInfo> {
     try {
       if (CONTROL.test(item.path)) throw new Error("a name with a control character");
@@ -243,7 +243,6 @@ export interface Incoming {
 export const WORDS = {
   upload: {
     title: (path: string) => `${path} is already here`,
-    // the file is gone, but its tab has unsaved edits
     openTitle: (path: string) => `${path} is still open here`,
     question: "The upload has a file with the same name. Keep yours, or replace it with the uploaded one?",
     replace: "Replace with uploaded",

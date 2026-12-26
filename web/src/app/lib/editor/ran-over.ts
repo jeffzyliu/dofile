@@ -1,5 +1,4 @@
-// What a run's version of an open file does to its tab. CodeMirror keeps every line break as "\n", so texts are
-// compared in that form, and Save writes the file's own form back.
+// CodeMirror keeps every line break as "\n": texts are compared in that form, and Save restores the file's own.
 
 const BOM = "\uFEFF";
 

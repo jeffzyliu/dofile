@@ -1,4 +1,4 @@
-// `npm run sample`: puts the sample project in the page's own bundle, so that "Restore the sample" works offline.
+// The sample goes into the page's own bundle, so that "Restore the sample" works offline.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 

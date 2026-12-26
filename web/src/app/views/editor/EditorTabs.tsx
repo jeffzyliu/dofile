@@ -60,7 +60,7 @@ function FileTab({
         activate(t.path);
       }}
       onAuxClick={(e) => {
-        if (e.button === 1) close(t.path, false); // the middle button
+        if (e.button === 1) close(t.path, false);
       }}
     >
       <span class="tl" data-label={label}>

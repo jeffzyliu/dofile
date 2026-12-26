@@ -1,8 +1,5 @@
-// Runs each Stata 14 comparison program in Pyodide and writes its numbers to DIR/<case>.json:
+// Each program's numbers go to DIR/<case>.json. The CPython side: numeric_probe.py and compare_numeric.py.
 //   node scripts/check-numeric.ts [--cases a,b] [--shards 4] [--timeout 600] [--out DIR] [--no-shim]
-// The CPython side, and the comparison of the two:
-//   uv run python web/scripts/numeric_probe.py CASE tests_opendta/tools OUT.json
-//   uv run python web/scripts/compare_numeric.py CPY_DIR WASM_DIR
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";

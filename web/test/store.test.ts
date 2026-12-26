@@ -318,7 +318,6 @@ test("the after-run write: the page's version of what it changed stays, is given
     { name: "made/out.txt", status: "created", bytes: 3 },
   ]);
 
-  // the page's own files win; only the run's files under a folder it removed are listed
   assert.deepEqual(skipped, ["dir/in.txt", "dir/new.txt"], "the run's files dropped with a folder the page removed");
   assert.deepEqual(await pendingRows(store), [], "the copy covers the four changes: their rows are gone");
 

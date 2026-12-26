@@ -123,7 +123,6 @@ export const showTabs = (page: Page, tabs: Tabs, active: string | null, phoneVie
     { tabs, active, phoneView },
   );
 
-// A text tab gets as many empty lines as the selection needs.
 export const seedEditorBox = (
   page: Page,
   { engine, tabs, active, selection }: { engine: EngineSeed; tabs: Tabs; active: string | null; selection: Selection },

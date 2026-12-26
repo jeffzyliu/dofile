@@ -1,4 +1,3 @@
-// A child is the calling script, run again with `--child ...`.
 import { spawn } from "node:child_process";
 
 export async function runShards<T>(items: T[], shards: number, run: (item: T) => Promise<void>) {
@@ -16,7 +15,6 @@ export async function runShards<T>(items: T[], shards: number, run: (item: T) =>
 
 type ChildExit = { code: number | null; timedOut: boolean };
 
-/** `limitS` in seconds; undefined: no limit. Without `onLine`, the child's output is dropped. */
 export const runChild = (
   script: string,
   childArgs: string[],

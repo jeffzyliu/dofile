@@ -46,7 +46,6 @@ export async function copyText(text: string, done = "Copied"): Promise<boolean> 
   return ok;
 }
 
-/** Firefox before 127 cannot. */
 export const canCopyImage = () => typeof ClipboardItem !== "undefined" && Boolean(navigator.clipboard?.write);
 
 export async function copyImage(g: Graph): Promise<boolean> {

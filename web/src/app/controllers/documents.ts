@@ -107,7 +107,7 @@ function textPart(path: string, file: string, state?: EditorState): TextPart {
   const st = signal(state ?? stateFor(path, text));
   const saved = signal<string | null>(text);
 
-  // a cursor move changes the state too: the texts are compared only when one of them has changed
+  // a cursor move changes the state too, and must not compare the whole text
   let doc: unknown = null;
   let was: string | null = null;
   let differs = false;
@@ -354,10 +354,8 @@ export function reload(path: string, file: string): void {
 }
 
 /**
- * A run, or another browser tab, wrote the open file; `text` is null when it is no longer text.
- * - "same": nothing changed for the visitor
- * - "shown": the tab had no edits, and shows the new text
- * - "kept": the tab keeps its own text, as an unsaved change to the new version
+ * The store has a new version of the open file; `text` is null when that is not text. "kept": the tab keeps its own
+ * text, as an unsaved change to the new version.
  */
 export function ranOver(
   path: string,
@@ -373,7 +371,6 @@ export function ranOver(
 
   const saved = text === null ? null : editorText(text);
   if (r.t === "shown") {
-    // only what differs is changed, which keeps the caret, the selection and the undo history
     batch(() => {
       updatePart(part, { changes: { from: r.from, to: r.to, insert: r.insert } });
       d.content.value = textPart(path, text!, part.state.peek());
@@ -472,8 +469,7 @@ export function attachView(view: EditorSurface): () => void {
     untracked(() => {
       if (part === mine.part) return;
 
-      // The text being left keeps its place for the next time it is shown. A reload swaps the part within one tab, and
-      // the new part takes the place over.
+      // after a reload the same tab has a new part, which takes over the scroll place of the old one
       const left = mine.doc && isOpen(mine.doc) && textOfDoc(mine.doc) ? mine.doc : null;
       const place = left ? view.scrollSnapshot() : null;
       if (left && left !== d) left.scroll = place;

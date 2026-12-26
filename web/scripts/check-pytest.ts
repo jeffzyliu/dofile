@@ -1,8 +1,7 @@
-// Runs dofile's and OpenDTA's own pytest files in Pyodide, one process for each, and writes DIR/<file>.json:
+// Each file's outcomes go to DIR/<file>.json, for tools/compare-pytest.ts.
 //   node scripts/check-pytest.ts [--paths a.py,b.py] [--shards 4] [--timeout 900] [--out DIR] [--no-shim] [--ios]
-// The CPython side, and the comparison of the two:
+// The CPython side, for one file:
 //   uv run python web/scripts/pytest_report.py OUT.json FILE -q -p no:cacheprovider
-//   node tools/compare-pytest.ts BASELINE_DIR DIR
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";

@@ -18,7 +18,6 @@ import { ABOUT, COMMANDS_URL, LANDING_URL } from "#app/env.ts";
 import { FileSwitcher } from "./FileSwitcher.tsx";
 import { PhoneRun, RunControls } from "./RunControls.tsx";
 
-/** The menu stays open, so the visitor sees it flip. */
 const wrapItem = (): MenuItem => ({ label: "Wrap lines", checked: wrap.value, onSelect: toggleWrap, keepOpen: true });
 
 const moreItems = (): MenuItem[] => [
@@ -29,7 +28,7 @@ const moreItems = (): MenuItem[] => [
       void downloadAll();
     },
   },
-  wrapItem(), // "Clear log" is in the Log head
+  wrapItem(),
   { label: "Reset the engine…", danger: true, disabled: !takesReset(engine.value), onSelect: askReset },
   "rule",
   { label: "Commands", href: COMMANDS_URL },

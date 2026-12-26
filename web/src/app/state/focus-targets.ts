@@ -14,7 +14,8 @@ const entries = new Set<Entry>();
 
 const isShown = (el: HTMLElement | null): el is HTMLElement => !!el?.isConnected && el.getClientRects().length > 0;
 
-// several entries may share a name: the first one shown wins
+// A request with no key finds only an entry with none, so a tree row registers twice: by its path, and as the row that
+// Tab reaches.
 const shownEntry = (name: TargetName, key?: string) => {
   for (const entry of entries) {
     if (entry.name !== name || entry.key !== key) continue;

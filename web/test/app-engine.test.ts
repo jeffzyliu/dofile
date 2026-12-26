@@ -875,7 +875,6 @@ test('an updated site fails with reason "updated", from download() at once or fr
     });
   }
 
-  // the reason comes from the error, never from its text
   await load();
   engine.start();
   client.dl.done.reject(failure("dofile was updated (not from the text)", { kind: "failed", reason: "unknown" }));
@@ -1012,7 +1011,6 @@ test("run() called while a step is in progress throws before it queues anything"
   await readyEngine();
   const thrown: unknown[] = [];
 
-  // starts the next run inside the step that ended the last one
   engine.connectRun({
     ...handlers,
     ended: (r) => {

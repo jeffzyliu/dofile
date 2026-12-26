@@ -25,7 +25,6 @@ test("the page lists every command of the engine's registry, once, in columns", 
   expect(new Set(shown).size).toBe(total);
   await expect(page.locator("main")).toContainText(`The ${total} commands`);
 
-  // laid out in columns: the first and the last name of the first screen are not in one column
   const xs = await page
     .locator("#names li")
     .evaluateAll((lis) => [...new Set(lis.map((l) => Math.round(l.getBoundingClientRect().left)))]);

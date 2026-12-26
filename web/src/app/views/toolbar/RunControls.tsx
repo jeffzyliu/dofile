@@ -18,7 +18,6 @@ import { Icon, Key, Labels, modShortcut } from "#app/ui/controls/Icon.tsx";
 import { UnsavedDot } from "#app/ui/controls/UnsavedDot.tsx";
 import { ignoreHeldEnter } from "#app/ui/focus/keys.ts";
 
-// unseen, not gone: they keep their place
 const ctl = () => (otherTab(engine.value) ? "run-ctl unseen" : "run-ctl");
 
 // The icons say Run and Break, so the labels are short; NAME is what a screen reader hears.
@@ -83,8 +82,7 @@ function pressRun(run: ReturnType<typeof runState>, go: () => void) {
 }
 
 const pressBreak = () => {
-  if (engine.value.s === "waiting")
-    eng.reset(); // "Reset now" asks nothing
+  if (engine.value.s === "waiting") eng.reset();
   else eng.breakRun();
 };
 
@@ -223,7 +221,7 @@ export function PhoneRun() {
     <>
       <Icon name="stop" />
       Break (reset)<span class="pill-time">{PILL_WIDEST}</span>
-    </>, // the widest the pill can be
+    </>,
   ];
 
   if (running) {

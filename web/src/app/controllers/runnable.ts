@@ -1,4 +1,4 @@
-// Only .do and .ado tabs can run. A typed `do x.txt` still works, as in Stata.
+// This is only about the Run controls: a typed `do x.txt` still works, as in Stata.
 
 import type { ReadonlySignal } from "@preact/signals-core";
 import { computed } from "@preact/signals-core";

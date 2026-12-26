@@ -63,8 +63,6 @@ async function countCalls(body: () => Promise<void>) {
   return calls;
 }
 
-// ---- a field starts ----
-
 test("startRename: the field takes the row in the tab order, remembers the row it came from, and ends a waiting focus request", () => {
   TS.rovingPath.value = "b.do";
   TS.focusRow("b.do");
@@ -119,8 +117,6 @@ test("startDraft: a row for the free default name in the folder, unfolded and ma
   assert.equal(R.renaming.value, null);
   assert.equal(await announcement(), "Couldn't create the file");
 });
-
-// ---- Enter, Esc and leaving a rename ----
 
 test("Enter with a usable name renames, closes the field, and asks the focus for the new row", async () => {
   await reset({ "a.do": "a", "data/x.do": "x" });
@@ -262,8 +258,6 @@ test("a field that another field has replaced is left alone: its blur does nothi
   assert.equal(R.renaming.value!.path, "c.do", "the new field stays");
   assert.equal(TS.focusWanted.value, null, "and no row is asked to take the focus");
 });
-
-// ---- drafts ----
 
 test("a draft's Esc writes nothing and gives the focus back to the row the field came from", async () => {
   await reset({ "a.do": "a" });

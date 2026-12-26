@@ -575,7 +575,6 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
 
   const r2 = rowOf("e(r2)").locator(".val");
 
-  // the digits in sight are .short; .full has all
   const whole = (await r2.locator(".full").textContent())!;
   const short = (await r2.locator(".short").textContent())!;
   expect(short.length).toBeLessThanOrEqual(10);
@@ -654,7 +653,6 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
   expect((await copied(page)).length, "a click on a scalar row copies nothing").toBe(copiesBefore);
   expect(await page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts), "no toast").toEqual([]);
 
-  // Safari's Tab skips buttons unless Option is held
   const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
   await page.getByRole("button", { name: /^Locals/ }).focus();
   await page.keyboard.press(tab);

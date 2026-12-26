@@ -1,5 +1,3 @@
-//   node tools/compare-pytest.ts BASELINE_DIR PYODIDE_DIR
-// Exit 1 if the outcome of any test differs between CPython and Pyodide.
 import { readdirSync, readFileSync } from "node:fs";
 
 const [baseDir, wasmDir] = process.argv.slice(2);

@@ -352,7 +352,6 @@ for (const scheme of ["light", "dark"] as const) {
   test(`axe finds nothing on the landing and commands pages, ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
 
-    // 980 px too, where welcome.do and the run's log scroll sideways
     for (const url of [SITE, `${SITE}commands/`, `${SITE}#980`]) {
       if (url === `${SITE}#980`) await page.setViewportSize({ width: 980, height: 900 });
       await page.goto(url);

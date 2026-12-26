@@ -52,7 +52,6 @@ export function CommandLine() {
   const input = useRef<HTMLInputElement>(null);
   const phone = isPhone.value;
 
-  // null: there is an engine, or one on its way
   const offer = startOffer(engine.value);
 
   const busy = offer === null && !takesRun(engine.value);
@@ -92,7 +91,6 @@ export function CommandLine() {
     }
   };
 
-  // Phones turn typed quotes and dashes into curly ones, which Stata-syntax code cannot use. Pasted text is left alone.
   const onInput = (e: Event) => {
     const el = e.currentTarget as HTMLInputElement;
     const ie = e as InputEvent;

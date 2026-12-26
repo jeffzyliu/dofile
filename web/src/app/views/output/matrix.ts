@@ -32,7 +32,6 @@ async function fetchMatrix(name: string, rs: Results): Promise<OpenMatrix | type
   }
 }
 
-/** Whether it was copied. A closed matrix is read without opening it. */
 async function copyMatrix(name: string, done: string): Promise<boolean> {
   const rs = results.value;
   const open = matrixFor(name, rs);
@@ -54,7 +53,6 @@ const copiedTimer: { id?: ReturnType<typeof setTimeout> } = {};
 export const NO_ENGINE = "the engine isn't running";
 export const COPIED_MS = 2000; // as on the landing page
 
-/** Null: not opened, or opened for earlier results. */
 export const matrixFor = (name: string, rs: Results | null): OpenMatrix | null => {
   const m = openMatrices.value[name];
   return m && m.for === rs ? m : null;

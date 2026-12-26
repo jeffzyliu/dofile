@@ -1138,7 +1138,7 @@ test("the engine with its own database: the old /work database is left alone; Br
       const worker = eng.worker;
       const { running, going } = untilGo(eng, 'display "go"\nsort k2');
       await going;
-      await sleep(30); // the sort is under way
+      await sleep(30);
       eng.interrupt(live(eng));
 
       let settled = false;
@@ -1182,8 +1182,6 @@ test("the engine with its own database: the old /work database is left alone; Br
       assert.match(next.log, /^2$/m);
     },
   );
-
-  // ---- the worker ops ----
 
   await t.test("an op's error has the error's name, and a file system error is readable", async () => {
     await assert.rejects(eng.query("read", { path: "nothing-here.txt" }), {

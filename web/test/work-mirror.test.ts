@@ -205,7 +205,7 @@ test("a run: created, a same-size rewrite (time only), emptied (size only), dele
 
   write("new.do", "n");
   write("rewrite.do", "54321");
-  nodes.get("/work/empty.do")!.data = new Uint8Array(); // MEMFS stamps no time
+  nodes.get("/work/empty.do")!.data = new Uint8Array();
   fs.unlink("/work/delete.do");
   write("to.do", text(fs.readFile("/work/from.do")));
   fs.unlink("/work/from.do");

@@ -645,7 +645,7 @@ test("pasted lines run in turn and stop at the first refused or failed one", asy
   assert.deepEqual(s.ran, []);
   assert.equal(inTurnWords(none), "2 of 2 pasted lines not run: the engine can't take a command now");
 
-  s = script({ a: { rc: "taken" } }); // another tab took the engine during the run
+  s = script({ a: { rc: "taken" } });
   const taken = await runInTurn(["a", "b", "c"], s.runOne);
   assert.deepEqual(taken, { total: 3, ran: 1, stop: { line: 1, why: "taken" } });
   assert.equal(inTurnWords(taken), "2 of 3 pasted lines not run: another tab took over the engine during line 1");

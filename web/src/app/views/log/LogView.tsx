@@ -28,7 +28,7 @@ const ART = [
   "▄█▀▀▀██  ▄█▀▀▀█▄  ▀██▀▀  ██  ██   ▄█▀▀▀█▄",
   "██   ██  ██   ██   ██    ██  ██   ██▀▀▀▀▀",
   "▀█▄▄▄██  ▀█▄▄▄█▀   ██    ██  ▀█▄  ▀█▄▄▄▄▄",
-]; // each line is slanted by its height above the last
+];
 
 /** A function, as drawRunParts is. */
 function logHead(m: Marker) {
@@ -60,7 +60,6 @@ function FindBar({ total, pre }: { total: number; pre: RefObject<HTMLPreElement 
     findOpen.value = false;
     findText.value = "";
     const back = findReturn();
-    // back to what opened Find, else the log, never the page
     (back?.isConnected && back.getClientRects().length ? back : pre.current)?.focus();
   };
 

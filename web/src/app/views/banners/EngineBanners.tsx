@@ -142,8 +142,6 @@ function DeclinedBanner() {
   );
 }
 
-// ---- above the log ----
-
 function RunningBanner({ t0, run }: { t0: number; run: Parameters<typeof runningWhat>[0] }) {
   const time = ticking(secondsSince(t0));
   return (
@@ -202,8 +200,6 @@ function WaitingBanner() {
     </Banner>
   );
 }
-
-// ---- what the banner slots take ----
 
 const BROWSERS_URL = `${LANDING_URL}#browsers`;
 

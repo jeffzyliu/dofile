@@ -1753,7 +1753,6 @@ test("graphics part: a new build's part takes over the listeners; the old build'
 });
 
 test("graphics part without a shared buffer (no cross-origin isolation): download() fetches it with the start files into the Cache and counts it; cached() checks it", async (t) => {
-  // as on a page without cross-origin isolation
   const shared = globalThis.SharedArrayBuffer;
   Reflect.deleteProperty(globalThis, "SharedArrayBuffer");
   t.after(() => {

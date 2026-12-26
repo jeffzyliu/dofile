@@ -43,8 +43,6 @@ afterEach(() => {
   TS.rovingPath.value = null;
 });
 
-// ---- the tree ----
-
 test("focusRow makes the row the roving one and asks for it by path; focusTree asks for the row in the tab order", () => {
   TS.focusRow("a.do");
 
@@ -160,8 +158,6 @@ test("the tree is shown when a row inside it is, not for File actions alone", ()
   assert.equal(TS.treeShown(), true);
 });
 
-// ---- Find ----
-
 test("openFind opens Find and asks the field for the focus from anywhere, once", () => {
   const field = fake();
   reg("find-field", () => field);
@@ -176,8 +172,6 @@ test("openFind opens Find and asks the field for the focus from anywhere, once",
   assert.equal(doc.activeElement, field);
   assert.equal(takeRequest("find-field"), false, "a Find drawn again takes no focus");
 });
-
-// ---- after a tab closes ----
 
 const strip = ".file-tabs";
 const open = (...paths: string[]) => {

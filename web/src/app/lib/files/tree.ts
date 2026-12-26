@@ -34,7 +34,6 @@ export function treeRows(files: FileInfo[], folded: ReadonlySet<string> = new Se
   const infos = new Map<string, FileInfo>();
   for (const f of files) {
     infos.set(f.path, f);
-    // a folder with no record of its own is made up from its files' paths
     for (let p = parentOf(f.path); p && !infos.has(p); p = parentOf(p))
       infos.set(p, { path: p, dir: true, size: 0, mtime: 0 });
   }

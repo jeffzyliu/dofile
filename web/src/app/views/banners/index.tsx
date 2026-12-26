@@ -1,4 +1,3 @@
-// `phone: "every"`: drawn on every phone view, so it is seen whichever one is open.
 import type { ComponentType } from "preact";
 
 import type { Banner, BannerName, BannerOf, Place } from "#app/types.ts";

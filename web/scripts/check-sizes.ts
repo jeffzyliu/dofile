@@ -1,5 +1,4 @@
-// Cloudflare Workers refuse a static file over 25 MiB. The deploy runs this after its build, before wrangler: only that
-// build has the snapshot at full compression.
+// Cloudflare Workers refuse a static file over 25 MiB.
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 

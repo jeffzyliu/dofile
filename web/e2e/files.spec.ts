@@ -573,7 +573,6 @@ const modifierKeys = (page: Page) =>
         if (last) prevented.push(`${mod}+${key}`);
         if (document.activeElement !== before) moved.push(`${mod}+${key}`);
 
-        // the next key starts where this one did, whatever happened
         (before as HTMLElement | null)?.focus();
       }
     }
@@ -846,7 +845,6 @@ test("a second New while the first one is being written: the second field stays,
     link.click();
     await null;
 
-    // the first one is written from here, and takes its time
     (document.activeElement as HTMLElement).blur();
     link.click(); // the list does not have the first yet, so the second offers untitled.do too
     await null;
@@ -1188,7 +1186,7 @@ test('the "+" twice from a folder\'s file row: both drafts are in the folder (th
     s.write = (...a: unknown[]) => held.then(() => write(...a));
   });
 
-  await plus(page).click(); // the mousedown leaves the first field: it is written (when released)
+  await plus(page).click();
   await expect(field).toBeFocused();
   expect(await levelOf(field)).toBe("2");
   await page.evaluate(() => (window as any).__release());

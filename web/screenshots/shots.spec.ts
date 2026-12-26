@@ -72,7 +72,6 @@ const view = (page: Page, phoneView: PhoneView) => (isPhone(page) ? showPhoneVie
  */
 const ALLOW: Record<string, number> = {};
 
-/** One JSON line for each shot, from which `npm run shots` reports the near-misses. */
 const diffsFile = process.env.SHOTS_DIFFS;
 function record(name: string, diff: number, allow: number) {
   if (!diffsFile) return;
@@ -104,7 +103,6 @@ async function shot(page: Page, name: string, mask: Locator[] = []) {
   }
 }
 
-// what a run measures, at fixed values
 const ran = { kind: "file", path: "analysis.do", fresh_locals: true, rc: 0, line: null, seconds: 1 } as const;
 
 async function pinned(page: Page, name: string, lastRun: Parameters<typeof seedStatusBar>[1]["lastRun"]) {
@@ -196,7 +194,7 @@ test("a .csv tab: its command bar (Import)", async ({ page }) => {
 
   await view(page, "files");
   await row(page, /^data\//).focus();
-  await page.keyboard.press("ArrowRight"); // opens the folder
+  await page.keyboard.press("ArrowRight");
   await row(page, /^small\.csv/).click();
 
   await expect(page.locator(".filebar").last()).toBeVisible();

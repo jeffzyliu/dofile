@@ -42,6 +42,6 @@ test("a task that fails rejects its own call and the queue goes on", async () =>
 test("two queues do not wait for each other", async () => {
   const one = new SequentialPromiseQueue();
   const two = new SequentialPromiseQueue();
-  void one.enqueue(() => new Promise(() => {})); // never settles
+  void one.enqueue(() => new Promise(() => {}));
   assert.equal(await two.enqueue(async () => "free"), "free");
 });

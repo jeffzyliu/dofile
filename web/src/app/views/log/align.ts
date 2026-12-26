@@ -5,7 +5,6 @@ import { baseName } from "#app/lib/files/tree.ts";
 import type { LogLine } from "#app/lib/log/classify.ts";
 
 const BODY = /^\s+\d+\. ?/;
-// capture, quietly and noisily, abbreviated too
 const PREFIX = /^(cap(?:t|tu|tur|ture)?|qui(?:e|et|etl|etly)?|n(?:o|oi|ois|oisi|oisil|oisily)?)(?:\s*:\s*|\s+)/;
 
 /** `shown`: its echoes show (no prefix, or noisily the last). `any`: it had a prefix. */
@@ -65,7 +64,7 @@ function comments(code: string[]): { skip: boolean[]; inside: boolean[] } {
  * `capture {` block is, unless a loop or a program holds it (their lines are echoed as they are read).
  */
 function blocks(code: string[]): { inside: boolean[]; silent: boolean[] } {
-  const open: ("loop" | "silent" | "other")[] = []; // innermost last
+  const open: ("loop" | "silent" | "other")[] = [];
   let ends = 0; // open programs and mata blocks, which close at an `end`
   let comment = false;
   const inside: boolean[] = [];
@@ -111,7 +110,6 @@ function blocks(code: string[]): { inside: boolean[]; silent: boolean[] } {
   return { inside, silent };
 }
 
-/** The first index whose value is at least `from`. */
 function atLeast(list: readonly number[], from: number): number {
   let lo = 0;
   let hi = list.length;
@@ -154,7 +152,6 @@ export function echoLines(lines: readonly LogLine[], code: string): Map<number, 
   const { inside: inBlock, silent } = blocks(codeLines);
   const codeCount = codeLines.length;
 
-  // per line, the next one that is surely echoed
   const nextEchoed = new Array<number>(codeCount + 1).fill(codeCount);
   for (let codeAt = codeCount - 1; codeAt >= 0; codeAt--) {
     nextEchoed[codeAt] = skip[codeAt] || silent[codeAt] ? nextEchoed[codeAt + 1] : codeAt;
@@ -223,7 +220,6 @@ export function echoLines(lines: readonly LogLine[], code: string): Map<number, 
     if (!mayJump && isDotLine && !opens(command)) {
       // perhaps a nested file's line
       if (endComesFirst[logAt]) continue;
-      // back at the top
       mayJump = true;
     }
 

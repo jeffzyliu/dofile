@@ -178,7 +178,6 @@ function drawPart(p: RunPart, m: Marker): ComponentChildren {
   }
 }
 
-/** Counts Find's matches over the whole log, so each has its number. */
 export type Marker = { n: number; query: string; at: number };
 
 export function markMatches(text: string, m: Marker): ComponentChildren {

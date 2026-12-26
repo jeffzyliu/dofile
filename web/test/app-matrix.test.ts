@@ -142,7 +142,6 @@ test("Copy reads a closed matrix without opening it, copies an open one as it is
   setResults(rs);
   const again = copyRow(row("a", "e(b)"));
 
-  // before the await, which would hang if it had asked
   assert.equal(asked(), 1, "an open matrix is not read again");
   await again;
   assert.equal(copies.length, 2);

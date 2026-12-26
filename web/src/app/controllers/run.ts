@@ -155,7 +155,6 @@ export const handlers: engine.RunHandlers = { began, log: streamed, ended, engin
 
 export function requestRun(code: string, head: RunHead): Requested {
   if (!engine.run(code, head)) return { how: "refused", done: Promise.resolve(null) };
-  // engine.run() called began() before it returned
   const { current } = progress;
   if (!current)
     throw new Error(

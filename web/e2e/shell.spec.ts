@@ -231,9 +231,8 @@ test("a file store of a newer version (another page upgraded it): the start fail
 });
 
 test("?snapshot=0: the normal boot still starts and runs the sample", async ({ page, browserName }) => {
-  // On Linux, WebKit now and then never finishes loading the packages of the normal boot (2 of about 49 CI runs): every
-  // download had arrived, and Pyodide never printed "Loaded". A longer wait does not help. The page's default, the
-  // snapshot start, has not shown it.
+  // On Linux, WebKit now and then never finishes loading the normal boot's packages (2 of about 49 CI runs), though
+  // every download arrived. A longer wait does not help.
   test.skip(browserName === "webkit", "WebKit on Linux: the normal boot's package load stalls now and then");
 
   // This test has failed now and then in Firefox, cause unknown, so a failed start must say why.
@@ -283,7 +282,7 @@ test("the toolbar does not move: its box and every button's box are the same in 
 }) => {
   await page.goto("?test=manual");
   await page.waitForFunction(() => "__dofile" in window);
-  await loadFonts(page); // measured in the page's fonts, not in a fallback
+  await loadFonts(page);
   const head = { kind: "file", fresh_locals: true };
 
   const states: EngineSeed[] = [
@@ -353,7 +352,6 @@ test("the toolbar does not move: its box and every button's box are the same in 
         if (over > 0) cut.push(`${st.s}${sel ? " with a selection" : ""}: ${over} px`);
 
         if (tab && !sel) {
-          // the desktop toolbar, or the phone's top bar
           const seen = await page.evaluate(() =>
             [...document.querySelectorAll("header.toolbar .run-ctl")].map((e) => getComputedStyle(e).visibility),
           );
@@ -628,7 +626,7 @@ for (const [view, keyboard] of [
   }`, async ({ page, isMobile }) => {
     test.skip(!isMobile, "the iPhone profile");
 
-    await page.emulateMedia({ reducedMotion: "reduce" }); // the toast's place, not its way in
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("?test=manual");
     await page.waitForFunction(() => "__dofile" in window);
     await showPhoneView(page, view, { toast: "Saved analysis.do" });

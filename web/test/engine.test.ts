@@ -27,7 +27,6 @@ type Ok<T> = Exclude<T, { error: string }>;
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
-// A live worker keeps the process from exiting, so each is ended even when its test fails.
 const started = new Set<Worker>();
 after(() => {
   for (const w of started) w.terminate();
@@ -58,9 +57,9 @@ function pageStore() {
   const store = openStore({ indexedDB: new IDBFactory() });
   return { store, createWorker: () => storeWorker({ store }) };
 }
-// fingerprint(): all the engine state that a visitor's code or the page can see. `graphs` lists the graphs too, which
-// sets r(list), so the test runs `graph dir` first. `latestRunId`: the results its own probe left, which a matrix read
-// must name.
+// The engine state that a visitor's code or the page can see. It misses a change below a variable's display format and
+// what no command shows (a cache). `graphs` lists the graphs too, which sets r(list), so the test runs `graph dir`
+// first. `latestRunId`: the results its own probe left, which a matrix read must name.
 let latestRunId = 0;
 async function fingerprint(eng: EngineClient, graphs: boolean) {
   const described = await eng.query("describe");

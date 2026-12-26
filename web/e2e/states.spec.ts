@@ -200,7 +200,6 @@ test("where nothing can start the engine from the page (a failed start that need
 
     await clear();
 
-    // force: Playwright won't click an aria-disabled button
     await start.click({ force: true });
     await expect(toast, name).toHaveText("The engine isn't running");
     await clear();
@@ -306,7 +305,6 @@ test("Download all in the failure banner is off while the store has no file, and
 });
 
 test("Reset during a run always asks, even before the run has any data or results", async ({ page }) => {
-  // a visit's first run: no data and no results until it ends, but a Reset would cut it
   await showEngine(page, { s: "running", run: { kind: "file", path: "a.do", fresh_locals: true }, t0: Date.now() });
 
   await page.getByRole("button", { name: "More actions" }).click();
@@ -371,7 +369,7 @@ test("the editor's and the Files pane's banners hand the focus on too: save-fail
     if (phone) await showPhoneView(page, view);
     await addBanner(page, banner);
     const press = bannerOf(page, words).getByRole("button", { name: button });
-    await press.focus(); // by keyboard: a click does not focus a button in Safari
+    await press.focus();
     await page.keyboard.press("Enter");
     await expect(press).toHaveCount(0);
 
@@ -388,7 +386,7 @@ test("a Reload that finds the file is no longer text: the banner stays in other 
   await addBanner(page, { b: "run-changed", path: "t.csv" });
 
   const reload = bannerOf(page, "The run changed t.csv.").getByRole("button", { name: "Reload from the run" });
-  await reload.focus(); // by keyboard: a click does not focus a button in Safari
+  await reload.focus();
   await page.keyboard.press("Enter");
 
   // on a phone every view draws the banner; the hidden views' copies are display: none
@@ -415,7 +413,7 @@ test("the storage, store-failed and download-failed banners hand the focus on to
     await addBanner(page, banner);
 
     const dismiss = page.locator(".banner:visible", { hasText: words }).getByRole("button", { name: "Dismiss" });
-    await dismiss.focus(); // by keyboard: a click does not focus a button in Safari
+    await dismiss.focus();
     await page.keyboard.press("Enter");
     await expect(dismiss).toHaveCount(0);
     if (phone && view !== "editor") await expect(more, banner.b).toBeFocused();
@@ -554,7 +552,6 @@ test("one clock: the Break pill, the status bar and the banners agree, and Stopp
   const banner = bannerOf(page, "Running lines 14–15");
   const fmt = (ms: number) => (ms < 10_000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.floor(ms / 1000)} s`);
 
-  // the tenths below 10 s, then whole seconds, floored
   await showEngine(page, { s: "running", run, t0: at - 9000 });
   for (let k = 0; k <= 50; k++) {
     const t = fmt(9000 + 100 * k);
@@ -699,7 +696,6 @@ test("Reset asks once anything has run on the engine (data, a global, a scalar);
   await expect.poll(() => engineState(page)).not.toBe("ready");
   await expect(bannerOf(page, "You reset the engine.")).toBeVisible();
 
-  // a run that leaves only a global and a scalar: no data and no e() or r() results
   await ready(page);
 
   expect(await page.evaluate(() => window.__dofile.state.engineRuns.value)).toBe(0);

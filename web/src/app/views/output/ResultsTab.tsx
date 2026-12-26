@@ -15,7 +15,7 @@ import { closeMatrix, copyRow, matrixFor, readMatrix } from "./matrix.ts";
 
 const EMPTY = "e() and r() appear after an estimation or a command such as ";
 const EMPTY_2 = ", with the locals and globals your runs set.";
-const MAX_ROWS = 100; // Copy has them all
+const MAX_ROWS = 100;
 const MAX_COLS = 30;
 
 const EmptyResults = () => (
@@ -118,7 +118,7 @@ function Row({ row }: { row: ResultRow }) {
     copiedRow.value?.key === row.key && copiedRow.value.for === rs && copiedRow.value.macros === macros.value;
   return (
     <>
-      {/* only a matrix row has a click, so a scalar's or a macro's value can be selected */}
+      {/* a matrix row's caret button has no handler of its own: its click bubbles to the row */}
       <tr
         class={isMatrix ? "row mx" : "row"}
         onClick={

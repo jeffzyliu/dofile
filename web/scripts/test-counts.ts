@@ -1,7 +1,5 @@
-//   npm run test-counts          both
-//   npm run test-counts unit     runs the unit tests (Node has no list mode), so it needs the wheel and the snapshot
-//   npm run test-counts e2e      lists the e2e tests: no server, no build
-// E2E skips are decided while a test runs, so the list cannot count them.
+// Node has no list mode, so the unit tests are run to count them, and need the wheel and the snapshot. E2E skips are
+// decided while a test runs, so the list cannot count them: `npx playwright test` ends with "N skipped".
 import { spawn, spawnSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 

@@ -145,6 +145,7 @@ function dispatch(event: PlainEvent): Step | null {
   return enqueue(event);
 }
 
+// How a performer answers its effect: under the effect's ticket, by which the machine knows a late answer.
 const reply = <K extends Answered>(effect: TicketedEffect & { do: K }): Reply<K> => {
   const mine = wiring;
   return (answer) => {

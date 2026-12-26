@@ -26,8 +26,7 @@ const kindOf = (path: string) => {
 function* renameNow(io: Io, from: string, to: string): Turn<void> {
   if (from === to) return;
 
-  // A run may have deleted a file whose tab is still open at the new name. With unsaved edits that tab keeps the name
-  // taken; without, it closes.
+  // a run may have deleted a file whose tab is still open: with unsaved edits, that tab keeps the name taken
   const leftTabs = tabs.value.filter((t) => within(t.path, to) && !within(t.path, from));
   const newPaths = new Set<string>();
   if (leftTabs.length) {

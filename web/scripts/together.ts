@@ -1,5 +1,4 @@
-// `node scripts/together.ts dev | preview` runs the editor's server and the pages' side by side, and stops both when
-// one ends: if a port is taken, the other server must not stay up with links to a dead one.
+// Stops both servers when one ends: if a port is taken, the other must not stay up with links to a dead one.
 import type { ChildProcess } from "node:child_process";
 import { spawn } from "node:child_process";
 

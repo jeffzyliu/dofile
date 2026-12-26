@@ -9,7 +9,7 @@ const PHONE = { width: 390, height: 844 };
 const KBLOG_ID = "kblog";
 async function open(page: Page, query = "") {
   await page.setViewportSize(PHONE);
-  await page.emulateMedia({ reducedMotion: "reduce" }); // places, not their way in
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(`?test=manual${query}`);
   await page.waitForFunction(() => "__dofile" in window);
 }
@@ -65,6 +65,7 @@ test("the keyboard's layout: the full-size graph view covers the visible area wi
 
   await expect(page.getByRole("dialog", { name: "Full-size graph" })).toBeVisible();
 
+  // the view takes the focus, and viewport.ts, which sees no keyboard, would clear the attributes set below
   await twoFrames(page);
   await keyboard(page, 400);
   await twoFrames(page);

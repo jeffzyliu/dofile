@@ -199,7 +199,7 @@ test("the phone keyboard: Safari's pan is scrolled back while the keyboard is op
   p.move(508, 189); // iOS 27 pans in the keyboard's first resize
   assert.equal(p.seen.unpans, 3);
 
-  p.move(422, 200, 2); // a pinch
+  p.move(422, 200, 2);
   assert.equal(p.open(), false);
   assert.equal(p.seen.unpans, 3);
 

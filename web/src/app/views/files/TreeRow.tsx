@@ -218,7 +218,7 @@ export function TreeRow({
       onClick={(e) => {
         if (field || (e.target as HTMLElement).closest(".rename-field")) return;
         rove(row.path);
-        // a second tap on the current folder: the top. Not the second click of a double-click, which means "open it"
+        // a second tap leaves the folder for the top one; the second click of a double-click means "open it"
         if (row.dir && currentDir.value === row.path) {
           if (e.detail < 2) currentDir.value = "";
         } else activate();

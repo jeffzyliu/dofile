@@ -88,7 +88,6 @@ function MenuEntry({
 
 export type MenuItem =
   | "rule"
-  // items in a scrolling box; the arrow keys walk through it
   | { scroll: MenuItem[] }
   | {
       label: ComponentChildren;

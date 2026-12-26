@@ -90,8 +90,7 @@ function logDecorations(state: EditorState): DecorationSet {
   return b.finish();
 }
 
-// Phones type curly quotes and dashes, which Stata code cannot use: typed ones become straight. A paste is left alone,
-// and so is a change to text that already has them.
+// typing over text that already has curly quotes is left alone; why the rest is straightened: straighten.ts
 const straightTyping: Extension = (() => {
   let kind = "";
 
@@ -228,8 +227,6 @@ export function wholeLines(state: EditorState): [number, number] | null {
   if (r.to === b.from && b.number > a.number) b = state.doc.line(b.number - 1);
   return [a.number, b.number];
 }
-
-// ---- a file drop is the page's ----
 
 // The page uploads a dropped file; without this, CodeMirror would also insert its text.
 export const leaveFileDrops = EditorView.domEventHandlers({

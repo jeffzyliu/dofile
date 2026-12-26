@@ -6,7 +6,7 @@ import { focusRequest, focusStable, fromNothing, register, takeRequest } from "#
 import type { Get } from "#app/ui/dom/element.ts";
 import { useElement } from "#app/ui/dom/element.ts";
 
-/** Takes the focus when `asked` turns true. The request ends there, whether or not `from` allowed it. */
+/** The request ends when `asked` turns true, whether or not `from` let the focus move. */
 export function useFocusRequest<T extends HTMLElement = HTMLElement>({
   asked,
   end,
@@ -48,7 +48,6 @@ export function useFocusOnMount<T extends HTMLElement = HTMLElement>({ get }: { 
   return ref;
 }
 
-/** Moves the focus to a safe place when the element unmounts with the focus inside it. */
 export function useFocusOnLeave<T extends HTMLElement = HTMLElement>({ get }: { get?: Get<T> } = {}) {
   const { ref, el: read } = useElement(get);
   // Not useEffect: Preact runs that cleanup once the nodes are gone and the focus is already on <body>.

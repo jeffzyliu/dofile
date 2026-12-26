@@ -4,10 +4,7 @@ import type { BuildInputs } from "../build-id.ts";
 import { inputs as readInputs, stageStaleness, staleness } from "../build-id.ts";
 import { listStartFiles } from "../start-files.ts";
 
-/**
- * Made again whenever the snapshot was rebuilt, so the server need not restart for that. New wheels do need a restart:
- * this warns once for each reason.
- */
+/** The list is made again when the snapshot was rebuilt, so only new wheels need a restart. */
 export function startListDev(publicDir: string, stamp: string, inputs: () => BuildInputs): () => string {
   let list = { key: "", json: "" };
   let warned: string | null = null;

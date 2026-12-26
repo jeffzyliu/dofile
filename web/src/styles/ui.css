@@ -349,7 +349,7 @@ button {
   border-bottom: 1px solid var(--border);
   font-size: var(--text-sm);
 }
-/* As the head narrows, the links give way to one ⋯ button, then Split loses its word. Tabs are never clipped. */
+/* As the head narrows, the links give way to one ⋯ button, then Split loses its word. */
 .log-pane > .pane-head {
   container-type: inline-size;
 }
@@ -686,7 +686,7 @@ button {
 }
 .code .lint b {
   font-weight: var(--w-bold-ui);
-} /* UI text inside the mono <pre> */
+}
 .code .caret {
   border-left: 2px solid var(--ink);
   margin-left: -1px;
@@ -752,7 +752,6 @@ button {
   font-family: var(--font-ui);
   font-size: var(--text-sm);
 }
-/* shown only, never in a saved log */
 .log .runhead {
   display: block;
   white-space: normal;
@@ -789,7 +788,7 @@ button {
   font-size: 12px;
   font-weight: var(--w-bold-mono);
 }
-/* the page's startup lines: shown only too */
+/* the page's startup lines */
 .log .head {
   display: block;
   color: var(--muted);
@@ -1116,7 +1115,6 @@ button {
   color: var(--muted);
   font-family: var(--font-ui);
 }
-/* only a matrix row takes a click; the others' values are text to select */
 .rs .row.mx {
   cursor: pointer;
 }
@@ -1392,9 +1390,8 @@ dialog.dialog.sheet {
 .menu .danger {
   color: var(--error);
 }
-/* only the tab list scrolls, so the items around it stay in reach */
 .menu-scroll {
-  max-height: min(60dvh, 100dvh - 12rem); /* on a landscape phone the items around it still fit */
+  max-height: min(60dvh, 100dvh - 12rem); /* leaves the items around it in reach, on a landscape phone too */
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -1558,7 +1555,6 @@ dialog.dialog.sheet {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-/* still with reduced motion: the words carry the state */
 .spin {
   width: 12px;
   height: 12px;

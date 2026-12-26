@@ -30,9 +30,6 @@ import {
 import { canonical, siteFiles, sitePages, sitePagesDev, sitePreview } from "./scripts/vite/site-plugins.ts";
 import { startListDev } from "./scripts/vite/start-list-dev.ts";
 
-// Two builds make the site: the editor, then the landing and commands pages (`--mode site`), which say the editor's
-// download size and so come second.
-
 // Read only when a command needs it: a preview has no wheel.
 let read: BuildInputs | undefined;
 const inputs = () => (read ??= readInputs());
@@ -41,7 +38,6 @@ const stamp = randomUUID();
 
 const publicDir = fileURLToPath(new URL("./public", import.meta.url));
 const siteDir = fileURLToPath(new URL(`./${SITE_OUT}`, import.meta.url));
-// `vite build --outDir` may move the editor's build; DOFILE_EDITOR_DIR names one built elsewhere
 const editorDefault = fileURLToPath(new URL(`./${EDITOR_OUT}`, import.meta.url));
 const editorSource = resolve(process.env.DOFILE_EDITOR_DIR ?? editorDefault);
 const devList = startListDev(publicDir, stamp, inputs);
@@ -84,7 +80,6 @@ const editor = (dev: boolean): UserConfig => {
 
   const extraWheels = Object.keys(now.extraWheels);
   return {
-    // a missing page is a 404, never the editor in its place
     appType: "mpa",
     base: "/",
     server: {

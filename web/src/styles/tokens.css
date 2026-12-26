@@ -61,7 +61,6 @@
 }
 
 :root {
-  /* no italics: no italic files are loaded */
   --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
   --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   /* in rem, to follow the browser's font size; at 16 px: 11.5, 12.5, 13, 14, 16, 22, 30 px */

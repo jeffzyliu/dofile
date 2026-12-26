@@ -29,7 +29,6 @@ interface Drawn {
   blocks: Block[];
   parts: RunPart[][];
 }
-/** Kept from one item to the next while the run streams. */
 interface RunText {
   item: TextItem;
   growing: GrowingText;
@@ -146,7 +145,7 @@ export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
 
   const end = item.end;
   const jumpTo = end ? jumpLine(end) : null;
-  let rcAt = -1; // the r(N) line
+  let rcAt = -1;
   if (end && end.rc !== 1 && jumpTo !== null) {
     for (let i = lines.length - 1; i >= 0; i--) {
       if (lines[i].kind === "err" && RC.test(lines[i].text)) {
@@ -166,7 +165,7 @@ export function runParts(item: TextItem, input: RunPartsInput): RunPart[][] {
 
   const makeBlock = (from: number, widestBefore: number): Block => {
     let to = Math.min(from + BLOCK_LINES, lines.length);
-    while (lines[to]?.kind === "hint") to++;
+    while (lines[to]?.kind === "hint") to++; // a phone draws the hint's lines as one part
 
     const out: RunPart[] = [];
     let explain: ExplainPiece[] | null = null;

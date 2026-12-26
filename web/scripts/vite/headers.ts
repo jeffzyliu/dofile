@@ -8,8 +8,7 @@ export const isolate: Connect.NextHandleFunction = (_req, res, next) => {
   next();
 };
 
-// As Cloudflare does (html_handling "auto-trailing-slash"): /commands, /commands.html and /commands/index.html go to
-// /commands/, and the query is kept.
+// As Cloudflare's "auto-trailing-slash" does: /commands, /commands.html and /commands/index.html go to /commands/.
 export const slash =
   (...folders: string[]): Connect.NextHandleFunction =>
   (req, res, next) => {
@@ -25,7 +24,7 @@ export const slash =
     res.writeHead(307, { Location: `${to}${url.search}` }).end();
   };
 
-/** `_headers` is a setting for the host, which does not serve it either. */
+/** The host does not serve `_headers` either. */
 export function hideHeadersFile(middlewares: Connect.Server): void {
   middlewares.use("/_headers", (_req, res) => {
     res.statusCode = 404;

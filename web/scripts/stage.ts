@@ -1,5 +1,3 @@
-// `npm run stage` builds the wheel first; this alone stages the one already in .wheel/. Pyodide's runtime is staged
-// because the snapshot start takes it from the page's own origin (the normal boot takes it from the CDN).
 import { copyFileSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 
 import type { BuildInputs, StageRecord } from "./build-id.ts";

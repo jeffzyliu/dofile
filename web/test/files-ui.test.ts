@@ -846,7 +846,7 @@ test("a new file where a tab is still open though its file is gone: the free nam
   await reset({ "untitled.do": "u", "clean.do": "old", "edited.do": "old", "typed.do": "old" });
   for (const p of ["untitled.do", "clean.do", "edited.do", "typed.do"]) {
     await openFile(p);
-    await store.remove(p); // as a run's erase does
+    await store.remove(p);
   }
 
   edit("edited.do");
@@ -881,7 +881,7 @@ test("rename onto the name of a tab whose file is gone: nothing can be typed the
   await reset({ "a.do": "a", "left.do": "old", "b.do": "b" });
   for (const p of ["a.do", "left.do", "b.do"]) await openFile(p);
 
-  await store.remove("left.do"); // as a run's erase does
+  await store.remove("left.do");
   D.activate("left.do");
   D.update("left.do", { changes: { from: 0, insert: "x" } });
 
@@ -1024,9 +1024,8 @@ test("openFile that the store does not answer in time says so in a toast, not th
 
   try {
     const done = openFile("a.do");
-    done.catch(() => {}); // awaited below
+    done.catch(() => {});
 
-    // the turn reaches its read
     for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve));
     t.mock.timers.tick(10 * 60_000);
     await done;
@@ -1109,7 +1108,6 @@ test("uploads apply in the order of the calls, a read that ends later included (
 
 const until = (ok: () => boolean, what: string) => waitUntil(ok, what, { tries: 200 });
 const clashOf = () => (S.dialog.value?.d === "clash" ? S.dialog.value.path : null);
-/** As ClashDialog does: close, then answer. */
 const give = (a: ClashAnswer) => {
   S.closeDialog();
   Up.answerClash(a);
@@ -1488,7 +1486,7 @@ test("a clash whose file left the store while its tab kept unsaved edits is aske
   const done = Up.upload(["a", "b"].map((n) => ({ path: `${n}.do`, data: bytes(`new ${n}`) })));
   await until(() => clashOf() === "a.do", "a is asked");
 
-  await store.remove("b.do"); // as a run's erase does
+  await store.remove("b.do");
   give({ replace: true, isForRest: true });
   await until(() => clashOf() === "b.do", "b is asked, not written or tried again without end");
 
@@ -1670,7 +1668,7 @@ test("rename onto the name of a file a run deleted, its tab still open: a clean 
   const tabsNow = () => D.tabs.value.map((t) => [t.path, t.kind, t.dirty]);
   await reset({ "a.do": "1", "w.csv": "x\n", "w.dta": "a,b\n" });
   for (const p of ["a.do", "w.csv", "w.dta"]) await openFile(p);
-  await store.remove("w.csv"); // as a run's erase does
+  await store.remove("w.csv");
   await refresh();
 
   await Ops.renameEntry("w.dta", "w.csv");

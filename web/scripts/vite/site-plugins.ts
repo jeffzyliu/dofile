@@ -34,8 +34,7 @@ function editorList(editorSource: string): { download: number } {
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
-// Before Vite's own pages, or / would be the editor's index.html. The editor's address comes from the Host header, so a
-// phone on the LAN gets the computer's.
+// Before Vite's own pages, or / would be the editor's index.html.
 export const sitePagesDev = (editorURL: (host: string) => string): Plugin => ({
   name: "site-pages-dev",
   apply: "serve",

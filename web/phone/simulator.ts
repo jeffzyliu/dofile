@@ -118,7 +118,6 @@ export async function startPhone(folder: string) {
       activate: () => send({ do: "activate" }),
       tap: (x: number, y: number) => send({ do: "tap", x, y }),
       type: (text: string) => send({ do: "type", text }),
-      /** Null with no keyboard. */
       async keyboardTop() {
         const top = await send({ do: "keyboard" });
         return top === "none" ? null : Number(top);

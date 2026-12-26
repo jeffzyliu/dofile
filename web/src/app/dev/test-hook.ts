@@ -1,5 +1,3 @@
-// Loaded only with ?test in the URL, so none of it runs for a visitor.
-
 import { effect } from "@preact/signals";
 
 import * as Engine from "#app/state/engine.ts";

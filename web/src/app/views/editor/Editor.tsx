@@ -81,7 +81,6 @@ function runSelection(keyed = false) {
   start(code, { kind: "selection", path, lines, fresh_locals: false }, keyed);
 }
 
-/** Ctrl/Cmd+Enter: what the toolbar's button would do now, or a toast that says why nothing runs. */
 function runEither() {
   const offer = startEngine();
   if (offer !== null) {
@@ -114,7 +113,6 @@ function takeAsk(view: EditorView | null, ask: { path: string; line: number }) {
   view.focus();
 }
 
-/** What stands in the editor's place now, found without changing the active tab or the phone's view. */
 function focusTarget(view: EditorView | null, empty: HTMLElement | null): HTMLElement | null {
   if (view && showing.value) return view.contentDOM;
   const active = tabs.value.find((t) => t.path === activeTab.value);
@@ -125,10 +123,7 @@ function focusTarget(view: EditorView | null, empty: HTMLElement | null): HTMLEl
 const focusIn = (view: EditorView | null, el: HTMLElement) =>
   view && el === view.contentDOM ? view.focus() : el.focus();
 
-/**
- * On the page, not CodeMirror's "Mod-s": Mod is Cmd alone on Apple devices, where Ctrl+S then saved nothing. Nothing is
- * saved behind a dialog, which may be about to decide what happens to the file.
- */
+/** Nothing is saved behind a dialog, which may be about to decide what happens to the file. */
 function onKey(e: KeyboardEvent) {
   if (isRunKey(e)) return onRunKey(e);
   if (!isSaveKey(e)) return;

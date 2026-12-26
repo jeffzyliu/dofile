@@ -252,7 +252,7 @@ test("setAside: a tab put back is shown at the place it had, and one opened mean
 
 test("attachView: a tab opened before it gets the view's extensions; the view shows the active text tab, keeps a hidden tab's place, hands a reload's new state the place it had, and shows a retyped tab from the top", () => {
   D.addText("a.do", "a");
-  const ScrollTo = StateEffect.define<number>(); // a stand-in for the view's scroll snapshots
+  const ScrollTo = StateEffect.define<number>();
   const shows: [string | null, number | null][] = [];
   let top: StateEffect<unknown> | null = null;
   let shown: EditorState | null = null;

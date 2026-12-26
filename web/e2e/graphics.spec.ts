@@ -9,7 +9,6 @@ import { expect, putFiles, ready, retryFirstGoto, startEngine, test, unblocked, 
 
 declare global {
   interface Window {
-    // set by the return-visit test's init script
     __partSeen: { ready: number; lines: [number, string][] };
     __runAtReady: Promise<any>;
     __runAtReadySent: number;
@@ -23,7 +22,6 @@ const run = async (page: Page, code: string) => {
   return result;
 };
 
-// the log says that the run waits for the part: the worker is in the wait then
 const waiting = (page: Page) =>
   expect(page.locator(".log-body")).toContainText("(waiting for the graphics files to download)", { timeout: 30_000 });
 
@@ -463,7 +461,6 @@ test("without a SharedArrayBuffer, a damaged part fails the start as a damaged h
   let hits = 0;
 
   await page.route(PART, async (route) => {
-    // the right size, but not brotli
     if (++hits === 1)
       await route.fulfill({
         body: Buffer.alloc(list.snapshot.graphics.size, 7),

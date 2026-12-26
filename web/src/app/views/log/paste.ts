@@ -54,7 +54,6 @@ export async function runInTurn(lines: readonly string[], runOne: RunOne): Promi
   return { total: lines.length, ran: lines.length, stop: null };
 }
 
-/** Null: no line was left to run. */
 export function inTurnWords(r: InTurn): string | null {
   if (!r.stop) return null;
   const left = r.total - r.ran;
@@ -64,6 +63,5 @@ export function inTurnWords(r: InTurn): string | null {
   if (r.stop.why === "refused") return `${lines} not run: the engine can't take a command now`;
   if (r.stop.why === "taken") return `${lines} not run: another tab took over the engine during line ${r.stop.line}`;
 
-  // block
   return `${lines} not run: line ${r.stop.line} can't be run from the command line; run it from the editor`;
 }

@@ -1,5 +1,4 @@
-// `node scripts/build-id.ts [--warn]` exits 1, with the reason, when public/snapshot/ is not of this checkout's wheels,
-// Pyodide and SNAPSHOT_ settings (those that are set). `--warn` is for `npm run dev`, which starts anyway.
+// Run as a script, it says whether public/snapshot/ is current. `--warn` is for `npm run dev`, which starts anyway.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -118,7 +117,6 @@ function differences(what: string, record: Partial<BuildInputs>, current: BuildI
   return why;
 }
 
-/** Null: the snapshot is current. */
 export function staleness(
   record: Partial<BuildInputs> & Partial<SnapshotKnobs>,
   current: BuildInputs,
@@ -136,7 +134,6 @@ export interface StageRecord extends BuildInputs {
   files: Record<string, number>;
 }
 
-/** Null: the staged files are current. */
 export function stageStaleness(current: BuildInputs, dir: string = publicDir): string | null {
   const fix = "Run `npm run stage` in web/";
   let record: Partial<StageRecord>;

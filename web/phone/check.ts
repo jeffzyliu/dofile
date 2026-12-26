@@ -1,8 +1,5 @@
 // What Playwright's iPhone profile cannot see (iOS Safari itself, its on-screen keyboard, a finger's tap), checked in
-// an iPhone simulator. Needs a Mac with Xcode and an iOS simulator runtime; not in CI.
-//   npm run phone                          build this tree, then check it
-//   npm run phone -- --app <web folder>    check that checkout's build (its dist/app) as it is
-// Screenshots and the UI test's log go to .phone/.
+// an iPhone simulator.
 import type { ChildProcess } from "node:child_process";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
@@ -172,7 +169,7 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       await d.until("the download prompt", () => document.documentElement.dataset.engine === "asking", 60_000);
       await d.strip("with no engine", /^No engine yet$/);
 
-      await d.tap("button", /^Download \d+ MB$/); // the size differs between builds
+      await d.tap("button", /^Download \d+ MB$/);
       await d.ready();
 
       const said = await d.ask(() => window.__phone.strips);

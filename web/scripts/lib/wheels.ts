@@ -1,4 +1,3 @@
-// `npm run wheel` builds into web/.wheel/, so that the release wheels in the repository's dist/ stay.
 import { readdirSync } from "node:fs";
 
 import { web } from "./paths.ts";

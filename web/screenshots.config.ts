@@ -4,7 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 import { LOCAL_EDITOR_URL } from "./scripts/urls.ts";
 
-// Not part of `npm run e2e` or CI. scripts/shots.ts sets SHOTS_APP (the build to serve) and SHOTS_DIR (the baseline).
+// scripts/shots.ts sets SHOTS_APP (the build to serve) and SHOTS_DIR (the baseline).
 const app = resolve(process.env.SHOTS_APP ?? ".");
 const port = process.env.E2E_PORT ?? "4173";
 const baseline = resolve(process.env.SHOTS_DIR ?? `.shots/${port}/baseline`);
@@ -29,8 +29,7 @@ export default defineConfig({
   reporter: "list",
   outputDir: resolve(baseline, "..", "results"),
   snapshotPathTemplate: `${baseline}/{projectName}/{arg}{ext}`,
-  // At the default threshold (0.2) a change of 2-3 levels in --accent passed every shot. A shot's own allowance is in
-  // shots.spec.ts (ALLOW).
+  // At the default threshold (0.2) a change of 2-3 levels in --accent passed every shot.
   expect: { toHaveScreenshot: { animations: "disabled", caret: "hide", scale: "css", threshold: 0, maxDiffPixels: 0 } },
   use: { baseURL: LOCAL_EDITOR_URL, reducedMotion: "reduce" },
   webServer: {

@@ -23,7 +23,6 @@ const switcherItems = (): MenuItem[] => {
     },
     "rule",
 
-    // only the tab list scrolls, so Save and Close stay in reach
     {
       scroll: list.map(
         (t, i): MenuItem => ({

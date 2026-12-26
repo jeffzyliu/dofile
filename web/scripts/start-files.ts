@@ -1,4 +1,3 @@
-// `node scripts/start-files.ts [dir]` prints the list for a built editor (default dist/app/), with no build id.
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,8 +11,7 @@ import { EDITOR_OUT } from "./urls.ts";
 
 export const RUNTIME_FILES = ["pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"];
 
-// An estimate, as the host decides: brotli at quality 5 is about what a CDN does. A file that does not get smaller (the
-// snapshot's are brotli already) is sent as it is.
+// An estimate, as the host decides: brotli at quality 5 is about what a CDN does.
 function compressedSize(bytes: Uint8Array): number {
   const packed = zlib.brotliCompressSync(bytes, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }).length;
   return Math.min(packed, bytes.length);
