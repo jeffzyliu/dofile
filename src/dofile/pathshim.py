@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import dataclasses
+import glob
 import os
 import posixpath
 import re
@@ -26,14 +27,26 @@ _SAVED = re.compile(r"""\s*(?:`"(.*?)"'|"([^"]*)"|([^,()"]*)[,)])""")  # the fil
 _saved: dict = {}  # the commands as they were before install()
 
 
-class OtherFolder(Exception):
-    """A write or delete whose own folder is not here, while a file of that name is at the top."""
+_made: set[str] = set()  # the full paths whose files this run itself put in the top folder
 
-    def __init__(self, folder: str, name: str) -> None:
+
+class OtherFolder(Exception):
+    """A write or delete whose own folder is not here, while the top folder has a file of that name."""
+
+    def __init__(self, folder: str, hit: str) -> None:
+        name, here = posixpath.basename(hit), posixpath.relpath(hit, os.getcwd())
         super().__init__(
             f'there is no folder "{folder}" here, and the {name} in the top folder may be a different file. '
-            f'Make the folder "{folder}" first, or name the file by its path here: {name}'
+            f'Make the folder "{folder}" in the top folder first, or name the file by its path here: {here}'
+            if folder
+            else f"its folder is not here, and the {name} in the top folder may be a different file. "
+            f"Name the file by its path here: {here}"
         )
+
+
+def start_run() -> None:
+    """A file the last run made may have been replaced since, by an upload."""
+    _made.clear()
 
 
 def _inside(path: str, folder: str) -> bool:
@@ -74,12 +87,16 @@ def resolve(text: str, root: str, reading: bool = False) -> tuple[str, bool]:
     if _inside(full, root):
         return full, False  # relative, maybe with backslashes or `..` that stays inside
     if not tails:
+        if not reading:
+            raise OtherFolder("", root)
         return root, True
     found = next((c for c in tails if os.path.exists(c)), None) if reading else None
     # a new file, or a write: the last tail always fits
     hit = found or next(c for c in tails if os.path.exists(c) or os.path.isdir(posixpath.dirname(c)))
-    if not reading and hit == tails[-1] and len(tails) > 1 and os.path.isfile(hit):
-        raise OtherFolder(posixpath.basename(posixpath.dirname(full)), posixpath.basename(hit))
+    if not reading and hit == tails[-1] and full not in _made:
+        if os.path.isfile(hit) or (re.search(r"[*?]", hit) and glob.glob(hit)):
+            raise OtherFolder(posixpath.basename(posixpath.dirname(full)), hit)
+        _made.add(full)
     return hit, True
 
 
@@ -91,17 +108,24 @@ def _writes(name: str, args: str, path: Path) -> bool:
     for saving in _SAVING.finditer(args):  # a title may hold one too
         rest = args[saving.end() :]
         m = _SAVED.match(rest)
-        if (
-            path.stem in rest
-            if m is None
-            else Path(next(g for g in m.groups() if g is not None).strip()).stem == path.stem
-        ):
+        if m is None:
+            if path.stem in rest:
+                return True
+            continue
+        saved = Path(next(g for g in m.groups() if g is not None).strip())
+        if name == "zipfile":  # it may zip x.dta into x.zip
+            saved = saved if saved.suffix else saved.with_suffix(".zip")
+            if saved.name == path.name:
+                return True
+        elif saved.stem == path.stem:
             return True
     first = args.split(maxsplit=1)[0] if args.strip() else ""
     if name in READS:
         return name == "confirm" and first == "new"  # as the write it asks about
     if name == "graph":
         return not any(sub.startswith(first) and len(first) >= n for sub, n in READS_GRAPH)
+    if name == "unicode" and first and "analyze".startswith(first):
+        return False
     if name == "file":
         return any("write".startswith(w) for w in args.rpartition(",")[2].split())
     if name in COPIES:

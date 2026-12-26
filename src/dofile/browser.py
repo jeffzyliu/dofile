@@ -108,6 +108,7 @@ def run(
     JSON's log, never appends to it."""
     global _busy
     clear_break()
+    pathshim.start_run()
     _hold_ballast()
     _busy = True
     t0 = time.perf_counter()

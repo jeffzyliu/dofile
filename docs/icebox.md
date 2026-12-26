@@ -142,8 +142,13 @@ estimated splits) are the study's, not checked again here.
   - a read may take another file of the same name (`C:\proj\clean\x.dta` reads the only `x.dta` here), with only a note in the log;
   - `cd` to a folder that is not here is skipped with a note, so a plain `save x.dta, replace` after it may replace the
     `x.dta` of the current folder;
+  - two folders of one name are one: with only `out` here, `C:\p\2019\out\x.dta` and `C:\p\2020\out\x.dta` are both `out/x.dta`,
+    and the second save replaces the first;
   - the stopgap refuses a full-path save over a file in the top folder when the path's own folder is not here, so also the
-    second run of a do-file that saved it there itself;
+    second run of a do-file that saved it there itself (within one run it may);
+  - `checksum ..., save` writes its `.sum` beside the file it read, outside the check; `irf set` counts as a write;
+  - `saving()` with a full path is not mapped in `simulate`, `jackknife`, `permute` and `rolling` (r(603)), and `bootstrap` writes no
+    file and says nothing;
   - a file saved to `/tmp` is reported as saved and never kept.
 - **Two tabs, one store: ownership is not in the database.** After a take-over, an old tab whose page is frozen for seconds
   while its worker goes on can still store its run over the new tab's save. Seen only in a test with a made delay. The fix is an
