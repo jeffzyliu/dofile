@@ -1,6 +1,4 @@
-// Which view draws each kind of dialog. Add a kind here, in types.ts and in SPEC.md section 8 together.
-// The host keys each view on the whole value, so a new value (clash 1 of 5, then clash 2) is a new <Dialog> and its
-// focus starts again. A dialog that another replaces is unmounted with no answer: its view treats that as Cancel.
+// Keyed on the whole value: clash 2 after clash 1 is a new dialog, and its focus starts again.
 import type { ComponentType } from "preact";
 
 import type { DialogName, DialogOf } from "#app/types.ts";
@@ -26,6 +24,7 @@ const VIEWS: { [K in DialogName]: ComponentType<{ dialog: DialogOf<K> }> } = {
 export function DialogHost() {
   const d = dialog.value;
   if (!d) return null;
+  // TypeScript cannot tell that VIEWS[d.d] takes d's kind
   const View = VIEWS[d.d] as ComponentType<{ dialog: typeof d }>;
   return <View key={JSON.stringify(d)} dialog={d} />;
 }

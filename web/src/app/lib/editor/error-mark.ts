@@ -1,14 +1,5 @@
-// The error mark of a file (the red bar and tint on a line): the rule, in one place. The mark belongs to the file's
-// last run:
-//  - set when a run of that file (whole or a selection) ends with an error on a line (any rc but 0 and Break's 1);
-//  - cleared when a new run of that same file starts, when the engine is reset or restarted (`lastRun` becomes null,
-//    which clears every mark; a run the reset cut is `lastRun` again in the same step, rc 9998 with no line, so no mark
-//    comes back), and when the marked line is deleted;
-//  - it moves with edits (codemirror.ts maps it through the changes);
-//  - it lives in the tab's editor state: it goes when the tab closes, stays through a rename, and a reload (a new
-//    state) clears it;
-//  - a command-line command and a run of another file leave it alone.
-// No DOM (only @codemirror/state's types), so Node tests it. Editor.tsx applies what these answer.
+// The red mark on a file's line belongs to that file's last run: a command, or a run of another file, leaves it alone.
+
 import type { ChangeSet, Text } from "@codemirror/state";
 import { MapMode } from "@codemirror/state";
 
@@ -16,32 +7,28 @@ import type { LastRun, RunHead } from "#app/types.ts";
 
 const NOTHING: MarkChange = { clear: null, set: null };
 
-/** What to do to the marks: clear none, one file's or all, then set one (the file's path and the run's line). */
 export interface MarkChange {
-  clear: null | "all" | string;
+  clear: null | "all" | string; // a string: one file's path
   set: null | { path: string; line: number };
 }
 
-/** A run starts: the file it runs loses its mark. A command touches no file's mark. */
 export function onRunStart(run: RunHead): MarkChange {
   return run.kind !== "command" && run.path ? { clear: run.path, set: null } : NOTHING;
 }
 
-/** `lastRun` changed: null (the engine is gone: a reset or a restart) clears every mark; a command changes none; a run
- *  of a file clears that file's mark and sets it again on its error line. */
 export function onLastRun(r: LastRun | null): MarkChange {
   if (!r) return { clear: "all", set: null };
   if (r.kind === "command" || !r.path) return NOTHING;
+  // rc 1 is Break, not an error
   const error = r.rc !== 0 && r.rc !== 1 && r.line !== null;
   return { clear: r.path, set: error ? { path: r.path, line: r.line! } : null };
 }
 
-/** Whether `changes` delete the line that starts at `from` in `doc` (the document before them): every character of
- *  it, or, for an empty line, its line break. */
 export function lineDeleted(changes: ChangeSet, doc: Text, from: number): boolean {
   const line = doc.lineAt(from);
   if (line.length === 0) {
-    const at = line.to < doc.length ? line.to : line.from - 1; // its own break, or the one before the last line
+    // an empty line is only its line break: its own, or, for the last line, the one before
+    const at = line.to < doc.length ? line.to : line.from - 1;
     return at >= 0 && changes.mapPos(at, 1, MapMode.TrackAfter) === null;
   }
   return (

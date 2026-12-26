@@ -1,7 +1,3 @@
-// The focus targets of the file tree, Find and the folded list's button, and where the focus goes after a tab closes
-// (controllers/file-tree.ts, controllers/close-focus.ts, controllers/log-find.ts): what each call asks the registry for, and which element takes it.
-// The elements are stand-ins with the members the registry and the requests' `from` rules read.
-
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 
@@ -18,7 +14,6 @@ const { cancel, focusRequest, register, takeRequest } = await import("#app/state
 
 const doc = { activeElement: null as unknown, body: {} as { ownerDocument?: unknown } };
 doc.body.ownerDocument = doc;
-/** An element: `inside` are the selectors its ancestors match (what closest() finds). */
 const fake = ({ shown = true, inside = [] as string[] } = {}) => {
   const el = {
     isConnected: true,
@@ -46,8 +41,6 @@ afterEach(() => {
   findOpen.value = false;
   TS.rovingPath.value = null;
 });
-
-// ---- the tree ----
 
 test("focusRow makes the row the roving one and asks for it by path; focusTree asks for the row in the tab order", () => {
   TS.focusRow("a.do");
@@ -150,21 +143,19 @@ test("rove leaves another target's request alone", () => {
 test("the tree is shown when a row inside it is, not for File actions alone", () => {
   assert.equal(TS.treeShown(), false);
 
-  let at = fake();
-  reg("tree", () => at);
+  let row = fake();
+  reg("tree", () => row);
 
   assert.equal(TS.treeShown(), false, "File actions is not in the tree");
 
-  at = fake({ inside: [TREE], shown: false });
+  row = fake({ inside: [TREE], shown: false });
 
   assert.equal(TS.treeShown(), false, "a row not drawn");
 
-  at = fake({ inside: [TREE] });
+  row = fake({ inside: [TREE] });
 
   assert.equal(TS.treeShown(), true);
 });
-
-// ---- Find ----
 
 test("openFind opens Find and asks the field for the focus from anywhere, once", () => {
   const field = fake();
@@ -180,8 +171,6 @@ test("openFind opens Find and asks the field for the focus from anywhere, once",
   assert.equal(doc.activeElement, field);
   assert.equal(takeRequest("find-field"), false, "a Find drawn again takes no focus");
 });
-
-// ---- after a tab closes ----
 
 const strip = ".file-tabs";
 const open = (...paths: string[]) => {
@@ -218,10 +207,12 @@ test("after the last tab closed the tree's row in the tab order is asked when th
   focusAfterClose();
 
   assert.deepEqual(TS.focusWanted.value, { path: null, anywhere: false });
+
   cancel("tree");
   undo.splice(0).forEach((u) => {
     u();
   });
+
   const editor = fake();
   reg("editor", () => editor);
   doc.activeElement = fake();

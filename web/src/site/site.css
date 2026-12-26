@@ -1,8 +1,4 @@
-/* The landing and commands pages (step 5; docs/design/mockups/landing.html is the drawing). Components are ui.css's; this file
-   holds only these two pages' own layout. The editor page does not load it. */
-
-/* the hidden attribute wins over a component's own display (.btn, .theme): the theme and Copy buttons stay out of sight
-   until the script that makes them work runs, and the filter hides names, lists and their headings */
+/* wins over a component's own display: buttons that need the script stay hidden until it runs */
 [hidden] {
   display: none !important;
 }
@@ -13,8 +9,6 @@ body.site {
   display: flex;
   flex-direction: column;
 }
-/* the bar stays at the top of the window: --bar-h is its height (the commands page's filter sticks under it, and anchors
-   scroll to just below it) */
 html {
   --bar-h: 52px;
   scroll-padding-top: calc(var(--bar-h) + var(--s3));
@@ -41,7 +35,7 @@ html {
   gap: var(--s4);
   font-size: var(--text-sm);
 }
-/* muted links on the surface: the ink is what makes 4.5:1 in both themes, so the nav takes it and underlines on hover */
+/* --ink, not the muted colour: that misses 4.5:1 here */
 .top nav a {
   color: var(--ink);
   text-decoration: none;
@@ -114,23 +108,19 @@ body.landing main {
   margin: 6px 0;
   overflow: hidden;
 }
-/* long commands wrap (at spaces, or anywhere if a part is too long) rather than being cut off */
 .cmd code {
   flex: 1;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .cmd .nb {
-  white-space: nowrap; /* an option stays whole: browsers break after a hyphen */
+  white-space: nowrap; /* browsers break after a hyphen, and an option stays whole */
 }
 .ph {
   color: var(--tok-macro);
   font-weight: var(--w-bold-mono);
 }
-/* Copy fits inside its box: 26 px high, with negative margins that make it take one code line's height, so the box is
-   as high as its text alone (also with a finger: 26 px is above WCAG 2.2's 24 px target size). Its two faces, "Copy"
-   and "Copied" (2 s after a press; the button keeps its name and the live region speaks), share one grid cell, so the
-   button keeps the width of the wider one and nothing moves. */
+/* 26 px high (WCAG 2.2 asks for 24); the negative margins keep the code line's height */
 .cmd .copy {
   display: inline-grid;
   height: 26px;
@@ -178,8 +168,6 @@ body.landing main {
   display: flex;
   flex-direction: column;
 }
-/* the two drawings of code, welcome.do and the run's log, keep their lines: where the column is too narrow for them they
-   scroll sideways (by touch, and by keyboard: each scroller is a named region in the tab order), never the page */
 .landing .file.desktop-only .pane-body,
 .sample-scroll {
   overflow-x: auto;
@@ -194,7 +182,6 @@ body.landing main {
 .sample .echo {
   font-weight: var(--w-bold-mono);
 }
-/* the pitch's first lines in ink: the page's message, not a comment */
 .code .lead {
   color: var(--ink);
 }
@@ -203,17 +190,16 @@ body.landing main {
   display: none;
 }
 
-/* the banner B2 (book+drop+skew): each line slanted, moved right by its height above the last, so the strokes join */
 .landing .art {
   line-height: 1.1;
   margin: 0;
 }
+/* each line moves right by its height above the last one, so the slanted strokes join */
 .landing .art-skew {
   display: block;
   width: max-content;
   transform: translateX(calc(var(--k) * 0.55em)) skewX(-12deg);
 }
-/* in the do-file drawing each banner line is a numbered line: the slanted text sits on the number's line */
 .landing .code .art-ln {
   line-height: 1.1;
 }
@@ -228,7 +214,6 @@ body.landing main {
   text-shadow: 1px 1px 0 var(--border-strong);
 }
 
-/* "Browsers that work": the target of the editor's banner link, under the two columns */
 .browsers {
   grid-column: 1 / -1;
 }
@@ -258,7 +243,6 @@ footer a {
   color: var(--ink);
 }
 
-/* the commands page: one column of text, the names in columns under it */
 .doc {
   flex: 1;
   width: 100%;
@@ -339,7 +323,6 @@ footer a {
     padding: var(--s3);
     gap: var(--s3);
   }
-  /* the phone's first screen: what dofile is, the button, pip install */
   .hero {
     display: block;
     padding: var(--s2) var(--s1) 0;
@@ -390,7 +373,6 @@ footer a {
   }
 }
 
-/* a finger: the links in the bar and the theme button are 44 px high (Copy stays inside its box: above) */
 @media (pointer: coarse) {
   html {
     --bar-h: 69px;
@@ -406,7 +388,6 @@ footer a {
   }
 }
 
-/* below 360 px the bar has no room for the word (it ended at 327.8 px at 320): the icon stays and the aria-label names the button */
 @media (max-width: 359px) {
   .site .theme .label-text {
     display: none;

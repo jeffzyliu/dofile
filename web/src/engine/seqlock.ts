@@ -1,9 +1,13 @@
-// A seqlock over a SharedArrayBuffer: one writer thread changes a region while readers copy it, and a reader can tell
-// whether a write overlapped its copy. Every view of a region lives here, so a write or a read goes through writeSeq or
-// readSeq, which keep the counter's rule. Why the re-check is an Atomics.add: docs/design/lazy-graphics.md, section 3.
+// Two threads share a block of memory: one writes it, the other copies it, and neither can hold the other up with a
+// lock. So the writer keeps a counter, odd while it is writing. A reader notes the counter, copies what it needs, then
+// looks again: if the counter has moved, the copy may be half old and half new, and it is thrown away.
+//
+// That is a seqlock. It works only if everyone keeps to it, so the memory can be reached only through writeSeq and
+// readSeq.
 
 declare const regionTag: unique symbol;
 
+// makes an async callback a type error: it would go on after its read had been checked
 type NotThenable<T> = T extends PromiseLike<unknown> ? never : T extends { then: unknown } ? never : T;
 
 type Views = { words: Int32Array<SharedArrayBuffer>; bytes: Uint8Array<SharedArrayBuffer>; counter: number };
@@ -23,36 +27,24 @@ const isThenable = (value: unknown) =>
 
 const closed = () => new TypeError("a SeqWriter or SeqReader is usable only during its callback");
 
-/** A shared region: Int32 words, the last of them the counter, then bytes. Opaque: its views stay in this module. */
+/** Int32 words, the last of them the counter, then bytes. */
 export type SeqRegion = { readonly [regionTag]: true };
 
-/** What a write may do; it stages, writeSeq applies. Usable only during the callback. */
 export type SeqWriter = {
-  /** @param at - a word below the counter's index, else a RangeError */
   setWord(at: number, value: number): undefined;
-  /** The bytes from the start of the region's bytes; at most `roomBytes` of them, else a RangeError. */
   setBytes(source: Uint8Array): undefined;
-  /** How many bytes the region has after its words. */
   readonly roomBytes: number;
 };
 
-/** What a read may do. Usable only during the callback; it hands out numbers and copies, never views. */
 export type SeqReader = {
   readWord(at: number): number;
-  /** A copy of the first `count` bytes, `count` clamped to the room (a torn length cannot throw or read past it). */
+  /** A copy. `count` is clamped to the room, as a length read in mid-write can be anything. */
   readBytes(count: number): Uint8Array<ArrayBuffer>;
 };
 
-/**
- * A whole snapshot read at count `seq`, or busy: none could be had within the time given. A busy `seq` is the count the
- * last try began at, so a waitSeq on it returns when that try's write ends, at once if it already has.
- */
+/** When busy, `seq` is the count the last try began at: waitSeq on it returns once that write has ended. */
 export type SeqRead<T> = { seq: number; value: T } | { seq: number; busy: true };
 
-/**
- * Each thread wraps the buffer it holds once.
- * @param wordCount - the Int32 words at the start, the counter last
- */
 export function seqRegion(sab: SharedArrayBuffer, wordCount: number): SeqRegion {
   if (!Number.isInteger(wordCount) || wordCount < 1 || wordCount * 4 > sab.byteLength)
     throw new RangeError(`a region of ${sab.byteLength} bytes cannot hold ${wordCount} words`);
@@ -65,15 +57,13 @@ export function seqRegion(sab: SharedArrayBuffer, wordCount: number): SeqRegion 
   return region;
 }
 
-/**
- * The only write. The callback stages its writes synchronously; then the counter goes odd, the writes are applied, the
- * counter goes even, and the waiters are woken. A throw or a thenable from the callback writes nothing.
- */
+/** The callback only stages its writes, so one that throws changes nothing. */
 export function writeSeq(region: SeqRegion, write: (writer: SeqWriter) => undefined): void {
   const { words, bytes, counter } = viewsOf(region);
   const staged = new Map<number, number>();
   let source: Uint8Array | null = null;
   let open = true;
+
   const writer: SeqWriter = {
     setWord(at, value) {
       if (!open) throw closed();
@@ -109,8 +99,8 @@ export function writeSeq(region: SeqRegion, write: (writer: SeqWriter) => undefi
 }
 
 /**
- * The only read: a whole snapshot, or busy when none could be had within `waitMs` (0: one attempt, no wait, so the
- * page's main thread may call it). The callback may run more than once, so it must have no side effects.
+ * The callback may run more than once, so it must have no side effects. With `waitMs` 0 it never blocks, which the
+ * page's main thread needs.
  */
 export function readSeq<T>(region: SeqRegion, read: (reader: SeqReader) => NotThenable<T>, waitMs: number): SeqRead<T> {
   const { words, bytes, counter } = viewsOf(region);
@@ -118,7 +108,6 @@ export function readSeq<T>(region: SeqRegion, read: (reader: SeqReader) => NotTh
   for (;;) {
     const seq = Atomics.load(words, counter);
     if (seq & 1) {
-      // a write is under way; its notify ends the wait
       const left = deadline - performance.now();
       if (left <= 0) return { seq, busy: true };
       Atomics.wait(words, counter, seq, left);
@@ -137,6 +126,7 @@ export function readSeq<T>(region: SeqRegion, read: (reader: SeqReader) => NotTh
         return bytes.slice(0, count > 0 ? Math.min(count, bytes.length) : 0);
       },
     };
+
     let value: T | undefined;
     let thrown: { error: unknown } | null = null;
     try {
@@ -147,20 +137,21 @@ export function readSeq<T>(region: SeqRegion, read: (reader: SeqReader) => NotTh
       open = false;
     }
 
-    // A read-modify-write, not a load: a load would not keep the copy's plain reads before it
+    // an add, not a load: a load could run before the copy's plain reads end (docs/design/lazy-graphics.md, section 3)
     const now = Atomics.add(words, counter, 0);
     if (now !== seq) {
-      // a write overlapped the copy: thrown away, a throw too (it read torn data)
+      // even a throw does not count: it read torn data
       if (performance.now() >= deadline) return { seq, busy: true };
       continue;
     }
+
     if (thrown) throw thrown.error;
     if (isThenable(value)) throw new TypeError("readSeq's callback must be synchronous");
     return { seq, value: value as T };
   }
 }
 
-/** Block up to `waitMs` while the counter is still `seq` (a worker only; returns at once if it moved). */
+/** Blocks, so for a worker only. */
 export function waitSeq(region: SeqRegion, seq: number, waitMs: number): void {
   const { words, counter } = viewsOf(region);
   Atomics.wait(words, counter, seq, waitMs);

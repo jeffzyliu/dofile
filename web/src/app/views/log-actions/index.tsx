@@ -1,6 +1,4 @@
-// The Log head's actions (docs/design/SPEC.md, section 3.5): three links (.log-link) and one "Log actions" ⋯ menu
-// button (.log-more); ui.css shows one by a container query on the head's width (the unsplit head only), so the tabs
-// are never clipped. The phone hides the Log head, so the same menu is the "Log ⋯" button in its strip.
+// ui.css shows the three links or the one menu, by the head's width, so the tabs are never clipped.
 
 import { saveAs } from "#app/lib/files/save-as.ts";
 import { plainLog } from "#app/lib/log/classify.ts";
@@ -19,12 +17,10 @@ function downloadLog() {
   saveAs(new Blob([plainLog(log.value)], { type: "text/plain" }), "dofile.log");
 }
 
-/** Asks first (ClearLogDialog): the log and the graphs cannot be brought back. */
 const askClearLog = () => {
   openDialog({ d: "clear-log" });
 };
 
-/** The Log head's actions as menu items, in the head's order. */
 const logMenuItems = (): MenuItem[] => [
   { label: "Find", onSelect: () => openFind(null) },
   { label: "Download log", onSelect: downloadLog },

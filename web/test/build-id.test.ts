@@ -1,6 +1,3 @@
-// The build's identity (scripts/build-id.ts): the stale-snapshot check and the id given to the page and the list. No
-// Vite, no snapshot needed.
-
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,6 +18,7 @@ const manifest = (more: Partial<BuildInputs>) => ({ ...CURRENT, built: 1, optimi
 
 test("a build with a stale snapshot fails with the reason: another wheel, extra wheel, Pyodide, or no extra-wheel record", () => {
   assert.equal(staleness(manifest({}), CURRENT), null, "a snapshot of these inputs is current");
+
   const cases: [string, Partial<BuildInputs>, RegExp][] = [
     [
       "another dofile wheel",
@@ -43,18 +41,20 @@ test("a build with a stale snapshot fails with the reason: another wheel, extra 
       /the Pyodide version differs \(snapshot 314\.0\.6, build 314\.0\.7\)/,
     ],
   ];
+
   const { extraWheels: _, ...old } = manifest({});
   cases.push([
     "a manifest from before the extra wheels were recorded",
     old,
     /the snapshot has no record of the extra wheels/,
   ]);
+
   for (const [what, record, reason] of cases) {
     const why = staleness(record, CURRENT);
     assert.match(why ?? "", reason, what);
     assert.match(why!, /^the snapshot is stale: .*Run `npm run snapshot` in web\/$/, what);
   }
-  // more than one difference: each is said
+
   assert.match(
     staleness(manifest({ wheelHash: "c".repeat(64), pyodide: "1" }), CURRENT)!,
     /dofile wheel differs.*; the Pyodide version differs/,
@@ -71,6 +71,7 @@ test("buildId: the same stamp and inputs give the same id, whatever the order of
     id,
     "the wheel's name is not part of it; its hash is",
   );
+
   for (const other of [
     buildId("t", two),
     buildId("s", { ...two, wheelHash: "z" }),
@@ -80,14 +81,12 @@ test("buildId: the same stamp and inputs give the same id, whatever the order of
   ]) {
     assert.notEqual(other, id);
   }
-  // a record from before the extra wheels were recorded (an older snapshot): an id, never a page's
+
   const { extraWheels: _, ...old } = two;
   assert.match(buildId("s", old), /^[0-9a-f]{64}$/);
   assert.notEqual(buildId("s", old), buildId("s", { ...two, extraWheels: {} }));
 });
 
-// writeStartFiles (the build's last step) on a folder like dist/: the page, and a snapshot with its record. Synthetic
-// inputs: no real wheel or snapshot is needed.
 test("writeStartFiles: a stale snapshot fails the build and writes nothing; a current one gives the list the build id and leaves no manifest.json; no snapshot is built: null", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "dofile-start-files-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -106,7 +105,6 @@ test("writeStartFiles: a stale snapshot fails the build and writes nothing; a cu
   };
   writeFileSync(`${dir}/snapshot/manifest.json`, JSON.stringify(record));
 
-  // (a) a snapshot of another Pyodide: the build fails, says why, and changes nothing
   const stale = { ...record, pyodide: "314.0.6" };
   assert.throws(
     () => writeStartFiles(dir, { stamp: "s", inputs: CURRENT, manifest: stale }),
@@ -117,8 +115,8 @@ test("writeStartFiles: a stale snapshot fails the build and writes nothing; a cu
   assert.equal(existsSync(`${dir}/snapshot/manifest.json`), true, "the manifest kept");
   writeFileSync(`${dir}/stage.json`, "{}");
 
-  // (b) a current snapshot: the list carries the id the page compiles in, and the manifest is not left to be deployed
   const list = writeStartFiles(dir, { stamp: "s", inputs: CURRENT, manifest: record });
+
   assert.equal(list.buildId, buildId("s", CURRENT));
   assert.equal(list.built, 1234);
   assert.deepEqual(JSON.parse(readFileSync(`${dir}/start-files.json`, "utf8")), list);
@@ -130,7 +128,6 @@ test("writeStartFiles: a stale snapshot fails the build and writes nothing; a cu
   assert.equal(existsSync(`${dir}/stage.json`), false, "so is the staging record");
   assert.match(readFileSync(`${dir}/index.html`, "utf8"), /<meta name="dofile-engine-bytes" content="\d+">/);
 
-  // (c) no snapshot: the list says so, and so does the dev server's list
   assert.deepEqual(
     [writeStartFiles(dir, { stamp: "s", inputs: CURRENT, manifest: null })].map((l) => [
       l.built,
@@ -140,7 +137,6 @@ test("writeStartFiles: a stale snapshot fails the build and writes nothing; a cu
     [[null, null, null]],
   );
 
-  // a snapshot with no extraWheels: the dev server's list has an id, not the page's, rather than throwing
   const { extraWheels: _, ...old } = record;
   const dev = listStartFiles(dir, { stamp: "s", manifest: old as typeof record });
   assert.match(dev.buildId!, /^[0-9a-f]{64}$/);

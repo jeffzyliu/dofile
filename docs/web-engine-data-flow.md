@@ -44,7 +44,7 @@ Worker, and the dofile interpreter runs inside that Python. As a kitchen behind 
 ```mermaid
 flowchart TD
   M["Wiring, the only place that constructs<br/>main.tsx"]
-  V["Views: buttons, editor, log<br/>app/*.tsx"]
+  V["Views: buttons, editor, log<br/>app/views/, app/ui/"]
   ST["State: one module of signals per owner<br/>app/state/"]
   RUN["Run controller<br/>app/controllers/run.ts"]
   ENG["Engine controller<br/>app/controllers/engine.ts"]
@@ -92,19 +92,20 @@ What each file owns and talks to: section 2.2.
 
 ## 2.1 Conventions you need first
 
-- **TypeScript everywhere.** `engine/`, `app/*.ts` and the tests are `.ts` files that Node runs by removing the types:
+- **TypeScript everywhere.** `engine/`, `app/`'s `.ts` files and the tests are files that Node runs by removing the types:
   imports spell the `.ts` extension and only erasable syntax is used (`npm run check` enforces it). `engine/` has no
-  framework and no DOM, and never imports `app/`. `app/*.ts` controllers import `@preact/signals-core`. Only `.tsx` views
-  import Preact, and no `.ts` file imports a `.tsx`.
+  framework and no DOM, and never imports `app/`. The state modules and controllers import `@preact/signals-core`. Only
+  `views/`, `ui/`, the entry `main.tsx` and the test hook (`dev/test-hook.ts`) import Preact, and no `.ts` file imports a `.tsx`.
 - **One machine decides.** `engine/machine.ts` holds the sixteen states, the events, the effects and
-  `transition(machine, event)`, one pure function with no clock, timer or signal that imports only types. No counter, flag
-  or comparison of state names outside it decides a state. SPEC section 5's transition matrix is generated from it, and a
+  `transition(machine, event)`, one pure function with no clock, timer or signal that imports only types. No counter or flag
+  outside it decides a state. SPEC section 5's transition matrix is generated from it, and a
   test compares the two.
 - **Signals.** `signal(x)` is an observable cell (`.value` reads and writes); a component that reads `.value` re-renders on
   change. A signal with one owner is a `ReadonlySignal`: views cannot assign it, and its owner writes it through a writer
   object (`engineWriter`, `runWriter`, `filesWriter`) that only the owner imports.
 - **Views never touch the transport or the machine.** They call controller actions (`engine.start()`, `run.runCode()`) and
-  read signals. The one exception by design is the file store, which views call directly.
+  read signals. The one exception by design is the file store, which views read directly; every
+  write goes through a turn (`app/controllers/file-turns.ts`).
 - **Errors are classified by fields, never by text.** Transport errors carry `kind`
   (`failed | failed-twice | updated | reset | stopped | no-engine | op`), plus `reason` and the worker's error `name`.
   Messages are for the console.
@@ -117,7 +118,7 @@ What each file owns and talks to: section 2.2.
 | Layer | File | Owns | Talks to |
 |---|---|---|---|
 | Wiring | `main.tsx` | nothing durable; builds the one transport and engine lock, connects the controllers (`connectFiles`, `connectRun`, `connectEngine`), starts the page's effects (`startTheme()`, `startClock()`, `startDocuments()`) and calls `open()`. Nothing else constructs or connects | everything, once, at load |
-| Views | `app/**/*.tsx` | nothing durable | controllers, `state/`, `store` |
+| Views | `app/views/`, `app/ui/` | nothing durable | controllers, `state/`, `store` |
 | State | `app/state/` | all signals | nobody |
 | Run controller | `app/controllers/run.ts`: runs code, stores what a run leaves; reads no engine state | `log`, `lastRun`, `results`, `macros`, `data`, `rows`, `memory`, `graphs`, `history` | engine controller (`run`, `call`), `files.ts` |
 | Engine controller | `app/controllers/engine.ts`: the machine's one caller; feeds events in, performs the effects, writes `engine` from the machine's state | `engine`, the reset banner, the Break timer and the download's abort handle | machine, transport, engine lock, `files.ts`, `run.ts` (through its handlers) |
@@ -132,7 +133,7 @@ What each file owns and talks to: section 2.2.
 | Python | `src/dofile/browser.py`: the functions the worker calls; each returns JSON text | one `Engine` | `engine.py`, OpenDTA |
 | Store | `engine/store.ts` | IndexedDB database `dofile`: `info`, `data`, `pending` | used by page and worker |
 | Engine lock | `engine/lock.ts`: the one-engine lock and the "keep my files" request | the Web Lock | engine controller |
-| Snapshot | `engine/snapshot.ts`: snapshot restore and download cache helpers | nothing durable | Cache |
+| Snapshot | `engine/snapshot.ts`: snapshot restore and download cache helpers (`engine/snapshot-build.ts`, the build half, is not in the page) | nothing durable | Cache |
 | Types | `engine/types.ts`: shared types, among them the worker protocol's op map | nothing | nobody |
 
 ## 2.3 The wire protocol
@@ -240,7 +241,7 @@ Points that are not obvious:
   would then fetch whatever build the site has now. A start the visitor begins reuses the list `download()` just checked.
 - **Pyodide's loader fetches its own files.** The worker's start (`engine/worker-boot.ts`) temporarily replaces `fetch` (`watchFetch`) so those requests
   hit the Cache first, and a failed fetch rejects the start instead of hanging.
-- **Stage names** arrive as typed ids; the words are the controller's (`stageWords`, `stageStatus`).
+- **Stage names** arrive as typed ids; the words are the page's (`stageNow`, `stageStatus` in `app/lib/engine/status-words.ts`).
 
 ## 2.5 Flow: one run
 
@@ -292,7 +293,7 @@ Details:
 - **The Python call is synchronous.** `browser.run` blocks the worker's thread until the code ends. Streaming works because
   Python calls the JavaScript `on_output` callback, which posts a message. Any op posted during a run (a `sync`, a read op)
   waits in the queue.
-- **Results cross as JSON text**, one `JSON.parse`. Graphs are base64 PNGs inside it. Matrices are sent as sizes only
+- **Results cross as JSON text**, one `JSON.parse` and no Python-to-JavaScript conversion of each value. Graphs are base64 PNGs inside it. Matrices are sent as sizes only
   (`"3x3"`); values are fetched with the `matrix` op.
 - **Stream, then replace.** The chunks are a preview. When the result arrives, `run.ts` replaces the text item with
   `result.log` and never appends, because the stream can stop short (log cap) and notes can be added after the run. A result
@@ -365,7 +366,7 @@ After every run (`applyRun(changes)`) it writes the run's changes and takes the 
   `crashed` with cause `folder`, and the same reset.
 - If the worker cannot open the store, it still mounts, with an empty `/work` and `startup.storeError` (the error's name and
   message, and `cause`: `open` or `copy`, where it failed); the transport detaches the store from that worker, so the page's changes stay in the store and do not reach
-  `/work`, and says `started` with `storeFailed`: the machine adds the `store-failed` banner. A `VersionError` (another
+  `/work`, and says `started` with `storeFailure`: the machine adds the `store-failed` banner. A `VersionError` (another
   page of a newer build upgraded the database) is `start-failed` with reason `updated` instead: only a reload helps.
 
 ## 2.7 Flow: Break, reset, crash
@@ -417,7 +418,8 @@ every tab owns the engine.
 
 Several asynchronous things can overlap (a start, a reset during the start, a lost lock, an aborted download). One rule
 handles them: **a ticket.** The machine issues a number for each request (the engine lock, the cache check, the download, the
-list fetch and each worker, each take-over); a state holds at most one; every answer carries the ticket of the effect it
+list fetch, each worker, each take-over; the worker after a list fetch keeps the fetch's ticket, and a run answers under its
+worker's); a state holds at most one; every answer carries the ticket of the effect it
 answers, and `transition()` first drops an answer whose ticket is not the state's. A dropped answer, and an event not valid
 in its state, change nothing and are recorded (`drops()`, the last 200).
 

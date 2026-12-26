@@ -1,8 +1,6 @@
-// The bars over an open .csv, .tsv or .log in the editor (docs/design/SPEC.md, section 3.11). Draws nothing for other
-// files (a .dta tab's bars are views/dta/index.tsx's).
 import { useEffect, useState } from "preact/hooks";
 
-import { baseName, extOf, rowCount } from "#app/lib/files/tree.ts";
+import { baseName, extOf, rowCountText } from "#app/lib/files/tree.ts";
 import { fileCommand } from "#stata/quote.ts";
 
 import { files, fresh } from "#app/state/files.ts";
@@ -18,21 +16,23 @@ import { Icon } from "#app/ui/controls/Icon.tsx";
 
 const TABLE = new Set([".csv", ".tsv"]);
 
-/** The row count of a table file, read again when the store's copy changes (its size or time in `files`). */
 function useRows(path: string | null) {
   const info = files.value.find((f) => f.path === path);
   const [rows, setRows] = useState<string | null>(null);
+
   useEffect(() => {
     setRows(null);
     if (!path || !info) return;
+
     let live = true;
     store.read(path).then(
       (bytes) => {
         const text = decodeText(bytes);
-        if (live) setRows(text === null ? null : rowCount(text));
+        if (live) setRows(text === null ? null : rowCountText(text));
       },
       () => {},
     );
+
     return () => {
       live = false;
     };
@@ -43,11 +43,13 @@ function useRows(path: string | null) {
 export function FileBar() {
   const tab = tabs.value.find((t) => t.path === activeTab.value && t.kind === "text");
   const ext = tab ? extOf(tab.path) : "";
-  const table = TABLE.has(ext);
-  const rows = useRows(table && tab ? tab.path : null);
-  if (!tab || !(table || ext === ".log")) return null;
+  const isTable = TABLE.has(ext);
+  const rows = useRows(isTable && tab ? tab.path : null);
+  if (!tab || !(isTable || ext === ".log")) return null;
+
   const path = tab.path;
-  if (!table)
+
+  if (!isTable)
     return (
       <div class="filebar">
         <span class="what">
@@ -59,13 +61,14 @@ export function FileBar() {
           type="button"
           class="head-link"
           onClick={() => {
-            downloadEntry(path);
+            void downloadEntry(path);
           }}
         >
           Download
         </button>
       </div>
     );
+
   const made = fileCommand("import delimited", path);
   return (
     <>

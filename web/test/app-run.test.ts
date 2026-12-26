@@ -1,12 +1,10 @@
-// The run controller (src/app/controllers/run.ts): the log, graphs, history, rows, toasts and banners.
-
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
 import type { RunHead } from "#app/types.ts";
 import type { Results } from "#engine/types.ts";
 
-import { sleep } from "./harness.ts";
+import { sleep } from "./helpers.ts";
 import type { Later } from "./wiring.ts";
 import {
   addFileGraph,
@@ -49,6 +47,7 @@ test("Clear log keeps the head (the banner and versions a fresh page shows) and 
     { t: "text", runId: 1, text: ". display 1\n1\n" },
     { t: "note", text: "n" },
   ];
+
   clearLog();
   assert.deepEqual(logItems(), [{ t: "head" }]);
 });
@@ -57,36 +56,47 @@ test("canClearLog: false for the head alone and for a streaming run's text; true
   const graph = { n: 1, png: "P", theme: "light", from: "run" } as const;
   writable(S.log).value = [{ t: "head" }];
   assert.equal(canClearLog(), false, "a fresh page");
+
   writable(S.log).value = [{ t: "head" }, { t: "text", runId: 1, text: "1\n", streaming: true }];
   assert.equal(canClearLog(), false, "only the streaming run's text, which clearLog keeps");
+
   writable(S.log).value = [{ t: "head" }, { t: "text", runId: 1, text: "1\n" }];
   assert.equal(canClearLog(), true, "run text");
+
   writable(S.log).value = [{ t: "head" }, { t: "note", text: "n" }];
   assert.equal(canClearLog(), true, "a note");
+
   writable(S.log).value = [
     { t: "head" },
     { t: "runhead", run: { kind: "file", path: "a.do", fresh_locals: true }, first: false },
   ];
   assert.equal(canClearLog(), true, "a run-head");
+
   writable(S.log).value = [{ t: "head" }];
   writable(S.graphs).value = [graph];
   assert.equal(canClearLog(), true, "a graph alone");
+
   clearLog();
   assert.equal(canClearLog(), false, "after Clear log there is nothing more to clear");
 });
 
 test("Clear log during a run keeps the run's text item, so its log still arrives; the graph numbers start again", async () => {
-  writable(S.log).value = []; // this test counts the log's items: it starts with none, not with the head
+  writable(S.log).value = [];
   await readyEngine();
   const done = runCode("x", FILE);
-  client.run1.onLog("1\n");
+
+  client.latestRun.onLog("1\n");
   clearLog();
   assert.deepEqual(
     logItems().map((i) => i.t),
     ["text"],
   );
-  client.run1.done.ok(result({ log: "1\n2\n", images: ["PNG"], graph_commands: ["scatter y x"], graph_lines: [1] }));
+
+  client.latestRun.done.resolve(
+    result({ log: "1\n2\n", images: ["PNG"], graph_commands: ["scatter y x"], graph_lines: [1] }),
+  );
   await done;
+
   assert.equal(logItems()[0].text, "1\n2\n");
   assert.equal(S.graphs.value[0].n, 1);
 });
@@ -96,10 +106,12 @@ test("a run whose op failed in the worker (run-failed) is not a reset: rc 9998 w
   await heard();
   writable(S.results).value = { e: {}, r: {}, e_changed: true, r_changed: false } as unknown as Results;
   const before = client.calls.length;
+
   const done = runCode("x", FILE);
-  client.run1.onLog("partial\n");
-  client.run1.done.no(failure("no memory for the result", { kind: "op", name: "PythonError" }));
+  client.latestRun.onLog("partial\n");
+  client.latestRun.done.reject(failure("no memory for the result", { kind: "op", name: "PythonError" }));
   const r = (await done)!;
+
   assert.deepEqual([r.rc, r.kind, r.error], [9998, "run-failed", "no memory for the result"]);
   state("ready");
   assert.equal(client.worker.ended, null, "the worker stays");
@@ -119,14 +131,16 @@ test("a run whose op failed but whose files were kept is followed as any run: th
   D.addText("edited.txt", "old");
   D.update("edited.txt", { changes: { from: 0, insert: "mine " } });
   for (const path of ["clean.txt", "edited.txt"]) store.texts.set(path, "the run's");
+
   const done = runCode("x", FILE);
   const saved = {
     files: ["clean.txt", "edited.txt"].map((name) => ({ name, status: "modified", bytes: 9 })),
     skipped: ["d/lost.txt"],
     store_error: "big.dta (no room)",
   };
-  client.run1.done.no(failure("no memory for the result", { kind: "op", name: "PythonError", saved }));
+  client.latestRun.done.reject(failure("no memory for the result", { kind: "op", name: "PythonError", saved }));
   const r = (await done)!;
+
   assert.deepEqual([r.rc, r.kind, r.error], [9998, "run-failed", "no memory for the result"]);
   assert.deepEqual(["clean.txt", "edited.txt"].map(D.textOf), ["the run's", "mine old"]);
   assert.deepEqual(banners(), [{ b: "run-changed", path: "edited.txt" }]);
@@ -138,11 +152,13 @@ test("a run whose op failed but whose files were kept is followed as any run: th
 test("a run's graphs keep the theme the run was sent, not the one at its end", async () => {
   await readyEngine();
   S.setTheme("light");
+
   const done = runCode("x", FILE);
-  assert.equal(client.run1.args.plot_theme, "light");
+  assert.equal(client.latestRun.args.plot_theme, "light");
   S.setTheme("dark");
-  client.run1.done.ok(result({ images: ["PNG"], graph_commands: ["scatter y x"], graph_lines: [1] }));
+  client.latestRun.done.resolve(result({ images: ["PNG"], graph_commands: ["scatter y x"], graph_lines: [1] }));
   await done;
+
   assert.equal(S.graphs.value.at(-1)!.theme, "light");
 });
 
@@ -150,7 +166,7 @@ test("a rename during a run: the run's end and the last run carry the new path",
   await readyEngine();
   const done = runCode("x", FILE);
   S.runMoved("a.do", "b.do");
-  client.run1.done.ok(result({ rc: 111, error_line: 1 }));
+  client.latestRun.done.resolve(result({ rc: 111, error_line: 1 }));
   await done;
   assert.equal(S.lastRun.value?.path, "b.do");
   assert.equal(logItems().find((i) => i.t === "text")!.end!.path, "b.do");
@@ -162,41 +178,47 @@ test("each run's text item keeps how it ended (rc, line, skipped, store_error) a
   D.addText("clean.do", "");
   D.update("clean.do", { changes: { from: 0, insert: "edited" } });
   const head: RunHead = { kind: "selection", path: "a.do", lines: [5, 9], fresh_locals: false };
+
   const done = runCode("x", head);
   assert.deepEqual(logItems().find((i) => i.t === "text")!.unsaved, ["clean.do"]);
-  client.run1.done.ok(result({ rc: 1, error_line: 2, skipped: ["gone/out.csv"], store_error: "quota" }));
+  client.latestRun.done.resolve(result({ rc: 1, error_line: 2, skipped: ["gone/out.csv"], store_error: "quota" }));
   await done;
+
   const end = logItems().find((i) => i.t === "text")!.end;
   assert.deepEqual(
     { ...end, seconds: 0 },
     { ...head, rc: 1, line: 6, seconds: 0, skipped: ["gone/out.csv"], store_error: "quota" },
   );
   assert.equal(S.lastRun.value, end, "lastRun is the same record");
+
   runCode("y", FILE);
   assert.equal(logItems().filter((i) => i.t === "text")[0].end!.rc, 1, "an older run keeps its own");
-  client.run1.done.ok(result());
+  client.latestRun.done.resolve(result());
 });
 
 test("runCommand: added to history (not twice in a row), run as a command with the locals kept, no run-head", async () => {
   await readyEngine();
   const heads = logItems().filter((i) => i.t === "runhead").length;
+
   assert.equal(runCommand("  summarize  ").how, "started");
   assert.deepEqual(S.history.value, ["summarize"]);
-  assert.deepEqual([client.run1.args.code, client.run1.args.fresh_locals], ["summarize", false]);
+  assert.deepEqual([client.latestRun.args.code, client.latestRun.args.fresh_locals], ["summarize", false]);
   assert.equal(logItems().filter((i) => i.t === "runhead").length, heads);
-  client.run1.done.ok(result());
+
+  client.latestRun.done.resolve(result());
   await sleep(5);
+
   const again = runCommand("summarize");
   assert.deepEqual(S.history.value, ["summarize"]);
-  client.run1.done.ok(result());
+  client.latestRun.done.resolve(result());
   assert.equal((await again.done)!.rc, 0, "done resolves with the result");
+
   const empty = runCommand("   ");
   assert.equal(empty.how, "refused");
   assert.equal(await empty.done, null);
 });
 
 test("runCommand: a command that does not run is not in history (so the field keeps it): refused, with no engine too, where it opens no prompt; one that runs is, an error too", async () => {
-  // the page load: refused, in both of its states
   setUp();
   engine.open();
   assert.deepEqual([S.engine.value.s, runCommand("display 1").how], ["checking-lock", "refused"]);
@@ -205,17 +227,17 @@ test("runCommand: a command that does not run is not in history (so the field ke
   await readyEngine();
   const first = runCommand("regress y x");
   assert.equal(first.how, "started");
-  // a run is on: refused, nothing sent, history unchanged
+
   const busy = runCommand("describe");
   assert.equal(busy.how, "refused");
   assert.equal(await busy.done, null);
   assert.equal(client.worker.runs.length, 1);
   assert.deepEqual(S.history.value, ["regress y x"]);
-  client.run1.done.ok(result({ rc: 111, log: "r(111);\n" }));
+
+  client.latestRun.done.resolve(result({ rc: 111, log: "r(111);\n" }));
   await first.done;
   assert.deepEqual(S.history.value, ["regress y x"], "a command that ran and failed stays in history");
 
-  // starting (a reset): refused
   engine.reset();
   state("starting-list");
   assert.equal(runCommand("summarize").how, "refused");
@@ -228,8 +250,6 @@ test("runCommand: a command that does not run is not in history (so the field ke
     { type: "run", row: "starting-worker", why: "not-valid" },
   ]);
 
-  // no engine (declined): refused, no prompt, not in history, nothing sent; the same while the prompt asks; once the
-  // engine is ready, nothing runs until the command is run again
   await load();
   engine.decline();
   writable(S.history).value = [];
@@ -238,6 +258,7 @@ test("runCommand: a command that does not run is not in history (so the field ke
   assert.equal(await refused.done, null);
   assert.equal(S.dialog.value, null, "a command with no engine opens no prompt");
   assert.deepEqual(S.history.value, [], "a command that did not run is not in history");
+
   startEngine();
   assert.deepEqual(S.dialog.value, { d: "download" });
   assert.equal(runCommand("summarize").how, "refused", "asking: refused");
@@ -246,16 +267,18 @@ test("runCommand: a command that does not run is not in history (so the field ke
     { type: "run", row: "declined", why: "not-valid" },
     { type: "run", row: "asking", why: "not-valid" },
   ]);
+
   engine.start();
   await begin();
   client.worker.reply({ type: "started" });
   await tick();
   state("ready");
   assert.equal(client.worker.runs.length, 0, "nothing ran once the engine was ready");
+
   const again = runCommand("use wages");
   assert.equal(again.how, "started");
   assert.deepEqual(S.history.value, ["use wages"]);
-  client.run1.done.ok(result());
+  client.latestRun.done.resolve(result());
   assert.equal((await again.done)?.rc, 0);
 });
 
@@ -268,7 +291,9 @@ test('moreRows(): "Show 50 more" appends the next rows to `rows`; nothing is app
     more,
     rows: Array.from({ length: n }, (_, i) => [`${offset + i + 1}`, "abc"]),
   });
+
   assert.equal(await moreRows(), false, "no rows yet");
+
   const first = page(0, 50, 70);
   writable(S.rows).value = first;
   const answers: Later<unknown>[] = [];
@@ -278,9 +303,10 @@ test('moreRows(): "Show 50 more" appends the next rows to `rows`; nothing is app
     answers.push(a);
     return a;
   }) as typeof client.query;
+
   const more = moreRows();
   assert.deepEqual(client.calls.at(-1), ["browse", { offset: 50, limit: 50 }], "from the next offset");
-  answers[0].ok(page(50, 50, 20));
+  answers[0].resolve(page(50, 50, 20));
   assert.equal(await more, true);
   assert.deepEqual(
     [
@@ -290,19 +316,21 @@ test('moreRows(): "Show 50 more" appends the next rows to `rows`; nothing is app
     [100, 20],
   );
   assert.deepEqual((S.rows.value as typeof first).rows[50], ["51", "abc"]);
-  // a run replaced `rows` while the request was on its way: the answer is dropped
-  const second = S.rows.value;
+
   const late = moreRows(20);
   assert.deepEqual(client.calls.at(-1), ["browse", { offset: 100, limit: 20 }]);
-  writable(S.rows).value = page(0, 50, 70); // refreshData(), after a run
-  answers[1].ok(page(100, 20, 0));
+  const replaced = page(0, 50, 70);
+  writable(S.rows).value = replaced;
+  answers[1].resolve(page(100, 20, 0));
   assert.equal(await late, false);
-  assert.notEqual(S.rows.value, second);
+  assert.equal(S.rows.value, replaced);
   assert.equal((S.rows.value as typeof first).rows.length, 50);
-  // the engine was reset meanwhile: the call rejects, and nothing is written
+
   const cut = moreRows();
-  answers[2].no(failure("session reset", { kind: "reset" }));
+  answers[2].reject(failure("session reset", { kind: "reset" }));
   assert.equal(await cut, false);
+  assert.equal(S.rows.value, replaced, "nothing is written");
+
   writable(S.rows).value = page(100, 20, 0);
   assert.equal(await moreRows(), false, "no more rows: nothing is asked");
   assert.equal(answers.length, 3);
@@ -313,7 +341,9 @@ test("addFileGraph: the same .png opened again replaces its entry (new image, sa
   const a = addFileGraph("a.png", "A1");
   addFileGraph("b.png", "B");
   assert.equal(S.graphIndex.value, 1);
+
   const again = addFileGraph("a.png", "A2");
+
   assert.deepEqual(
     S.graphs.value.map((g) => [g.n, g.path, g.png]),
     [
@@ -330,8 +360,9 @@ test("addFileGraph: the same .png opened again replaces its entry (new image, sa
 test("a run's graphs take the run's theme, whatever colors their commands name", async () => {
   await readyEngine();
   S.setTheme("dark");
+
   const done = runCode("x", FILE);
-  client.run1.done.ok(
+  client.latestRun.done.resolve(
     result({
       images: ["A", "B"],
       graph_commands: ["scatter y x", "scatter y x, mcolor(black)"],
@@ -339,21 +370,26 @@ test("a run's graphs take the run's theme, whatever colors their commands name",
     }),
   );
   await done;
+
   assert.deepEqual(
     S.graphs.value.map((g) => g.theme),
     ["dark", "dark"],
   );
+
   S.setTheme("system");
 });
 
 test("addFileGraph: a .png gets the next number after the run's graphs; graphs keep the last 20, so look one up by n", async () => {
   await readyEngine();
+
   const done = runCode("x", FILE);
-  client.run1.done.ok(result({ images: ["A", "B"], graph_commands: ["a", "b"], graph_lines: [1, 2] }));
+  client.latestRun.done.resolve(result({ images: ["A", "B"], graph_commands: ["a", "b"], graph_lines: [1, 2] }));
   await done;
+
   const g = addFileGraph("plots/p.png", "PNG");
   assert.deepEqual([g.n, g.from, g.path], [3, "file", "plots/p.png"]);
   assert.equal(S.graphs.value[S.graphIndex.value], g);
+
   for (let i = 0; i < MAX_GRAPHS; i++) addFileGraph(`p${i}.png`, "PNG");
   assert.equal(S.graphs.value.length, MAX_GRAPHS);
   assert.equal(
@@ -367,11 +403,13 @@ test("addFileGraph: a .png gets the next number after the run's graphs; graphs k
 test("showToast, holdToast; addBanner replaces one of a kind and path, dismiss removes it", async () => {
   await heard();
   mock.timers.enable({ apis: ["setTimeout"] });
+
   try {
     S.showToast("Saved a.do");
     assert.equal(S.toast.value, "Saved a.do");
     mock.timers.tick(50);
     assert.equal(S.announce.value, "Saved a.do", "the live region says it too");
+
     S.holdToast(true);
     mock.timers.tick(10_000);
     assert.equal(S.toast.value, "Saved a.do", "kept while the pointer is on it");
@@ -380,7 +418,7 @@ test("showToast, holdToast; addBanner replaces one of a kind and path, dismiss r
     assert.equal(S.toast.value, "Saved a.do");
     mock.timers.tick(1);
     assert.equal(S.toast.value, null);
-    // an error: the warning icon's flag, and 6 s at least; a long text stays by its length, 10 s at most
+
     S.showToast("Couldn't copy: the browser refused", "error");
     assert.equal(S.toastError.value, true);
     mock.timers.tick(5999);
@@ -389,6 +427,7 @@ test("showToast, holdToast; addBanner replaces one of a kind and path, dismiss r
     assert.equal(S.toast.value, null);
     S.showToast("Saved b.do");
     assert.equal(S.toastError.value, false, "a confirmation clears the flag");
+
     mock.timers.tick(50); // say()'s timer, before reset() drops it
     assert.equal(S.toastMs("x".repeat(100)), 6000, "60 ms a character");
     assert.equal(S.toastMs("x".repeat(100), true), 6000);
@@ -398,14 +437,17 @@ test("showToast, holdToast; addBanner replaces one of a kind and path, dismiss r
   } finally {
     mock.timers.reset();
   }
+
   S.addBanner({ b: "not-text", path: "a.xlsx" });
   S.addBanner({ b: "not-text", path: "b.xlsx" });
   S.addBanner({ b: "reset", reason: "one", kind: "crash", cause: "error", run: null });
   S.addBanner({ b: "reset", reason: "two", kind: "user", cause: null, run: null });
+
   assert.deepEqual(
     banners().map((b) => b.path ?? b.reason),
     ["a.xlsx", "b.xlsx", "two"],
   );
+
   S.dismiss({ b: "not-text", path: "a.xlsx" });
   assert.deepEqual(
     banners().map((b) => b.path ?? b.reason),
@@ -413,10 +455,11 @@ test("showToast, holdToast; addBanner replaces one of a kind and path, dismiss r
   );
 });
 
-test("J5: a run's promise settles even when the after-run work throws (an open tab's follow-up fails)", async () => {
+test("a run's promise settles even when the after-run work throws (an open tab's follow-up fails)", async (t) => {
   await readyEngine();
   store.blocked = false;
-  // a view that fails to show a run's text in the open tab
+  const warn = t.mock.method(console, "warn", () => {});
+
   const detach = D.attachView({
     extensions: [],
     show() {},
@@ -425,14 +468,21 @@ test("J5: a run's promise settles even when the after-run work throws (an open t
     },
     scrollSnapshot: () => null,
   });
+
   try {
     D.addText("t.csv", "old");
     D.activate("t.csv");
     store.texts.set("t.csv", "new");
+
     const done = runCode("x", FILE);
-    client.run1.done.ok(result({ files: [{ name: "t.csv", status: "modified", bytes: 3 }] }));
+    client.latestRun.done.resolve(result({ files: [{ name: "t.csv", status: "modified", bytes: 3 }] }));
     const settled = await Promise.race([done.then(() => "settled"), sleep(100).then(() => "pending")]);
+
     assert.equal(settled, "settled");
+    assert.ok(
+      warn.mock.calls.some((c) => c.arguments.join(" ").includes("the editor failed")),
+      "the follow-up did throw",
+    );
     state("ready");
   } finally {
     detach();
@@ -443,17 +493,21 @@ test("a read after a run swallows only no-engine and reset; any other failure is
   await readyEngine();
   const warn = mock.method(console, "warn", () => {});
   const { refreshData } = await import("#app/controllers/run.ts");
+
   const refuse = (kind: string) =>
     (client.query = (() => Promise.reject(failure("it said no", { kind }))) as typeof client.query);
+
   for (const kind of ["no-engine", "reset"]) {
     refuse(kind);
     await refreshData();
   }
   assert.equal(warn.mock.callCount(), 0, "the engine is gone: nothing to say");
+
   refuse("op");
   await refreshData();
   assert.equal(warn.mock.callCount(), 1);
   assert.match(String(warn.mock.calls[0].arguments[0]), /it said no/);
+
   warn.mock.restore();
 });
 
@@ -462,13 +516,14 @@ test("selectGraph picks a graph by its number, and it stays shown when the oldes
   for (let i = 0; i < 3; i++) addFileGraph(`p${i}.png`, "PNG");
   const [a, b] = S.graphs.value;
   assert.equal(S.graphIndex.value, 2, "a new graph is the one shown");
+
   S.selectGraph(b.n);
   assert.equal(S.graphIndex.value, 1);
   assert.equal(S.graphs.value[S.graphIndex.value], b);
   S.selectGraph(a.n);
   assert.equal(S.graphIndex.value, 0);
   S.selectGraph(b.n);
-  // the oldest (a) drops off the front: b moves to the front of the list and is still the one shown
+
   writable(S.graphs).value = S.graphs.value.slice(1);
   assert.equal(S.graphs.value[0], b);
   assert.equal(S.graphIndex.value, 0);
@@ -480,16 +535,20 @@ test("a graph number no longer kept shows the last graph; null is the newest", a
   addFileGraph("a.png", "A");
   addFileGraph("b.png", "B");
   addFileGraph("c.png", "C");
+
   S.selectGraph(S.graphs.value[0].n);
   assert.equal(S.graphIndex.value, 0);
+
   addFileGraph("d.png", "D");
   assert.equal(S.graphIndex.value, 3, "a graph added is shown, whatever was picked");
+
   S.selectGraph(9999);
   assert.equal(S.graphIndex.value, 3, "a number that was never kept: the last");
   S.selectGraph(S.graphs.value[1].n);
   assert.equal(S.graphIndex.value, 1);
   S.selectGraph(null);
   assert.equal(S.graphIndex.value, 3);
+
   const oldest = S.graphs.value[0].n;
   S.selectGraph(oldest);
   for (let i = 0; i < MAX_GRAPHS; i++) addFileGraph(`p${i}.png`, "PNG");
@@ -506,12 +565,17 @@ test("Clear log: no graphs, and the numbers that start again from 1 do not meet 
   addFileGraph("a.png", "A");
   addFileGraph("b.png", "B");
   S.selectGraph(S.graphs.value[0].n);
-  await clearLog();
+
+  clearLog();
   assert.equal(S.graphs.value.length, 0);
   assert.equal(S.graphIndex.value, 0);
+
   const done = runCode("x", FILE);
-  client.run1.done.ok(result({ images: ["A", "B", "C"], graph_commands: ["a", "b", "c"], graph_lines: [1, 2, 3] }));
+  client.latestRun.done.resolve(
+    result({ images: ["A", "B", "C"], graph_commands: ["a", "b", "c"], graph_lines: [1, 2, 3] }),
+  );
   await done;
+
   assert.deepEqual(
     S.graphs.value.map((g) => g.n),
     [1, 2, 3],
@@ -523,8 +587,10 @@ test("selectGraphAt steps by position and stops at both ends", async () => {
   await readyEngine();
   S.selectGraphAt(0);
   assert.equal(S.graphIndex.value, 0, "no graphs: nothing to select");
+
   for (let i = 0; i < 3; i++) addFileGraph(`p${i}.png`, "PNG");
   const [a, b, c] = S.graphs.value;
+
   S.selectGraphAt(S.graphIndex.value + 1);
   assert.equal(S.graphs.value[S.graphIndex.value], c, "after the last: stays on the last");
   S.selectGraphAt(S.graphIndex.value - 1);
@@ -547,6 +613,7 @@ test("the full-size view opens and closes through its owner's functions", () => 
 
 test("openDialog shows a dialog in the place of the open one; closeDialog closes any, or only its own (a kind or the object)", () => {
   assert.equal(S.closeDialog(), false, "none open: nothing closed");
+
   const download = { d: "download" } as const;
   S.openDialog(download);
   assert.equal(S.dialog.value, download);
@@ -555,6 +622,7 @@ test("openDialog shows a dialog in the place of the open one; closeDialog closes
   assert.equal(S.dialog.value, download);
   assert.equal(S.closeDialog(download), true, "its own object");
   assert.equal(S.dialog.value, null);
+
   const first = { d: "clash", path: "a.do", index: 1, total: 2 } as const;
   const second = { d: "clash", path: "b.do", index: 2, total: 2 } as const;
   S.openDialog(first);
@@ -562,14 +630,15 @@ test("openDialog shows a dialog in the place of the open one; closeDialog closes
   assert.equal(S.closeDialog(first), false, "replaced meanwhile: the new one stays open");
   assert.equal(S.dialog.value, second);
   assert.equal(S.closeDialog("clash"), true, "its own kind");
+
   S.openDialog({ d: "reset" });
   assert.equal(S.closeDialog(), true, "no argument: whatever is open");
   assert.equal(S.dialog.value, null);
 });
 
 test("showPhone shows a view of the phone's bottom bar", () => {
-  for (const tab of ["files", "log", "data", "results", "editor"] as const) {
-    S.showPhone(tab);
-    assert.equal(S.phoneView.value, tab);
+  for (const view of ["files", "log", "data", "results", "editor"] as const) {
+    S.showPhone(view);
+    assert.equal(S.phoneView.value, view);
   }
 });

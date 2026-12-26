@@ -353,6 +353,9 @@ In the `use` and `import delimited` commands a `$` in the path is written `\$`, 
 quotes. A name the command cannot hold (a backquote, a control character, `"'`) gives no command: bar 2 says why in its
 place and Load or Import and Copy are off (`web/src/stata/quote.ts`).
 
+A file the store cannot read opens nothing: an error toast "Couldn't open wages.do: the file is gone." A store that
+does not answer in time opens nothing either: "Couldn't open wages.do. Try again."
+
 ### 3.12 Landing page, commands page, sample (P1, step 5)
 - Build `L` as drawn, desktop and phone. The banner and the do-file drawing are `aria-hidden`, with a hidden plain-text copy
   that holds no link. Each Copy button names what it copies; it shows a clipboard icon and "Copy", and for 2 s after a press
@@ -480,8 +483,8 @@ Rows are states, columns are events. A cell is one of:
   that cannot ask a run to stop. The same state as the row is a cell that changes only a field (`downloading` on progress,
   `starting-worker` on a stage).
 
-A request has a ticket, a number the machine issues (the engine lock, the cache check, the download, each worker, each
-take-over); an answer presents it, and an answer whose ticket is not the state's current one is stale and is dropped, in
+A request has a ticket, a number the machine issues (the engine lock, the cache check, the download, the list
+fetch, each worker, each take-over); an answer presents it, and an answer whose ticket is not the state's current one is stale and is dropped, in
 every state. So an event with a ticket that is not the state's is dropped whatever the cell says; `STALE` marks the states
 that hold no ticket at all. `lock-lost` (another tab took the lock) is valid in every state but `other-tab-idle`.
 
@@ -630,7 +633,7 @@ handler with another op's arguments or result, fails the type check (`web/test/d
 
 | Op | Set | Args | Result | Errors | Needs | Owner |
 |---|---|---|---|---|---|---|
-| `mount` | lifecycle | `MountArgs`: `{indexURL?, brotli?}`, and for a snapshot start `{snapshot, built, files}` (the folder's URL; from `start-files.json`: the build time `built` and the two big files, `{snapshot, bundle}`, each `{name, raw, size}`) | none | a failed fetch; a damaged file | nothing | Worker. Loads Python, then copies the store into `/work` (no IDBFS). It fetches no manifest: the page has checked the list's build (`checkBuild`) before it made the worker. |
+| `mount` | lifecycle | `MountArgs`: `{indexURL?, brotli?, memcap?}`, and for a snapshot start `{snapshot, built, files}` (the folder's URL; from `start-files.json`: the build time `built` and the two big files, `{snapshot, bundle}`, each `{name, raw, size}`) | none | a failed fetch; a damaged file | nothing | Worker. Loads Python, then copies the store into `/work` (no IDBFS). It fetches no manifest: the page has checked the list's build (`checkBuild`) before it made the worker. |
 | `boot` | lifecycle | `{wheel, extraWheels, interruptBuffer}` | `About` | install or import failure | `mount` | Worker, outside the queue. |
 | `startup` | lifecycle | none | `Startup` | | `mount` | Worker. |
 | `run` | lifecycle | `{code, fresh_locals?, plot_theme?}` | `RunResult`; while it runs, `{id, log}` chunks | rejects (kind `op`) when the op fails in the worker, for example with no memory for its result, or (kind `no-engine`) when its worker is not live; the error's `saved` says what was kept of the run's files; the machine then ends the run with rc 9998, kind `run-failed` and those fields (open tabs follow the files as after any run), and the worker stays. A rejection of an ending kind (`reset`, `stopped`, `failed`, `failed-twice`) says nothing: the machine has cut the run | engine | Worker. Then writes the run's difference to the store (section 7). |
@@ -641,7 +644,7 @@ handler with another op's arguments or result, fails the type check (`web/test/d
 | `browse` (new) | read | `{vars?, offset?, limit?}` | `BrowseRows` | `{error}` as the result | engine | Worker. Step 1: `Engine.data_rows()`, `browser.browse()`. |
 | `memory` (new) | read | none | `Memory` | | engine | Worker; it adds `heap_bytes`. Step 1: `Engine.memory()`, `browser.memory()`. |
 | `files`, `read` | read | none; `{path}` | `FileInfo[]`; bytes | | `mount` | Page: `store.list()`, `store.read()`. The worker keeps them as views of `/work` for the Node tests only; `ViewOp` (the ops the controller's `call` accepts) leaves them out. |
-| `sync` | page changes | none | none | a `/work` that cannot take the store's version is said on the console | `mount` | Page first (a `store.*` change and a journal row, one transaction), then this op, which carries nothing: the worker reads the journal and takes the store's version of what it names (section 7). With no store (`mount` could not open it) it does nothing. |
+| `sync` | page changes | none | none | a `/work` that cannot take the store's version: the worker is replaced (section 7, "Failures") | `mount` | Page first (a `store.*` change and a journal row, one transaction), then this op, which carries nothing: the worker reads the journal and takes the store's version of what it names (section 7). With no store (`mount` could not open it) it does nothing. |
 
 Not worker ops: the zip (`store.zip()`, OQ-12), the engine download, the engine lock, `storage.persist()`.
 
@@ -683,7 +686,7 @@ As built:
   build kept at an older address (the editor's move to another path or origin with an unchanged snapshot) would otherwise stay until the next
   snapshot. The list's own files are never deleted, so a resumed download keeps what it has.
   The machine's effect `start-download` calls `download()` before every start the visitor triggers; if it fails (other than by
-  "Stop download") the state is `failed` and no worker is made. There is no offline start. `startList()` fetches the list.
+  "Stop download") the state is `failed` and no worker is made. There is no offline start. `fetchStartFiles()` fetches the list.
   A restart is another path: the machine's `starting-list` state asks `build()` for the list, fetched fresh and checked, before
   it makes a worker (the Cache may have been evicted since the first start). The page's download size, `engineBytes`, is a
   constant of `web/src/app/state/engine.ts`, read from the page's meta tag at load.
@@ -707,7 +710,7 @@ As built:
   logging any error; the machine's effect `forget-download` calls it after `failed-twice` whose reason is not `memory` or
   `no-wasm`.
 - `start(ticket, build, reply)` makes the worker of `ticket` and sends `mount`, `boot` and `startup` to it in order. It says what happens
-  through `reply`: `stage` as each stage begins, then `started` (with `storeFailed`, `storeError.cause`, when it is set);
+  through `reply`: `stage` as each stage begins, then `started` (with `storeFailure`, `storeError.cause`, when it is set);
   `start-failed` when there is no WebAssembly, the worker cannot be made, `mount`, `boot` or `startup` fails in the worker,
   or the store is of a newer version (`storeError.name` `VersionError`: reason `updated`); `crashed` when the worker errors
   (cause `error`; the reason from the worker's `{uncaught}` as for a failed start, `unknown` from `worker.onerror`; an op's
@@ -802,7 +805,7 @@ type FromWorker = { id: number; result: Ops[Op]["result"] }
                | { uncaught: PageError }        // an error thrown outside any op: the worker crashed
                | { graphics: "again" | "damaged"; copy: number };   // the lazy graphics part in `sab` (below)
 // `mount`'s arguments: the start's folders, and for a snapshot start the build's list (built, and the two big files)
-type MountArgs = { indexURL?: string; brotli?: string }
+type MountArgs = { indexURL?: string; brotli?: string; memcap?: number }    // `memcap`: the heap's cap in MiB; absent or 0: none
   & ({ snapshot: string; built: number; files: SnapshotFiles } | { snapshot?: undefined; built?: undefined; files?: undefined });
 interface About { dofile: string; engine: "OpenDTA"; engine_commit: string | null; engine_patches: string[]; stata_version: number }
 interface Startup {                              // seconds; the fields depend on mode
@@ -916,9 +919,9 @@ interface FileStore {                                // the page's API: works wi
 
 | Rule | Contract |
 |---|---|
-| Page change while a worker exists | **The journal is the only way a page change reaches `/work`.** One transaction changes `info` and `data` and adds a `pending` row; then the store calls `sync`, which posts the worker the op `sync`, with no arguments and no bytes. The worker, in one transaction, reads the `pending` rows, takes the store's version of those paths (the path and everything under it, both names of a rename; for a `mkdir` row, the folder; and the folders above each) and clears the journal; then it puts that version into `/work`, replacing what `/work` had there. If the engine's current folder (a do-file's `cd`) goes with it, the nearest folder above that is left becomes the current one. A sync that finds the journal empty (an earlier sync, a `mount` or a run's after-run write took it) does nothing. So the order in which the syncs arrive does not matter, and no change is applied twice: whichever sync or copy finds a row takes the store's version as it is then. A sync that `/work` cannot take is said on the console. Cost, accepted: the worker reads an upload back from the store, and a renamed folder is copied again, not renamed in place. `rename` rejects when `to` exists or lies inside `from`; `write` rejects when the path is a folder or a parent is a file. |
+| Page change while a worker exists | **The journal is the only way a page change reaches `/work`.** One transaction changes `info` and `data` and adds a `pending` row; then the store calls `sync`, which posts the worker the op `sync`, with no arguments and no bytes. The worker, in one transaction, reads the `pending` rows, takes the store's version of those paths (the path and everything under it, both names of a rename; for a `mkdir` row, the folder; and the folders above each) and clears the journal; then it puts that version into `/work`, replacing what `/work` had there. If the engine's current folder (a do-file's `cd`) goes with it, the nearest folder above that is left becomes the current one. A sync that finds the journal empty (an earlier sync, a `mount` or a run's after-run write took it) does nothing. So the order in which the syncs arrive does not matter, and no change is applied twice: whichever sync or copy finds a row takes the store's version as it is then. When `/work` cannot take a sync, the worker is replaced ("Failures", below). Cost, accepted: the worker reads an upload back from the store, and a renamed folder is copied again, not renamed in place. `rename` rejects when `to` exists or lies inside `from`; `write` rejects when the path is a folder or a parent is a file. |
 | Page change with no worker | One transaction changes `info` and `data`; no row is written and nothing is posted. The next `mount` copies the whole store. |
-| Expectation | `write`'s `expect` is compared inside the write's own transaction (one more `info` read): "absent" wants no file or folder at the path, `{size, mtime}` the file as it was read. A mismatch writes nothing, adds no row and rejects with an error named `StoreConflict` (its `now`: the record at the path, or null); `rename` onto a taken name rejects with that name too. The page decides from the name (`isConflict`), never from the text. A write never gives a path the mtime it had: it takes the clock, or the old mtime plus 1 ms when the clock has not moved on, so two writes of the same size in one millisecond are still told apart (a run's write takes /work's mtime, which the run's clock step makes later). |
+| Expectation | `write`'s `expect` is compared inside the write's own transaction (one more `info` read): "absent" wants no file or folder at the path, `{size, mtime}` the file as it was read. A mismatch writes nothing, adds no row and rejects with an error named `StoreConflict` (its `found`: the record at the path, or null); `rename` onto a taken name rejects with that name too. The page decides from the name (`isConflict`), never from the text. A write never gives a path the mtime it had: it takes the clock, or the old mtime plus 1 ms when the clock has not moved on, so two writes of the same size in one millisecond are still told apart (a run's write takes /work's mtime, which the run's clock step makes later). |
 | Engine start | `mount` copies every record into `/work`, a plain in-memory folder, and clears `pending`, in one transaction. A worker started after a reset does the same: files come back, data in memory does not. |
 | After each run | Inside the `run` op, the worker (its `/work` mirror, `web/src/engine/work-mirror.ts`) lists `/work` (path, size, mtime) before and after the run. It writes created and changed files to the store, and deletes from the store only files that were in the "before" list and are gone; in the same transaction it takes the journal, as `sync` does. A file counts as changed when its modification time or its size changed. Before the run the worker waits until the clock is past the newest mtime in the list that is not more than 10 ms in the future (a page's second write in one ms is stamped ahead; one clock step, up to 100 ms with a clamped clock; 200 ms at most, for a system clock that is set back meanwhile): that makes the time enough for any write of one byte or more, which gets a later time than any file had (or, for a time in the future, another one), so a same-size rewrite is seen. The size catches a truncation (a file the run empties), which MEMFS does not stamp with a time. `RunResult.files` lists what it wrote. When the store refuses the changes together for the quota, the files go again apart, the one that needs the least more room first (the bytes the store has of it count, also when an earlier run's version was refused), each in its own transaction with the folders it needs, until one does not fit. What takes a stored file away (a deletion, a folder where a file was or a file where a folder was) waits until all the other files are kept; a stored folder that a run deleted and a later one made again is no change; a file the run changed does not wait, so its new version replaces the stored one even when another file did not fit. A write the store refused is tried again by the next run, unless the page changes that path first, or makes a folder where the run left a file or writes in a stored folder that the run replaced by a file (then the page's version wins in `/work` and the store: `/work` gets all the store has in that folder, and nothing is owed for it). A folder the run deleted stays once the page writes or makes something in it; the run's deletion of the files in it holds. |
 | A page change during a run wins | The page's syncs wait behind the run in the worker's queue. The after-run write reads `pending` and leaves those paths (both names of a rename) out of the difference: a changed path is left out when it is a pending path, under one, or above one (for a `mkdir` row: the path and the paths above it only). The store's records for those paths go into `/work`, and the waiting syncs then find the journal empty. A run's file under a folder the page removed, or under a folder's old name after a page rename, is not saved and is listed in `RunResult.skipped`; the other dropped cases are not listed (see `RunResult.skipped`). So after a save during a run that writes the same file, the store and `/work` both hold the user's text. |
@@ -968,7 +971,8 @@ type Stage = "download" | "unpack" | "python" | "files" | "packages" | "engine";
                                                                                    // ?snapshot=0: no "unpack" (OQ-11)
 interface RunHead { kind: "file" | "selection" | "command"; path?: string; lines?: [number, number]; fresh_locals: boolean }
 // The engine's state as views see it (step 3.5 C): the sixteen state names of the engine's state machine
-// (web/src/engine/machine.ts), without its tickets. Written out by hand in web/src/app/types.ts.
+// (web/src/engine/machine.ts), without its tickets. web/src/app/types.ts composes it
+// from the machine's own members (TicketedState, RestingState, FailedState) and adds the failed states' `message`.
 type EngineState =
   | { s: "checking-lock" }                                                    // the page load: waiting for the engine lock
   | { s: "checking-cache" }                                                   // then for the cache check
@@ -1228,11 +1232,11 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     rewrites an open file** (files.ts `afterRun`, from the run's `files`, through `ranOver` of `controllers/documents.ts`; the decision
     in `lib/editor/ran-over.ts`, Node-tested, on the texts with their line breaks as CodeMirror holds them, `\n`, so a clean
     tab of a `\r\n` file follows a run as any other; Save keeps the file's form, noted when its text is read
-    (`formOf`): its line break (`lineBreakOf`: `\r\n` or `\n`, the more common one in a file with both, `\n` on a tie, for
+    (`formOf`): its line break (`\r\n` or `\n`, the more common one in a file with both, `\n` on a tie, for
     a new or empty file and for lone `\r`; the mixed and lone-`\r` cases are the maintainer's, 2026-11-23, B 9 of the
     plan's list) and its UTF-8 byte order mark, which the editor never holds (so neither Run nor
     the comparisons see it); Save writes the editor's text in that form (`fileText`), as does the save-failed banner's
-    Download, except that a `.do` or `.ado` file (case ignored) is written without its BOM (`dropsBom`), since the engine
+    Download, except that a `.do` or `.ado` file (case ignored) is written without its BOM (`savedForm`), since the engine
     reads a BOM as part of the first command (ODT-34) and a do-file saved here must run in a nested `do`; the name it is
     saved under decides, so a rename keeps the noted BOM and the new name decides at the next Save, and after a Save the
     noted form is the one written; a run that becomes the saved version brings its own form, one that writes the same
@@ -1384,7 +1388,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     Download all, never "Try again". Download all is `disabled` while `hasFiles` is false. Above the log: running
     (`not isolated`: S 11's words instead of the Break sentence, as a warning banner with its icon, as S 11 draws it),
     stopping from the Break press until the engine confirms (the button and the pill say "Stopping…" too; "Don't reset: wait for it" and the
-    focus on it come once Break has been pending 1 s, `STOPPING_AFTER_S`, so a Break that lands at once moves no focus; the 5 s is the constant `GRACE_S`, as in the running banner's own text, and the time Break was pressed is `resetAt` minus it: `breakPending` in `state/clock.ts`; at 0 s, until the reset lands, the bold part
+    focus on it come once Break has been pending 1 s, `STOPPING_AFTER_S`, so a Break that lands at once moves no focus; the 5 s is the constant `GRACE_S`, as in the running banner's own text, and the time Break was pressed is `resetAt` minus it: `secondsSinceBreak` in `state/clock.ts`; at 0 s, until the reset lands, the bold part
     reads "The engine is being reset now:" instead of "In 0 s"), waiting (takes
     the focus), the reset banner ("Run the file again" is drawn only after a Break or a crash that cut a file run, runs that file, is on while the engine is `ready` and the file is open as a text tab, and dismisses the banner: C 3 of the plan's list, fixed 2026-11-13). The toast was not changed. Not built (no signal or owner exists): a "too big" state, "next error",
     the memory banner (not in prototype 1: no limit is measured, OQ-8; its unused view was removed in the post-merge review, C 12 of the list in `docs/phase2-history.md`, "Step 4: decisions and open questions"). ("Find" and the failed save's banner `save-failed` are 4b's, built.)
@@ -1479,7 +1483,8 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   by default. No message names `?snapshot=0`, and there is no automatic fallback to the normal boot. The failed states'
   banners are 4d's (`views/banners/EngineBanners.tsx`).
   - **Tickets and the drop record.** Each request (the engine lock, the cache check, the download, the list fetch, each worker,
-    each take-over) has a ticket, a number the machine issues. An answer presents the ticket of the request it answers, and the
+    each take-over) has a ticket, a number the machine issues; after a list fetch the worker keeps the fetch's ticket, and a
+    run answers under its worker's. An answer presents the ticket of the request it answers, and the
     machine drops an answer whose ticket is not the state's current one: a reset during a start, a lock lost during a
     download, a second take-over. A dropped event, and an event that is not valid in the state it finds, changes nothing and
     is recorded (`drops()`). So no counter or flag outside the machine decides a state, and the performers cannot put a
@@ -1554,7 +1559,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   controller); `web/e2e/start-and-lock.spec.ts` goes through the hook and the shell's dialogs. The Node tests of the engine code: `web/test/machine.test.ts` (the transition table cell by cell, the properties, the race scenarios, and SPEC section 5's matrix), `web/test/imports.test.ts` (the contracts no type can hold; the import and call rules are in `web/biome.json` and `web/biome/architecture.grit`), `web/test/client.test.ts`, `web/test/engine.test.ts`, `web/test/files.test.ts` and `web/test/store.test.ts`. The specs import `test` from
   `web/e2e/fixtures.ts`, which makes `persisted()` true (no storage banner) unless a test sets `persisted: false`.
 - **Design-system items done here:** DS-5 (text sizes in rem; at a 20 px default the log's 80 columns scroll sideways),
-  DS-8 (`--dur-fast`, `--dur`, `--z-menu` < `--z-toast` < `--z-dialog`), DS-7's bottom sheet and tab bar (drawn in
+  DS-8 (`--dur-fast`, `--z-menu` < `--z-toast`), DS-7's bottom sheet and tab bar (drawn in
   `system/index.html`).
 
 ### As built in step 5 (landing, commands, sample; branch `prototype1-step5`)
@@ -1582,7 +1587,7 @@ questions" (`docs/phase2-history.md`); the first real deploy's checks are below,
   `/commands/` and not `/commands.html`: a folder's index is served at the same address, with no redirect, by `vite preview` and
   Cloudflare's `html_handling: "auto-trailing-slash"`. `wrangler dev` (local workerd) redirected `/index.html`, `/commands` and
   `/commands.html` as the table says (checked at step 5, on one origin); the preview servers do the same for every redirect in the
-  table (`slash` in `vite.config.ts`), and `/commands/index.html` is redirected there to match what auto-trailing-slash is
+  table (`slash` in `web/scripts/vite/headers.ts`), and `/commands/index.html` is redirected there to match what auto-trailing-slash is
   documented to do, not seen on workerd. `/landing.html` was never deployed, so it is a 404, not redirected. Headers: the
   cross-origin isolation the editor's Break needs (`COOP: same-origin`, `COEP: require-corp`) on every path of the editor's
   origin (`dist/app/_headers`, `/*`, written by the editor's build); the site's origin gets none (its `_headers`, written only by a build that is not production's, holds just `X-Robots-Tag:
@@ -1599,7 +1604,7 @@ questions" (`docs/phase2-history.md`); the first real deploy's checks are below,
   addresses, isolation on every one and the pages' paths a 404 on the editor's origin; "Open the editor" to the editor's origin
   and the wordmark, "About dofile", "Close editor" and "Browsers that work" to the site's. `wrangler deploy --dry-run` reads both
   configs and both folders. `npm run cf:dev` (two `wrangler dev` processes, the site on 8787 and the editor on 8788, built with links to each
-  other, the editor on the quality-11 snapshot: the quality-5 one has a file over 25 MiB, which wrangler dev refuses): the site
+  other, the editor on the quality-11 snapshot: the quality-5 one of then had a file over 25 MiB, which wrangler dev refuses): the site
   answered `/` and `/commands/` with 200, `/commands`, `/commands.html` and `/index.html` with a redirect (307, `Location` a whole
   URL), `/nope.html`, `/_headers` and `/start-files.json` with 404, and no isolation headers; the editor answered `/` and
   `/start-files.json` with 200, `/index.html` with a redirect, `/commands/`, `/commands`, `/nope.html` and `/_headers` with 404,
@@ -1846,4 +1851,4 @@ already say:
 | DS-5 | Text sizes in px ignore the browser's font-size setting; switching to `rem` is a change to `tokens.css` alone. | Do it in step 3; check that the log's 80 columns fit or scroll at a 20 px default. |
 | DS-6 | The dark palette is written twice; `light-dark()` needs Safari 17.5. | Not now: `contrast.mjs` already fails if the copies differ. |
 | DS-7 | Not on the sheet: text field states and the inline rename, the bottom sheet, the phone's tab bar, the toast's place on a phone. | Draw each in `system/index.html` in the step that builds it (4a, 3, 3, 4d). |
-| DS-8 | No tokens for motion or stacking. | Add `--dur-*` and a three-step z scale (menu, toast, dialog) in step 3. |
+| DS-8 | No tokens for motion or stacking. | Added in step 3: `--dur-fast`, `--z-menu` < `--z-toast`. |

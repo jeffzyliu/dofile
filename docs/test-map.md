@@ -129,14 +129,17 @@ These test the Stata-language engine itself. Grouping is by file name.
 Node runs the `.ts` files as they are (`npm test`); there is no Vitest or Jest. Several files make their tests in a
 loop, so a file has more tests than `test(` lines; `npm run test-counts` counts what the runner reports.
 
+- `helpers.ts`: not a test file: `text`/`bytes`, `sleep`, `tick`, `until`, `emptyStore` and the engine state names for
+  any test; it needs no wheel or worker
+  (`harness.ts` reads the wheel when imported).
 - `wiring.ts`: not a test file: the stand-in transport, store and engine lock, the wiring of the controllers, and
   `resetState()`, which every `app-*.test.ts` runs before each test (through `useWiring()`): every writable signal of
   the state modules (`state-all.ts` joins them as `S`) back to its value at load (found by shape, so a new signal is reset too), the controllers' own state, a new
-  wiring, and the drop record checked at the end of each test. It makes the localStorage stand-in before it imports the
+  wiring, and, at the end of each test, the drop record checked and no ticket seen on the `engine` signal. It makes the localStorage stand-in before it imports the
   controllers.
 - `app-engine.test.ts`: the engine controller (`app/controllers/engine.ts`).
   - Start, Break, reset, crash; the download dialog; the cross-engine lock; stale replies; the race scenarios; a second
-    `connectEngine` releases the earlier wiring's handles (download, graphics subscription).
+    `connectEngine` releases the earlier wiring's handles (download, Break timer, graphics subscription).
   - No engine: a run or command is refused.
 - `app-run.test.ts`: the run controller (`app/controllers/run.ts`): the kept files of a failed run, log, history, graphs, rows, toasts, banners; the shown graph (`graphIndex`, a computed of the picked graph's number: `selectGraph` keeps it when the oldest drop off, a number no longer kept falls back to the last, a cleared log's restarted numbers meet no old pick, `selectGraphAt` stops at both ends) and `showFullSize`/`closeFullSize`; `openDialog`/`closeDialog` (closes any, or only its own kind or object: a dialog that another replaced stays) and `showPhone`.
   - "Clear log" and `canClearLog`; no engine: a command is refused and stays out of `history`; a run's promise settles when
@@ -147,8 +150,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
 - `app-clock.test.ts`: the clock of the run, Break and start timers (`app/state/clock.ts`): ticking only while a run or a load is on, and `startClock()`'s stop.
 - `app-theme-tabs.test.ts`: the theme button and `startTheme`; strict UTF-8 (`decodeText`).
 - `app-dta.test.ts`: `readDta` (`app/controllers/dta.ts`): one describe_file per .dta file and version, even when its tab is mounted again
-- `command-bar.test.ts`: `barButton` (`app/controllers/start.ts`), the off and disabled rule of the Import and Load buttons.
   while the first is pending; a failed call is asked again.
+- `command-bar.test.ts`: `barButton` (`app/controllers/start.ts`), the off and disabled rule of the Import and Load buttons.
 - `app-matrix.test.ts`: the Results tab's matrix protocol (`app/views/output/matrix.ts`): a read's loading entry and answer, an error,
   the answer dropped when the results were replaced, the matrix hidden or read again meanwhile; the request names the
   results' run, and a refused answer (or results replaced before it) opens and copies nothing and says so; Copy of an
@@ -218,26 +221,29 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   the keystroke typed while it waits, a refusal's banner, a rename or a delete before it, a rename while it writes, a
   rename that retypes its tab, and the Save rule (an upload's Replace, "Reload from the run", a run's text shown cancel a
   pending Save; a run that keeps the edits does not), a Save pressed while a reload's or a run's read waits (cancelled: the
-  read's turn comes first, 03-F5) or before it (it writes, and the read takes its text), and an upload's Replace answered
+  read's turn comes first) or before it (it writes, and the read takes its text), and an upload's Replace answered
   while a Save waits (the Save writes first; the upload asks again, and Replace leaves the upload, clean).
+  It pins what a Save writes (the text when pressed, under the tab's name and in the form that name takes) and where its
+  outcome lands (dot, noted form, banners, toast and spoken failure on the tab it took, by the name it has then; nothing
+  on a tab closed or reopened since).
 - `turns.test.ts`: the order of the page's file changes (`app/controllers/file-turns.ts`) over fake-indexeddb: a turn body's store
   calls and errors (one thrown at once too), a yield that is not a store operation and a turn started inside a body refused, the time limit
-  (`TurnTimeout`; the late write still applied, before the next turn's calls), the store's own order (02-F10), Delete
+  (`TurnTimeout`; the late write still applied, before the next turn's calls), the store's own order, Delete
   all's list taken in its turn.
 - `promise-queue.test.ts`: the queue behind turns and uploads (`app/lib/async/promise-queue.ts`): one
   task at a time in order, each call's value, a failed task rejects its call and the queue goes on, two queues
   independent.
 - `client.test.ts`: engine client and worker transport: downloading start files into the Cache (size checks, abort,
   build mismatch, stale entries, `cache: "reload"` after a failed start), start and end rules, error kinds, interrupt (`run()` clears the buffer as it posts; a lost
-  SIGINT is written again while the run is on, never into the next run); store failures (`started` with `storeFailed`,
+  SIGINT is written again while the run is on, never into the next run); store failures (`started` with `storeFailure`,
   `VersionError` as reason `updated`, a failed `sync` or `folderError` as `crashed`, cause `folder`); a crash's reason
   from the worker's `uncaught`, never from `onerror`; the start's facts
   (`about`, `startup`, `storeError`) are the live worker's, none after an ending or before a start is complete.
   - The lazy graphics part's page side, with a shared buffer: the header pending, then landed with the bytes; damaged:
     dropped from the Cache, a copy counted, fetched again with `cache: "reload"`; a second damaged copy in a row fails the
-    part with no fetch until a graph's `again`, and drops it from the Cache (decision B); failed: the reason written,
-    then the worker's `again` and the browser's `online` fetch it again, with one `online` listener per part (decision
-    B's failure sets it too). An `again` or `damaged` from an ended worker, or naming a copy the page has replaced (two
+    part with no fetch until a graph's `again`, and drops it from the Cache; failed: the reason written,
+    then the worker's `again` and the browser's `online` fetch it again, with one `online` listener per part (that
+    failure sets it too). An `again` or `damaged` from an ended worker, or naming a copy the page has replaced (two
     graphs saying one damage, race 13's late `damaged`, a late `again`), is dropped. The progress the listeners see, read
     from the region (a miss with its bytes, a damage, a failed re-fetch, a retry, a Cache hit); an older build's part, its
     download still on its way, says nothing to them, and once failed is not fetched again when the browser is back
@@ -275,7 +281,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   the fresh copy waits, not saying it, and the fresh copy is written while idle); damage the page has not acted on is
   said by the next graph, and the one after waits rather than unpack that copy again; a read of the part that throws is
   not damage, in a graph, an idle step or the browser decoder's own task: nothing is posted, the graph's reason promises
-  no fetch, no error escapes, and that copy is drawn or written later; finding 15: a warm step's throw is a warning that
+  no fetch, no error escapes, and that copy is drawn or written later; a warm step's throw is a warning that
   stops the warm-up (no `damaged`, no further step), and a graph draws.
 - `store.test.ts`: IndexedDB file store: journalling, transactions and recovery, zip, `persist()`, engine lock; `write`'s
   expectation (`StoreConflict`), `info`, two writes in one millisecond.
@@ -321,7 +327,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
     blocks).
   - Pasted lines: joined, stopping at a refused or failed line or before a block.
   - The held-Enter rule, the error mark's rule, Save's key on several layouts.
-  - A file's form that Save keeps (`formOf`, `lineBreakOf`, `dropsBom`, `savedForm`); a run's version of an open file.
+  - A file's form that Save keeps (`formOf`, `savedForm`); a run's version of an open file.
 - `straighten.test.ts`: straight quotes for typed text (`src/stata/straighten.ts`): which `inputType`s count, the caret
   kept.
 - `output.test.ts`: the Output tabs' logic (`app/lib/output/format.ts`, and sizes: `app/lib/files/bytes.ts`): number formats, missing values, a matrix as text,
@@ -391,7 +397,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   the two heap scrub steps (`zeroLibraryCopies`, `zeroFreeMemory`) on a stand-in module.
 - `linalgshim.test.ts`: the linalg shim in the Pyodide engine.
 - `build-id.test.ts`: build id and the staleness check, including the snapshot settings (compared only when the caller asks: `SNAPSHOT_QUALITY` and the others set); `writeStartFiles` leaves neither `manifest.json` nor `stage.json` in the built folder.
-- `stage.test.ts`: `scripts/stage.ts` into a temporary folder (copies, removes an older wheel, writes `stage.json` last) and `staged()`: each of a missing record, another wheel, extra wheel or Pyodide version, and a missing or cut-short file gives a reason that names `npm run stage`.
+- `stage.test.ts`: `scripts/stage.ts` into a temporary folder (copies, removes an older wheel, writes `stage.json` last) and `stageStaleness()`: each of a missing record, another wheel, extra wheel or Pyodide version, and a missing or cut-short file gives a reason that names `npm run stage`.
 - `snapshot-inputs.test.ts`: `scripts/snapshot-inputs.txt`, the one list of the snapshot's inputs (read by `web.yml` and the `build-web` cache key through `snapshot-inputs.sh`): every pathspec matches a tracked file, the shell reader gives the table's lines, the workflows keep no list of their own, and every file `make-snapshot.ts` imports (transitively, runtime imports) is in the `[build]` section; the key is the hash of the files' `sha256sum` lines, and fails outside a git checkout or when a file cannot be hashed.
 
 ### End-to-end (Playwright, `web/e2e/`, each test in 4 browser profiles)
@@ -480,13 +486,13 @@ Specs:
 - `hook.ts` and `seed.ts` (no tests): the hook's type (`DofileHook`, from `src/app/dev/test-hook.ts`) and the named helpers that
   put the page's state in a shape (an engine state, a banner, log items, ...); the tabs' helpers (`markDirty`, `showTabs`,
   `seedEditorBox`) call the page's `src/app/dev/seeds.ts` through the hook's `documents`, so a seeded tab has a document; `fixtures.ts` holds the helpers shared by
-  several specs (`isPhone`, `ready`, `settled`, `settle`, `putFiles`, `storedText`, `SAMPLE`, and the locators `toastOf`, `bannerOf`, `statusBar`, `toolbarOf`).
+  several specs (`isPhone`, `engineState`, `ready`, `unblocked`, `run`, `twoFrames`, `loadFonts`, `settle`, `putFiles`, `storedText`,
+  `withProfile`, `SAMPLE`, and the locators `toastOf`, `bannerOf`, `statusBar`, `toolbarOf`).
   `settle(page)` replaces a fixed sleep that asserts "nothing moved after this" (a late focus, a late write, a key's late
   effect): three frames, each followed by a task, and with `{ store: true }` a read of the store between them. Use it after
   the expected event, so the test still fails when the late move exists; a move from a timer longer than a few frames is
   not covered. The sleeps that remain guard something else: a loop that must be running before Break (`engine.spec.ts`,
-  `graphics.spec.ts`, `editor.spec.ts` Break), a sample seed that must not write (`sample.spec.ts`), and a run, dialog or
-  download that must not start (`editor.spec.ts`).
+  `editor.spec.ts` Break), and a run, dialog or download that must not start (`editor.spec.ts`).
 - `fixtures.spec.ts` (no browser page): `retryFirstGoto` in `fixtures.ts`, which the `page` fixture applies to every
   test's page (and `engine.spec.ts`, `start-and-lock.spec.ts` and `states.spec.ts` to pages they open themselves). A timeout on
   a page still at `about:blank` is retried once and logs "timed out on a fresh page" (WebKit bug 325840); a second
@@ -636,8 +642,9 @@ Sightings in CI, not fixed (2026-11-12 unless said). A run id is a GitHub Action
   and 43350296329 attempt 1 (`[webkit]`). Now skipped in the two WebKit projects (#34).
 - **`shell.spec.ts` "the toolbar does not move"** failed about 3 runs in 8 on the phone profile (locally 5 in 8; no CI
   sighting in 133 runs): its first measurement could come before the web fonts, in the fallback font. Fixed
-  2026-11-13: it and the next test wait for `document.fonts.ready`, and the Latin fonts are preloaded with
-  `font-display: optional` (32 of 32 passed on the phone profile, locally).
+  2026-11-13 by preloading the Latin fonts with `font-display: optional`, and on 2026-12-26 for two later cases
+  (`document.fonts.ready` resolves while a face not yet on screen is unloaded): it and the next test load every face
+  first (`loadFonts`, `web/e2e/fixtures.ts`).
 - **`engine.test.ts` "engine worker: files, run, describe, matrix, Break, a new worker after end()"** failed once when
   Pyodide's CDN did not answer (`micropip`: `fetch failed`, then `ModuleNotFoundError`; run 43381169730, `types, unit
   tests, build`, on #27 `ad1d85e`, 2026-11-13). Passed on the next run.

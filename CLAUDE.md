@@ -23,9 +23,10 @@ not `uv run --with pytest-xdist`: the overlay env is not the `.venv`, so the san
 and tests fail with rc 603.
 
 Agents: run a whole suite (`poe test`, `poe slow`, `poe ci`) in the background with its output in a file, e.g.
-`uv run poe test > .dofile/test.log 2>&1` (`.dofile/` is gitignored), wait for the completion notice, then read the
-last lines. Don't pipe it through `tail` or `head` (nothing shows until the end). A single test or file can run in the
-foreground.
+`mkdir -p .claude/scratch && uv run poe test > .claude/scratch/test.log 2>&1`, wait for the completion notice, then read
+the last lines. Don't pipe it through `tail` or `head` (nothing shows until the end). A single test or file can run in the
+foreground. Scratch work goes in `.claude/scratch/` (gitignored), never in `.dofile/`, which is only for the installed MCP
+server's own files.
 
 Format and lint: ruff (pinned in `pyproject.toml`, `[tool.ruff]`) for dofile's own Python, Biome for `web/`; in CI a
 warning fails as an error does. Run `uv run poe format` at the end of a task or before a commit, not after every edit

@@ -1,5 +1,3 @@
-// Reset (docs/design/SPEC.md, section 3.10, S 14). controllers/reset.ts opens it. If the engine can no longer be
-// reset while the dialog is open (it failed, another tab took it), the dialog closes itself.
 import { useEffect } from "preact/hooks";
 
 import type { DialogOf } from "#app/types.ts";
@@ -19,9 +17,11 @@ const close = () => {
 
 export function ResetDialog(_: { dialog: DialogOf<"reset"> }) {
   const up = engineUp(engine.value);
+
   useEffect(() => {
     if (!up) close();
   }, [up]);
+
   return (
     <Dialog
       title="Reset the engine?"

@@ -1,6 +1,3 @@
-// The log (docs/design/SPEC.md, section 3.5). Reads `log` (LogItem[]) and draws the head, then per run its run-head and
-// its text (run-parts.ts makes its parts, LogParts.tsx draws them), each line by its kind (classify.ts). The head,
-// run-heads and the page's notes are shown only: Download log has the runs' text alone.
 import type { RefObject } from "preact";
 import { Fragment } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
@@ -22,7 +19,7 @@ import { ABOUT } from "#app/env.ts";
 
 import { useFollowEnd } from "./follow.ts";
 import type { Marker } from "./LogParts.tsx";
-import { drawRunParts, GraphLink, marked } from "./LogParts.tsx";
+import { drawRunParts, GraphLink, markMatches } from "./LogParts.tsx";
 import { runParts } from "./run-parts.ts";
 
 const ART = [
@@ -31,9 +28,8 @@ const ART = [
   "▄█▀▀▀██  ▄█▀▀▀█▄  ▀██▀▀  ██  ██   ▄█▀▀▀█▄",
   "██   ██  ██   ██   ██    ██  ██   ██▀▀▀▀▀",
   "▀█▄▄▄██  ▀█▄▄▄█▀   ██    ██  ▀█▄  ▀█▄▄▄▄▄",
-]; // banner B2, "book+drop+skew" (docs/design/mockups/art.js): each line slanted by its height above the last
+];
 
-/** The log's head: the banner and the versions (shown only). A plain function, as drawRunParts is. */
 function logHead(m: Marker) {
   const commit = (ABOUT.engine_commit ?? "").slice(0, 7);
   return (
@@ -45,26 +41,27 @@ function logHead(m: Marker) {
           </span>
         ))}
       </span>
-      {marked(`dofile ${ABOUT.dofile} · OpenDTA ${commit} · Stata ${ABOUT.stata_version} syntax`, m)}
+      {markMatches(`dofile ${ABOUT.dofile} · OpenDTA ${commit} · Stata ${ABOUT.stata_version} syntax`, m)}
       {"\n"}
-      {marked("Files stay in this browser. Try: help regress", m)}
+      {markMatches("Files stay in this browser. Try: help regress", m)}
     </span>
   );
 }
 
-/** Find's field, over the log. */
 function FindBar({ total, pre }: { total: number; pre: RefObject<HTMLPreElement | null> }) {
-  // once per openFind: a LogView drawn again with Find open (another Output tab and back) takes no focus
+  // once per openFind: a log drawn again with Find open takes no focus
   const field = useFocusTarget<HTMLInputElement>("find-field");
   if (!findOpen.value) return null;
+
   const at = total ? (findAt.value % total) + 1 : 0;
+
   const close = () => {
     findOpen.value = false;
     findText.value = "";
     const back = findReturn();
-    // back to what opened Find (the Log head's button, or the phone's ⋯); else the log itself, never the page
     (back?.isConnected && back.getClientRects().length ? back : pre.current)?.focus();
   };
+
   return (
     <div class="findbar">
       <input
@@ -101,14 +98,16 @@ function FindBar({ total, pre }: { total: number; pre: RefObject<HTMLPreElement 
     </div>
   );
 }
+
 export function LogView() {
   const pre = useRef<HTMLPreElement>(null);
   const items = log.value;
   const m: Marker = { n: 0, query: findOpen.value ? findText.value : "", at: findAt.value };
   let head: RunHead | null = null;
-  const placed = new Set<number>(); // the graphs drawn inside their run's text
+
+  const placed = new Set<number>();
   for (const i of items) if (i.t === "text") for (const g of graphs.value) if (g.runId === i.runId) placed.add(g.n);
-  // every part is drawn here, in the log's order, so Find numbers and counts its matches as they are shown
+
   const body = items.map((item, k) => {
     switch (item.t) {
       case "head":
@@ -118,8 +117,8 @@ export function LogView() {
         const [bold, rest] = runheadWords(item.run, item.first, isPhone.value);
         return (
           <span key={k} class="runhead">
-            <b>{marked(bold, m)}</b>
-            {marked(rest, m)}
+            <b>{markMatches(bold, m)}</b>
+            {markMatches(rest, m)}
           </span>
         );
       }
@@ -138,7 +137,7 @@ export function LogView() {
       case "note":
         return (
           <span key={k} class="note">
-            {marked(item.text, m)}
+            {markMatches(item.text, m)}
             {"\n"}
           </span>
         );
@@ -155,14 +154,15 @@ export function LogView() {
     }
     return null;
   });
+
   const total = m.n;
 
   useFollowEnd({ get: () => pre.current?.parentElement ?? null });
-  // Find scrolls to its match
+
   useLayoutEffect(() => {
     if (findOpen.value && findText.value) pre.current?.querySelector("mark.on")?.scrollIntoView({ block: "nearest" });
   }, [findAt.value, findText.value]);
-  // fewer matches than before (Clear log): the current one is the first again
+
   useLayoutEffect(() => {
     if (findAt.value >= total && findAt.value > 0) findAt.value = 0;
   });

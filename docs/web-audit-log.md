@@ -599,3 +599,166 @@ failed once on #203 and passed on the next run: the check cleared its list of to
 now waits for it to go.
 
 Next: the sweeps W1 to W7 (`web-audit-plan.md`, section 4, phase 3).
+
+## Session 5, phase 3: the sweeps (2026-12-25)
+
+Built as `web-audit-plan.md`, section 4, phase 3. Each pull request goes to `main` by merge commit. The three source sweeps
+start from 6b1c85f; 3.4 follows them in three parts. One thing the page does was meant to change, the toast for a file
+that does not open (#208).
+
+### The pull requests
+
+In the order they were merged. Each was reviewed in a fresh context before its merge.
+
+| PR | Item | Merge commit | Review and verdict |
+|---|---|---|---|
+| #206 | 3.2 (W3, W4): the views, `ui/`, `lib/`'s editor, log, files and output groups, `src/stata/` | ed0d14e | accept (0 must-fix, 0 should-fix) |
+| #207 | 3.3 (W6, W7): the stylesheets, `scripts/`, `tools/`, the config, `src/site/`, the sample, the HTML pages | 38e2448 | accept after fixes (0 must-fix; should-fix: leftovers in `make-snapshot.ts` and `snapshot-node.ts`) |
+| #208 | 3.1 (W1, W2): `src/engine/`, the Python files the page runs, the controllers and the state modules | 5b727a4 | accept (0 must-fix, 0 should-fix) |
+| #209 | 3.4, first part: renames across two sweeps' regions, one set of test helpers, `noFloatingPromises` on | 596de57 | accept after fixes (0 must-fix; should-fix: a helper's old name in the test map) |
+| #210 | 3.4, second part (W5): `web/test/` | 7a5abaf | accept after fixes (0 must-fix; should-fix: a reuse test that did not reuse, two Save faults no test caught) |
+| #211 | 3.4, third part (W5): `web/e2e/`, `web/phone/`, `web/screenshots/` | 5f63773 | accept (0 must-fix; should-fix: the test map's list of sleeps) |
+
+What they did, besides names, units, unused code and copies:
+- **#208.** The machine's `State` and the views' `EngineState` are composed of the same members, each written once in
+  `machine.ts`. `engine/snapshot-build.ts` is the build half of `snapshot.ts` (02-F13). When the store does not answer in
+  30 s, opening a file says "Couldn't open wages.do. Try again."; it said nothing before.
+- **#210.** The list of deliberate breakages of Save was lost, so it was made again: 34 ways, of which the old unit tests
+  caught 21. The new ones catch the other 13, and two more that the review found.
+- **Comments.** Each sweep's comment pass is a commit of its own that changes only comments.
+
+Last results: `npm test` 707 passed (#210); the e2e suite in its four projects 828 passed, 64 skipped (#211); 81 shots, no
+pixel changed, in #206, #207, #208 and #211; `npm run phone` passed (#211).
+
+### The maintainer's decisions of this session (2026-12-25)
+
+- The comment pass, and the five choices under "Decided for the sweeps", are in `web-audit-plan.md`, phase 3.
+- `.dofile/` is only for the installed MCP server's own files. Scratch work goes in `.claude/scratch/` (root `CLAUDE.md`).
+
+### Flaky tests seen
+
+All fixed in #211.
+- "Never mounted again" (`shell.spec.ts`) could look before the panes were drawn: 1 failure in 80 runs before, none in 200
+  after.
+- The copy toast (`output.spec.ts`) lasts 4 s and was read again after many steps. The test now records every toast.
+- "The toolbar does not move" (`shell.spec.ts`) measured while a font was still loading. The failure was not seen again
+  before the fix, so its cause rests on a probe that gave the same widths.
+- A dialog test failed every time on macOS WebKit, where plain Tab skips buttons. It presses Alt+Tab there.
+
+### Found and left
+
+**What a visitor can see.** Most were found by reading and not reproduced; the two about layout were measured.
+- A graphics part that arrives too short is put in the browser's cache before its size is checked. Graphs then fail until the
+  site's data is cleared or a new build comes.
+- After a page reload, the first retry of a damaged start file can get the same bytes again.
+- Enter in a name field, or leaving it, does nothing while another rename is still being written.
+- The Enter that confirms a word in an input method (Japanese, Chinese, ...) also commits a rename; in Find it also acts as
+  Enter.
+- A rename that times out, or that the store fails for another reason (a full disk), says that the name is not allowed.
+- A rename that the store has done, followed by a read it does not answer within 30 s: the tab keeps the old name and the name
+  field stays open. No bytes are lost. (Run in Node by the whole-diff review; it needs storage that hangs between two calls.)
+- A new file or folder that cannot be created shows no message; only a screen reader hears one.
+- On the landing and commands pages, Copy's fallback for browsers with no clipboard access loses the keyboard's place on
+  the page.
+- On the first load, the arrow on Run's key hint changes font when its face arrives, and Run selection and the buttons
+  after it move by about 2 px (Chromium).
+- In WebKit, the first time the window widens to the desktop layout, the wordmark is about 1.8 px wider while its font
+  loads, or keeps the fallback font (seen in iPhone emulation).
+
+**Save faults the unit tests miss.** Four narrow ones, put into the code on purpose by #210's review; the code has none of
+them:
+- the noted form (line break, byte order mark) taken from the tab's name when the answer comes, not from the name written;
+- a late answer applied to a tab whose text a reload or a run replaced while the write was out;
+- a late refusal applied to such a tab;
+- `save()` with no argument taking the first tab, not the active one.
+
+**In the code and the tests.**
+- `DownloadDialog.tsx` spells a set of state names (`asking`, `none`, `declined`); `test/imports.test.ts` does not list
+  those three and lets it pass.
+- `FileSwitcher.tsx` tells that its menu is open by the label "Open files".
+- `tests/test_engine_web.py` is in neither list of `check-pytest.ts`.
+- `check-pytest` cannot collect OpenDTA's `test_graphics.py`: run as a file of its own, it meets a circular import in the vendored
+  engine (CPython too). In the whole suite (`poe ci`) it runs and passes. The script still ends with exit 0.
+- `check-snapshot --timeout 0` means no limit, and a limit of 0 in `scripts/lib/shards.ts` ends a case at once.
+- The denied commands on the commands page are joined with " and ", which is wrong from three names on (two today).
+- The reset of the echoes kept in `run-parts.ts` has no test, and neither has the removal of the download's `abort` listener
+  (`client.ts`).
+- SPEC section 6 says that the graphics part goes into the Cache only once whole. That is what it should do; the code checks
+  the size after (the first bug above).
+- After a take-over, a tab's file that is not read in time ends as an unhandled rejection on the console (`files.ts`), not as a
+  `[dofile]` line.
+- **Braces.** `STYLE.md` asks for them on a conditional with an `else` or over several lines; about 200 places lack them (a line
+  search, not a parser). Adding them changes code, so the spacing pass left them.
+- Labels of the drawings ("S 9", "P/.csv") are gone from the CSS and remain in TypeScript comments; `STYLE.md` does not say
+  whether they may stay.
+- Three exported lists declare several names in one statement (`state/notices.ts`, `engine/lazy-part.ts`); Biome lets them pass.
+- Long functions: 12 over 100 lines (9 at the start of the audit), `CommandLine`, `uploadNow` and `TreeRow` the longest after the
+  graphics worker's factory.
+- The long ordered tests in `files.test.ts` and `engine.test.ts` are not split: their parts share one store or one worker.
+
+### The second comment pass
+
+The pass inside the sweeps cut about 4% of the words in `src`: its rule kept every hard-won fact, and its reviews looked only for lost
+knowledge. The maintainer then set a new rule (`web/STYLE.md`, Comments): no comment by default; strange code that must stay strange,
+compile-time checks and, in a few core files, the design itself earn one. The core files are `machine.ts`, `client.ts`, `store.ts`,
+`seqlock.ts`, `snapshot.ts`, `worker.ts`, `controllers/engine.ts` and `controllers/file-turns.ts`.
+
+| Words in comments, without file headers and directives | Before | After |
+|---|---|---|
+| `web/src`, TypeScript | 33,706 | 8,626 |
+| Stylesheets | 3,950 | 897 |
+| Unit and browser tests | 24,115 | 3,044 |
+| Scripts, tools, configs | 5,002 | 1,375 |
+
+A script compared the code of every TypeScript and CSS file, comments left out, with the version before: the only change is that
+Node's modules are reached through `process.getBuiltinModule` (`client.ts`, `worker-boot.ts`), so three `@vite-ignore` are gone. The
+glossary moved to `web/CLAUDE.md`, and a Biome rule bans the names it replaced.
+
+Found while reading, and left:
+- `work-mirror.ts`, `#saveApart`: about 80 lines in five phases, with `owed` for two different things. `store.ts`, `applyRun`: `deep`,
+  `made`, `gone`, `put`, `above` need a comment to be read.
+- `ran-over.ts`: `followRun` and `runText` also handle uploads and take-overs.
+- `status-words.ts` and `run/words.ts` return "the bold word, then the rest" as a pair; an object would name the two.
+- `ui/controls/Menu.tsx`: `on`, `at`, `nav`, `order`, `number` are vague. `RunControls.tsx`: so is `ctl()`.
+- `file-tree.ts` exports `focusWanted` only for the tests. `lock.ts`: `keepFiles` is not about the lock.
+- `machine.test.ts`: event tables named `A` to `E`. `editor.spec.ts`: a sleep that must match a limit in `RunControls.tsx`.
+
+### The spacing pass, the docs and the last review
+
+| PR | Item | Merge commit | Review and verdict |
+|---|---|---|---|
+| #212 | 3.5: the docs in step with the code | 3a380d5 | accept after fixes (0 must-fix; should-fix: a verdict in this log, a sentence on what imports Preact) |
+| #213 | 3.7: blank lines, and long trailing comments above their lines | 5b4b1da | accept after fixes (0 must-fix; should-fix: braces on ifs whose comment moved inside, long comments that were left) |
+
+- **#213.** Six commits of blank lines (in `.git-blame-ignore-revs`) and six of moved comments. A script checked each one: only
+  blank lines, or the same words; and the same minified code.
+- **3.6, the whole-diff review.** Two Opus reviewers in place of the plan's one, for its size: the engine
+  (`archive/web-audit-surveys/13-whole-diff-review-engine.md`) and the page (`14-whole-diff-review-page.md`). Neither had read
+  the items. No must-fix, and one should-fix: SPEC named a field by its old name. One change a visitor can see since
+  6b1c85f, the toast of #208.
+- **3.6, the census** (`15-census-after.md`). Import cycles 10 to 0; unused exports 20 to 10; no new licence kind that the
+  rules forbid. `src` grew by 30% in lines, the spacing pass included.
+- **Fixed after them**, in the pull request that adds this entry: SPEC's store and `MountArgs` lines and what it says of a failed
+  sync; unused exports (but `unpackWasmSteps`: made private, it breaks the rule that exports come last); `@codemirror/commands`, which a test imports, is declared; one constant in place of two for 50 rows.
+
+### The end gate (2026-12-25, macOS)
+
+The engine and Python checks ran at 5b4b1da, the others on the pull request that adds this entry, which changes no Python and no
+engine behaviour.
+
+| Check | Result |
+|---|---|
+| `npm run check`, `npm run lint:strict` | pass |
+| `npm test`, with a snapshot (quality 5) | 707 passed, 0 skipped |
+| `npm run e2e`, four projects | 828 passed, 64 skipped, 0 failed |
+| `npm run shots` against 6b1c85f (live) | 81 shots, no pixel changed |
+| `npm run phone` (iPhone 16 simulator, iOS 27.0) | every check passed |
+| `npm run check-snapshot` | 125 Stata 14 cases, 0 differ; 1701 and 1911 differ as expected |
+| `npm run check-pytest`, compared with CPython | 87 files, 0 timed out; 11 tests skipped for want of pandas, and one that needs a shell |
+| `npm run check-numeric`, compared with CPython | 125 cases, 0 timed out; 1,340 of 1,346 fits agree in `e(b)` to 1e-3 or better, the other six are fits that end elsewhere (`gnbreg`, `streg`, `tnbreg`, `zinb`, `asmprobit`, `xtfrontier`) |
+| `uv run poe ci` | 2,077 passed, 17 skipped, 4 xfailed |
+| `uv run poe lint` | pass |
+
+Not run here: Linux (CI runs it), and a real phone (the maintainer's look at the preview, before the merge to `main`).
+
+Next: the independent audit (`web-audit-plan.md`, session 6), then the plan for what is left (its section 8).

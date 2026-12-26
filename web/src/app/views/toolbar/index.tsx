@@ -1,5 +1,3 @@
-// The page's top bar: the desktop's toolbar, and the phone's title, ⋯ and Run.
-
 import { takesReset } from "#app/lib/engine/predicates.ts";
 
 import { engine } from "#app/state/engine.ts";
@@ -20,7 +18,6 @@ import { ABOUT, COMMANDS_URL, LANDING_URL } from "#app/env.ts";
 import { FileSwitcher } from "./FileSwitcher.tsx";
 import { PhoneRun, RunControls } from "./RunControls.tsx";
 
-/** Wrap lines leaves the menu open, so the visitor sees it flip. */
 const wrapItem = (): MenuItem => ({ label: "Wrap lines", checked: wrap.value, onSelect: toggleWrap, keepOpen: true });
 
 const moreItems = (): MenuItem[] => [
@@ -28,17 +25,16 @@ const moreItems = (): MenuItem[] => [
     label: "Download all (.zip)",
     disabled: !hasFiles.value,
     onSelect: () => {
-      downloadAll();
+      void downloadAll();
     },
   },
-  wrapItem(), // no "Clear log": the Log head has it (on a phone, the strip's "Log ⋯")
+  wrapItem(),
   { label: "Reset the engine…", danger: true, disabled: !takesReset(engine.value), onSelect: askReset },
   "rule",
   { label: "Commands", href: COMMANDS_URL },
   { label: "About dofile", hint: ABOUT.dofile, href: LANDING_URL },
 ];
 
-/** The phone hides the Files and Log heads: their actions are the phone strip's "Files ⋯" and "Log ⋯" buttons. */
 const phoneMoreItems = (): MenuItem[] => [
   {
     label: (
@@ -56,7 +52,6 @@ const phoneMoreItems = (): MenuItem[] => [
   { label: "About dofile", hint: ABOUT.dofile, href: LANDING_URL },
 ];
 
-/** The "More actions" button of the desktop toolbar and the phone's top bar: the registry's `more-actions` target. */
 function MoreActions({ items }: { items: () => MenuItem[] }) {
   const button = useFocusTarget<HTMLButtonElement>("more-actions");
   return (

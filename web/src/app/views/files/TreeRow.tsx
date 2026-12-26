@@ -1,5 +1,3 @@
-// A row of the file tree and its inline rename field (docs/design/SPEC.md, section 3.1). The keys follow
-// docs/web-page-flows.md; the rename and the draft rows end in file-rename.ts.
 import { useLayoutEffect } from "preact/hooks";
 
 import { formatSize } from "#app/lib/files/bytes.ts";
@@ -26,6 +24,7 @@ import { currentDir, focusRow, rove, toggle } from "#app/controllers/file-tree.t
 import { Icon } from "#app/ui/controls/Icon.tsx";
 import type { MenuItem } from "#app/ui/controls/Menu.tsx";
 import { closeMenu, openMenu, openMenuState } from "#app/ui/controls/Menu.tsx";
+import { UnsavedDot } from "#app/ui/controls/UnsavedDot.tsx";
 import { useFocusOnMount, useFocusTarget } from "#app/ui/focus/hooks.ts";
 import { roveKey } from "#app/ui/focus/keys.ts";
 
@@ -36,12 +35,14 @@ const askDelete = (path: string) => {
 function rowItems(row: Row): MenuItem[] {
   const rename = { label: "Rename", hint: "F2", hintIsKey: true, onSelect: () => startRename(row.path) };
   const remove: MenuItem = { label: "Delete…", danger: true, onSelect: () => askDelete(row.path) };
+
   const download = (label: string): MenuItem => ({
     label,
     onSelect: () => {
-      downloadEntry(row.path);
+      void downloadEntry(row.path);
     },
   });
+
   if (row.dir)
     return [
       { label: "New file here", onSelect: () => startDraft("file", row.path) },
@@ -52,11 +53,12 @@ function rowItems(row: Row): MenuItem[] {
       "rule",
       remove,
     ];
+
   return [
     {
       label: "Open",
       onSelect: () => {
-        openFile(row.path);
+        void openFile(row.path);
       },
     },
     rename,
@@ -70,10 +72,13 @@ const menuLabel = (row: Row) => `Actions for ${row.path}${row.dir ? "/" : ""}`;
 
 function RenameField({ field, row }: { field: Renaming; row: Row }) {
   const input = useFocusOnMount<HTMLInputElement>();
+
   useLayoutEffect(() => {
     const dot = row.dir ? -1 : row.name.lastIndexOf(".");
-    input.current?.setSelectionRange(0, dot > 0 ? dot : row.name.length); // the name without its extension
+
+    input.current?.setSelectionRange(0, dot > 0 ? dot : row.name.length);
   }, []);
+
   return (
     <>
       <input
@@ -91,10 +96,10 @@ function RenameField({ field, row }: { field: Renaming; row: Row }) {
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
-            endRename(e.currentTarget.value);
+            void endRename(e.currentTarget.value);
           } else if (e.key === "Escape") {
             e.preventDefault(); // the Files pane folds the list on an Esc nobody used
-            endRename(null);
+            void endRename(null);
           }
         }}
         onBlur={(e) => leaveField(field, e.currentTarget.value)}
@@ -122,33 +127,39 @@ export function TreeRow({
   const tab = tabs.value.find((t) => t.path === row.path);
   const open = !row.dir && activeTab.value === row.path;
   const field = renaming.value?.path === row.path ? renaming.value : null;
-  // a row asked for by its path, and the row in the tab order asked for with none (file-tree.ts): a row with its rename
-  // field open is not a target, since the field has the focus
+
+  // with its rename field open the row is no target: the field has the focus
   const li = useFocusTarget<HTMLLIElement>("tree", { key: row.path, get: (own) => (field ? null : own) });
   useFocusTarget("tree", { get: () => (tabbable && !field ? li.current : null) });
-  const showMenu = (el: HTMLElement, at?: { x: number; y: number }, anchor: HTMLElement | null = at ? null : el) =>
-    openMenu({ label: menuLabel(row), items: () => rowItems(row), anchor, at, restore: el });
-  // a folder is made current and unfolded, never folded (its caret and Left fold it); a file opens, and its folder is
-  // current
+
+  const showMenu = (
+    el: HTMLElement,
+    point?: { x: number; y: number },
+    anchor: HTMLElement | null = point ? null : el,
+  ) => openMenu({ label: menuLabel(row), items: () => rowItems(row), anchor, point, restore: el });
+
   const activate = () => {
     if (row.dir) {
       currentDir.value = row.path;
       toggle(row.path, true);
     } else {
-      openFile(row.path);
+      void openFile(row.path);
       currentDir.value = parentOf(row.path);
     }
   };
+
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.target !== e.currentTarget) return; // keys typed in the rename field
-    // Alt+Left is the browser's Back; Shift stays (Shift+F10 is the menu)
+    if (e.target !== e.currentTarget) return; // typed in the rename field
     if (e.altKey || e.ctrlKey || e.metaKey) return;
+
     const i = rows.indexOf(row);
+
     const go = (j: number) => {
       e.preventDefault();
       const to = rows[j];
       if (to) focusRow(to.path);
     };
+
     const next = roveKey(e, i, rows.length, { axis: "y", wrap: false });
     if (next !== null) return go(next);
 
@@ -183,6 +194,7 @@ export function TreeRow({
         return;
     }
   };
+
   const cls = [row.dir && "folder", open && "open", current && "current", field && "renaming"]
     .filter(Boolean)
     .join(" ");
@@ -205,7 +217,7 @@ export function TreeRow({
       onClick={(e) => {
         if (field || (e.target as HTMLElement).closest(".rename-field")) return;
         rove(row.path);
-        // a second tap on the current folder: the top; not the second click of a double-click, which means "open it"
+        // a second tap leaves the folder for the top one; the second click of a double-click means "open it"
         if (row.dir && currentDir.value === row.path) {
           if (e.detail < 2) currentDir.value = "";
         } else activate();
@@ -214,13 +226,13 @@ export function TreeRow({
         if (field) return;
         e.preventDefault();
         const el = e.currentTarget as HTMLElement;
-        // a context menu from the keyboard comes with no pointer position: the menu goes under the row
+        // a context menu from the keyboard has no pointer position: it goes under the row
         showMenu(el, e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined);
       }}
       onKeyDown={onKeyDown}
     >
       {row.dir && (
-        // aria-hidden like the ⋯ (a control inside a treeitem would be nested); the keys do its job
+        // aria-hidden: a button inside a treeitem would be nested, and the keys do its job
         <span
           class="caret"
           aria-hidden="true"
@@ -233,14 +245,14 @@ export function TreeRow({
         </span>
       )}
       {field ? (
-        <RenameField key={field.id} field={field} row={row} /> // a field started over this one is a new field: it takes the focus
+        <RenameField key={field.id} field={field} row={row} />
       ) : (
         <>
           <span class="name">
             {row.name}
             {row.dir && "/"}
           </span>
-          {tab?.dirty && <span class="dot" role="img" aria-label="unsaved changes" />}
+          {tab?.dirty && <UnsavedDot />}
           {!row.dir && fresh.value.has(row.path) && <span class="badge">new</span>}
           {!row.dir && <span class="size">{formatSize(row.size)}</span>}
           <span
@@ -248,7 +260,6 @@ export function TreeRow({
             aria-hidden="true"
             onClick={(e) => {
               e.stopPropagation();
-              // the menu hangs from the ⋯ and a second tap on it closes it, as a MenuButton
               const more = e.currentTarget;
               if (openMenuState.value?.anchor === more) closeMenu();
               else showMenu(more.closest("li") as HTMLElement, undefined, more);

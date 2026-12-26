@@ -1,8 +1,5 @@
 {
-  // The site's Worker: static assets only. Cloudflare serves dist/site (npm run build; the second Worker, wrangler.app.jsonc,
-  // serves the editor): the landing page at /, the commands page at /commands/. The pages need no isolation: dist/site/_headers exists only in a build that is not
-  // production's, with X-Robots-Tag: noindex (a preview).
-  // `wrangler deploy` with no --config deploys this one. The folder and the domain are scripts/urls.ts's (a test compares).
+  // The Worker of the landing and commands pages: static files only. `wrangler deploy` with no --config deploys this one.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "dofile",
   "compatibility_date": "2026-11-01",
@@ -10,7 +7,6 @@
   "routes": [{ "pattern": "dofile.dev", "custom_domain": true }],
   // also the workers.dev address, which preview deployments use (a Worker with routes would not have it unless it is set)
   "workers_dev": true,
-  // the pull request previews (preview.yml) are version URLs on workers.dev; set here, not left to the account default
   "preview_urls": true,
   "assets": {
     "directory": "./dist/site",

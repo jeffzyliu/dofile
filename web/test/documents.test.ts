@@ -1,6 +1,3 @@
-// The open tabs and their documents (src/app/controllers/documents.ts) with no view, and with a stand-in view: one record
-// per tab, `tabs`, `activeTab`, `selection` and the dot derived from the records.
-
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
@@ -28,13 +25,15 @@ test("addText and addDta open tabs at the end, each text tab with its document f
   D.addText("a.do", "display 1\n");
   D.addDta("w.dta");
   D.addText("b.do", "x");
-  D.addText("a.do", "again"); // open already: nothing
+  D.addText("a.do", "again");
+
   assert.deepEqual(D.tabs.value, [
     { path: "a.do", kind: "text", dirty: false },
     { path: "w.dta", kind: "dta", dirty: false },
     { path: "b.do", kind: "text", dirty: false },
   ]);
   assert.equal(D.activeTab.value, null, "opening is not activating");
+
   D.activate("w.dta");
   assert.equal(D.activeTab.value, "w.dta");
   D.activate("gone.do");
@@ -54,23 +53,27 @@ test("a file's form is kept: the editor's text has \\n and no BOM, textOf gives 
 test("the dot is derived: an edit sets it; a second keystroke or a selection leaves `tabs` as it was; undoing to the saved text clears it", () => {
   D.addText("a.do", "abc");
   D.addText("b.do", "xyz");
-  let changes = 0;
+
+  let changeCount = 0;
   const stop = effect(() => {
     D.tabs.value;
-    changes++;
+    changeCount++;
   });
+
   type("b.do", 3, "1");
   assert.deepEqual(
     D.tabs.value.map((t) => t.dirty),
     [false, true],
   );
+
   const before = D.tabs.value;
   type("b.do", 4, "2");
   D.update("b.do", { selection: { anchor: 0, head: 2 } });
   assert.equal(D.tabs.value, before, "no change, no new list");
+
   D.update("b.do", { changes: { from: 3, to: 5 } });
   assert.equal(D.tabs.value[1].dirty, false, "the saved text again: clean");
-  assert.equal(changes, 3, "once at the start, once per flip of the dot");
+  assert.equal(changeCount, 3, "once at the start, once per flip of the dot");
   stop();
 });
 
@@ -79,16 +82,20 @@ test("close: the tab to the right becomes active, else the one to the left; its 
   D.activate("b.do");
   S.addBanner({ b: "save-failed", path: "b.do", message: "full" });
   S.addBanner({ b: "run-changed", path: "c.do" });
+
   assert.equal(D.askClose("b.do"), true);
   assert.equal(D.activeTab.value, "c.do");
   assert.equal(D.stateOf("b.do"), undefined);
   assert.deepEqual(S.banners.value, [{ b: "run-changed", path: "c.do" }], "only the closed tab's banner goes");
+
   D.close("c.do");
   assert.equal(D.activeTab.value, "a.do");
+
   type("a.do", 0, "!");
   assert.equal(D.askClose("a.do"), false);
   assert.deepEqual(S.dialog.value, { d: "close-tab", path: "a.do" });
   assert.equal(D.textOf("a.do"), "!a.do", "asked: nothing closed");
+
   D.close("a.do");
   assert.equal(D.activeTab.value, null);
   assert.equal(D.askClose("a.do"), false, "no such tab");
@@ -97,6 +104,7 @@ test("close: the tab to the right becomes active, else the one to the left; its 
 test("closeUnder closes the tabs of a folder and the files under it, and the not-text banner under it", () => {
   for (const p of ["data/x.do", "data/raw/y.csv", "database.do"]) D.addText(p, "1");
   S.addBanner({ b: "not-text", path: "data/z.xlsx" });
+
   D.closeUnder("data");
   assert.deepEqual(
     D.tabs.value.map((t) => t.path),
@@ -112,6 +120,7 @@ test("moved: a folder's tabs take their new paths with their edits; the active t
   D.activate("data/raw/y.csv");
   type("data/x.do", 0, "edited ");
   S.addBanner({ b: "run-changed", path: "data/x.do" });
+
   assert.deepEqual(D.moved("data", "input"), ["input/x.do", "input/raw/y.csv"]);
   assert.deepEqual(D.tabs.value, [
     { path: "input/x.do", kind: "text", dirty: true },
@@ -122,11 +131,13 @@ test("moved: a folder's tabs take their new paths with their edits; the active t
   assert.equal(D.textOf("input/x.do"), "edited 1");
   assert.equal(D.stateOf("data/x.do"), undefined);
   assert.deepEqual(S.banners.value, [{ b: "run-changed", path: "input/x.do" }]);
+
   const label = (p: string) =>
     D.stateOf(p)!
       .facet(EditorView.contentAttributes)
       .map((a) => (typeof a === "function" ? null : a["aria-label"]))
       .filter(Boolean);
+
   assert.deepEqual(label("input/x.do"), ["Editor: x.do"]);
 });
 
@@ -135,9 +146,11 @@ test("retype: a text tab becomes a .dta tab and back in its place, the active ta
   D.addText("w.do", "2");
   D.addText("c.do", "3");
   D.activate("c.do");
+
   D.retype("w.do");
   assert.deepEqual(D.tabs.value[1], { path: "w.do", kind: "dta", dirty: false });
   assert.equal(D.stateOf("w.do"), undefined);
+
   D.retype("w.do", "a,b\n");
   assert.deepEqual(D.tabs.value[1], { path: "w.do", kind: "text", dirty: false });
   assert.equal(D.textOf("w.do"), "a,b\n");
@@ -151,12 +164,15 @@ test("reload drops the edits and the banners, with a new document; a .dta or clo
   const before = D.stateOf("a.csv");
   S.addBanner({ b: "run-changed", path: "a.csv" });
   S.addBanner({ b: "save-failed", path: "a.csv", message: "full" });
+
   D.reload("a.csv", "﻿new\r\n");
+
   assert.notEqual(D.stateOf("a.csv"), before);
   assert.equal(D.stateOf("a.csv")!.doc.toString(), "new\n");
   assert.equal(D.textOf("a.csv"), "﻿new\r\n", "the reloaded file's form");
   assert.equal(D.tabs.value[0].dirty, false);
   assert.deepEqual(S.banners.value, []);
+
   D.reload("w.dta", "x");
   D.reload("gone.do", "x");
   assert.deepEqual(
@@ -168,15 +184,18 @@ test("reload drops the edits and the banners, with a new document; a .dta or clo
 test("ranOver: a clean tab shows the run's text with its caret kept; edits are kept; a version that is not text keeps the text and the dot", () => {
   D.addText("a.do", "line 1\nline 2\n");
   D.update("a.do", { selection: { anchor: 3 } });
+
   assert.equal(D.ranOver("a.do", "line 1\nline 2\nline 3\n"), "shown");
   assert.equal(D.textOf("a.do"), "line 1\nline 2\nline 3\n");
   assert.equal(D.stateOf("a.do")!.selection.main.head, 3, "the caret stays");
   assert.equal(D.tabs.value[0].dirty, false);
   assert.equal(D.ranOver("a.do", "line 1\nline 2\nline 3\n"), "same", "the same text again");
+
   type("a.do", 0, "* ");
   assert.equal(D.ranOver("a.do", "other\r\n"), "kept");
   assert.equal(D.textOf("a.do"), "* line 1\r\nline 2\r\nline 3\r\n", "the edits, in the run's form");
   assert.equal(D.tabs.value[0].dirty, true);
+
   assert.equal(D.ranOver("a.do", null), "kept");
   assert.equal(D.savedIsText("a.do"), false);
   assert.equal(D.ranOver("gone.do", "x"), "same");
@@ -186,12 +205,15 @@ test("selection: the shown text tab's whole selected lines, the same array while
   D.addText("a.do", "1\n2\n3\n4\n");
   D.addDta("w.dta");
   D.activate("a.do");
+
   assert.equal(D.selection.value, null);
+
   D.update("a.do", { selection: { anchor: 2, head: 5 } });
   const lines = D.selection.value;
   assert.deepEqual(lines, [2, 3]);
   D.update("a.do", { selection: { anchor: 3, head: 5 } });
   assert.equal(D.selection.value, lines, "the same lines: the same array");
+
   D.activate("w.dta");
   assert.equal(D.selection.value, null);
 });
@@ -200,18 +222,21 @@ test("setAside: a tab put back is shown at the place it had, and one opened mean
   D.addText("a.do", "a");
   D.addText("b.do", "b");
   D.activate("a.do");
-  const At = StateEffect.define<number>(); // a stand-in for the view's scroll snapshots
+
+  const ScrollTo = StateEffect.define<number>();
   const shows: [string | undefined, unknown][] = [];
   const detach = D.attachView({
     extensions: [],
     show: (state, scroll) => shows.push([state?.doc.toString(), scroll?.value]),
     dispatch: () => {},
-    scrollSnapshot: () => At.of(120),
+    scrollSnapshot: () => ScrollTo.of(120),
   });
+
   try {
     const aside = D.setAside(["a.do"]);
     D.addText("c.do", "c");
     aside.putBack();
+
     assert.deepEqual(shows.slice(1), [
       ["b", undefined],
       ["a", 120],
@@ -227,10 +252,11 @@ test("setAside: a tab put back is shown at the place it had, and one opened mean
 
 test("attachView: a tab opened before it gets the view's extensions; the view shows the active text tab, keeps a hidden tab's place, hands a reload's new state the place it had, and shows a retyped tab from the top", () => {
   D.addText("a.do", "a");
-  const At = StateEffect.define<number>(); // a stand-in for the view's scroll snapshots
+  const ScrollTo = StateEffect.define<number>();
   const shows: [string | null, number | null][] = [];
   let top: StateEffect<unknown> | null = null;
   let shown: EditorState | null = null;
+
   const detach = D.attachView({
     extensions: EditorState.tabSize.of(7),
     show(state, scroll) {
@@ -243,6 +269,7 @@ test("attachView: a tab opened before it gets the view's extensions; the view sh
     },
     scrollSnapshot: () => top,
   });
+
   try {
     D.addText("b.do", "b");
     D.addDta("w.dta");
@@ -250,19 +277,21 @@ test("attachView: a tab opened before it gets the view's extensions; the view sh
       ["a.do", "b.do"].map((p) => D.stateOf(p)!.tabSize),
       [7, 7],
     );
+
     D.activate("a.do");
-    top = At.of(120);
+    top = ScrollTo.of(120);
     D.activate("b.do");
     top = null;
     D.activate("a.do");
     type("a.do", 1, "!");
     assert.equal(D.stateOf("a.do"), shown, "an edit goes through the view, and the document has the view's state");
-    top = At.of(130);
+    top = ScrollTo.of(130);
     D.reload("a.do", "new a");
     D.activate("w.dta");
     D.activate("a.do");
     D.retype("a.do");
     D.retype("a.do", "text again");
+
     assert.deepEqual(shows, [
       ["a", null],
       ["b", null],
@@ -282,11 +311,13 @@ test("a selection run marks its lines while it runs, in its own tab; a tab set a
   const show = (state: object) => {
     S.engineWriter.engine.value = state as EngineState;
   };
+
   const running = (path: string, lines: [number, number]) => ({
     s: "running",
     t0: 0,
     run: { kind: "selection", path, lines, fresh_locals: false },
   });
+
   const marked = (path: string) => D.stateOf(path)!.field(lineMarksField).run.size;
   D.addText("a.do", "1\n2\n3\n");
   D.addText("b.do", "1\n2\n3\n");
@@ -294,7 +325,7 @@ test("a selection run marks its lines while it runs, in its own tab; a tab set a
   const first = running("a.do", [2, 3]);
   show(first);
   assert.deepEqual([marked("a.do"), marked("b.do")], [2, 0]);
-  D.update("a.do", { changes: { from: 0, to: 4 } }); // lines 1 and 2 deleted
+  D.update("a.do", { changes: { from: 0, to: 4 } });
   const left = marked("a.do");
   show({ ...first, s: "breaking" });
   assert.equal(marked("a.do"), left, "the same run: its lines are not marked again");
@@ -306,9 +337,11 @@ test("a selection run marks its lines while it runs, in its own tab; a tab set a
   show({ s: "ready" });
   aside.putBack();
   assert.equal(marked("a.do"), 0, "its run ended meanwhile");
+
   const second = running("b.do", [1, 2]);
   show(second);
   assert.deepEqual([marked("a.do"), marked("b.do")], [0, 2]);
+
   D.close("b.do");
   D.addText("b.do", "1\n2\n");
   show({ s: "ready" });

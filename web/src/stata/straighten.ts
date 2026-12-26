@@ -1,9 +1,6 @@
-// Straight quotes for typed text. A phone's "Smart Punctuation" turns a typed ' or " into a curly quote and two hyphens
-// into an em dash; Stata-syntax code has no use for them (a local macro is closed by a straight apostrophe, a string by
-// straight double quotes). These map such characters back. For TYPED text only (`insertText`, `insertReplacementText`):
-// a paste, a drop and text already there stay as they are. Pure: no DOM.
+// A phone's "Smart Punctuation" types curly quotes and em dashes, which Stata-syntax code cannot use. Only typed text
+// is straightened: a paste, a drop and what was already there stay as they are.
 
-/** The characters Smart Punctuation makes, and the text they stand for. The en dash (U+2013) is left alone. */
 const STRAIGHT: Record<string, string> = {
   "‘": "'",
   "’": "'",
@@ -13,26 +10,19 @@ const STRAIGHT: Record<string, string> = {
 };
 const SMART = /[‘’“”—]/g;
 
-/** `text` with each smart-punctuation character replaced by what was typed for it. */
 export const straighten = (text: string): string => text.replace(SMART, (c) => STRAIGHT[c]);
 
-/** True for the `inputType` of an `input` or `beforeinput` event that is typing, or text the keyboard puts in place of
- *  typed text (autocorrect, a suggestion): not a paste (`insertFromPaste`), a drop (`insertFromDrop`), an undo or a
- *  composition. */
+// insertReplacementText: autocorrect, or a suggestion
 export const isTypedInput = (inputType: string): boolean =>
   inputType === "insertText" || inputType === "insertReplacementText";
 
-/**
- * After a field took typed text `data` and the caret is at `caret`: the value and caret with that text straightened,
- * or null when there is nothing to change. Only the text just inserted (the `data.length` characters before the caret)
- * is touched; if the value does not hold `data` there (the browser did something else), nothing is.
- */
 export function straightenInserted(
   value: string,
   caret: number,
   data: string,
 ): { value: string; caret: number } | null {
   const fixed = straighten(data);
+  // the text just typed ends at the caret, unless the browser did something else
   if (fixed === data || value.slice(caret - data.length, caret) !== data) return null;
   return {
     value: value.slice(0, caret - data.length) + fixed + value.slice(caret),

@@ -1,6 +1,3 @@
-// The worker's dispatch (src/engine/worker-dispatch.ts) over a table of stand-in handlers, without Pyodide: what is
-// posted for a result and for an error, and the order of the queue. engine.test.ts runs it in the real worker.
-
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
@@ -8,6 +5,8 @@ import type { Op, ToWorker } from "#engine/types.ts";
 
 import type { DispatchHooks, OpEntry, OpTable } from "#engine/worker-dispatch.ts";
 import { dispatcher, errorForPage } from "#engine/worker-dispatch.ts";
+
+import { tick } from "./helpers.ts";
 
 const OPS: Op[] = [
   "mount",
@@ -27,16 +26,16 @@ const OPS: Op[] = [
 ];
 const ERRNO = { ENOENT: 44, EISDIR: 31 };
 
-/** A stand-in entry: its result need not be the op's. */
 type Stand = Partial<Omit<OpEntry<Op>, "handle">> & { handle?: (args: unknown, id: number) => unknown };
 
-/** Every op answers undefined in the queue, but those given. A post fails as a browser's does on what it cannot clone. */
 function setup(entries: Partial<Record<Op, Stand>> = {}, hooks: Partial<DispatchHooks> = {}) {
   const posted: { message: unknown; transfer: Transferable[] }[] = [];
   const events: string[] = [];
+
   const table = Object.fromEntries(
     OPS.map((op) => [op, { queued: true, handle: () => undefined, ...entries[op] }]),
   ) as unknown as OpTable;
+
   const dispatch = dispatcher(table, {
     post: (message, transfer) => {
       structuredClone(message);
@@ -49,24 +48,26 @@ function setup(entries: Partial<Record<Op, Stand>> = {}, hooks: Partial<Dispatch
     },
     ...hooks,
   });
+
   const send = (id: number, op: string, args?: unknown) => dispatch({ id, op, args } as ToWorker);
   return { posted, events, send, messages: () => posted.map((p) => p.message) };
 }
-const tick = () => new Promise((ok) => setTimeout(ok, 0));
 function later() {
   let open!: (v?: unknown) => void;
-  const p = new Promise((ok) => {
-    open = ok;
+  const p = new Promise((resolve) => {
+    open = resolve;
   });
   return { p, open };
 }
 
 test("an op with no entry is answered with an error, in the queue, and the queue goes on", async () => {
   const { send, messages } = setup({ macros: { handle: () => ({ globals: {} }) } });
+
   send(1, "nope");
-  send(2, "toString"); // a name every object has is not an op
+  send(2, "toString");
   send(3, "macros");
   await tick();
+
   assert.deepEqual(messages(), [
     { id: 1, error: "unknown op nope", name: "Error", type: undefined },
     { id: 2, error: "unknown op toString", name: "Error", type: undefined },
@@ -91,11 +92,13 @@ test("a handler that throws or rejects is answered {id, error, name, type?}, and
     macros: { handle: () => Promise.reject(new RangeError("no memory")) },
     memory: { handle: () => ({ heap_bytes: 1 }) },
   });
+
   send(1, "matrix", { name: "r(table)" });
   send(2, "describe", {});
   send(3, "macros");
   send(4, "memory");
   await tick();
+
   assert.deepEqual(messages(), [
     { id: 1, error: "Traceback ... ZeroDivisionError", name: "PythonError", type: "ZeroDivisionError" },
     { id: 2, error: "file system error ENOENT", name: "ErrnoError", type: undefined },
@@ -115,6 +118,7 @@ test("an error that cannot be read or sent as it is still gets one answer, and t
     send(1, "matrix");
     send(2, "memory");
     await tick();
+
     assert.equal(messages().length, 2);
     const [first, second] = messages() as { id: number; error?: string; name?: string }[];
     assert.equal(first.id, 1);
@@ -133,9 +137,11 @@ test("errorOf that throws, as Pyodide's names do after a fatal error: the answer
       },
     },
   );
+
   send(1, "matrix");
   send(2, "memory");
   await tick();
+
   assert.deepEqual(messages(), [
     { id: 1, error: "no memory", name: "RangeError", type: undefined },
     { id: 2, result: undefined },
@@ -149,12 +155,15 @@ test("queued ops are answered one at a time in order; an op outside the queue is
     graphics: { queued: false },
     sync: { handle: () => undefined },
   });
+
   send(1, "run", { code: "display 1" });
   send(2, "sync");
   send(3, "graphics");
+
   assert.deepEqual(events, ["run arrived"], "counted as the message arrives");
   await tick();
   assert.deepEqual(messages(), [{ id: 3, result: undefined }], "graphics is not behind the run");
+
   run.open();
   await tick();
   assert.deepEqual(messages(), [
@@ -162,6 +171,7 @@ test("queued ops are answered one at a time in order; an op outside the queue is
     { id: 1, result: { rc: 0 } },
     { id: 2, result: undefined },
   ]);
+
   const i = events.indexOf('post {"id":1,"result":{"rc":0}}');
   assert.equal(events[i + 1], "after result", "a folder error follows the run's answer, before the next op's");
 });
@@ -172,12 +182,13 @@ test("boot's answer is posted before its answered hook (which settles `booted`),
       boot: {
         queued: false,
         handle: async () => {
-          if (fails) throw undefined; // a rejection without a reason is still a failure
+          if (fails) throw undefined;
           return { dofile: "0" };
         },
         answered: (failed) => events.push(`answered ${failed ? "error" : "ok"}`),
       },
     });
+
     send(7, "boot", {});
     await tick();
     assert.deepEqual(
@@ -193,9 +204,11 @@ test("boot's answer is posted before its answered hook (which settles `booted`),
 test("a file's bytes are moved, not copied", async () => {
   const bytes = new Uint8Array([1, 2, 3]);
   const { send, posted } = setup({ read: { handle: () => bytes } });
+
   send(1, "read", { path: "a.do" });
   send(2, "files");
   await tick();
+
   assert.deepEqual(posted[0].transfer, [bytes.buffer]);
   assert.deepEqual(posted[1].transfer, []);
 });
@@ -225,15 +238,18 @@ test("a hook that throws after a good result posts no second answer, calls answe
             }
           : {},
       );
+
       send(1, "matrix", {});
       send(2, "memory");
       await tick();
+
       assert.deepEqual(messages(), [
         { id: 1, result: { ok: 1 } },
         { id: 2, result: { heap_bytes: 1 } },
       ]);
       assert.deepEqual(answered, [[false, undefined]], hook);
     }
+
     assert.equal(
       errors.mock.callCount(),
       3,

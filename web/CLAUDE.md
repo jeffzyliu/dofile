@@ -44,8 +44,8 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   types; one `tsconfig.json` covers them all); Node strips the types, so imports spell the `.ts` extension and only erasable syntax is allowed (no `enum`,
   `namespace` or constructor parameter properties; `npm run check` enforces it). The engine's types are
   `src/engine/types.ts`; keep them and SPEC section 6 in step.
-- **Code style: `web/STYLE.md`** (comments, functions, where exports go, the contract of the shared UI helpers in `src/app/ui/`). Read it before
-  writing or reviewing code here.
+- **Code style: `web/STYLE.md`.** Read it, and the Glossary below, before writing or reviewing code here. What a tool
+  checks is written only in the tool: `biome.json`, `biome/architecture.grit` and the tests named below.
 - **State.** One module of signals per owner, in `src/app/state/` (`engine.ts`, `files.ts`, `run.ts`, `layout.ts`,
   `notices.ts`, `saved.ts`, `theme.ts`, `clock.ts`; `output.ts`: the Output tabs; `focus-targets.ts`: who takes the focus), except the open tabs:
   `src/app/controllers/documents.ts` keeps one record per tab, its `tabs`, `activeTab` and `selection` are computeds over them,
@@ -68,8 +68,10 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
 - **One state machine decides the engine's state: `src/engine/machine.ts`.** `transition(machine, event)` is pure (type
   imports only, no clock, timer, console or top-level `let`/`var`; the time comes in the event) and returns the next state
   and the effects. Its state names are the `engine` signal's, `<html data-engine>`'s and SPEC section 5's. **Nothing
-  outside it decides a state**: no counter, flag or comparison of state names in the transport or the controllers, and
-  a view asks `src/app/lib/engine/predicates.ts` (`engineUp`, `runOn`, `takesRun`, ...) rather than spell or compare names.
+  outside it decides a state**: no counter or flag in the transport or the controllers. A view asks
+  `src/app/lib/engine/predicates.ts` (`engineUp`, `runOn`, `takesRun`, ...) about a group of states rather than spell the set
+  (`test/imports.test.ts` finds most such sets); it may compare one state's name to choose what it draws (`RunControls.tsx`,
+  `EngineBanners.tsx`, `DownloadDialog.tsx`).
   The groups are written once, in `machine.ts`'s `GROUPS`; `predicates.ts` and `app/controllers/engine.ts` are the only files in `src/app/` that
   import machine values. A control that exists to send an event asks `accepts(state, type)` (`takesRun`). To add a
   state, event or effect, change its tables (and place the state in SPEC section 5's states x groups table); the compiler and
@@ -79,13 +81,17 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   `src/engine/client.ts`) and the engine lock and calls `connectFiles`, `connectRun`, `connectEngine` and `open()`. The
   transport decides nothing. The controller `src/app/controllers/engine.ts` feeds events in, performs effects, and writes the
   `engine` signal from the machine's state. A new failure path that needs a decision becomes an event, not a flag.
-- **Tickets.** Each asynchronous request gets a `Ticket` from the machine, and the machine drops an answer whose ticket
-  is not current. Performers never write a ticket: they answer through the `reply` bound to their effect. Every event
-  that changed nothing is recorded (`drops()`).
+- **Tickets.** The machine issues a `Ticket` for the engine lock, the cache check, the download, a restart's list fetch and
+  each worker's start (after a list fetch the worker keeps the fetch's ticket), and drops an answer whose ticket is not the
+  state's. A worker keeps its ticket for life: its stages, runs, Break and crash answer under it, and a run has none of its
+  own. `TicketedState` is a state with a ticket, `RestingState` and `FailedState` have none, and `EngineState`
+  (`src/app/types.ts`), what views read, is composed of the three without the ticket. Performers never write a ticket: they
+  answer through the `reply` bound to their effect. Every event that changed nothing is recorded (`drops()`).
 - **Architecture rules are Biome rules, a type check and tests**: `biome.json` (imports by folder),
   `biome/architecture.grit` (a Biome plugin: each rule's files are a regex on `$filename`), `test/signals.types.ts`,
   `test/imports.test.ts` and `test/cycles.test.ts`. `biome.json` matches the path as written, so another folder's code is
-  imported by its root (`#app/`, `#views/`, `#engine/`, ...: `STYLE.md`, Imports), which a test checks. Each rule says itself in its
+  imported by its root (`#app/`, `#views/`, `#engine/`, ...), which a test checks. The rules and tests match
+  identifiers by name, so grep them before a rename: a rule for the old name would pass without checking anything. Each rule says itself in its
   message or test name. A violation
   fails `npm run check`, `npm run lint:strict` or `npm test`: fix the code, not the rule, unless the rule has changed.
   A type a view needs lives in `src/app/types.ts`, not in a registry (type imports count as cycles). Tests that read
@@ -140,6 +146,23 @@ The other scripts (the screenshot run, `phone` (the page in a real iOS Safari wi
   (`scripts/site-pages.ts`); an unknown one fails `test/site.test.ts`.
 - **The sample** is `sample/`; `npm run sample` rebuilds its data and the generated `src/app/controllers/sample-files.ts` (a test
   fails when it is stale). Under `?test` the first-visit sample is off unless the URL has `?sample`.
+
+## Glossary
+
+One word per concept. Names that cross a boundary (the worker protocol, `start-files.json`, state tags, SPEC, the DOM)
+keep their spelling. Biome bans the old names that are never right; these need judgment:
+
+- **`ticket`:** the number of a request the machine issued.
+- **`unpack`, `decoder`:** decompression, and which one does it. `decode` is for text.
+- **`built`, `buildId`:** a build's number and its string. **`Build`:** what `mount` needs of the start files.
+- **`browser`:** the Python module `dofile.browser`, never the web browser.
+- **`EditorTab`:** a file open in the editor; `tab` alone only in editor and files code, `editorTab` elsewhere.
+  **`outputTab`:** a tab of the Output pane. **`phoneView`:** what the phone's bottom bar picks. **`browserTab`,
+  `otherTab`:** tabs of the web browser.
+- **`engineLock`:** the Web Lock that lets one browser tab own the engine.
+- **`run`:** a run's record; a count says what it counts (`engineRuns`, `runsInFlight`).
+- **`snapshotStart`, `snapshotURL`, `snapshotFiles`, `heap`:** whether a start uses the snapshot, its folder, its files,
+  and the memory image in it.
 
 ## Python files the page runs (`src/dofile/`, web demo only)
 

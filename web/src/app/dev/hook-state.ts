@@ -1,5 +1,4 @@
-// The e2e hook's `state` object, and the tests' `S`: everything the state modules export, the controllers' own
-// signals and the open tabs, as one object (test/hook-state.test.ts: no signal that takes an assignment is missing).
+// The page's whole state as one object, for the e2e hook and for the tests, which call it `S`.
 
 import * as Clock from "#app/state/clock.ts";
 import * as Engine from "#app/state/engine.ts";

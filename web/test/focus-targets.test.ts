@@ -1,6 +1,3 @@
-// The focus registry (state/focus-targets.ts): what a request or a call does for a target that is there, gone, hidden or
-// not yet drawn. The elements are stand-ins with the four members the registry reads.
-
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -152,14 +149,14 @@ test("of several entries of one name the first shown one takes the focus", () =>
 test("an entry follows its getter, and unregistering ends it", () => {
   const a = fake();
   const b = fake();
-  let at: HTMLElement = a;
-  const off = register("editor", { get: () => at });
+  let target: HTMLElement = a;
+  const off = register("editor", { get: () => target });
 
   focusNow("editor");
 
   assert.equal(doc.activeElement, a);
 
-  at = b;
+  target = b;
   focusNow("editor");
 
   assert.equal(doc.activeElement, b);
@@ -298,7 +295,6 @@ test("a request for a target not shown ends with no move", () => {
   assert.equal(focusRequest.value, null);
 });
 
-// Every name in the registry has a component that registers it, and every name a component uses is in the registry
 const SRC = join(fileURLToPath(new URL("..", import.meta.url)), "src/app");
 const sources = (dir: string): string[] =>
   readdirSync(dir).flatMap((n) => {
@@ -317,6 +313,7 @@ test("each target name is registered by a component, and a component registers n
     )
     .join("\n");
   const used = [...text.matchAll(/\buseFocusTarget(?:<[^>]*>)?\(\s*"([^"]+)"/g)].map((m) => m[1]);
+
   for (const name of TARGET_NAMES) assert.ok(used.includes(name), `${name} is registered by a component`);
   for (const name of used) assert.ok((TARGET_NAMES as readonly string[]).includes(name), `${name} is a target name`);
 });

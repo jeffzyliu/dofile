@@ -1,13 +1,12 @@
-// Stata highlighting for CodeMirror 6, a line tokenizer (StreamLanguage). Commands come from the engine's own registry
-// (commands.json, `npm run commands`), so a highlighted command is one dofile runs; abbreviations follow the registry's
-// minimum length (`reg`, `gen`).
+// Stata highlighting. The commands come from the engine's own registry (`npm run commands`), so a highlighted command
+// is one that dofile runs.
 import type { StringStream } from "@codemirror/language";
 import { StreamLanguage } from "@codemirror/language";
 
 import data from "./commands.json" with { type: "json" };
 
 const COMMANDS: Record<string, number> = data.commands;
-// prefixes the interpreter itself handles (not in the registry), with their shortest forms
+// the interpreter handles these itself, so the registry lacks them; the number is the shortest form's length
 const PREFIXES: Record<string, number> = {
   quietly: 3,
   noisily: 3,
@@ -49,7 +48,7 @@ interface State {
 }
 
 function macro(stream: StringStream): void {
-  let depth = 1; // after the opening backquote; nested `a`b'' closes at depth 0
+  let depth = 1; // macros nest: `a`b''
   while (depth > 0 && !stream.eol()) {
     const c = stream.next();
     if (c === "`") depth++;
@@ -57,9 +56,10 @@ function macro(stream: StringStream): void {
   }
 }
 
-export function isCommand(word: string): boolean {
+function isCommand(word: string): boolean {
   if (word in COMMANDS) return true;
-  // an abbreviation: some command starts with it and allows this short a form
+
+  // an abbreviation: some command starts with it and allows a form this short
   let lo = 0;
   let hi = SORTED.length;
   while (lo < hi) {
@@ -67,6 +67,7 @@ export function isCommand(word: string): boolean {
     if (SORTED[mid] < word) lo = mid + 1;
     else hi = mid;
   }
+
   for (let i = lo; i < SORTED.length && SORTED[i].startsWith(word); i++)
     if (word.length >= COMMANDS[SORTED[i]]) return true;
   return false;
@@ -77,8 +78,8 @@ export const stata = StreamLanguage.define<State>({
   startState: () => ({ comment: 0, quote: 0, atCommand: true }),
   token(stream, state) {
     if (stream.sol() && !state.comment) state.atCommand = true;
+
     if (state.comment) {
-      // inside /* */, which nests
       while (!stream.eol()) {
         if (stream.match("/*")) state.comment++;
         else if (stream.match("*/")) {
@@ -87,8 +88,8 @@ export const stata = StreamLanguage.define<State>({
       }
       return "comment";
     }
+
     if (state.quote) {
-      // inside `"..."', which nests
       while (!stream.eol()) {
         if (stream.match('`"')) state.quote++;
         else if (stream.match("\"'")) {
@@ -97,43 +98,50 @@ export const stata = StreamLanguage.define<State>({
       }
       return "string";
     }
+
     if (stream.eatSpace()) return null;
-    if (state.atCommand && stream.match(/^\*.*/)) return "comment"; // * comments only where a command could start
+    if (state.atCommand && stream.match(/^\*.*/)) return "comment";
     if (stream.match("/*")) {
       state.comment = 1;
       return "comment";
     }
-    if (stream.match(/^\/\/.*/)) return "comment"; // also /// (continuation)
+
+    if (stream.match(/^\/\/.*/)) return "comment";
     if (stream.match('`"')) {
       state.quote = 1;
       return this.token!(stream, state);
     }
+
     if (stream.eat("`")) {
       macro(stream);
       return "variableName.special";
     }
+
     if (stream.match(/^\$\{[^}]*\}?/) || stream.match(/^\$\w+/)) return "variableName.special";
     if (stream.eat('"')) {
       while (!stream.eol() && stream.next() !== '"');
       return "string";
     }
+
     if (stream.match(/^(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i)) {
       state.atCommand = false;
       return "number";
     }
+
     const word = stream.match(/^[A-Za-z_][\w.]*/) as RegExpMatchArray | null;
     if (word) {
       const w = word[0];
       if (state.atCommand) {
-        if (isPrefix(w)) return "keyword"; // quietly, capture, by ...: a command can still follow
+        if (isPrefix(w)) return "keyword";
         state.atCommand = false;
         if (isCommand(w)) return "keyword";
         return KEYWORDS.has(w) ? "keyword" : null;
       }
       return KEYWORDS.has(w) ? "keyword" : null;
     }
+
     const c = stream.next();
-    if (c === ":" || c === "{") state.atCommand = true; // by x: cmd, quietly: cmd, { cmd
+    if (c === ":" || c === "{") state.atCommand = true; // by x: cmd
     return c && "=<>!&|+-*/^".includes(c) ? "operator" : null;
   },
   languageData: { commentTokens: { line: "//", block: { open: "/*", close: "*/" } } },

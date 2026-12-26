@@ -313,7 +313,7 @@ On a phone one view shows at a time, so the Editor pane is often hidden and `foc
   - "New .do file and New folder: the name field has the focus within the tap's microtasks, …" (rule 8), and the tests
     after it: Esc, Enter, leaving the field, a name in use, a second New while the first is written
   - "a clash dialog that follows another (Keep mine, then the next clash at once): …"
-  - "a clash asked again because the file changed while it was asked: …" (the re-ask dialog's focus)
+  - "a clash asked again because the file changed while the dialog was open: …" (the re-ask dialog's focus)
 - `web/e2e/output.spec.ts`:
   - "the full-size view: its first focus is the view, not Close; Tab and Shift+Tab wrap inside it; Esc hands the focus back
     to Open full size"
@@ -510,7 +510,7 @@ sequenceDiagram
   O->>R: runCommand(a), started
   O->>O: whenEnds, a signal effect on lastRun, and done
   E->>R: the step that ends a, lastRun = rc 0
-  R->>O: the effect sees the new lastRun, end(0), settle in a microtask
+  R->>O: the effect sees the new lastRun, end(0), resolve in a microtask
   Note over E: the step ends (synchronous)
   O-->>P: microtask, rc 0
   P->>O: runOne(b), before any input event
@@ -532,7 +532,7 @@ sequenceDiagram
 |---|---|---|---|
 | `block` | the line opens a block, a `/*` comment it does not close, or holds `///` (`opensBlock`); it is not sent | those before it | "N of T pasted lines not run: line L starts a block, a comment or a /// command; run those from the editor" |
 | refused whole (`pastePlan`: `refused`) | the engine is there or on its way but not `ready` when the paste comes (the page load, a download, a start, a run) | none: no line is sent | "T of T pasted lines not run: the engine can't take a command now". The paste is prevented and the field is exactly as it was: nothing pasted, nothing cleared, the text around the cursor kept (until 2026-11-12 the field was cleared and the lines after the first and the text after the cursor were lost). |
-| `refused` | `how` is `refused` for a line after the first (the engine was `ready` when the paste began, and was not when this line's turn came) | those before it | "N of T pasted lines not run: the engine can't take a command now". The line goes back into the field if the field is empty and not off (`pasterun.ts` `putBack`: with no engine by then, nothing is put into the off field). |
+| `refused` | `how` is `refused` for a line after the first (the engine was `ready` when the paste began, and was not when this line's turn came) | those before it | "N of T pasted lines not run: the engine can't take a command now". The line goes back into the field if the field is empty and not off (`paste-run.ts` `putBack`: with no engine by then, nothing is put into the off field). |
 | `error` | rc is not 0: an error, Break's rc 1, or rc 9998 (a reset, `run-failed`) | up to and with it | "N of T pasted lines not run: line L ended with r(rc)" |
 | `taken` | `done` gave kind `stopped` | up to and with it | "N of T pasted lines not run: another tab took over the engine during line L" |
 | none | every line ran | all | no toast |
@@ -576,10 +576,10 @@ the line.
   - "Stop download declines; a run then is refused and opens no prompt; …"
   - "Start engine: what each engine state offers (start.ts startOffer), …"
   - "Start engine pressed (startEngine, the buttons' and Ctrl/Cmd+Enter's one action) in each state: …"
-  - "C1: a run cut by losing the engine lock does not set lastRun, …"
-  - "J1: pasted lines: a line cut because another tab took the engine stops the rest; …"
+  - "a run cut by losing the engine lock does not set lastRun, …"
+  - "pasted lines: a line cut because another tab took the engine stops the rest; …"
   - "a paste is decided before anything changes (pastePlan): …"
-  - "J5: a run's promise settles even when the after-run work throws (…)"
+  - "a run's promise settles even when the after-run work throws (…)"
 - `web/test/machine.test.ts`:
   - "property: a transition from running, breaking or waiting to a state that is none of those has exactly one end-run, …"
   - "property: no run is held: …"
@@ -613,7 +613,7 @@ the line.
 - **Taking the rc from `done` in `whenEnds`** leaves a gap between two pasted lines in which another run takes the
   engine, and the next line is refused.
 - **Changing `Promise.allSettled` to `Promise.all` in `ended`** leaves `done` unsettled when an open tab's follow-up
-  fails, and a paste then waits for ever (J5).
+  fails, and a paste then waits for ever.
 - **Holding a run again** ("No run is held", above) would bring back a state field, a promise and an effect per way out,
   removed on 2026-11-12; the no-held-run property in `machine.test.ts` fails first.
 - **The order of writes in `ended`:** log and graphs, then `lastRun`, then `results`. The editor's error mark and
@@ -663,10 +663,10 @@ flowchart LR
 ```
 
 - `editorText` (`lib/editor/ran-over.ts`) drops a leading BOM and turns `\r\n` and `\r` into `\n`.
-- `formOf` notes `lineBreakOf` (`\r\n` when it outnumbers lone `\n`; else `\n`, also on a tie, for an empty file and
+- `formOf` notes the line break (`\r\n` when it outnumbers lone `\n`; else `\n`, also on a tie, for an empty file and
   for lone `\r`) and whether the text starts with a BOM.
-- `fileText` writes the editor's text with the noted break, and with the BOM unless `dropsBom(path)` (a `.do` or
-  `.ado` name, case ignored, at the time of the Save).
+- `fileText` writes the editor's text with the noted break, and with the BOM unless `savedForm` drops it (for a
+  `.do` or `.ado` name, case ignored, at the time of the Save).
 - `textOf` (the save-failed banner's Download) gives the same text as Save would write.
 
 ### What each event does
@@ -786,7 +786,7 @@ walks the log's echoes beside the code to find, for each code line, the index of
   - the text `end of do-file`, which is classed `out`.
 - **`runError(lines)`:** the last `err` line that is not `r(N);`.
 - **The code** (`controllers/editor-commands.ts` `codeOf`): a `WeakMap` from the run's `RunHead` to the code sent, which
-  `Editor.tsx` `start` fills before `runCode`. A command has no run-head: `runParts` takes its first echo's text as
+  `Editor.tsx` `start` fills before `requestRun`. A command has no run-head: `runParts` takes its first echo's text as
   the code. A run started from elsewhere (the test hook) has no code, so its links go to the run's end.
 - **Per code line** (`blocks`, `comments`):
   - `inside` a block: `{ }`, `program define` … `end`, `mata` … `end`. `inBlocks` exports it.
@@ -794,13 +794,13 @@ walks the log's echoes beside the code to find, for each code line, the index of
   - `skip`: blank, or in or opening a `/* */` comment.
   - Braces in strings, comments and a `local`'s or `global`'s text are not counted.
 - **The index:**
-  - `real[j]`: the next line from `j` that is surely echoed.
-  - `all`: the code lines by text.
-  - `far`: the lines by text that the look-ahead may jump to (outside blocks, not skipped, not silent).
+  - `nextEchoed[c]`: the next code line from `c` that is surely echoed.
+  - `allByText`: the code lines by text.
+  - `jumpableByText`: the lines by text that the look-ahead may jump to (outside blocks, not skipped, not silent).
   - The lookups use a binary search (`atLeast`), so the walk is linear in the log.
-- **`endFirst[i]`** (a backward pass): whether an `end of do-file` comes after log line `i` and before the next echo of
+- **`endComesFirst[i]`** (a backward pass): whether an `end of do-file` comes after log line `i` and before the next echo of
   a `do` that shows its echoes.
-- **The walk's state:** `p`, the next code line to find; `depth`, the nested do-files open; `jump`, whether a
+- **The walk's state:** `nextCode`, the next code line to find; `depth`, the nested do-files open; `mayJump`, whether a
   top-level echo may be taken and looked for further down.
 
 `opens(x)` is true for `do` or `include`, after any `capture`, `quietly` and `noisily` prefixes (abbreviated too),
@@ -812,31 +812,31 @@ when its echoes show: no prefix, or `noisily` last.
 flowchart TD
   A["log line i"] --> B{"depth above 0?"}
   B -->|yes| C{"end of do-file?"}
-  C -->|yes| C1["depth minus 1, at 0 jump goes off"]
+  C -->|yes| C1["depth minus 1, at 0 mayJump goes off"]
   C -->|no| C2{"a do that shows its echoes?"}
   C2 -->|yes| C3["depth plus 1"]
   B -->|no| E{"an echo?"}
   E -->|no| E1{"end of do-file?"}
-  E1 -->|yes| E2["jump goes off"]
+  E1 -->|yes| E2["mayJump goes off"]
   E -->|"yes, empty"| Z["next line"]
-  E -->|yes| G{"jump off, a dot echo, not a do?"}
-  G -->|yes| H{"endFirst at i?"}
+  E -->|yes| G{"mayJump off, a dot echo, not a do?"}
+  G -->|yes| H{"endComesFirst at i?"}
   H -->|yes| Z
-  H -->|no| H1["jump goes on"]
+  H -->|no| H1["mayJump goes on"]
   H1 --> I
-  G -->|no| I{"same text at a code line from p to real at p?"}
-  I -->|yes| K["found: that line is at i, p moves past it"]
-  I -->|no| J{"jump on and a dot echo, and found further down in far?"}
+  G -->|no| I{"same text at a code line from nextCode to nextEchoed at nextCode?"}
+  I -->|yes| K["found: that line is at i, nextCode moves past it"]
+  I -->|no| J{"mayJump on and a dot echo, and found further down in jumpableByText?"}
   J -->|"yes, by look-ahead"| K
   J -->|no| J1["passed over, a do still adds to depth"]
-  K --> M["jump goes on if the line is outside a block and was not found by look-ahead"]
+  K --> M["mayJump goes on if the line is outside a block and was not found by look-ahead"]
   M --> L{"the echo opens a do-file?"}
-  L -->|"its line is in a block"| L1["jump goes off"]
+  L -->|"its line is in a block"| L1["mayJump goes off"]
   L -->|"its line is outside"| L2["depth plus 1"]
 ```
 
-A candidate between `p` and `real[p]` is taken when it is `real[p]` itself, or when it is not silent and either not
-inside a comment or matched by a continued `> ` echo.
+A candidate between `nextCode` and `nextEchoed[nextCode]` is taken when it is `nextEchoed[nextCode]` itself, or when it is
+not silent and either not inside a comment or matched by a continued `> ` echo.
 
 ### A worked example: a loop that runs a nested do-file
 
@@ -854,10 +854,10 @@ inside a comment or matched by a continued `> ` echo.
 ```
 
 The engine's log (run through dofile's engine; the page receives it without the CLI's outer `do`), with the walk's
-state before each line. `depth` stays 0 throughout: the `do` is in a block, so it opens nothing. `endFirst` is computed
+state before each line. `depth` stays 0 throughout: the `do` is in a block, so it opens nothing. `endComesFirst` is computed
 before the walk. A line with no entry in the last column is passed over.
 
-| i | Log line | Kind | `p` | `jump` | `endFirst` | What happens |
+| i | Log line | Kind | `nextCode` | `mayJump` | `endComesFirst` | What happens |
 |---|---|---|---|---|---|---|
 | 0 | `. clear` | echo | 0 | on | no | code line 1 found |
 | 1 | (blank) | out | 1 | on | no | |
@@ -865,22 +865,22 @@ before the walk. A line with no entry in the last column is passed over.
 | 3 | `number of observations (_N) was 0, now 3` | out | 2 | on | no | |
 | 5 | `. generate x = _n` | echo | 2 | on | no | code line 3 found |
 | 7 | `. forvalues i = 1/2 {` | echo | 3 | on | no | code line 4 found |
-| 8 | `  2.     do step.do` | echo | 4 | on | yes | code line 5 found. It opens a do-file, and line 5 is in a block, so `jump` goes off. |
-| 9 | `  3. }` | echo | 5 | off | yes | code line 6 found (not a dot echo, so `jump` does not stop it) |
+| 8 | `  2.     do step.do` | echo | 4 | on | yes | code line 5 found. It opens a do-file, and line 5 is in a block, so `mayJump` goes off. |
+| 9 | `  3. }` | echo | 5 | off | yes | code line 6 found (not a dot echo, so `mayJump` does not stop it) |
 | 11 | `. count` | echo | 6 | off | yes | an `end of do-file` comes before any `do`, so this echo may be `step.do`'s: passed over |
 | 14 | `. ` | echo | 6 | off | yes | empty |
-| 15 | `end of do-file` | out | 6 | off | yes | `jump` stays off |
+| 15 | `end of do-file` | out | 6 | off | yes | `mayJump` stays off |
 | 17 | `. count` | echo | 6 | off | yes | passed over, as at 11 |
 | 21 | `end of do-file` | out | 6 | off | no | |
-| 23 | `. count` | echo | 6 | off | no | no `end of do-file` follows, so `jump` goes on. Code line 7 found. |
+| 23 | `. count` | echo | 6 | off | no | no `end of do-file` follows, so `mayJump` goes on. Code line 7 found. |
 | 26 | `. scatter x x` | echo | 7 | on | no | code line 8 found |
 
 The result is `{1→0, 2→2, 3→5, 4→7, 5→8, 6→9, 7→23, 8→26}`, and the link "graph 1" goes after log line 26. Without
-`endFirst`, line 11, the first `. count` (`step.do`'s), would be taken as code line 7.
+`endComesFirst`, line 11, the first `. count` (`step.do`'s), would be taken as code line 7.
 
 A `do` at the top level (outside any block) works the other way. Its echo raises `depth`, and every log line until the
 matching `end of do-file` is passed over. A `do` echoed inside that file raises `depth` again. When `depth` is back to
-0, `jump` goes off: a `do` in a loop of that file may still print ends that were not seen opening.
+0, `mayJump` goes off: a `do` in a loop of that file may still print ends that were not seen opening.
 
 ### Where `LogView` uses the result
 
@@ -891,7 +891,7 @@ matching `end of do-file` is passed over. A `do` echoed inside that file raises 
   has no line, it goes after the item's last line (the one before the text's final line break, which may be blank). A
   graph drawn inside its run's text is not drawn again by its `{t: "graph"}` log item (`placed`).
 - **S 15's note.** The item keeps `unsaved`, the open files with unsaved edits when the run started (`run.ts`
-  `began`). For each found echo, `nestedTarget` reads the command `align.ts` `echoed` gives (the echo without its
+  `began`). For each found echo, `nestedTarget` reads the command `align.ts` `echoText` gives (the echo without its
   `. `, `  2. ` or `> ` prefix, the one rule the walk uses too). The note "Note: name has unsaved edits in the editor;
   do runs the saved file. …" goes after that command when `unsavedTarget` finds the file: the same path, else the one
   unsaved file with that name. A loop's or program's body is echoed once, where it is defined, so a `do` there gets
@@ -916,7 +916,7 @@ the wrong place is worse than a late one. These cases give no echo on purpose:
 
 - **An echo that may belong to a do-file run from a block** (a loop, a program, an `if`): after such a `do`, or after
   any nested file's end, a top-level echo is taken only when no `end of do-file` comes before the next `do`
-  (`endFirst`).
+  (`endComesFirst`).
 - **A program's call followed by its do-file's echoes:** the call (`zp`) may get no echo. The test allows "unknown,
   never wrong".
 - **Silent lines:** the body of a `quietly { }` or `capture { }` outside a loop or program.
@@ -927,7 +927,7 @@ the wrong place is worse than a late one. These cases give no echo on purpose:
 - **`quietly do`:** it prints no echoes and opens nothing.
 - **A top-level echo with no candidate while the look-ahead is off:** passed over (a `do` there still adds to `depth`).
 
-The look-ahead is off (`jump` off) after a `do` in a block, and after any `end of do-file` seen at depth 0. It comes on
+The look-ahead is off (`mayJump` off) after a `do` in a block, and after any `end of do-file` seen at depth 0. It comes on
 again at a dot echo with no nested end before the next `do`, or when a line outside a block is found in step.
 
 ### The known limit
@@ -950,7 +950,7 @@ later identical line, and a graph's link then goes in the wrong place (`docs/pha
   - "echoLines: a quietly or capture block echoes nothing inside; …"
   - "echoLines: a line in a /* */ comment is not taken for the echo of the same line after it; …"
   - "inBlocks: a local or global's braces open no block"
-  - "nestedTarget and unsavedTarget: …" (also `echoed` on a top-level and a body echo)
+  - "nestedTarget and unsavedTarget: …" (also `echoText` on a top-level and a body echo)
   - "runError: the error a run ended with is its last error line, …"
   - the three ".log tokenizer" tests
 - `web/e2e/editor.spec.ts`: "Run: the run-head, the graph after its echo, the error line marked, Go to line, …"; "the

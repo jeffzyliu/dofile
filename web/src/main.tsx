@@ -1,5 +1,3 @@
-// The editor page: builds the transport, the engine lock and the controllers, and renders the layout. It is the only
-// module that constructs or connects anything (test/imports.test.ts checks it).
 import "./styles/ui.css";
 import "./styles/app.css";
 
@@ -32,14 +30,12 @@ const client = new EngineClient({
   wheel: here(__WHEEL__),
   extraWheels: __EXTRA_WHEELS__.map(here),
   buildId: __BUILD_ID__,
-  // the snapshot start takes Pyodide's runtime from the page's own origin; ?snapshot=0 uses the CDN
   indexURL: snapshotStart ? here("pyodide/") : __PYODIDE__,
   store,
   startFiles: here("start-files.json"),
-  // no fallback when the snapshot is missing or stale: the engine is `failed`, with the cause
   snapshotURL: snapshotStart ? here("snapshot/") : undefined,
   brotli,
-  memcap: memcap.mb,
+  memcap: memcap.mib,
 });
 console.info(capLine(memcap));
 
@@ -58,7 +54,6 @@ effect(() => {
   Layout.isPhone.value;
   viewport.update();
 });
-// Without ?kblog the overlay's module is not loaded.
 if (kbLog) void import("#app/dev/keyboard-log.ts").then((m) => m.showKbLog());
 
 watchWakeLock();
@@ -75,8 +70,6 @@ connectEngine({
   manual: testMode === "manual",
 });
 
-// The test hook and what only it needs (the tab seeds, <html data-engine>): a module loaded only with ?test in the URL.
-// With ?test=manual the page starts no engine until the test calls start().
 if (testMode !== null) (await import("#app/dev/test-hook.ts")).installTestHook(client);
 
 render(<App />, document.getElementById("app")!);

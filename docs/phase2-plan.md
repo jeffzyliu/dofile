@@ -44,7 +44,7 @@ the maintainer's post-merge review (a table in the history).
 
 | Remaining work | Old numbers | Status |
 |---|---|---|
-| **Audit**: the full-web-code audit, the design checks on the real pages, the first real deploy's checks | phase 2 step 6 (its last part); prototype 1 step 6, with 6r folded in | not started |
+| **Audit**: the full-web-code audit, the design checks on the real pages, the first real deploy's checks | phase 2 step 6 (its last part); prototype 1 step 6, with 6r folded in | **the code audit is done** (2026-12-25: the sessions of `web-audit-plan.md`, phases 0 to 3; the record is `web-audit-log.md`). Still open: its two follow-ups (that plan's independent audit and section 8), and below, the design checks, the accessibility items, the split of the main chunk, the contrast check, the first deploy's checks |
 | **Two origins**: `dofile.dev` and `app.dofile.dev` | prototype 1 step 6 (deployment) | built, first deploy still to run |
 | **Verification and phone pass**: the verification list below, a real-phone pass, the Safari storage re-check | prototype 1 step 7 | not started |
 | **PyPI release**: a non-pre-release, so `pip install dofile` works; it comes before the launch, since the landing page tells people to run `pip install dofile`. Trusted Publishing, no stored token ([releasing.md](releasing.md)) | phase 2 step 7 | pre-release only |
@@ -71,7 +71,7 @@ maintainer decides on the ones that are unsure.
   starting it is lost and ends as a 9998 reset; when another page upgrades the database, the new worker mounts with a store
   error and an empty `/work`; if only the worker fails to open the store, an upload shows in the file list but `use` on it gives
   rc 601 with no banner. In the audit's list.
-- **The audit** as a whole (below).
+- **The rest of the audit** (below): the code audit is done; the design checks and the cheap items are not.
 
 ## The audit (prototype 1 step 6)
 
@@ -81,7 +81,7 @@ wait until later. The maintainer's name for it is "the full-web-code audit"; it 
 How it is run: `docs/web-audit-plan.md` (the execution plan; scope decided 2026-11-16), with its reasons in
 `docs/web-audit-proposal.md`.
 
-- **Code**, in the maintainer's words:
+- **Code** (done, 2026-12-25), in the maintainer's words:
   - Preact lifecycle and raw DOM: "rely on render cycle as much as possible", "avoid raw dom operations wherever possible"
     (`querySelector` into rendered components, timers waiting for a render, focus or scroll moved from outside the owner).
   - Comments: top-of-file comments "keep getting changed due to unrelated file changes"; "leave heavy multi-module
@@ -90,7 +90,7 @@ How it is run: `docs/web-audit-plan.md` (the execution plan; scope decided 2026-
     patch an ordering, timers standing in for an event, duplicated state). Known case: uploads and "Restore the sample" write
     outside `fileTurn` (`docs/icebox.md`).
   - Focus consolidation: #45 made one focus-hooks file; check what is left of the `.focus()` calls (about 38 in 18 files before).
-- **Three cheap checks:** unused code (knip), the licences of the web dependencies, stale docs.
+- **Three cheap checks** (done: `archive/web-audit-surveys/15-census-after.md`): unused code (knip), the licences of the web dependencies, stale docs.
 - **Design checks on the real pages:** `npm run axe`, `tabwalk`, `contrast` and `fonts` read the mockups from `file:` URLs;
   only axe runs on the built landing and commands pages (`e2e/landing.spec.ts`; step 5 C 5). Also e2e per user flow, and the
   accessibility items of `docs/icebox.md`, "Accessibility".

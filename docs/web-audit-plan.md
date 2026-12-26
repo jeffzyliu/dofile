@@ -236,9 +236,24 @@ files), units and bare literals (constants without a unit, functions returning s
 literals), and promise callbacks (one spelling). Renames follow rule 12. W1 to W4 also take, in their region, the 36
 findings of Biome's `noFloatingPromises` (a fix, or `void` where nothing should wait); the rule is turned on after W4.
 
+**The comment pass** (the maintainer, 2026-12-25). Each of 3.1 to 3.4 applies all of `web/STYLE.md`'s Comments section to its
+region: a comment is deleted, shortened, corrected, or replaced by a pointer to the fact's one home. It is a commit of its
+own that changes only comments. The reviewer checks that no hard-won knowledge (a browser quirk, a race, a measured
+number, why a simpler way failed) is lost. A fact that belongs in a shared doc is logged for the doc sync (3.5) and its
+comment stays until then.
+
+**Decided for the sweeps** (the maintainer, 2026-12-25):
+- A rename that a test uses is made in the sweep, with name-only edits to that test in the same commit. Every other test
+  change is still logged for W5.
+- A promise executor's callbacks are `resolve` and `reject`.
+- `EngineState` and the machine's `State` are built from the same groups of members in `machine.ts`, each written once;
+  `State` adds the ticket. SPEC's order of the states does not change.
+- The split of `snapshot.ts` (02-F13) is in 3.1.
+- What crosses two sweeps' regions, and turning `noFloatingPromises` on, are in 3.4.
+
 | Item | After | Pull request |
 |---|---|---|
-| 3.0: the glossary's vocabulary applied across `web/` (touches `types.ts` and SPEC section 6); the words are `web/STYLE.md`'s Glossary | phase 2 | 3.0 |
+| 3.0: the glossary's vocabulary applied across `web/` (touches `types.ts` and SPEC section 6); the words are `web/CLAUDE.md`'s Glossary | phase 2 | 3.0 |
 | W1, W2: sweep of `src/engine/`, the Python files, controllers and state | 3.0 | 3.1 |
 | W3, W4: sweep of the views and `src/stata/` | 3.0 | 3.2 |
 | W6, W7: CSS deletions; scripts, config, site, sample, HTML | 3.0 | 3.3 |

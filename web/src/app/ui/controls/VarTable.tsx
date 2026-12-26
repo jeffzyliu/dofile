@@ -1,6 +1,3 @@
-// The variables table of the Data tab and of a .dta's tab; the name buttons, the marked row and the arrow keys only when
-// `pick` is given.
-
 import type { DataSummary } from "#app/types.ts";
 
 import { roveKey } from "#app/ui/focus/keys.ts";
@@ -10,9 +7,8 @@ type Variable = Pick<
   "name" | "label" | "type" | "format"
 >;
 
-export type Picking = {
+type Picking = {
   picked: string | null;
-  /** The one name button in the tab order. */
   tabbable: string | undefined;
   onFocus: (name: string) => void;
   onPick: (name: string) => void;
@@ -27,6 +23,7 @@ export function VarTable({ variables, pick }: { variables: Variable[]; pick?: Pi
     e.preventDefault();
     buttons[next]?.focus();
   };
+
   return (
     <div class="scroll-x">
       <table class="t" onKeyDown={pick ? onKeyDown : undefined}>

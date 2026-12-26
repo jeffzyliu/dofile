@@ -1,11 +1,10 @@
-// The command line is one line: text pasted into it with line breaks runs each line in turn, as if each were typed and
-// run with Enter, the next only once the one before has ended. No DOM, so Node tests it.
-import { opensEndBlock } from "./align.ts";
+// The command line is one line, so pasted lines run in turn, as if each were typed and run with Enter.
+import { opensEndBlock, withoutStrings } from "./align.ts";
 
-/** Whether a `/*` comment is still open at the end of `line` (strings left out). */
 function opensComment(line: string): boolean {
-  const text = line.replace(/`"[\s\S]*?"'/g, "").replace(/"[^"]*"/g, "");
+  const text = withoutStrings(line);
   let depth = 0;
+
   for (let i = 0; i < text.length; i++) {
     if (text.startsWith("/*", i)) {
       depth++;
@@ -18,40 +17,31 @@ function opensComment(line: string): boolean {
   return depth > 0;
 }
 
-/** The lines a paste runs. Lines that are empty or only spaces are left out; "\r\n" and "\r" are line breaks too.
- *  @param before - the field's text before the cursor, which joins the first pasted line, as a paste would put it
- *  @param after - the field's text after the cursor, which joins the last pasted line
- *  @returns the lines, or null for an ordinary paste: no line break, or breaks only at the end (one copied line),
- *  which a one-line field drops */
+/**
+ * Null: an ordinary paste. `before` and `after`, the field's text around the cursor, join the first and the last line.
+ */
 export function pastedLines(before: string, pasted: string, after: string): string[] | null {
-  // trailing line breaks do not count: one copied line is an ordinary paste
+  // one copied line often ends in a line break, and is still an ordinary paste
   const text = pasted.replace(/[\r\n]+$/, "");
   if (!/[\r\n]/.test(text)) return null;
   return `${before}${text}${after}`.split(/\r\n|\r|\n/).filter((l) => l.trim() !== "");
 }
 
-/** What running one line gave, at once (runCommand's `how`): when it started, `done` is the run's rc, or "taken" when
- *  another tab took the engine during it. */
+/** `done`: the rc, or "taken" when another tab took the engine. */
 export type RunOne = (line: string) => { how: "started"; done: Promise<number | "taken"> } | { how: "refused" };
 
-/** How a pasted run of lines ended. `ran`: the lines run (an error's line counts). `stop`: why the rest did not run. */
+/** `ran` counts a line that ended in an error. */
 export interface InTurn {
   total: number;
   ran: number;
-  // line: 1-based, of the paste
+  // `line` is 1-based
   stop: null | { line: number; why: "refused" | "error" | "block" | "taken"; rc?: number };
 }
 
-/** Whether a line cannot run on its own (one line at a time, a pasted comment around `drop _all` would run it): it
- *  opens a block (`{` at its end, `program define`, `mata`), leaves a `/*` comment open, or goes on to the next line
- *  (`; ///`). */
+/** Such a line cannot run on its own, and a pasted comment around `drop _all` would run it. */
 export const opensBlock = (line: string) =>
   /\{\s*$/.test(line) || line.includes("///") || opensEndBlock(line) || opensComment(line);
 
-/** Run `lines` one after the other through `runOne`, each once the one before has ended.
- *  @returns how far they got. They stop at the first line that is refused, that ends with any rc but 0 (Break's rc 1
- *  too), or whose run is cut because another tab took the engine; and before a line that opensBlock, which is not
- *  sent. */
 export async function runInTurn(lines: readonly string[], runOne: RunOne): Promise<InTurn> {
   for (let i = 0; i < lines.length; i++) {
     if (opensBlock(lines[i])) return { total: lines.length, ran: i, stop: { line: i + 1, why: "block" } };
@@ -64,8 +54,6 @@ export async function runInTurn(lines: readonly string[], runOne: RunOne): Promi
   return { total: lines.length, ran: lines.length, stop: null };
 }
 
-/** The toast after a pasted run that stopped with lines left, or null when every line ran (or the last one failed, with
- *  nothing left: its error is in the log). */
 export function inTurnWords(r: InTurn): string | null {
   if (!r.stop) return null;
   const left = r.total - r.ran;
@@ -74,5 +62,6 @@ export function inTurnWords(r: InTurn): string | null {
   if (r.stop.why === "error") return `${lines} not run: line ${r.stop.line} ended with r(${r.stop.rc})`;
   if (r.stop.why === "refused") return `${lines} not run: the engine can't take a command now`;
   if (r.stop.why === "taken") return `${lines} not run: another tab took over the engine during line ${r.stop.line}`;
-  return `${lines} not run: line ${r.stop.line} can't be run from the command line; run it from the editor`; // block
+
+  return `${lines} not run: line ${r.stop.line} can't be run from the command line; run it from the editor`;
 }

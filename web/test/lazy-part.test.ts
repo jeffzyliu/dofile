@@ -1,5 +1,3 @@
-// The worker's decisions about the lazy graphics part (src/engine/lazy-part.ts); worker.ts acts on them.
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -23,7 +21,6 @@ import { readSeq } from "#engine/seqlock.ts";
 
 const idle = { interrupted: false, unpacked: false, unpacking: false, askedOn: null, damage: null };
 const offline = partReason("offline");
-// a read that counts how often it is made
 const reader = (part: PartRead) => {
   const r = {
     reads: 0,
@@ -74,29 +71,29 @@ test("waitStep: a failed part is asked for again once per run; that fetch's fail
 test("race 11: damage blocks only its own copy; it is said once, by a graph whose read gives that copy, and that copy is not unpacked again", () => {
   const damage = { copy: 2, said: false };
   assert.equal(waitStep({ ...idle, damage }, readOf(landed(2))), "say");
-  assert.equal(waitStep({ ...idle, damage }, readOf(failed(2))), "say", "a failed copy too (decision B)");
+  assert.equal(waitStep({ ...idle, damage }, readOf(failed(2))), "say", "a failed copy too");
   assert.equal(waitStep({ ...idle, damage }, readOf(landed(3))), "unpack", "the copy moved on: not said");
   assert.equal(waitStep({ ...idle, damage }, readOf(pending(3))), "wait");
+
   const said = { copy: 2, said: true };
   assert.equal(waitStep({ ...idle, damage: said }, readOf(landed(2))), "wait", "the page's fetch moves the counter");
   assert.equal(waitStep({ ...idle, damage: said }, readOf(failed(2))), "ask-again", "a failed part's own rules");
 });
 
 test('races 1 to 3: a page retry anywhere inside a graph\'s read of a failed part gives a whole snapshot or busy, never the reason "" (the answer for written)', () => {
-  // copy, length, state, then the reason's bytes: the retry comes after each read in turn
   for (let after = 1; after <= 4; after++) {
     for (const waitMs of [100, 0]) {
       const sab = new SharedArrayBuffer(PART_HEADER + 64);
       const part = partRegion(sab);
       failPart(part, offline);
-      retryPart(part); // the graph asked again at copy 0
+      retryPart(part);
       failPart(part, partReason("offline again"));
 
-      // the browser comes back online midway: the page retries
       let readCount = 0;
       const online = () => {
         if (++readCount === after) retryPart(part);
       };
+
       const read = readSeq(
         part,
         (r: SeqReader) =>
@@ -117,6 +114,7 @@ test('races 1 to 3: a page retry anywhere inside a graph\'s read of a failed par
           ),
         waitMs,
       );
+
       const step = waitStep({ ...idle, askedOn: 0 }, () => read);
 
       const where = `retry after read ${after}, waitMs ${waitMs}`;
@@ -143,8 +141,6 @@ test("useNative: after the native decoder failed on a copy, that copy goes to br
   assert.equal(useNative(undefined, false, 0, 1), false, "still only where there is a native decoder");
 });
 
-// The part's work for the native gate and the idle step: brotli-sized is 4 bytes of a 10-byte part; the native decoder
-// failed on copy 9.
 const work: PartWork = {
   started: true,
   phase: "none",
@@ -159,6 +155,7 @@ test("nativeGate: started, nothing unpacked or under way, the decoder not runnin
   const r = reader(landedBytes(4));
   assert.deepEqual(nativeGate(work, r.read), landedBytes(4));
   assert.equal(r.reads, 1);
+
   const closed: [string, Partial<PartWork>][] = [
     ["before startup is answered", { started: false }],
     ["the browser's decoder is under way", { nativeRunning: true }],
@@ -166,6 +163,7 @@ test("nativeGate: started, nothing unpacked or under way, the decoder not runnin
       (phase): [string, Partial<PartWork>] => [phase, { phase }],
     ),
   ];
+
   for (const [why, flags] of closed) {
     const shut = reader(landedBytes(4));
     assert.equal(nativeGate({ ...work, ...flags }, shut.read), null, why);
@@ -198,8 +196,10 @@ test("nativeGate: only a landed, brotli-sized copy the decoder has not failed on
 test("idleStep: a run in flight, then IDLE_MS of idle, then the phase decides; none of them reads the part", () => {
   const at = { ...work, runsInFlight: 0, idleFor: IDLE_MS };
   const r = reader(landedBytes(4));
+
   assert.equal(idleStep({ ...at, runsInFlight: 1, phase: "unpacked" }, r.read), "run");
   assert.equal(idleStep({ ...at, idleFor: IDLE_MS - 1, phase: "unpacked" }, r.read), "later");
+
   const byPhase: [UnpackPhase, string][] = [
     ["unpacked", "write"],
     ["unpacking", "unpack-more"],
@@ -208,12 +208,14 @@ test("idleStep: a run in flight, then IDLE_MS of idle, then the phase decides; n
     ["warmed", "none"],
     ["native", "none"],
   ];
+
   for (const [phase, step] of byPhase) assert.equal(idleStep({ ...at, phase }, r.read), step, phase);
   assert.equal(r.reads, 0, "the part (a copy of up to 33 MB) is not read");
 });
 
 test("idleStep: with nothing unpacked, a landed copy goes to the native gate when it fits, else to brotli-wasm", () => {
   const at = { ...work, runsInFlight: 0, idleFor: IDLE_MS };
+
   assert.equal(idleStep(at, readOf(landedBytes(4))), "native");
   assert.equal(
     idleStep({ ...at, nativeRunning: true }, readOf(landedBytes(4))),
@@ -223,11 +225,13 @@ test("idleStep: with nothing unpacked, a landed copy goes to the native gate whe
   assert.equal(idleStep(at, readOf(landedBytes(4, 9))), "unpack", "the copy the decoder failed on");
   assert.equal(idleStep(at, readOf(landedBytes(3))), "unpack", "not brotli-sized: brotli-wasm says what is wrong");
   assert.equal(idleStep({ ...at, useNative: () => false }, readOf(landedBytes(4))), "unpack", "no native decoder");
+
   for (const useNative of [() => true, () => false]) {
     const damaged = { ...at, useNative, damagedOn: 5 };
     assert.equal(idleStep(damaged, readOf(landedBytes(4, 5))), "none", "race 11: damage on the read's copy");
     assert.notEqual(idleStep(damaged, readOf(landedBytes(4, 6))), "none", "race 11: not on a fresh copy");
   }
+
   assert.equal(
     idleStep(at, () => ({ seq: 1, busy: true })),
     "none",
@@ -245,11 +249,13 @@ test("partStep: the page's table, row by row, with the events it drops", () => {
     listening: false,
     ...o,
   });
+
   const fetchOf = (copy: number) => ({ copy, downloading: false, received: 0 });
   const pending = (copy: number) => ({ state: "pending" as const, copy });
   const landed = (copy: number) => ({ state: "landed" as const, copy });
   const failed = (copy: number) => ({ state: "failed" as const, copy });
   const bytes = new Uint8Array(1);
+
   const rows: [string, Pick<PartRead, "state" | "copy">, PartFacts, PartEvent, PartStep][] = [
     [
       "want: a fetch of the region's copy",
@@ -345,7 +351,7 @@ test("partStep: the page's table, row by row, with the events it drops", () => {
       { effect: "retry", facts: facts({ fetch: fetchOf(4), fresh: true, damagedCopy: 3 }) },
     ],
     [
-      "damaged right after a damaged copy: decision B",
+      "damaged right after a damaged copy",
       landed(2),
       facts({ damagedCopy: 1 }),
       { type: "damaged", copy: 2 },
@@ -359,7 +365,7 @@ test("partStep: the page's table, row by row, with the events it drops", () => {
       { effect: "none", facts: facts({ damagedCopy: 0 }) },
     ],
     [
-      "damaged, failed by decision B already",
+      "damaged, failed for a second damaged copy already",
       failed(2),
       facts({ damagedCopy: 2 }),
       { type: "damaged", copy: 2 },
@@ -373,5 +379,6 @@ test("partStep: the page's table, row by row, with the events it drops", () => {
       { effect: "none", facts: facts({ fetch: fetchOf(1) }) },
     ],
   ];
+
   for (const [name, now, before, event, step] of rows) assert.deepEqual(partStep(now, before, event), step, name);
 });

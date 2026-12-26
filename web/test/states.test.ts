@@ -1,5 +1,3 @@
-// The plain logic of src/app/lib/engine/status-words.ts: when Reset asks, which file the reset banner runs again, the reset and
-// running banner words, the stopping countdown, the action each failed reason gets, the times, and the drafted notes.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -30,12 +28,12 @@ import {
 
 import { noteFor } from "#app/views/log/notes.ts";
 
+import { ENGINE_STATE_NAMES } from "./helpers.ts";
+
 test("Reset resets at once only when the engine is ready and nothing has run on it; anything else asks", () => {
   assert.equal(resetAsks("ready", 0), false, "a new engine, or one just reset");
-  // anything a run can leave (data, e() and r(), globals, scalars, matrices, graphs) is held after a run, so it asks
   assert.equal(resetAsks("ready", 1), true);
   assert.equal(resetAsks("ready", 7), true);
-  // a run in progress: what it holds is known only when it ends
   for (const s of ["running", "breaking", "waiting"] as const) {
     assert.equal(resetAsks(s, 0), true, s);
     assert.equal(resetAsks(s, 1), true, s);
@@ -83,7 +81,6 @@ test("the reset banner's words follow the kind, and cut a cause in parentheses o
     resetWords("crash", "folder", "any words at all", true).head,
     "The engine's version of your files was out of date, so the engine was reset.",
   );
-  // the head comes from the cause, never from the reason's text
   assert.equal(
     resetWords("crash", "storage", "the engine crashed (x)", true).head,
     "The browser closed the file storage, and the engine was reset.",
@@ -104,6 +101,7 @@ test("the running banner names the run", () => {
 test("each failed reason has its own first action, and Download all is always offered", () => {
   const reasons: FailReason[] = ["no-wasm", "download", "memory", "updated", "unknown"];
   const first = Object.fromEntries(reasons.map((r) => [r, failedActions(r)[0]]));
+
   assert.deepEqual(first, {
     "no-wasm": "browsers",
     download: "try-again",
@@ -111,15 +109,17 @@ test("each failed reason has its own first action, and Download all is always of
     updated: "reload",
     unknown: "try-again",
   });
+
   for (const r of reasons) assert.ok(failedActions(r).includes("download-all"), r);
   assert.ok(!failedActions("no-wasm").includes("try-again"), "Try again cannot help without WebAssembly");
   assert.match(twiceWords("memory").head, /out of memory/);
   assert.doesNotMatch(twiceWords("unknown").head, /memory/);
 });
 
-test("the two notes (drafts) are chosen by the run's rc and error", () => {
+test("the two notes are chosen by the run's rc and error", () => {
   assert.match(noteFor(622, "nothing to restore") ?? "", /preserve and restore in the same run/);
-  assert.equal(noteFor(601, "file /tmp/opendta-123/S__000001.dta not found"), null); // the engine's own line says it
+
+  assert.equal(noteFor(601, "file /tmp/opendta-123/S__000001.dta not found"), null);
   assert.match(noteFor(199, "command reghdfe is unrecognized") ?? "", /^reghdfe is a community command/);
   assert.equal(noteFor(199, "command frobnicate is unrecognized"), null);
   assert.equal(noteFor(601, "file wages.dta not found"), null);
@@ -127,25 +127,8 @@ test("the two notes (drafts) are chosen by the run's rc and error", () => {
 });
 
 test("the engine-state predicates over all sixteen states", () => {
-  const all = [
-    "checking-lock",
-    "checking-cache",
-    "none",
-    "asking",
-    "declined",
-    "downloading",
-    "starting-list",
-    "starting-worker",
-    "ready",
-    "running",
-    "breaking",
-    "waiting",
-    "failed",
-    "failed-twice",
-    "other-tab-idle",
-    "other-tab-taking",
-  ] as const satisfies readonly EngineState["s"][];
-  const members = (p: (st: EngineState) => boolean) => all.filter((s) => p({ s } as EngineState));
+  const members = (p: (st: EngineState) => boolean) => ENGINE_STATE_NAMES.filter((s) => p({ s } as EngineState));
+
   assert.deepEqual(members(engineUp), ["ready", "running", "breaking", "waiting"]);
   assert.deepEqual(members(runOn), ["running", "breaking", "waiting"]);
   assert.deepEqual(members(breakAsked), ["breaking", "waiting"]);
@@ -153,7 +136,6 @@ test("the engine-state predicates over all sixteen states", () => {
   assert.deepEqual(members(engineLoading), ["starting-list", "starting-worker"]);
   assert.deepEqual(members(workerReachable), ["starting-worker", "ready", "running", "breaking", "waiting"]);
   assert.deepEqual(members(otherTab), ["other-tab-idle", "other-tab-taking"]);
-  // the controls that send an event read the machine's table: it must agree with what they replaced
   assert.deepEqual(members(takesRun), ["ready"]);
   assert.deepEqual(members(takesReset), members(engineUp));
 });

@@ -1,6 +1,3 @@
-// scripts/snapshot-inputs.txt is the one list of what the memory snapshot is made of and checked by; web.yml (the snapshot
-// job's trigger) and .github/actions/build-web (the cache key) read it through snapshot-inputs.sh. Needs a git checkout.
-
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -42,12 +39,15 @@ test("the shell reader gives the table's pathspecs, and the workflows keep no li
     execFileSync("sh", [`${web}/scripts/snapshot-inputs.sh`, what], { encoding: "utf8" })
       .split("\n")
       .filter(Boolean);
+
   assert.deepEqual(read("build"), sections.build);
   assert.deepEqual(read("all"), [...sections.build!, ...sections.check!]);
   assert.match(read("key").join(""), /^[0-9a-f]{64}$/);
+
   const workflow = text(".github/workflows/web.yml");
   assert.match(workflow, /snapshot-inputs\.sh all/);
   assert.doesNotMatch(workflow, /ENGINE/, "web.yml reads the table, not a regex of its own");
+
   const action = text(".github/actions/build-web/action.yml");
   assert.match(action, /snapshot-inputs\.sh key/);
   assert.doesNotMatch(action, /hashFiles\(/, "the cache key is the table's, not a list of its own");
@@ -57,17 +57,20 @@ test("every file make-snapshot.ts runs is in the build section: what it imports,
   const built = new Set(git("ls-files", "--", ...sections.build!));
   const seen = new Set<string>();
   const missing: string[] = [];
+
   const visit = (file: string) => {
     const path = relative(repo, file);
     if (seen.has(path)) return;
     seen.add(path);
     if (!built.has(path)) missing.push(path);
-    // an import of our own code that is not type-only (a type is erased: it cannot change the snapshot)
+
+    // a type-only import is erased, so it cannot change the snapshot
     for (const m of text(path).matchAll(
       /^(?:import|export)\s+(?!type\b)[^;]*?from\s+"([.#][^"]+)"|\bimport\("([.#][^"]+)"\)/gm,
     ))
       visit(resolveImport(file, (m[1] ?? m[2])!)!);
   };
+
   visit(resolve(web, "scripts/make-snapshot.ts"));
   assert.ok(seen.has("web/src/engine/snapshot.ts"), "the walk follows an import through a named root");
   assert.deepEqual(missing, [], "add each to [build] in web/scripts/snapshot-inputs.txt (it changes the snapshot)");
@@ -79,6 +82,7 @@ test("the cache key fails, with a message, outside a git checkout: never a const
   mkdirSync(`${dir}/web/scripts`, { recursive: true });
   for (const f of ["snapshot-inputs.sh", "snapshot-inputs.txt"])
     copyFileSync(`${web}/scripts/${f}`, `${dir}/web/scripts/${f}`);
+
   const r = spawnSync("sh", [`${dir}/web/scripts/snapshot-inputs.sh`, "key"], { encoding: "utf8" });
   assert.notEqual(r.status, 0);
   assert.equal(r.stdout, "", "no hash printed");
@@ -95,12 +99,13 @@ test("the cache key hashes each file's sha256sum line; a file that cannot be has
   const noHooks = ["-c", "core.hooksPath=/dev/null"]; // the developer's own would run here too
   execFileSync("git", [...noHooks, "init", "-q"], { cwd: dir });
   execFileSync("git", [...noHooks, "add", "."], { cwd: dir });
+
   const key = () => spawnSync("sh", [`${dir}/web/scripts/snapshot-inputs.sh`, "key"], { encoding: "utf8" });
   const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
   assert.equal(key().stdout, `${sha256(["a.txt", "b.txt"].map((f) => `${sha256(f)}  ${f}\n`).join(""))}\n`);
 
-  rmSync(`${dir}/b.txt`); // still tracked
+  rmSync(`${dir}/b.txt`);
   const r = key();
   assert.notEqual(r.status, 0);
   assert.equal(r.stdout, "", "no hash printed");

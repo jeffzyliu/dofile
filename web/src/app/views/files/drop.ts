@@ -1,4 +1,3 @@
-// A drop of files on the page, and the one way an upload starts from a drop or a picked file.
 import { useEffect } from "preact/hooks";
 
 import { dialog } from "#app/state/notices.ts";
@@ -14,53 +13,64 @@ import { useElement } from "#app/ui/dom/element.ts";
 import { entriesOf, fromDrop } from "./intake.ts";
 
 export function send(items: Promise<Incoming[]>) {
-  upload(items).catch(fail("The upload", "The upload failed")); // in its place in the queue now, before its read ends
+  // takes its place in the queue now, before the files are read
+  upload(items).catch(fail("The upload", "The upload failed"));
 }
 
-/** A drop of files anywhere on the page uploads them. The listeners are the window's, in the capture phase: a drag with
- *  files stops there, so nothing under them sees it (CodeMirror would paste a dropped file's text). A drop uploads
- *  nothing while a dialog is open or the store is blocked (the browser still does not open the file). With the list
- *  folded away or on another phone view the upload still happens, and the toast says so.
- *  @returns the ref to attach to an element of the files pane */
+/**
+ * Drops land anywhere on the page. The listeners run in the capture phase, so CodeMirror never sees a dropped file,
+ * whose text it would paste.
+ */
 export function useDrop<T extends HTMLElement = HTMLElement>({ get }: { get?: Get<T> } = {}) {
   const { ref, el } = useElement(get);
+
   useEffect(() => {
     const pane = el()?.closest<HTMLElement>(".files-pane");
     if (!pane) return;
-    // A drag that began in the page is never an upload: Chromium and WebKit list "Files" for an image dragged from it
-    // (a graph). dragend ends it; so does a drop, or the mouse moving again (no mouse events fire during a drag), in
-    // case the dragged element was removed before its dragend.
+
+    // A drag that began in the page is no upload, though Chromium and WebKit list "Files" for a dragged image. Its
+    // dragend may never come (the element was removed), so a drop or a mouse move ends it too: no mouse events fire
+    // during a drag.
     let inPage = false;
+
     const started = () => {
       inPage = true;
     };
+
     const ended = () => {
       inPage = false;
     };
+
     const withFiles = (e: DragEvent) => !inPage && Boolean(e.dataTransfer?.types.includes("Files"));
-    let depth = 0; // dragenter and dragleave fire for each element inside: count them
+    let depth = 0; // dragenter and dragleave fire for each element inside
+
     const mark = (on: boolean) => {
       if (on) pane.dataset.drop = "";
       else delete pane.dataset.drop;
     };
-    const taken = () => dialog.value !== null || store.blocked; // no upload now
+
+    const isDropRefused = () => dialog.value !== null || store.blocked;
+
     const enter = (e: DragEvent) => {
       if (!withFiles(e)) return;
       e.preventDefault();
       e.stopPropagation();
       depth++;
-      mark(!taken());
+      mark(!isDropRefused());
     };
+
     const over = (e: DragEvent) => {
       if (!withFiles(e)) return;
       e.preventDefault();
       e.stopPropagation();
-      if (e.dataTransfer) e.dataTransfer.dropEffect = taken() ? "none" : "copy";
+      if (e.dataTransfer) e.dataTransfer.dropEffect = isDropRefused() ? "none" : "copy";
     };
+
     const leave = () => {
       depth = Math.max(0, depth - 1);
       if (!depth) mark(false);
     };
+
     const drop = (e: DragEvent) => {
       if (!withFiles(e) || !e.dataTransfer) {
         ended();
@@ -70,9 +80,11 @@ export function useDrop<T extends HTMLElement = HTMLElement>({ get }: { get?: Ge
       e.stopPropagation();
       depth = 0;
       mark(false);
-      if (taken()) return;
-      send(fromDrop(entriesOf(e.dataTransfer))); // the entries are taken now: the items are gone after this handler
+      if (isDropRefused()) return;
+
+      send(fromDrop(entriesOf(e.dataTransfer)));
     };
+
     const on = [
       ["dragstart", started],
       ["dragend", ended],
@@ -82,6 +94,7 @@ export function useDrop<T extends HTMLElement = HTMLElement>({ get }: { get?: Ge
       ["dragleave", leave],
       ["drop", drop],
     ] as [string, EventListener][];
+
     for (const [type, fn] of on) addEventListener(type, fn, true);
     return () => {
       for (const [type, fn] of on) removeEventListener(type, fn, true);

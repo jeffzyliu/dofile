@@ -1,26 +1,19 @@
-// The keyboard experiment's overlay (?kblog; docs/phone-keyboard-experiment.md): one row per event around a phone's
-// on-screen keyboard, to show the order Safari gives them in. Each row also goes to the console.
-//
-// Columns: ms since the tap that began the sequence (a touch with no text field focused), the event, the visual
-// viewport's offsetTop and height, window.scrollY, window.innerHeight, <html>'s clientHeight and .app's top on screen.
-// `raf` rows are frames in which one of those changed with no event (sampled for 1.5 s after each event); `focusin`
-// adds the caret's bottom (`c...`) when there is a selection.
+// ?kblog: an overlay with one row per event around a phone's on-screen keyboard, to show the order Safari gives them in
+// (docs/phone-keyboard-experiment.md). A `raf` row is a frame where something moved with no event.
 
-/** How long after an event the frames are sampled (ms). */
-const SAMPLE_MS = 1500;
+const SAMPLE_MS = 1500; // how long frames are watched after an event
 
 const isField = (el: Element | null) =>
   Boolean(el?.matches("input, textarea, [contenteditable]:not([contenteditable=false])"));
 
-/** The overlay's element, for the e2e test. */
-export const KBLOG_ID = "kblog";
-/** How many rows the overlay keeps. */
-export const KBLOG_ROWS = 28;
+const KBLOG_ID = "kblog";
+const KBLOG_ROWS = 28;
 
 export function showKbLog(): void {
   const vv = globalThis.visualViewport;
   const root = document.documentElement;
   if (!vv || document.getElementById(KBLOG_ID)) return;
+
   const box = document.createElement("pre");
   box.id = KBLOG_ID;
   box.setAttribute("aria-hidden", "true");
@@ -29,13 +22,17 @@ export function showKbLog(): void {
     "font:10px/1.25 ui-monospace,Menlo,monospace;background:rgb(0 0 0/.78);color:#fff;white-space:pre;" +
     "overflow:hidden;max-height:50vh;user-select:none;-webkit-user-select:none";
   document.body.append(box);
+
   const version = navigator.userAgent.match(/OS [\d_]+|Version\/[\d.]+/g)?.join(" ") ?? navigator.userAgent;
   const head = `${version}\n   ms event         offTop  vvH scrlY innrH clntH appTop`;
+
   const rows: string[] = [];
   let t0 = performance.now();
   let last = "";
   let until = 0;
+
   const num = (n: number) => (Number.isFinite(n) ? n.toFixed(0) : "-").padStart(5);
+
   const snap = () =>
     [
       vv.offsetTop,
@@ -47,6 +44,7 @@ export function showKbLog(): void {
     ]
       .map(num)
       .join(" ");
+
   const add = (what: string) => {
     last = snap();
     const row = `${num(performance.now() - t0)} ${what.padEnd(13).slice(0, 13)} ${last}`;
@@ -55,25 +53,29 @@ export function showKbLog(): void {
     box.textContent = `${head}\n${rows.join("\n")}`;
     console.log("[kblog]", row);
   };
+
   const sample = () => {
     if (snap() !== last) add("raf");
     if (performance.now() < until) requestAnimationFrame(sample);
   };
+
   const watch = () => {
     const idle = performance.now() >= until;
     until = performance.now() + SAMPLE_MS;
     if (idle) requestAnimationFrame(sample);
   };
+
   const caret = () => {
     const sel = getSelection();
     return sel?.rangeCount ? ` c${sel.getRangeAt(0).getBoundingClientRect().bottom.toFixed(0)}` : "";
   };
+
   const opts = { capture: true, passive: true };
   addEventListener(
     "touchstart",
     (e) => {
       if (!isField(document.activeElement)) {
-        t0 = performance.now(); // a new sequence
+        t0 = performance.now();
         rows.length = 0;
       }
       add(`touch y${e.touches[0]?.clientY.toFixed(0) ?? "?"}`);
@@ -81,6 +83,7 @@ export function showKbLog(): void {
     },
     opts,
   );
+
   const on = (target: EventTarget, type: string, name: string, extra = () => "") =>
     target.addEventListener(
       type,
@@ -90,6 +93,7 @@ export function showKbLog(): void {
       },
       opts,
     );
+
   on(document, "focusin", "focusin", caret);
   on(document, "focusout", "focusout");
   on(vv, "resize", "vv.resize");

@@ -1,13 +1,10 @@
-// The Output tabs' logic (src/app/lib/output/format.ts): how a number is shown, a matrix as text, the Results tab's
-// sections and groups, a long Browse cell cut short, a graph's label and alt text, sizes.
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Graph } from "#app/types.ts";
 import type { Macros, Results } from "#engine/types.ts";
 
-import { binarySize as bytes } from "#app/lib/files/bytes.ts";
+import { binarySize } from "#app/lib/files/bytes.ts";
 import {
   CELL_MAX,
   copiedNote,
@@ -19,39 +16,39 @@ import {
   graphTitle,
   matrixTsv,
   sections,
-  shown,
+  shortValue,
   sizeLabel,
 } from "#app/lib/output/format.ts";
 
 test("a value shows 8 significant digits, with no trailing zeros and no leading zero", () => {
-  assert.equal(shown(500), "500");
-  assert.equal(shown(172.07152221761643), "172.07152");
-  assert.equal(shown(0.40913736123), ".40913736");
-  assert.equal(shown(-0.5), "-.5");
-  assert.equal(shown(3046.98519), "3046.9852");
-  assert.equal(shown(-1253.17740001), "-1253.1774");
-  assert.equal(shown(2.5), "2.5");
-  assert.equal(shown(0), "0");
-  assert.equal(shown(12345678), "12345678");
-  assert.equal(shown(0.00001234), ".00001234");
+  assert.equal(shortValue(500), "500");
+  assert.equal(shortValue(172.07152221761643), "172.07152");
+  assert.equal(shortValue(0.40913736123), ".40913736");
+  assert.equal(shortValue(-0.5), "-.5");
+  assert.equal(shortValue(3046.98519), "3046.9852");
+  assert.equal(shortValue(-1253.17740001), "-1253.1774");
+  assert.equal(shortValue(2.5), "2.5");
+  assert.equal(shortValue(0), "0");
+  assert.equal(shortValue(12345678), "12345678");
+  assert.equal(shortValue(0.00001234), ".00001234");
 });
 
 test("a very large or very small value goes to exponent form, as %g would", () => {
-  assert.equal(shown(123456789), "1.2345679e+08");
-  assert.equal(shown(1e8), "1e+08");
-  assert.equal(shown(99999999.6), "1e+08", "rounding up to 1e8 is exponent form too");
-  assert.equal(shown(0.000001234), "1.234e-06");
-  assert.equal(shown(-2.5e-10), "-2.5e-10");
-  assert.equal(shown(1.5e100), "1.5e+100");
+  assert.equal(shortValue(123456789), "1.2345679e+08");
+  assert.equal(shortValue(1e8), "1e+08");
+  assert.equal(shortValue(99999999.6), "1e+08", "rounding up to 1e8 is exponent form too");
+  assert.equal(shortValue(0.000001234), "1.234e-06");
+  assert.equal(shortValue(-2.5e-10), "-2.5e-10");
+  assert.equal(shortValue(1.5e100), "1.5e+100");
 });
 
 test("a missing value is a dot, and the extended missings stay as the engine sent them", () => {
-  assert.equal(shown(null), ".");
-  assert.equal(shown(".a"), ".a");
-  assert.equal(shown(Infinity), ".");
+  assert.equal(shortValue(null), ".");
+  assert.equal(shortValue(".a"), ".a");
+  assert.equal(shortValue(Infinity), ".");
   assert.equal(full(null), ".");
   assert.equal(full(".z"), ".z");
-  assert.equal(shown("age educ"), "age educ", "a macro's text stays");
+  assert.equal(shortValue("age educ"), "age educ", "a macro's text stays");
 });
 
 test("the full form keeps every digit the engine sent, and drops only the leading zero", () => {
@@ -81,22 +78,25 @@ test("a matrix copies as tab-separated text: a header of the columns, then each 
 });
 
 test("sizes and counts read as a person writes them", () => {
-  assert.equal(bytes(0), "0 B");
-  assert.equal(bytes(900), "900 B");
-  assert.equal(bytes(6 * 1024), "6 KB");
-  assert.equal(bytes(1536), "1.5 KB");
-  assert.equal(bytes(12 * 1024 + 300), "12 KB");
-  assert.equal(bytes(1.2 * 1024 * 1024), "1.2 MB");
+  assert.equal(binarySize(0), "0 B");
+  assert.equal(binarySize(900), "900 B");
+  assert.equal(binarySize(6 * 1024), "6 KB");
+  assert.equal(binarySize(1536), "1.5 KB");
+  assert.equal(binarySize(12 * 1024 + 300), "12 KB");
+  assert.equal(binarySize(1.2 * 1024 * 1024), "1.2 MB");
   assert.equal(count(1204), "1,204");
 });
 
 test("a long Browse cell is cut to one line; a line break shows as an arrow; the title holds the value", () => {
   const short = cutCell("Hourly wage");
   assert.deepEqual(short, { text: "Hourly wage", cut: false, title: "Hourly wage" });
+
   const long = cutCell("x".repeat(5000));
   assert.equal(long.text.length, CELL_MAX);
   assert.ok(long.text.endsWith("…") && long.cut);
-  assert.ok(long.title.length <= 1001 && long.title.endsWith("…"));
+  assert.equal(long.title.length, 1001);
+  assert.ok(long.title.endsWith("…"));
+
   const lines = cutCell("first\nsecond\r\nthird");
   assert.equal(lines.text, "first↵ second↵ third");
   assert.ok(lines.cut, "a value with line breaks is one click from its whole form");
@@ -116,12 +116,15 @@ const graph = (n: number, command?: string, extra: Partial<Graph> = {}): Graph =
 test("a graph's alt text is its command; graphs from one command say their number", () => {
   const one = [graph(1, "scatter wage educ")];
   assert.equal(graphAlt(one[0], one), "Graph: scatter wage educ");
+
   const loop = [graph(1, "scatter y x"), graph(2, "scatter y x"), graph(3, "scatter y x"), graph(4, "histogram z")];
   assert.equal(graphAlt(loop[0], loop), "Graph 1: scatter y x");
   assert.equal(graphAlt(loop[2], loop), "Graph 3: scatter y x");
   assert.equal(graphAlt(loop[3], loop), "Graph: histogram z");
+
   const named = [graph(1, undefined)];
   assert.equal(graphAlt(named[0], named), "Graph 1", "no command: the number");
+
   const file = [graph(1, undefined, { from: "file", path: "output/scatter.png" })];
   assert.equal(graphAlt(file[0], file), "Graph: output/scatter.png");
 });
@@ -168,7 +171,9 @@ test("e() is titled with its command, groups only when they hold something, and 
     { scalars: { mean: 3 } },
     { e: true, r: false },
   );
+
   const out = sections(rs, macros());
+
   assert.deepEqual(
     out.map((s) => [s.id, s.title, s.changed, s.groups.map((g) => [g.id, g.note, g.open])]),
     [
@@ -185,6 +190,7 @@ test("e() is titled with its command, groups only when they hold something, and 
       ["r", "r()", false, [["r.scalars", "1", false]]],
     ],
   );
+
   const [scalars, , matrices] = out[0].groups;
   assert.deepEqual(scalars.rows[0], { key: "e(N)", name: "e(N)", value: 500 });
   assert.deepEqual(matrices.rows[1], { key: "e(V)", name: "e(V)", value: "3x3", matrix: "e(V)" });
@@ -207,8 +213,10 @@ test("locals and globals: names as written in the code, globals sorted, the engi
     results(),
     macros({ controls: "age educ", v: "educ" }, { zeta: "1", F1: "help advice;", S_ADO: "mine", alpha: "2" }, ["F1"]),
   );
+
   assert.equal(out.length, 1);
   assert.equal(out[0].title, "Locals and globals");
+
   const [locals, globals] = out[0].groups;
   assert.deepEqual([locals.title, locals.note, locals.open], ["Locals", "2", true]);
   assert.deepEqual(
@@ -220,6 +228,7 @@ test("locals and globals: names as written in the code, globals sorted, the engi
     globals.rows.map((r) => r.name),
     ["$S_ADO", "$alpha", "$zeta"],
   );
+
   const next = sections(results({ scalars: { N: 1 } }), macros({ v: "1" }, { S_ADO: "a" }, ["S_ADO"]));
   assert.deepEqual(
     next[1].groups.map((g) => g.title),
@@ -233,6 +242,7 @@ test("the toast after a copy names the row as it shows it", () => {
     results({ scalars: { r2: 0.409 }, matrices: { b: "1x3" } }),
     macros({ controls: "age" }, { mygl: "5" }),
   );
+
   const names = [...e.groups, ...m.groups].flatMap((g) => g.rows.map(copiedNote));
   assert.deepEqual(names, ["Copied e(r2)", "Copied e(b)", "Copied `controls'", "Copied $mygl"]);
 });

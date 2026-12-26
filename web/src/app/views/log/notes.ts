@@ -1,12 +1,6 @@
-// The notes under a run's error, in the page's own words (LogView.tsx shows them).
-
-/** Community commands the engine does not have (F 3.5). */
 const COMMUNITY = ["reghdfe", "esttab", "estout", "outreg2", "ivreg2", "xtivreg2", "ftools", "winsor2"];
 
-/** A note to put under a run's error, in the page's words, or null. `rc` and `error` are the
- *  run's. Two cases: `restore` with nothing preserved (r(622)); a community command (r(199)). A temporary name from an
- *  earlier run (r(601) naming the engine's temporary file) has no note: the engine's own line says it
- *  (src/dofile/browser.py TEMPFILE_HINT, "a tempfile lasts one run: save it under a name to use it in a later run"). */
+/** Null: no note. A temporary name from an earlier run (r(601)) has none, as the engine's own line explains it. */
 export function noteFor(rc: number, error: string | null): string | null {
   if (!error) return null;
   if (rc === 622 && /nothing to restore/.test(error))

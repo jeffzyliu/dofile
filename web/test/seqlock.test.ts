@@ -1,6 +1,3 @@
-// The seqlock utility (src/engine/seqlock.ts): the counter's rule, the staged write, the re-checked read, and a writer
-// on a second thread. Its types: test/seqlock.types.ts.
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Worker } from "node:worker_threads";
@@ -8,7 +5,7 @@ import { Worker } from "node:worker_threads";
 import type { SeqReader, SeqWriter } from "#engine/seqlock.ts";
 import { readSeq, seqRegion, waitSeq, writeSeq } from "#engine/seqlock.ts";
 
-const WORDS = 4; // three words, then the counter
+const WORDS = 4;
 const SEQLOCK_URL = new URL("../src/engine/seqlock.ts", import.meta.url).href;
 
 const counter = (sab: SharedArrayBuffer) => new Int32Array(sab, 0, WORDS)[WORDS - 1];
@@ -21,13 +18,12 @@ const snapshot = (reader: SeqReader) => ({
   bytes: [...reader.readBytes(reader.readWord(1))],
 });
 
-// A second thread that imports seqlock.ts and runs `body` with { seqRegion, writeSeq }, the buffer and `data`
 function thread(body: string, sab: SharedArrayBuffer, data: Record<string, unknown> = {}) {
   const code = `const { workerData, parentPort } = require("node:worker_threads");
 import(workerData.url).then(({ seqRegion, writeSeq }) => { const region = seqRegion(workerData.sab, ${WORDS}); ${body} });`;
   return new Worker(code, { eval: true, workerData: { url: SEQLOCK_URL, sab, ...data } });
 }
-const ended = (worker: Worker) => new Promise((ok) => worker.once("exit", ok));
+const ended = (worker: Worker) => new Promise((resolve) => worker.once("exit", resolve));
 
 test("a new region's counter is 0; each writeSeq leaves it 2 higher and even, with the words and bytes as written", () => {
   const { sab, region } = fresh();
@@ -91,7 +87,6 @@ test("a page write between the reader's two counter reads: the copy is read agai
     });
   write(1);
 
-  // the write comes after each of the reader's steps in turn
   for (let after = 1; after <= 4; after++) {
     for (const waitMs of [100, 0]) {
       write(1);
@@ -103,6 +98,7 @@ test("a page write between the reader's two counter reads: the copy is read agai
           write(2);
         }
       };
+
       const read = readSeq(
         region,
         (reader) => {
@@ -117,6 +113,7 @@ test("a page write between the reader's two counter reads: the copy is read agai
         },
         waitMs,
       );
+
       assert.ok(wrote, `the write was made after step ${after}`);
       if (waitMs === 0) assert.ok("busy" in read, `after step ${after}, no time left: busy`);
       else assert.deepEqual("value" in read && read.value, { words: [2, 2, 2], bytes: [2, 2] }, `after step ${after}`);
@@ -126,6 +123,7 @@ test("a page write between the reader's two counter reads: the copy is read agai
 
 test("a busy read after a write moved the count gives the count its copy began at, so a waitSeq on it returns at once", () => {
   const { region } = fresh();
+
   let wrote = false;
   const read = readSeq(
     region,
@@ -142,6 +140,7 @@ test("a busy read after a write moved the count gives the count its copy began a
     },
     0,
   );
+
   assert.deepEqual(read, { seq: 0, busy: true });
 
   const t0 = performance.now();
@@ -160,7 +159,6 @@ test("an odd counter (a writer stopped mid-section): the callback is not run, bu
   assert.equal(calls, 0);
   assert.ok(performance.now() - t0 >= 55, "it waited");
 
-  // the second thread ends the section (an add and a notify), as the stopped writer would
   const ender = thread(
     "setTimeout(() => { const w = new Int32Array(workerData.sab, 0, 4); Atomics.add(w, 3, 1); Atomics.notify(w, 3); }, 150);",
     sab,
@@ -171,7 +169,6 @@ test("an odd counter (a writer stopped mid-section): the callback is not run, bu
   assert.ok(performance.now() - t1 < 9_000, "woken by the notify, not the deadline");
   await ended(ender);
 
-  // waitSeq: at once when the count has moved, and woken by another thread's writeSeq
   const t2 = performance.now();
   waitSeq(region, 0, 5_000);
   assert.ok(performance.now() - t2 < 1_000, "the count had moved");
@@ -253,8 +250,9 @@ import(workerData.url).then(({ seqRegion, writeSeq }) => {
     });
   }
 });`;
+
   const writer = new Worker(code, { eval: true, workerData: { url: SEQLOCK_URL, sab, words, stop: stop.buffer } });
-  await new Promise((ok) => writer.once("message", ok));
+  await new Promise((resolve) => writer.once("message", resolve));
 
   let accepted = 0;
   let torn = 0;
@@ -274,6 +272,7 @@ import(workerData.url).then(({ seqRegion, writeSeq }) => {
     const k = read.value.all[0];
     if (read.value.all.some((word) => word !== k) || read.value.bytes.some((b) => b !== (k & 255))) torn++;
   }
+
   Atomics.store(stop, 0, 1);
   await ended(writer);
 

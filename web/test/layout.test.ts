@@ -1,5 +1,3 @@
-// The layout's actions: Wrap lines and Split, with what they keep in localStorage and the Output tab they leave shown.
-
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -31,10 +29,10 @@ test("Split forgets the choice, and replaces the Log tab, which the split Output
 });
 
 test("Split leaves a Data or Results tab shown", () => {
-  for (const tab of ["data", "results"] as const) {
+  for (const outputTab of ["data", "results"] as const) {
     S.split.value = false;
-    S.outputTab.value = tab;
+    S.outputTab.value = outputTab;
     setSplit(true);
-    assert.deepEqual([S.split.value, S.outputTab.value], [true, tab]);
+    assert.deepEqual([S.split.value, S.outputTab.value], [true, outputTab]);
   }
 });

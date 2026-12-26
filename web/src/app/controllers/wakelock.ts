@@ -1,6 +1,4 @@
-// Keeps the screen awake while the engine works for the visitor: on a phone, a locked screen during the download, the
-// start or a long run suspends the page, and the browser may discard it. Uses the Screen Wake Lock API; a browser
-// without it gets no lock and no message. test/wakelock.test.ts drives this with a fake `wakeLock` and document.
+// A phone that locks suspends the page, and the browser may discard it.
 
 import type { ReadonlySignal } from "@preact/signals-core";
 
@@ -8,39 +6,32 @@ import type { EngineState, EngineStateName } from "#app/types.ts";
 
 import { engine as engineState } from "#app/state/engine.ts";
 
-/** Whether the lock is wanted in each engine state: while the engine works for the visitor, not while it is idle,
- *  absent, failed, or waiting for an answer. A Record, so a state added to the machine needs an answer here. */
+type WakeLockLike = { request(type: "screen"): Promise<WakeLockSentinel> };
+
+type VisibilityDocument = Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener">;
+
 export const WAKE_LOCK: Record<EngineStateName, boolean> = {
-  "checking-lock": false, // the page load, a moment: no work yet
+  "checking-lock": false,
   "checking-cache": false,
-  none: false, // ?test=manual: no engine
-  asking: false, // the download dialog is on, waiting for the visitor
+  none: false,
+  asking: false,
   declined: false,
   downloading: true,
   "starting-list": true,
   "starting-worker": true,
-  ready: false, // idle
+  ready: false,
   running: true,
-  breaking: true, // Break is waiting for the engine to stop
-  waiting: true, // Break's "keep waiting" state
+  breaking: true,
+  waiting: true,
   failed: false,
   "failed-twice": false,
-  "other-tab-idle": false, // another tab owns the engine
+  "other-tab-idle": false,
   "other-tab-taking": false,
 };
 
-/** Whether the screen lock is wanted in the engine state called `name`. */
 export const wantsWakeLock = (name: EngineStateName): boolean => WAKE_LOCK[name];
 
-/** What the watcher uses of the browser's `navigator.wakeLock`. */
-export type WakeLockLike = { request(type: "screen"): Promise<WakeLockSentinel> };
-/** What it uses of `document`. */
-export type VisibilityDocument = Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener">;
-
-/** Ask for the lock when the engine state first wants it and let it go when it no longer does. The browser also
- *  releases it by itself (page hidden, low battery), so this asks again on `release` and `visibilitychange` while it is
- *  still wanted. A refused request is silent and tried again at the next change. At most one lock is held.
- *  @returns `stop`, which lets the lock go and removes the listeners. */
+/** The browser also releases the lock by itself (page hidden, low battery), so this asks again. */
 export function watchWakeLock({
   wakeLock = globalThis.navigator?.wakeLock,
   doc = globalThis.document,
@@ -51,50 +42,55 @@ export function watchWakeLock({
   engine?: ReadonlySignal<EngineState>;
 } = {}): { stop: () => void } {
   if (!wakeLock || !doc) return { stop: () => {} };
+
   let held: WakeLockSentinel | null = null;
-  let pending = false; // a request is in flight
+  let pending = false;
   let stopped = false;
   const wanted = () => !stopped && wantsWakeLock(engine.value.s);
 
   const drop = (sentinel: WakeLockSentinel) => {
-    sentinel.release().catch(() => {}); // already released: nothing to do
+    sentinel.release().catch(() => {});
   };
+
   const sync = () => {
     if (!wanted()) {
       if (held) {
         const sentinel = held;
-        held = null; // before release(), so the sentinel's own `release` event finds it gone
+        held = null; // first, so that our own release is not taken for the browser's
         drop(sentinel);
       }
-      return; // a request still in flight is let go when it arrives
+      return;
     }
     if (held || pending || doc.visibilityState !== "visible") return;
+
     pending = true;
     wakeLock.request("screen").then(
       (sentinel) => {
         pending = false;
-        if (!wanted() || held) return drop(sentinel); // too late, or already one
+        if (!wanted() || held) return drop(sentinel);
         held = sentinel;
         sentinel.addEventListener("release", () => {
-          if (held !== sentinel) return; // let go by us
+          if (held !== sentinel) return;
           held = null;
-          sync(); // the browser took it: ask again if the page is visible and it is still wanted
+          sync();
         });
       },
       () => {
-        pending = false; // refused: nothing to say; the next change tries again
+        pending = false;
       },
     );
   };
 
   doc.addEventListener("visibilitychange", sync);
-  const unsubscribe = engine.subscribe(sync); // calls back at once with the current state, then after each change
+
+  const unsubscribe = engine.subscribe(sync);
+
   return {
     stop: () => {
       stopped = true;
       unsubscribe();
       doc.removeEventListener("visibilitychange", sync);
-      sync(); // not wanted now: lets the lock go
+      sync();
     },
   };
 }

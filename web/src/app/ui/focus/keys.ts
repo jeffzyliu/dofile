@@ -1,29 +1,19 @@
-// Key rules shared by the page's own controls (ui/). Plain TypeScript, no DOM: tested in Node (test/editor.test.ts).
-
-/** Whether a keydown is a repeat of a held Enter (with or without Ctrl, Cmd, Shift or Alt). A dialog lets no such event
- *  press one of its buttons (ui/controls/Dialog.tsx): the key that opened the dialog must not also answer it. Ctrl/Cmd+Enter with
- *  no engine opens the download prompt, whose "Download" has the focus by the time the key repeats. */
 export const isHeldEnter = (e: { key: string; repeat: boolean }): boolean => e.repeat && e.key === "Enter";
 
-/** The `onKeyDown` of a Run button (the toolbar's, the phone's, the command line's): a held Enter on it presses it once.
- *  Preact keeps one `<button>` node while the label goes "Start engine", "Starting…", "Run", and an off button keeps the
- *  focus (aria-disabled, never `disabled`), so every repeat would be one more click, the first one after the engine is
- *  ready a run nobody asked for. Cancelling the repeated keydown cancels the click that goes with it. */
+/**
+ * A button keeps its node and its focus while it goes from "Start engine" to "Run", so a held Enter would click it
+ * again and again, and start a run nobody asked for.
+ */
 export const ignoreHeldEnter = (e: { key: string; repeat: boolean; preventDefault(): void }): void => {
   if (isHeldEnter(e)) e.preventDefault();
 };
 
-/** Which arrow keys a roving widget answers to: Left and Right, Up and Down, or all four. */
 export type RoveAxis = "x" | "y" | "both";
 
-/** The place a roving widget's key moves to, or null for a key it leaves alone: any key with Alt, Ctrl or Cmd (Alt+Left
- *  is Back; Shift stays), a key off the `axis`, and a widget with no place (`count` 0). Home and End go to the ends; at
- *  an end an arrow wraps to the other end or, with `wrap` off, stays on it.
- *  @param at - the place now (-1 for none)
- *  @param count - how many places there are */
+/** null: not a key for this widget. One with a modifier is left alone, as Alt+Left is the browser's Back. */
 export function roveKey(
   e: { key: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean },
-  at: number,
+  at: number, // -1 for none
   count: number,
   { axis, wrap }: { axis: RoveAxis; wrap: boolean },
 ): number | null {

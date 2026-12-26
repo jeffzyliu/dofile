@@ -1,5 +1,3 @@
-// The editor's CodeMirror pieces (SPEC 3.3 and 3.11): the highlighting of each kind of file, the line marks, and the
-// guard that leaves a file drop to the page. The class names are in ui.css and app.css.
 import { json } from "@codemirror/lang-json";
 import { markdownLanguage } from "@codemirror/lang-markdown";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
@@ -19,7 +17,6 @@ import { lineDeleted } from "./error-mark.ts";
 
 // ---- highlighting ----
 
-/** .md and .json (CodeMirror's packages, SPEC 3.11), on the same token classes as Stata's. */
 const docStyle = HighlightStyle.define([
   { tag: [tags.heading, tags.strong, tags.bool, tags.null], class: "k" },
   { tag: [tags.string, tags.url, tags.link, tags.monospace], class: "s" },
@@ -36,7 +33,6 @@ const stataStyle = HighlightStyle.define([
   { tag: tags.number, class: "num" },
 ]);
 
-/** A view plugin that decorates the lines in view, from a function of the line's text. */
 function byLine(mark: (text: string, from: number, add: (from: number, to: number, d: Decoration) => void) => void) {
   return ViewPlugin.fromClass(
     class {
@@ -64,7 +60,6 @@ function byLine(mark: (text: string, from: number, add: (from: number, to: numbe
 
 const COLS = Array.from({ length: CSV_COLORS }, (_, i) => Decoration.mark({ class: `csv-c${i}` }));
 const SEP = Decoration.mark({ class: "csv-d" });
-/** A .csv's or .tsv's columns, each its own color, the separators muted (P/.csv). */
 const csvColumns = (sep: "," | "\t") =>
   byLine((text, from, add) => {
     let last = -1;
@@ -75,7 +70,6 @@ const csvColumns = (sep: "," | "\t") =>
     }
   });
 
-/** The line kinds of a .log (lib/log/classify.ts), over the whole text: a message is known by the line under it. */
 const LOG_LINE = {
   echo: Decoration.line({ class: "lg-echo" }),
   err: Decoration.line({ class: "lg-err" }),
@@ -87,6 +81,7 @@ const logKinds = StateField.define<DecorationSet>({
   update: (deco, tr) => (tr.docChanged ? logDecorations(tr.state) : deco),
   provide: (f) => EditorView.decorations.from(f),
 });
+// The whole text, not only the lines in view: an error's message is known by the line under it.
 function logDecorations(state: EditorState): DecorationSet {
   const b = new RangeSetBuilder<Decoration>();
   classify(state.doc.toString()).forEach((l, i) => {
@@ -95,11 +90,10 @@ function logDecorations(state: EditorState): DecorationSet {
   return b.finish();
 }
 
-/** In a Stata buffer, typed curly quotes (a phone's Smart Punctuation) become straight ones. `beforeinput`'s type says
- *  whether the keyboard typed the text or replaced a word (never a paste or a drop, which CodeMirror's own handlers
- *  take), and a change that replaces text with a curly quote in it is left alone. */
+// typing over text that already has curly quotes is left alone; why the rest is straightened: straighten.ts
 const straightTyping: Extension = (() => {
   let kind = "";
+
   return [
     EditorView.domEventHandlers({
       beforeinput: (e) => {
@@ -113,11 +107,12 @@ const straightTyping: Extension = (() => {
       const fixed = straighten(text);
       const old = view.state.sliceDoc(from, to);
       if (!typed || fixed === text || straighten(old) !== old) return false;
+
       view.dispatch({
         changes: { from, to, insert: fixed },
         selection: { anchor: from + fixed.length },
         userEvent: "input.type",
-        scrollIntoView: true, // as CodeMirror's own insert does
+        scrollIntoView: true,
       });
       return true;
     }),
@@ -145,6 +140,7 @@ function lineMarks(state: EditorState, lines: [number, number], m: typeof RUN) {
   const deco = new RangeSetBuilder<Decoration>();
   const gut = new RangeSetBuilder<GutterMarker>();
   const last = Math.min(lines[1], state.doc.lines);
+
   for (let n = Math.max(1, lines[0]); n <= last; n++) {
     const at = state.doc.line(n).from;
     deco.add(at, at, m.line);
@@ -154,6 +150,7 @@ function lineMarks(state: EditorState, lines: [number, number], m: typeof RUN) {
 }
 const gutterOf = (run: DecorationSet, err: DecorationSet, state: EditorState) => {
   const b: { from: number; m: GutterMarker }[] = [];
+
   for (const [set, m] of [
     [run, RUN.n],
     [err, ERR.n],
@@ -161,19 +158,17 @@ const gutterOf = (run: DecorationSet, err: DecorationSet, state: EditorState) =>
     const it = set.iter();
     for (; it.value; it.next()) b.push({ from: state.doc.lineAt(it.from).from, m });
   }
+
   return RangeSet.of(
     b.map((x) => x.m.range(x.from)),
     true,
   );
 };
 
-/** The whole lines of the selection, tinted. */
 const SEL = Decoration.line({ class: "cm-sel-line" });
 
 // ---- what the editor takes ----
 
-/** The language of a file, by its extension: Stata for .do and .ado, the column colors for .csv and .tsv, the log
- *  tokenizer for .log, CodeMirror's packages for .md and .json; plain text for the rest. */
 export function languageOf(path: string): Extension {
   const ext = extOf(path);
   if (ext === ".do" || ext === ".ado") return [stata, syntaxHighlighting(stataStyle), straightTyping];
@@ -186,9 +181,7 @@ export function languageOf(path: string): Extension {
   return [];
 }
 
-/** The lines a run is running (the accent bar), or none. They move with their text while it is edited. */
 export const setRunLines = StateEffect.define<[number, number] | null>();
-/** The error line of the file's last run (the red bar and tint), or none. */
 export const setErrorLine = StateEffect.define<number | null>();
 
 export const lineMarksField = StateField.define<Marks>({
@@ -196,15 +189,18 @@ export const lineMarksField = StateField.define<Marks>({
   update(marks, tr) {
     let { run, err } = marks;
     run = run.map(tr.changes);
-    const at = marks.err.iter().value ? marks.err.iter().from : null; // the error line's start, before the changes
+
+    const at = marks.err.iter().value ? marks.err.iter().from : null;
     err =
       at !== null && tr.docChanged && lineDeleted(tr.changes, tr.startState.doc, at)
         ? Decoration.none
         : err.map(tr.changes);
+
     for (const e of tr.effects) {
       if (e.is(setRunLines)) run = e.value ? lineMarks(tr.state, e.value, RUN).deco : Decoration.none;
       if (e.is(setErrorLine)) err = e.value ? lineMarks(tr.state, [e.value, e.value], ERR).deco : Decoration.none;
     }
+
     if (run === marks.run && err === marks.err && !tr.docChanged) return marks;
     return { run, err, gutter: gutterOf(run, err, tr.state) };
   },
@@ -222,21 +218,17 @@ export const selectedLines = EditorView.decorations.compute(["selection", "doc"]
   return b.finish();
 });
 
-/** The selected lines, 1-based and whole, or null with no selection. A selection that ends at the start of a
- *  line (lines picked by dragging down the margin, or Shift+Down) does not take that line. */
 export function wholeLines(state: EditorState): [number, number] | null {
   const r = state.selection.main;
   if (r.empty) return null;
   const a = state.doc.lineAt(r.from);
   let b = state.doc.lineAt(r.to);
+  // a drag down the margin ends at the start of the next line, which is not meant
   if (r.to === b.from && b.number > a.number) b = state.doc.line(b.number - 1);
   return [a.number, b.number];
 }
 
-// ---- a file drop is the page's ----
-
-/** A drop of files anywhere uploads them (window listeners in the capture phase). CodeMirror would also insert a
- *  dropped file's text, so it is told the drop is handled. A drag of text inside the editor still works. */
+// The page uploads a dropped file; without this, CodeMirror would also insert its text.
 export const leaveFileDrops = EditorView.domEventHandlers({
   drop: (e) => Boolean(e.dataTransfer?.types.includes("Files")),
   dragover: (e) => Boolean(e.dataTransfer?.types.includes("Files")),

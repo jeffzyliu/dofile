@@ -1,12 +1,7 @@
-// The Results tab (docs/design/SPEC.md, section 3.9): one table of name, value and action columns, in groups that fold.
-// Hover and keyboard-focus reveals (every digit, the copy icon) are CSS only (ui.css, "results"). An open matrix and
-// the copied check belong to the `results` they were read for: after another run they are gone (the values could be
-// another model's).
-
 import { useId } from "preact/hooks";
 
 import type { ResultGroup, ResultRow, ResultSection } from "#app/lib/output/format.ts";
-import { full, sections, shown, sizeLabel } from "#app/lib/output/format.ts";
+import { full, sections, shortValue, sizeLabel } from "#app/lib/output/format.ts";
 
 import type { OpenMatrix } from "#app/state/output.ts";
 import { copiedRow, folds } from "#app/state/output.ts";
@@ -20,7 +15,7 @@ import { closeMatrix, copyRow, matrixFor, readMatrix } from "./matrix.ts";
 
 const EMPTY = "e() and r() appear after an estimation or a command such as ";
 const EMPTY_2 = ", with the locals and globals your runs set.";
-const MAX_ROWS = 100; // a matrix grid shows this many rows and columns at most; Copy has them all
+const MAX_ROWS = 100;
 const MAX_COLS = 30;
 
 const EmptyResults = () => (
@@ -34,7 +29,7 @@ const EmptyResults = () => (
 
 const isOpen = (g: ResultGroup) => folds.value[g.id] ?? g.open;
 
-/** A click that ends a text selection inside `box` selects; Enter and Space have detail 0. */
+/** A click that ends a text selection is not a press; Enter and Space have detail 0. */
 const endsSelection = (e: MouseEvent, box: Element) => {
   const s = getSelection();
   return e.detail > 0 && s !== null && !s.isCollapsed && box.contains(s.anchorNode);
@@ -48,6 +43,7 @@ function MatrixGrid({ entry, name }: { entry: OpenMatrix; name: string }) {
         Couldn't read {name}: {entry.message}
       </span>
     );
+
   const { rows, cols, data } = entry.matrix;
   const cut = rows.length > MAX_ROWS || cols.length > MAX_COLS;
   return (
@@ -76,10 +72,10 @@ function MatrixGrid({ entry, name }: { entry: OpenMatrix; name: string }) {
                     title={full(v)}
                     onClick={(e) => {
                       if (endsSelection(e, e.currentTarget.closest("table") as Element)) return;
-                      copyText(full(v), `Copied ${name}[${r}, ${cols[j]}]`);
+                      void copyText(full(v), `Copied ${name}[${r}, ${cols[j]}]`);
                     }}
                   >
-                    {shown(v)}
+                    {shortValue(v)}
                   </td>
                 ))}
               </tr>
@@ -103,24 +99,26 @@ function Row({ row }: { row: ResultRow }) {
   const isMatrix = row.matrix !== undefined;
   const open = isMatrix ? matrixFor(row.matrix as string, rs) : null;
   const size = isMatrix ? sizeLabel(String(row.value)) : "";
-  const short = isMatrix ? size : shown(row.value);
+  const short = isMatrix ? size : shortValue(row.value);
   const long = isMatrix ? size : full(row.value);
+
   const toggle = () => {
     if (open) closeMatrix(row.matrix as string);
-    else readMatrix(row.matrix as string);
+    else void readMatrix(row.matrix as string);
   };
+
   const copyKey = (e: KeyboardEvent) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") {
       e.preventDefault();
-      copyRow(row);
+      void copyRow(row);
     }
   };
-  const done =
+
+  const isCopied =
     copiedRow.value?.key === row.key && copiedRow.value.for === rs && copiedRow.value.macros === macros.value;
   return (
     <>
-      {/* a matrix row's click anywhere shows or hides its grid (its caret button is the keyboard's way: Enter and Space
-          click here); a scalar or macro row has no click, so its value can be selected */}
+      {/* a matrix row's caret button has no handler of its own: its click bubbles to the row */}
       <tr
         class={isMatrix ? "row mx" : "row"}
         onClick={
@@ -166,17 +164,17 @@ function Row({ row }: { row: ResultRow }) {
         <td class="act">
           <button
             type="button"
-            class={done ? "copy done" : "copy"}
+            class={isCopied ? "copy done" : "copy"}
             aria-label={`Copy ${row.name}`}
             aria-describedby={isMatrix ? undefined : valueId}
             title="Copy"
             onKeyDown={isMatrix ? undefined : copyKey}
             onClick={(e) => {
-              e.stopPropagation(); // a matrix row's click would toggle
-              copyRow(row);
+              e.stopPropagation(); // or the matrix row toggles
+              void copyRow(row);
             }}
           >
-            <Icon name={done ? "check" : "copy"} />
+            <Icon name={isCopied ? "check" : "copy"} />
           </button>
         </td>
       </tr>

@@ -1,8 +1,5 @@
-// numpy.linalg in Pyodide returns NaN instead of raising LinAlgError for a singular or not positive definite matrix, and
-// dofile's browser host fixes that (src/dofile/linalgshim.py). CPython cannot show the problem, so this runs in the real
-// WebAssembly numpy. Found with 1001_mixed: a fit that takes 0.2 s on CPython ran until the 16,000-iteration limit
-// because ml.maximize tests concavity with `except LinAlgError` (docs/browser-engine.md, "Open investigation").
-// Run `npm run wheel` first (npm test does).
+// Only the real WebAssembly numpy returns NaN where it should raise LinAlgError. Without the shim a 0.2 s fit runs to
+// its 16,000-iteration limit.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -17,7 +14,6 @@ async function boot() {
   return py;
 }
 
-// the three functions, on matrices that must fail; "raises" or "NaN" for each
 const PROBE = `
 import json, numpy as np
 def what(f):
@@ -37,10 +33,11 @@ test("numpy.linalg raises LinAlgError after the browser host starts, and the eng
     assert.deepEqual(JSON.parse(py.runPython(PROBE)), { inv: "NaN", solve: "NaN", cholesky: "NaN" });
   });
 
-  await t.test("after browser.start() all three raise, scipy was never affected", () => {
+  await t.test("after browser.start() all three raise, scipy's cholesky raises too", () => {
     py.FS.mkdirTree("/work");
     py.runPython("from dofile import browser; browser.start('/work')");
     assert.deepEqual(JSON.parse(py.runPython(PROBE)), { inv: "raises", solve: "raises", cholesky: "raises" });
+
     assert.equal(
       py.runPython(`
 import numpy as np
@@ -50,8 +47,9 @@ except np.linalg.LinAlgError:
     nan_outcome = "raises"
 nan_outcome`),
       "raises",
-      "cholesky of a NaN matrix raises on CPython",
+      "cholesky of a NaN matrix raises, as on CPython",
     );
+
     assert.equal(
       py.runPython(`
 import numpy as np, scipy.linalg as sl
@@ -79,11 +77,13 @@ gen x = runiform()
 gen y = 10 + u0 + (1 + u1)*week + 2*x + invnormal(runiform())*1.5
 mixed y week x || id: week
 mixed y week x || id: week, covariance(unstructured)`;
+
       const t0 = performance.now();
       const r = JSON.parse(
         py.runPython(`from dofile import browser; browser.run(${JSON.stringify(prog)}, images=False)`),
       );
       const s = (performance.now() - t0) / 1000;
+
       assert.equal(r.rc, 0, r.log.slice(-400));
       assert.match(r.log, /Log likelihood =\s+-503\.69/);
       assert.ok(s < 30, `took ${s.toFixed(1)} s: without the shim this ran until it was killed`);

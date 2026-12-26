@@ -1,5 +1,3 @@
-// What the status bar and the phone's strip say (lib/engine/status.ts): each engine state's words in both forms, the last
-// run's words, the memory, the graphics ring, and which parts only the desktop's bar has. No DOM.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -17,12 +15,11 @@ const base: StatusInput = {
   graphics: null,
   persisted: null,
   snapshotStart: false,
-  since: (t0) => (NOW - t0) / 1000,
-  resetsIn: () => 4,
+  secondsSince: (t0) => (NOW - t0) / 1000,
+  secondsToReset: () => 4,
 };
 const run: RunHead = { kind: "selection", path: "a.do", lines: [14, 15], fresh_locals: false };
 
-/** The parts in a form a test can read: the state as "<bold>rest", the other parts by their tag and fields. */
 const show = (p: StatusPart): string => {
   switch (p.t) {
     case "state":
@@ -49,7 +46,6 @@ const say = (more: Partial<StatusInput>, form: StatusForm) => statusParts({ ...b
 const ended = (more: Partial<LastRun> = {}): LastRun =>
   ({ kind: "file", path: "a.do", rc: 0, line: null, seconds: 0.38, ...more }) as LastRun;
 
-/** Every engine state, with its words in the bar and in the strip (the type fails the check for a state left out). */
 const states: { [S in EngineState["s"]]: [EngineState & { s: S }, string, string] } = {
   "checking-lock": [{ s: "checking-lock" }, "state <Loading>", "state <Loading>"],
   "checking-cache": [{ s: "checking-cache" }, "state <Loading>", "state <Loading>"],
@@ -113,6 +109,7 @@ test("each state's words: the bar says the run's timer, the strip leaves it out"
   const noLines: EngineState = { s: "running", run: { kind: "file", fresh_locals: true }, t0: AGO };
   assert.equal(say({ st: noLines }, "full")[0], "state <Running> · 3.4 s");
   assert.equal(say({ st: noLines }, "short")[0], "state <Running>");
+
   for (const [st, full, short] of Object.values(states)) {
     assert.equal(say({ st }, "full")[0], full, st.s);
     assert.equal(say({ st }, "short")[0], short, st.s);
@@ -124,6 +121,7 @@ test("a start's words count its step: the stages of the snapshot start and of th
     say({ st: { s: "starting-worker", stage, t0: AGO, done: {} }, snapshotStart }, "full")[0];
   assert.equal(step("unpack", true), "state <Starting> · unpacking the engine (step 2 of 5) · 3.4 s");
   assert.equal(step("packages", false), "state <Starting> · loading packages (step 4 of 5) · 3.4 s");
+
   const list: EngineState = { s: "starting-list", stage: "download", t0: AGO, done: {} };
   assert.equal(say({ st: list }, "short")[0], "state <Starting> · downloading the engine (step 1 of 5) · 3.4 s");
 });
@@ -131,6 +129,7 @@ test("a start's words count its step: the stages of the snapshot start and of th
 test("Break: the bar has its timer beside the words, the strip after them", () => {
   const breaking: EngineState = { s: "breaking", run, t0: AGO, resetAt: NOW + 4000 };
   const waiting: EngineState = { s: "waiting", run, t0: AGO };
+
   assert.deepEqual(say({ st: breaking }, "full").slice(0, 2), ["state <Stopping> · resets in 4 s", "timer 3.4 s"]);
   assert.deepEqual(say({ st: waiting }, "full").slice(0, 2), [
     "state <Waiting> · Break after this command",
@@ -150,6 +149,7 @@ test("the bar's whole line: state, last run, memory, spacer, affiliation, the fi
     memory: { heap_bytes: 612e6, data_bytes: 0 },
     persisted: true,
   };
+
   assert.deepEqual(say(withAll, "full"), [
     "state <Ready>",
     'lastRun ["Last run: whole file (started with no locals) · ","r(111)"," at line 17 · 0.38 s"]',
@@ -158,6 +158,7 @@ test("the bar's whole line: state, last run, memory, spacer, affiliation, the fi
     "affiliation Not affiliated with StataCorp",
     "note Files are kept in this browser",
   ]);
+
   assert.equal(say({ persisted: false }, "full").at(-1), "note Files may be cleared by this browser");
   assert.equal(say({ persisted: null }, "full").at(-1), "affiliation Not affiliated with StataCorp");
   const loading: EngineState = { s: "starting-worker", stage: "files", t0: AGO, done: {} };
@@ -179,6 +180,7 @@ test("the last run in the bar: a file, a Break, a selection, a command, a run th
 
 test("the strip's last run, shorter: the rc, then the line and the time, and Go to line where the file has one", () => {
   const strip = (r: LastRun) => say({ lastRun: r, memory: { heap_bytes: 612e6, data_bytes: 0 } }, "short");
+
   assert.deepEqual(strip(ended({ rc: 111, line: 17 })), [
     'lastRun ["","r(111)","line 17 · 0.38 s"]',
     "memory Engine 612 MB",
@@ -226,6 +228,7 @@ test("Graphs loading: its percent and words while the part downloads, only for a
   const fetching = (received: number, total: number) => ({ state: "fetching" as const, received, total });
   const ring = (more: Partial<StatusInput>, form: StatusForm) => say(more, form).filter((s) => s.startsWith("graphs"));
   const words = "graphs 25 Graphs loading, 12.0 of 48.0 MB | 12.0 of 48.0 MB";
+
   assert.deepEqual(ring({ graphics: fetching(12e6, 48e6) }, "full"), [words]);
   assert.deepEqual(ring({ graphics: fetching(12e6, 48e6) }, "short"), [words]);
   assert.deepEqual(ring({ graphics: fetching(0, 0) }, "full"), [
@@ -245,6 +248,7 @@ test("where the parts go: the bar puts Graphs loading before the memory, the str
     graphics: { state: "fetching" as const, received: 1, total: 2 },
   };
   const kinds = (form: StatusForm) => statusParts({ ...base, ...more, lastRun: ended() }, form).map((p) => p.t);
+
   assert.deepEqual(kinds("full"), ["state", "lastRun", "graphs", "memory", "spacer", "affiliation"]);
   assert.deepEqual(kinds("short"), ["lastRun", "memory", "spacer", "graphs"]);
 });

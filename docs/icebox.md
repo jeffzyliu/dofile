@@ -239,16 +239,6 @@ estimated splits) are the study's, not checked again here.
   (06-F14). C4 put the formatters in `app/lib/files/bytes.ts` and kept each unit, because it changes no visitor-facing text. Left
   for the maintainer to decide whether to unify them, and on which unit, since it changes what visitors read. 2026-11-17.
 
-## Web audit phase 2: left by the moves (added 2026-11-22)
-
-- **`web/src/engine/snapshot.ts` mixes the build-only helpers with the runtime codec (02-F13).** `makeOptions`,
-  `makeSnapshot`, the `zero*` pair, `bundle`, `packGraphics` and `isDeadWeight` share a module with the runtime codec and
-  the page's Cache helpers, and some size checks are written twice. The build-only helpers are imported only by
-  `scripts/make-snapshot.ts` and `test/snapshot.test.ts`. Left because it is not graphics state, so R1 does not need it,
-  and the runtime half (`hasNativeBrotli`, `unpackNative`, `unpackSteps`, `writeGraphics`) is imported by `worker.ts`'s
-  graphics section, which R1 owns: a split must not run while that section changes. Taken by W1 (the sweep of
-  `src/engine/`) after R1. 2026-11-22.
-
 ## Lazy graphics part (added 2026-11-23)
 
 Paths in this section are from the repository root.
@@ -258,6 +248,9 @@ Paths in this section are from the repository root.
   eager-import switch (`4465722`), `?graphics=eager&eagerdelay=<s>` (`17577c0`) and timing lines (`59489d1`), both
   marked "drop before any PR". Kept as the only copy of that code; the maintainer: "exp-e1c is a reference copy--icebox
   it for after the audit". No work is live on it, so it does not hold up R1 (the audit plan's condition on R1).
+  Its worktree was deleted on 2026-12-25; the branch is only in the maintainer's own clone. **After the audit, decide
+  whether to keep it:** if it goes, change the lines of `docs/archive/lazy-graphics-experiments.md` that send a reader to
+  its commits.
 - **The phone's graphics import time, far after the audit.** The same import took 12 s, 2.5 s and 0.8-1.2 s in
   different captures on a phone, and the cause was not found; the eager switch did not help
   (`docs/archive/lazy-graphics-experiments.md`). Untried: the eager import in steps of one task each, as the shipped

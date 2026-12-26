@@ -1,7 +1,4 @@
-// A .dta file's tab (docs/design/SPEC.md, section 3.11): two bars (the file's facts; the `use` command with Load and
-// Copy) and the variables table. The table comes from call("describe_file", { path }): the file is read apart, so the
-// data in memory, r() and the log stay untouched until Load. What was read stays in state/output.ts `dtaInfo`, since this view
-// is unmounted when another tab is made active.
+// Describes the file without loading it: the data in memory, r() and the log stay as they are until Load.
 
 import { useEffect } from "preact/hooks";
 
@@ -33,6 +30,7 @@ export function DtaView({ path }: { path: string }) {
   const root = useFocusTarget<HTMLDivElement>("dta-load", {
     get: (own) => own?.querySelector<HTMLElement>("button:not([disabled])") ?? null,
   });
+
   useEffect(() => {
     if (!up || dtaInfo.value[path]?.key === key) return;
     readDta(path, key);
@@ -42,12 +40,14 @@ export function DtaView({ path }: { path: string }) {
   const summary = info && !("error" in info) ? info : null;
   const made = fileCommand("use", path);
   const name = baseName(path);
+
   const load = async (command: string) => {
     const requested = runCommand(command);
-    if (requested.how !== "started") return; // it did not run: refused
+    if (requested.how !== "started") return;
     const r = await requested.done;
     showToast(r.rc === 0 ? `Loaded ${name}` : `Couldn't load ${name}: r(${r.rc})`, r.rc === 0 ? undefined : "error");
   };
+
   return (
     <div class="dta-view" ref={root}>
       <div class="bar">

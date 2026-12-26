@@ -1,4 +1,3 @@
-// The Log pane's command line (docs/design/SPEC.md, section 3.5): the field, its history (↑ ↓) and its Run button.
 import { signal } from "@preact/signals-core";
 import { useRef } from "preact/hooks";
 
@@ -20,11 +19,11 @@ import { ignoreHeldEnter } from "#app/ui/focus/keys.ts";
 import { inTurnWords, runInTurn } from "./paste.ts";
 import { pastePlan, putBack, runOne } from "./paste-run.ts";
 
-// the command line's text; a signal, as the pane may be drawn again when the layout changes
+// a signal, since the pane may be drawn again when the layout changes
 const field = signal("");
 const recalled = {
-  index: -1, // the history entry ↑ ↓ show, or -1 for the text being typed
-  typed: "", // what was being typed before ↑
+  index: -1, // -1: the text being typed
+  typed: "",
 };
 
 async function runPasted(lines: string[]) {
@@ -35,14 +34,11 @@ async function runPasted(lines: string[]) {
   if (words) showToast(words, "error");
 }
 
-/** Why the engine takes no command now, in a toast. */
 function sayRefused() {
   const words = refusedRunWords(engine.value.s);
   if (words) showToast(words, "error");
 }
 
-/** Run what the field holds (Enter, "Run command"). A command the engine does not take stays in the field, and a toast
- *  says why; an empty field says nothing. */
 function submit() {
   if (runCommand(field.value).how === "started") {
     field.value = "";
@@ -55,16 +51,15 @@ function submit() {
 export function CommandLine() {
   const input = useRef<HTMLInputElement>(null);
   const phone = isPhone.value;
-  // not null: no engine, so the field is off and the button starts the engine
+
   const offer = startOffer(engine.value);
-  // the engine takes no command now: the button is off
+
   const busy = offer === null && !takesRun(engine.value);
 
   const onKey = (e: KeyboardEvent) => {
     const list = history.value;
 
     if (offer !== null) {
-      // read-only: no key changes it, and Enter says what its hint says
       if (e.key === "Enter" && !e.isComposing) {
         e.preventDefault();
         if (!e.repeat) showToast(startHint(offer), "error");
@@ -96,8 +91,6 @@ export function CommandLine() {
     }
   };
 
-  // Typed text only (not a paste or a drop, and not what is already in the field): a phone's Smart Punctuation makes
-  // curly quotes and dashes of it, which Stata-syntax code cannot use.
   const onInput = (e: Event) => {
     const el = e.currentTarget as HTMLInputElement;
     const ie = e as InputEvent;
@@ -125,23 +118,21 @@ export function CommandLine() {
       el.value.slice(el.selectionEnd ?? el.value.length),
     );
 
-    // no line break, or no engine (the field is read-only then)
     if (plan.do === "ordinary") return;
     e.preventDefault();
 
     if (plan.do === "refused") {
-      // the field stays exactly as it was
       showToast(plan.words, "error");
       return;
     }
 
     field.value = "";
     recalled.index = -1;
-    if (plan.lines.length) runPasted(plan.lines);
+    if (plan.lines.length) void runPasted(plan.lines);
   };
 
-  // On a phone a tap on the unfocused field focuses it here, with preventScroll: the browser's own focus scrolls the
-  // page up to the field, which iOS does before the page can stop it (app/controllers/viewport.ts). The caret goes to the end.
+  // The browser's own focus scrolls the page up to the field, which iOS does before the page can stop it. So the tap
+  // focuses it here, with preventScroll.
   const onTouchEnd = (e: TouchEvent) => {
     const el = input.current;
     if (!el || document.activeElement === el) return;
@@ -163,16 +154,13 @@ export function CommandLine() {
         placeholder={
           offer !== null ? startHint(offer) : phone ? "Type a command" : "Type a command · ↑ ↓ for earlier ones"
         }
-        // off with no engine: aria-disabled and read-only, not `disabled`, so a field that has the focus keeps it (a
-        // disabled element loses the focus to the page, and the states change under the visitor's hands: a start that
-        // fails while a command is typed, "Start engine" pressed, which becomes the off "Run command" in its place)
+        // aria-disabled, not disabled: a disabled field loses the focus, and the state can change while the visitor
+        // types
         aria-disabled={offer !== null ? "true" : undefined}
         readOnly={offer !== null}
         autocomplete="off"
         autocapitalize="off"
-        // autoCorrect, not autocorrect: Preact sets a prop the element has as a property, and where a browser has
-        // `autocorrect` (Safari, Firefox) it is a boolean, so the string "off" would turn it on. This spelling is no
-        // property, so it is set as the attribute (HTML lowercases the name).
+        // not `autocorrect`: Preact would set the property, a boolean in Safari and Firefox, and "off" would turn it on
         autoCorrect="off"
         spellcheck={false}
         enterKeyHint="go"
@@ -187,8 +175,6 @@ export function CommandLine() {
         onTouchEnd={phone ? onTouchEnd : undefined}
       />
       {offer !== null ? (
-        // No engine: the one action is to start it, in words on a phone too (wider than the icon; the field shrinks).
-        // Where nothing can start it from here it is off, and a press says so.
         <button
           type="button"
           class={`btn start${phone ? " primary" : ""}${offer === "off" ? " off" : ""}`}
@@ -201,9 +187,8 @@ export function CommandLine() {
           Start engine
         </button>
       ) : phone ? (
-        // A tap must not take the focus from the field, or the keyboard closes: mousedown and pointerdown are cancelled
-        // (a pressed button then takes no focus), and the click gives the focus back as a fallback. aria-disabled, not
-        // disabled: a tap on a disabled button lands on the page and closes the keyboard.
+        // A tap must not take the focus from the field, or the keyboard closes. So the pointer events are cancelled,
+        // and the button is never `disabled`: a tap on a disabled button lands on the page.
         <button
           type="button"
           class="send"

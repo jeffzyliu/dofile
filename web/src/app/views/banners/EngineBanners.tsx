@@ -1,7 +1,5 @@
-// The banners of the engine's states and of the reset (docs/design/SPEC.md, sections 3.10 and 5), drawn with
-// ui/controls/Live.tsx's <Banner>. The engine-state banners above the editor have no role="alert": the machine's `say` says each
-// once, since a banner in the editor slot is display:none on a phone's other views, where an alert is never announced.
-// Focus: docs/web-page-flows.md, section 1.
+// No role="alert" here: on a phone another view may hide the editor's banners, and a hidden alert is never announced.
+// The machine's `say` announces them.
 import type { BannerOf, EngineStateOf } from "#app/types.ts";
 
 import {
@@ -19,7 +17,7 @@ import {
 import { megabytes } from "#app/lib/files/bytes.ts";
 import { ticking } from "#app/lib/run/words.ts";
 
-import { breakPending, resetsIn, since } from "#app/state/clock.ts";
+import { secondsSince, secondsSinceBreak, secondsToReset } from "#app/state/clock.ts";
 import { engine, engineBytes, isolated } from "#app/state/engine.ts";
 import { hasFiles } from "#app/state/files.ts";
 import { focusStable } from "#app/state/focus-targets.ts";
@@ -45,7 +43,7 @@ const DownloadAllButton = () => (
     class="btn"
     disabled={!hasFiles.value}
     onClick={() => {
-      downloadAll();
+      void downloadAll();
     }}
   >
     Download all (.zip)
@@ -61,7 +59,6 @@ function FailedBanner({
   twice: boolean;
   message: string;
 }) {
-  // failed twice: it won't start again by itself, and "Try again" would be another try the page chose not to make (S 7)
   const actions: ReturnType<typeof failedActions> = twice ? ["reload", "download-all"] : failedActions(reason);
   const w = twiceWords(reason);
   const first = (a: string) => actions[0] === a;
@@ -120,8 +117,9 @@ function FailedBanner({
   );
 }
 
-/** S 5. The banner goes while the prompt is open, so the focus moves to the editor first: the prompt gives it back
- *  there. */
+/**
+ * The prompt gives the focus back to where it was, and this banner is gone by then: the focus goes to the editor first.
+ */
 function DeclinedBanner() {
   return (
     <Banner
@@ -144,10 +142,8 @@ function DeclinedBanner() {
   );
 }
 
-// ---- above the log ----
-
 function RunningBanner({ t0, run }: { t0: number; run: Parameters<typeof runningWhat>[0] }) {
-  const time = ticking(since(t0)); // the clock and the formatter of the status bar and the Break pill
+  const time = ticking(secondsSince(t0));
   return (
     <Banner kind={isolated.value ? "info" : "warn"}>
       {isolated.value ? (
@@ -166,7 +162,6 @@ function RunningBanner({ t0, run }: { t0: number; run: Parameters<typeof running
   );
 }
 
-/** "Don't reset: wait for it". It takes the focus when it appears (useFocusOnMount). */
 function KeepWaitingButton() {
   const button = useFocusOnMount<HTMLButtonElement>();
   return (
@@ -184,14 +179,13 @@ function KeepWaitingButton() {
   );
 }
 
-/** `breaking`, from the press until the engine confirms (the run ends, or a reset). Its button and the focus come after
- *  STOPPING_AFTER_S, so a Break that lands at once flashes no button. */
+/** The button comes after STOPPING_AFTER_S, so a Break that lands at once flashes none. */
 function StoppingBanner({ st }: { st: EngineStateOf<"breaking"> }) {
   const ref = useFocusOnLeave<HTMLDivElement>();
   return (
-    <Banner kind="warn" ref={ref} actions={breakPending(st) >= STOPPING_AFTER_S && <KeepWaitingButton />}>
-      <b>Stopping…</b> This command can't stop until it ends. <b>{resetIn(resetsIn(st))}</b> the data in memory is lost;
-      your files are kept.
+    <Banner kind="warn" ref={ref} actions={secondsSinceBreak(st) >= STOPPING_AFTER_S && <KeepWaitingButton />}>
+      <b>Stopping…</b> This command can't stop until it ends. <b>{resetIn(secondsToReset(st))}</b> the data in memory is
+      lost; your files are kept.
     </Banner>
   );
 }
@@ -207,10 +201,7 @@ function WaitingBanner() {
   );
 }
 
-// ---- what the banner slots take ----
-
-/** Where "Browsers that work" (S 6) goes: the landing page's section of that name (`/#browsers`). */
-export const BROWSERS_URL = `${LANDING_URL}#browsers`;
+const BROWSERS_URL = `${LANDING_URL}#browsers`;
 
 export function EditorStateBanners() {
   const st = engine.value;
@@ -298,7 +289,7 @@ export function DownloadFailedBanner({ banner }: { banner: BannerOf<"download-fa
           type="button"
           class="btn"
           onClick={() => {
-            downloadAll();
+            void downloadAll();
           }}
         >
           Try again

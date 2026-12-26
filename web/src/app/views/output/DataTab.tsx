@@ -1,10 +1,7 @@
-// The Data tab (docs/design/SPEC.md, section 3.8): the facts of the data in memory, "Filter variables", the variables
-// table, and Browse (the first rows only). It never calls `browse`: "Show 50 more" is run.ts moreRows(). Picking a
-// variable name (`pickedVar`) only scrolls Browse to its column and marks it: no command, nothing in the log.
-
 import { useEffect, useRef } from "preact/hooks";
 
 import type { BrowseRows, DataSummary } from "#app/types.ts";
+import { BROWSE_ROWS } from "#engine/types.ts";
 
 import { binarySize } from "#app/lib/files/bytes.ts";
 import { count, cutCell } from "#app/lib/output/format.ts";
@@ -45,7 +42,6 @@ const EmptyData = () => {
   );
 };
 
-/** Variable names, labels, types and formats, filtered by the field. */
 function Variables({ d }: { d: Summary }) {
   const picked = pickedVar.value;
   const text = filterText.value.trim().toLowerCase();
@@ -87,8 +83,6 @@ function Variables({ d }: { d: Summary }) {
   );
 }
 
-/** One Browse cell. A long value (a strL can be thousands of characters with line breaks) is cut to a line; pressing
- *  the cut cell shows the whole value, pressing it again cuts it; its title holds the value too. */
 function Cell({ id, value, str, picked }: { id: string; value: string; str: boolean; picked: boolean }) {
   const c = cutCell(value);
   const open = c.cut && openCells.value.has(id);
@@ -113,12 +107,11 @@ function Cell({ id, value, str, picked }: { id: string; value: string; str: bool
   );
 }
 
-/** Browse: the rows as a grid under a head that says how many there are. The picked variable's column is marked and
- *  scrolled into view (sideways only: the pane does not jump). */
 function Browse({ d, r }: { d: Summary; r: Rows }) {
   const wrap = useRef<HTMLDivElement>(null);
   const picked = pickedVar.value;
   const shape = r.vars.join(" ");
+
   useEffect(() => {
     const box = wrap.current;
     const th = box && [...box.querySelectorAll<HTMLElement>("th[data-var]")].find((t) => t.dataset.var === picked);
@@ -126,6 +119,7 @@ function Browse({ d, r }: { d: Summary; r: Rows }) {
     box.scrollLeft +=
       th.getBoundingClientRect().left - box.getBoundingClientRect().left - (box.clientWidth - th.offsetWidth) / 2;
   }, [picked, shape]);
+
   const strings = new Set(d.variables.filter((v) => v.type.startsWith("str")).map((v) => v.name));
   const label =
     r.more > 0
@@ -153,7 +147,7 @@ function Browse({ d, r }: { d: Summary; r: Rows }) {
                   }
                 }}
               >
-                Show {Math.min(50, r.more)} more
+                Show {Math.min(BROWSE_ROWS, r.more)} more
               </button>
             </>
           )}
@@ -198,6 +192,7 @@ function Browse({ d, r }: { d: Summary; r: Rows }) {
 export function DataTab() {
   const d = data.value;
   if (!d || "error" in d || (d.nobs === 0 && d.nvars === 0)) return <EmptyData />;
+
   const r = rows.value;
   const mem = memory.value;
   return (

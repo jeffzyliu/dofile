@@ -1,4 +1,3 @@
-// The bar over a file that has a command (Import, Load) and its Copy button; the off rule is start.ts barButton.
 import type { fileCommand } from "#stata/quote.ts";
 
 import { engine } from "#app/state/engine.ts";
@@ -9,13 +8,11 @@ import { barOf, startFirst } from "#app/controllers/start.ts";
 
 type Props = {
   made: ReturnType<typeof fileCommand>;
-  /** The classes of the row, the command and the primary button: the two bars look different. */
   row: string;
   code: string;
   button: string;
   verb: string;
   copyLabel: string;
-  /** What a press with no engine wanted to do, for the toast: "import wages.csv". */
   what: string;
   run: (command: string) => unknown;
 };
@@ -23,6 +20,7 @@ type Props = {
 export function CommandBar({ made, row, code, button, verb, copyLabel, what, run }: Props) {
   const command = "command" in made ? made.command : null;
   const { offer, off, disabled } = barOf(engine.value, command);
+
   return (
     <div class={row}>
       {command !== null ? (
@@ -50,7 +48,7 @@ export function CommandBar({ made, row, code, button, verb, copyLabel, what, run
         aria-label={copyLabel}
         disabled={command === null}
         onClick={() => {
-          if (command !== null) copyText(command);
+          if (command !== null) void copyText(command);
         }}
       >
         Copy

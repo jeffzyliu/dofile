@@ -1,4 +1,3 @@
-// The Log pane (docs/design/SPEC.md, section 3.5).
 import type { ComponentChildren } from "preact";
 
 import type { OutputTab } from "#app/types.ts";
@@ -19,11 +18,9 @@ const UNSPLIT_TABS = [{ id: "log", label: "Log" }, ...OUTPUT_TABS] as const;
 interface LogPaneProps {
   actions: ComponentChildren;
   banners: ComponentChildren;
-  output: (tab: Exclude<OutputTab, "log">) => ComponentChildren; // draws an Output tab, for the unsplit pane
+  output: (tab: Exclude<OutputTab, "log">) => ComponentChildren;
 }
 
-/** The log and the command line. Unsplit on a desktop, it is the one Output pane, with the tabs Log, Graph, Data and
- *  Results. On a phone app.css hides its head. */
 export function LogPane({ actions, banners, output }: LogPaneProps) {
   const unsplit = !isPhone.value && !split.value;
   const tab = outputTab.value;

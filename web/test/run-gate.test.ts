@@ -1,6 +1,3 @@
-// The Run gate (src/app/controllers/runnable.ts): which tabs Run is offered for, by their path, and how it combines with the
-// engine's state. No DOM.
-
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
@@ -28,6 +25,7 @@ test("activeRunRefusal follows the active tab", () => {
   D.addText("a.do", "x");
   D.addText("n.txt", "x");
   D.addDta("w.dta");
+
   assert.equal(G.activeRunRefusal.value, null, "no tab active");
   D.activate("n.txt");
   assert.equal(G.activeRunRefusal.value, G.NOT_RUNNABLE);
@@ -40,6 +38,7 @@ test("activeRunRefusal follows the active tab", () => {
 test("canRunFile: the engine must take a run and the path must be runnable", () => {
   const ready = { s: "ready" } as typeof S.engine.value;
   const busy = { s: "waiting" } as typeof S.engine.value;
+
   assert.equal(G.canRunFile(ready, "a.do"), true);
   assert.equal(G.canRunFile(ready, "a.txt"), false);
   assert.equal(G.canRunFile(busy, "a.do"), false);

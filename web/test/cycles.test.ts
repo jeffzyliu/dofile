@@ -1,6 +1,4 @@
-// The import graph of src has no cycle, type-only imports included: a module that imports back a module that
-// imports it can be loaded half-made, and a type that lives in the registry (views/dialogs/, views/banners/) pulls every view
-// into the cycle. A file lists what it imports from; a cycle is a group of files that each reach the others.
+// type-only imports count too: a type that lives in a registry pulls every view into a cycle
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -17,15 +15,16 @@ const sources = (dir: string): string[] =>
     e.isDirectory() ? sources(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [join(dir, e.name)] : [],
   );
 
-/** The files of src each file imports or re-exports from. */
 function graph(files: string[]): Map<string, string[]> {
   const known = new Set(files);
+
   return new Map(
     files.map((f) => {
       const text = readFileSync(f, "utf8");
-      const specs = [...text.matchAll(/^\s*(?:import|export)\b[^;'"]*?\sfrom\s+["']([.#][^"']*)["']/gm)].map(
+      const specs = [...text.matchAll(/^\s*(?:import|export)\b(?:[^;'"]*?\sfrom)?\s*["']([.#][^"']*)["']/gm)].map(
         (m) => m[1],
       );
+
       const to = specs
         .filter((s) => !/\.(json|css)$/.test(s))
         .map((s) => {
@@ -38,23 +37,25 @@ function graph(files: string[]): Map<string, string[]> {
   );
 }
 
-/** The groups of two or more files that reach one another (strongly connected components, Tarjan), as paths from src. */
-export function cycles(g: Map<string, string[]>): string[][] {
+function cycles(g: Map<string, string[]>): string[][] {
   const index = new Map<string, number>();
   const low = new Map<string, number>();
   const stack: string[] = [];
   const out: string[][] = [];
   let next = 0;
+
   const visit = (v: string) => {
     index.set(v, next);
     low.set(v, next++);
     stack.push(v);
+
     for (const w of g.get(v) ?? []) {
       if (!index.has(w)) {
         visit(w);
         low.set(v, Math.min(low.get(v)!, low.get(w)!));
       } else if (stack.includes(w)) low.set(v, Math.min(low.get(v)!, index.get(w)!));
     }
+
     if (low.get(v) === index.get(v)) {
       const group: string[] = [];
       let w: string | undefined;

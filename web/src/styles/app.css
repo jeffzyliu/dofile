@@ -1,6 +1,5 @@
-/* The editor page's layout (docs/design/SPEC.md, section 2; app/views/App.tsx). Components are in ui.css; this file only
-   places them. Widths: desktop B from 1200 px; 700 to 1199 px the same with the file list folded away; the phone under
-   700 px. */
+/* The editor page's layout, around the components of ui.css. Desktop from 1200 px, with the file list folded away from
+   700, and the phone below. */
 
 :root {
   color-scheme: light dark;
@@ -15,12 +14,9 @@
   display: none !important;
 } /* over the components' own display */
 
-/* The page itself never scrolls or bounces; only panes scroll. .app is fixed to the window, so the document has no
-   height of its own to scroll, whatever made an iPhone scroll the page a few px before (likely the 100dvh grid in the
-   flow against Safari's toolbars and the tab bar's safe-area padding; an emulated iPhone does not show it). While a
-   phone's keyboard is open (app/controllers/viewport.ts sets data-keyboard and --vv-height) .app fills only the area above the
-   keyboard, from the top (viewport.ts scrolls the browser's pan back), and the tab bar is hidden, so the command line
-   sits right on the keyboard. */
+/* Only panes scroll. .app is fixed, so the document has no height of its own: an iPhone scrolled the page a few px,
+   which an emulated one does not show. While the keyboard is open, .app fills the area above it
+   (app/controllers/viewport.ts). */
 html,
 body {
   overflow: hidden;
@@ -40,8 +36,7 @@ body {
 :root[data-keyboard] .app[data-layout="phone"] .views {
   display: none;
 }
-/* a phone zooms in on a focused text field under 16 px (iOS Safari): every field the visitor types in is 16 px or more
-   there, 4b's command line and CodeMirror editor included (SPEC 8) */
+/* iOS zooms in on a focused field under 16 px */
 @media (max-width: 699.98px) {
   :root
     :is(
@@ -54,9 +49,8 @@ body {
   }
 }
 
-/* The toolbar keeps one size: each button holds all its labels (RunControls.tsx), and in other-tab the run buttons keep
-   their place unseen (RunControls.tsx; SPEC 5: none). It is one row and never wider than the window: if it cannot fit (a
-   large default font) it scrolls sideways instead of widening the page. */
+/* The toolbar is one row that never moves: the run buttons keep their place unseen, and if it cannot fit (a large
+   default font) it scrolls rather than widen the page. */
 .run-ctl.unseen {
   visibility: hidden;
 }
@@ -64,9 +58,7 @@ body {
   min-width: 0;
   overflow-x: auto;
 }
-/* Below 56em (896 px at the default font size; an em query follows the visitor's font size) the widest toolbar does not
-   fit: the theme button shows its icon only (its aria-label says the rest), and Run selection and Save drop their key
-   chips (aria-keyshortcuts still names the keys). Run keeps its chip, the one that says how to run. */
+/* 896 px at the default font size, in em to follow the visitor's. The widest toolbar does not fit below it. */
 @media (max-width: 55.99em) {
   .toolbar .theme-word {
     display: none;
@@ -76,7 +68,6 @@ body {
   }
 }
 
-/* desktop B: 230 px | the editor (at least 400) | the right column (up to 660) */
 .main {
   display: grid;
   grid-template-columns: 230px minmax(400px, 1fr) minmax(0, 660px);
@@ -107,15 +98,15 @@ body {
 }
 .log-body {
   overflow: auto;
-  overscroll-behavior-x: none; /* no rubber-banding sideways */
+  overscroll-behavior-x: none;
 }
 .log-body > * {
-  flex: none; /* the body scrolls; its children are never shrunk to it */
+  flex: none; /* the body scrolls, so its children are never shrunk to it */
 }
 .log-body .log {
   overflow: visible;
   padding-bottom: var(--s4);
-} /* the body scrolls; wide tables sideways too */
+}
 .banners:empty {
   display: none;
 }
@@ -129,16 +120,14 @@ body {
   flex-direction: column;
 }
 .pane {
-  --pane-inner: calc(var(--radius-lg) - 1px); /* the pane's corners inside its border, for a ring under its head */
+  --pane-inner: calc(var(--radius-lg) - 1px);
 }
 .editor-host:focus-visible {
-  box-shadow: inset 0 0 0 1px var(--accent); /* a large area: a 1 px ring, ui.css's 2 px is for small controls */
+  box-shadow: inset 0 0 0 1px var(--accent);
   outline: 2px solid transparent;
-  border-radius: 0 0 var(--pane-inner) var(--pane-inner); /* its top edge is the pane head's */
+  border-radius: 0 0 var(--pane-inner) var(--pane-inner);
 }
 
-/* the folded file list (700 to 1199 px): the Editor head's "Files" button (with the count of files) unfolds it, and
-   looks pressed while it is open */
 .fold-toggle {
   display: none;
   align-items: center;
@@ -173,7 +162,6 @@ body {
   }
 }
 @media (forced-colors: active) {
-  /* the pressed look is a fill, which forced colors drop: a system-colored edge */
   .fold-toggle[aria-expanded="true"] {
     forced-color-adjust: none;
     border-color: Highlight;
@@ -186,7 +174,6 @@ body {
   outline: 2px solid transparent;
   border-radius: inherit;
 }
-/* the log and the command line's field are large areas too: a 1 px inset ring that follows the corners */
 .log-body .log:focus-visible,
 .cmdline .field:focus-visible {
   box-shadow: inset 0 0 0 1px var(--accent);
@@ -211,7 +198,6 @@ body {
   }
 }
 
-/* the phone: top bar, one view, the tab bar (PH, WP) */
 .app[data-layout="phone"] {
   grid-template-rows: auto auto 1fr auto;
 }
@@ -223,7 +209,7 @@ body {
   gap: 0;
   grid-row: 3;
 }
-/* every pane in the one cell, one shown at a time (ui/controls/Pane.tsx); .out adds no box, so it never covers a view */
+/* every pane in the one cell, one shown at a time; .out adds no box, so it never covers a view */
 .app[data-layout="phone"] .out {
   display: contents;
 }
@@ -240,12 +226,11 @@ body {
 .app[data-layout="phone"] .editor-pane > .pane-head,
 .app[data-layout="phone"] .log-pane > .pane-head {
   display: none;
-} /* the top bar names the view */
+}
 .app[data-layout="phone"] .views {
   grid-row: 4;
 }
 
-/* the editor's place in the Editor pane: hidden, not unmounted, while a .dta tab shows its view (views/editor/index.tsx) */
 .editor-slot {
   flex: 1;
   min-height: 0;
@@ -253,18 +238,14 @@ body {
   flex-direction: column;
 }
 
-/* the toast on a phone: above the command line and the tab bar, not over them (the places are set with the phone's
-   command line, below). While the keyboard is open (viewport.ts) the toast is fixed to the layout viewport, whose bottom
-   is behind the keyboard: it goes by the visible area instead, with its foot at the point `top` gives it. */
+/* the keyboard covers the bottom of the layout viewport, so the toast goes by the visible area */
 :root[data-keyboard] .app[data-layout="phone"] .toasts {
   bottom: auto;
   transform: translate(-50%, -100%);
 }
 
-/* no key chips or key hints on a phone (the shortcuts still work with a keyboard): a chip (ui/controls/Icon.tsx Key) is
-   aria-hidden, its control's aria-keyshortcuts says the key; a menu's key hint (ui/controls/Menu.tsx key-hint: "Rename F2") is
-   only hidden from sight, so the item's name keeps it; a Results row's copy icon is always shown on touch
-   (ResultsTab.tsx). The desktop's sizes do not change: the phone shows neither the toolbar nor its chips. */
+/* No key hints on a phone, though the keys still work. A menu's hint is hidden from sight only, so the item's name
+   keeps it. */
 .app[data-layout="phone"] .key {
   display: none;
 }
@@ -280,22 +261,15 @@ body {
   border: 0;
 }
 
-/* Step 4c: graph, data, results (app/views/output/, full-size/, dta/). Used here and nowhere else: the Output tabs, the full-size graph view and
-   a .dta file's tab. The classes of ui.css (.graph-card, .thumb, .facts, .t, .grid, .rs, .empty ...) are used as drawn. */
-
-/* a plot drawn dark (plot_theme "dark") sits on a dark card: OQ-21, the card follows the plot's theme. The colour is
-   OpenDTA's dark scheme's background (graphics/scheme.py "opendta_dark"), so the card melts into the picture's edge. */
+/* the background of OpenDTA's dark scheme (graphics/scheme.py), so the card melts into the picture */
 .graph-card[data-theme="dark"] {
   background: var(--graph-card-dark);
 }
-/* a graph that keeps its own light scheme (a `scheme(s1mono)` in a dark theme) is a light picture on this dark card: a thin
-   border makes the picture's edge look intended */
 .graph-card[data-theme="dark"] img,
 .log button.inline-graph[data-theme="dark"] img {
   border: 1px solid var(--border-strong);
 }
 
-/* the tabs scroll inside their pane (the pane body does not scroll) */
 .out-scroll {
   flex: 1;
   min-height: 0;
@@ -329,9 +303,8 @@ body {
   letter-spacing: inherit;
   text-transform: inherit;
   margin: 0;
-} /* Browse is a heading that looks like the sub-head it is */
+}
 
-/* a button that looks like a link: "Show 50 more" */
 .link-btn {
   color: var(--accent);
   text-decoration: underline;
@@ -345,7 +318,6 @@ body {
   text-decoration: none;
 }
 
-/* Data: the filter field, text cells, a cut cell */
 input.filter {
   display: block;
   width: calc(100% - 2 * var(--s3));
@@ -376,7 +348,6 @@ input.filter::placeholder {
   overflow-wrap: anywhere;
 }
 
-/* Graph: the foot (thumbnails, title, links) wraps in a narrow pane */
 .graph-foot {
   flex-wrap: wrap;
 }
@@ -401,7 +372,6 @@ input.filter::placeholder {
   white-space: nowrap;
 }
 
-/* the full-size graph view: over the whole page, under the toast and the menus (tokens.css, stacking) */
 .viewer {
   position: fixed;
   inset: 0;
@@ -414,7 +384,7 @@ input.filter::placeholder {
 .viewer:focus-visible {
   box-shadow: none;
   outline: none;
-} /* it holds the focus for the keys and shows no ring around the page */
+} /* it holds the focus for the keys; a ring around the page would say nothing */
 .viewer .vhead {
   display: flex;
   flex-wrap: wrap;
@@ -457,7 +427,6 @@ input.filter::placeholder {
 .viewer .vfoot {
   display: none;
 }
-/* the phone's full-screen graph (WP 6): the strip under the picture, Previous and Next at the foot */
 @media (max-width: 699.98px) {
   .viewer .vbody {
     flex-direction: column;
@@ -485,10 +454,9 @@ input.filter::placeholder {
   }
   .viewer .vclose .key {
     display: none;
-  } /* a phone has no Esc */
+  }
 }
 
-/* a .dta file's tab: two bars, then the variables (P/.dta) */
 .dta-view {
   flex: 1;
   min-height: 0;
@@ -520,7 +488,7 @@ input.filter::placeholder {
   overflow: auto;
 }
 
-/* a finger: rows and the controls in them are 44 px (SPEC section 1) */
+/* a finger: 44 px */
 @media (pointer: coarse) {
   .rs .row td,
   .rs .grp td,
@@ -543,7 +511,7 @@ input.filter::placeholder {
   }
 }
 
-/* forced colors: the marks that are fills or shadows get a system colour (the ring of a focused value is ui.css's) */
+/* forced colors drop fills and shadows, so these marks get a system color */
 @media (forced-colors: active) {
   .thumb.on {
     outline: 2px solid Highlight;
@@ -561,18 +529,13 @@ input.filter::placeholder {
   }
 }
 
-/* Step 4a: files and tabs (app/views/files/, editor/EditorTabs.tsx). The tree, the dropzone and the tabs are ui.css's; this block adds the inline
-   rename (DS-7), the link buttons of the dropzone, the drop target (OQ-16), the bars over a .csv, .tsv or .log
-   (.filebar; 4c's .dta bars may share it) and the phone's file switcher. */
 .files-body {
   flex: 1;
   overflow: auto;
 }
-/* a click opens the file or makes the folder current: the pointer, as the Output tabs and VS Code's tree rows */
 .files li {
   cursor: pointer;
 }
-/* the cursor is inherited: the inline rename field keeps the text cursor */
 .files li input {
   cursor: text;
 }
@@ -584,7 +547,7 @@ input.filter::placeholder {
 .files li .size {
   flex: none;
 }
-/* the inline rename: the name becomes a field; a name that cannot be used keeps it open, with the reason under it */
+
 .files li.renaming {
   flex-wrap: wrap;
   row-gap: 2px;
@@ -600,7 +563,7 @@ input.filter::placeholder {
   border-radius: var(--radius-sm);
   padding: 1px 4px;
   margin: -2px 0;
-  scroll-margin-bottom: 2.5em; /* the reason line under it shows too (app/controllers/viewport.ts reveals the field) */
+  scroll-margin-bottom: 2.5em;
 }
 .rename-field:focus-visible {
   outline: 2px solid transparent;
@@ -619,7 +582,6 @@ input.filter::placeholder {
   font-weight: 400;
   color: var(--error);
 }
-/* Upload, New .do file, Download all: buttons that read as links */
 .files-link {
   color: var(--accent);
   text-decoration: underline;
@@ -635,7 +597,6 @@ input.filter::placeholder {
 .dropzone .files-link {
   margin-top: var(--s1);
 }
-/* a finger: the dropzone's and the foot's links are 44 px high (SPEC section 1) */
 @media (pointer: coarse) {
   .files-link {
     min-height: 44px;
@@ -644,7 +605,6 @@ input.filter::placeholder {
     margin-top: 0;
   }
 }
-/* the drop target: a drag with files over the Files pane */
 .files-pane[data-drop] {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
@@ -653,16 +613,14 @@ input.filter::placeholder {
   border-color: var(--accent);
   color: var(--ink);
 }
-/* the editor's tabs: the pane head scrolls them sideways rather than grow */
 .file-tabs {
   overflow-x: auto;
   scrollbar-width: thin;
 }
-/* a <div role="tab"> (it holds the ×): the pointer by hand, as the Output tabs get it from being buttons */
 .file-tabs .tab {
   cursor: pointer;
 }
-/* the bars over a .csv, .tsv or .log (P/.csv, P/.log) */
+
 .filebar {
   display: flex;
   align-items: center;
@@ -688,14 +646,12 @@ input.filter::placeholder {
   font: var(--code) / 1.4 var(--font-mono);
   color: var(--ink);
 }
-/* in place of the command, the reason there is none (a name a command can't hold): it wraps */
 .filebar .why,
 .dta-view .bar .why {
   min-width: 0;
   color: var(--ink);
 }
-/* the phone's top bar title on the Editor view: the open file and ▾, as wide as the title in every state, so the top
-   bar's boxes never move; the title clips, so the focus ring is drawn inside */
+/* the title clips, so the focus ring is drawn inside */
 .file-switcher {
   display: flex;
   align-items: center;
@@ -730,7 +686,7 @@ input.filter::placeholder {
   gap: 6px;
 }
 @media (forced-colors: active) {
-  /* a system color is kept in forced colors, so no forced-color-adjust (it is inherited: the rows would lose theirs) */
+  /* a system color is kept in forced colors. No forced-color-adjust: it is inherited, and the rows would lose theirs */
   .files-pane[data-drop],
   .files-pane[data-drop] .dropzone {
     border-color: Highlight;
@@ -751,11 +707,6 @@ input.filter::placeholder {
   }
 }
 
-/* Step 4b: the editor, the log, the command line, the status bar and the phone's strip (app/views/editor/, log/, status-bar/, phone-strip/). The log's
-   line kinds (.echo, .err, .hint, .note, .runhead, .head, .glink, .jump) and the editor's tokens (.k .s .c .m .num) are
-   ui.css's; this block styles CodeMirror on the tokens, the editor's line marks (ui.css draws them on .code .ln; here
-   on CodeMirror's lines), a .csv's columns and a .log's lines in the editor, the log's buttons, Find, the banner art,
-   the phone's strip, inline graphs and hint block, and the command line's height on a phone, which places the toast. */
 .editor-cm {
   flex: 1;
   min-height: 0;
@@ -770,10 +721,10 @@ input.filter::placeholder {
   background: var(--surface);
 }
 .editor-cm .cm-editor.cm-focused {
-  outline: 2px solid transparent; /* shown in forced colors, where the box-shadow is not */
+  outline: 2px solid transparent;
   outline-offset: -2px;
 }
-/* the ring is drawn over the gutters: .cm-scroller is a stacking context at z-index 0, so z-index 1 is above it */
+/* above the gutters: .cm-scroller is a stacking context at z-index 0 */
 .editor-cm .cm-editor.cm-focused::after {
   content: "";
   position: absolute;
@@ -784,18 +735,17 @@ input.filter::placeholder {
   border-radius: 0 0 var(--pane-inner) var(--pane-inner);
 }
 .editor-cm .cm-scroller {
-  overscroll-behavior-x: none; /* no rubber-banding: the sticky gutter would move with the text */
+  overscroll-behavior-x: none; /* the sticky gutter would move with the text */
   font-family: var(--font-mono);
   line-height: 1.6;
 }
 .editor-cm .cm-content {
-  padding: var(--s2) var(--s3) var(--s2) 0; /* room at the right of long and wrapped lines */
+  padding: var(--s2) var(--s3) var(--s2) 0;
   caret-color: var(--ink);
 }
 .editor-cm .cm-cursor {
   border-left: 2px solid var(--ink);
 }
-/* the gutter in the page's tone with a divider, so the numbers read apart from the text (as GitHub, JetBrains) */
 .editor-cm .cm-gutters {
   background: var(--bg);
   color: var(--muted);
@@ -815,11 +765,9 @@ input.filter::placeholder {
   background: color-mix(in srgb, var(--accent) 28%, transparent);
 }
 .editor-cm .cm-sel-line {
-  /* the lines Run will run: a thin accent bar and a faint tint, unlike the text selection's solid fill */
   background: color-mix(in srgb, var(--accent) 6%, transparent);
   box-shadow: inset 2px 0 0 var(--accent);
 }
-/* the lines a run is running: the accent bar and bold number; the error line: the red bar and tint, bold number */
 .editor-cm .cm-run-line {
   box-shadow: inset var(--bar) 0 0 var(--accent);
 }
@@ -837,7 +785,6 @@ input.filter::placeholder {
   background: var(--error-soft);
   box-shadow: inset var(--bar) 0 0 var(--error);
 }
-/* a .csv's columns (P/.csv) and a .log's lines (P/.log), in the editor */
 .csv-c0 {
   color: var(--ink);
 }
@@ -867,7 +814,6 @@ input.filter::placeholder {
 .lg-note {
   color: var(--muted);
 }
-/* no file open: the editor's place says so, and takes the focus the editor would */
 .editor-empty {
   flex: 1;
   padding: var(--s4) var(--s3);
@@ -879,7 +825,6 @@ input.filter::placeholder {
   outline: 2px solid transparent;
 }
 
-/* the log's buttons: the graph link, Go to line, a hint's help link */
 .log button.glink {
   font-family: var(--font-ui);
   font-size: var(--text-sm);
@@ -902,7 +847,6 @@ input.filter::placeholder {
   font-family: var(--font-mono);
   font-size: inherit;
 }
-/* off with no engine (aria-disabled, still focusable): the disabled look of ui.css's .btn.off */
 .log button.help-link.off {
   opacity: var(--disabled-opacity);
   cursor: default;
@@ -920,7 +864,6 @@ input.filter::placeholder {
 .log mark.on {
   outline: 2px solid var(--warn);
 }
-/* Find: a field over the log, kept in view while the log scrolls */
 .findbar {
   position: sticky;
   top: 0;
@@ -949,7 +892,7 @@ input.filter::placeholder {
   font-variant-numeric: tabular-nums;
   min-width: 6ch;
 }
-/* the banner B2 (book+drop+skew): each line slanted, moved right by its height above the last, so the strokes join */
+/* each line moves right by its height above the last, so the strokes join */
 .log .head .art {
   line-height: 1.1;
 }
@@ -965,7 +908,6 @@ input.filter::placeholder {
   text-shadow: 1px 1px 0 var(--border-strong);
 }
 
-/* the phone's Break pill: its time after a rule (PH?r) */
 .pill-time {
   margin-left: var(--s2);
   padding-left: var(--s2);
@@ -974,7 +916,6 @@ input.filter::placeholder {
   font-variant-numeric: tabular-nums;
 }
 
-/* the command line: the typed text in the ink color (ui.css draws the mockup's empty field muted) */
 .cmdline .field {
   color: var(--ink);
   min-width: 0;
@@ -982,9 +923,6 @@ input.filter::placeholder {
 .cmdline .field::placeholder {
   color: var(--muted);
 }
-/* no engine: the field is off (aria-disabled and read-only, so it can keep the focus). Its hint and a typed draft stay
-   readable: the muted color at full opacity, which meets the text contrast on this ground (WCAG exempts a disabled
-   control; the words here are still to be read) */
 .cmdline .field[aria-disabled="true"] {
   color: var(--muted);
   background: var(--surface-2);
@@ -992,7 +930,6 @@ input.filter::placeholder {
   cursor: not-allowed;
   text-overflow: ellipsis;
 }
-/* the ring of an off field is muted, not the accent: it can be focused but does nothing */
 .cmdline .field[aria-disabled="true"]:focus-visible {
   box-shadow: inset 0 0 0 1px var(--muted);
   border-color: var(--muted);
@@ -1001,7 +938,6 @@ input.filter::placeholder {
   color: var(--muted);
   opacity: 1;
 }
-/* "Start engine" in the command line: as wide as its words (no width is reserved: the field takes what is left) */
 .cmdline .start {
   flex: none;
   white-space: nowrap;
@@ -1010,20 +946,16 @@ input.filter::placeholder {
   min-height: 44px;
   padding-inline: 8px;
 }
-/* on the narrowest phones (320 px) the hint only fits with every spare pixel: the off field has less padding, and the
-   "." prompt, which has no command to stand before, is not shown */
+/* at 320 px the hint fits only with every spare pixel */
 .app[data-layout="phone"] .cmdline .field[aria-disabled="true"] {
   padding-inline: 4px;
 }
 .app[data-layout="phone"] .cmdline:has(.field[aria-disabled="true"]) .prompt {
   display: none;
 }
-/* beside that button the phone's field is narrow: the hint is set in the UI font, smaller, so it shows whole */
 .app[data-layout="phone"] .cmdline .field[aria-disabled="true"]::placeholder {
   font: var(--text-sm) / 1.2 var(--font-ui);
 }
-/* the phone's Run button: 44 px square, the primary color; while the field is empty it looks off (aria-disabled, so a tap
-   still keeps the keyboard open) */
 .cmdline .send {
   flex: none;
   display: inline-flex;
@@ -1050,8 +982,7 @@ input.filter::placeholder {
   text-overflow: ellipsis;
   min-width: 0;
 }
-/* "Not affiliated with StataCorp" (views/status-bar/index.tsx): one line, never cut; from 1200 px only, since under it the
-   bar has no room beside the longest last run (the phone has no status bar) */
+/* from 1200 px only: below, there is no room beside the longest last run */
 .statusbar .affiliation {
   white-space: nowrap;
   flex-shrink: 0;
@@ -1062,7 +993,6 @@ input.filter::placeholder {
   }
 }
 
-/* "Graphs loading" and its ring (GraphsLoading); never cut */
 .graphs-loading {
   display: inline-flex;
   align-items: center;
@@ -1073,7 +1003,7 @@ input.filter::placeholder {
 .graphs-loading .ring {
   width: 14px;
   height: 14px;
-  transform: rotate(-90deg); /* the arc starts at the top */
+  transform: rotate(-90deg);
 }
 .graphs-loading .ring circle {
   fill: none;
@@ -1089,7 +1019,6 @@ input.filter::placeholder {
   }
 }
 
-/* the phone: the strip under the top bar, a graph in the log, the hint as a block, the wide-table note */
 .phone-strip {
   display: flex;
   align-items: center;
@@ -1102,10 +1031,8 @@ input.filter::placeholder {
   background: var(--surface-2);
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
-  overflow-x: clip; /* not overflow: hidden, which would cut the ⋯ button's tap target at the strip's edge */
+  overflow-x: clip; /* not hidden, which would cut the ⋯ button's tap target at the edge */
 }
-/* the Files view's "Files ⋯" and the Log view's "Log ⋯" buttons (views/file-actions/, views/log-actions/): at the right end; the status text gives way to it with an
-   ellipsis, and the word goes when the strip is narrow, leaving the ⋯ */
 .phone-strip > span {
   min-width: 0;
   overflow: hidden;
@@ -1113,18 +1040,16 @@ input.filter::placeholder {
 }
 .phone-strip > .rc-err {
   flex: none;
-} /* the error code is never cut */
+}
 .phone-strip .strip-actions {
   flex: none;
-  /* a 44 px tap target in a shorter strip: the button is taller than the strip and sticks out above and below it (nothing
-     is drawn there), over its neighbours */
+  /* a 44 px target in a shorter strip: it sticks out above and below */
   position: relative;
   height: 44px;
   margin-block: calc((var(--strip) - 44px) / 2);
   margin-left: auto;
   gap: var(--s1);
 }
-/* the Files view's "+" sits before "Files ⋯": the pair is pushed right by the first */
 .phone-strip .strip-actions + .strip-actions {
   margin-left: 0;
 }
@@ -1183,31 +1108,27 @@ input.filter::placeholder {
   font: var(--text-xs) / 1.6 var(--font-ui);
   color: var(--muted);
 }
-/* "Wrap lines" (state/layout.ts toggleWrap; LogView.tsx gives the log the class wrap): the log's long lines wrap; the banner art keeps its shape */
 .log.wrap {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .log.wrap .head {
-  white-space: pre-wrap; /* the versions line wraps (pre made it 398 px, wider than a 390 px phone's log) */
+  white-space: pre-wrap; /* pre made it wider than a 390 px phone's log */
   overflow-wrap: normal;
 }
 .log.wrap .head .art {
   white-space: pre;
 }
-/* some lines of a run, each with its line break, laid out on their own (LogParts.tsx) */
+/* a box for each block, for the speed of the layout (LogParts.tsx) */
 .log .lines {
   display: block;
 }
-/* the notes at a run's end (Break's with its Go to line, OQ-10's, the files not kept): they wrap in the pane */
 .log .endnote {
   display: block;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* the command line's and the tab bar's heights on a phone, which the toast is placed against: above them, and with the
-   keyboard open above the command line at the visible area's foot. The tab bar is exactly --tabbar-h (ui.css .tabbar
-   takes it as its height): 8 + 44 + 8 px and its edge, and the safe area. */
+/* the toast is placed above these. The tab bar is exactly --tabbar-h: 8 + 44 + 8 px, its edge and the safe area */
 .app[data-layout="phone"] {
   --cmdline-h: 3.25rem;
   --tabbar-h: calc(61px + env(safe-area-inset-bottom, 0px));
@@ -1215,9 +1136,8 @@ input.filter::placeholder {
 .app[data-layout="phone"] .cmdline {
   height: var(--cmdline-h);
   box-sizing: border-box;
-  padding-block: 4px; /* room for the 44 px Run button in the 3.25rem line */
+  padding-block: 4px; /* room for the 44 px Run button */
 }
-/* the views with no command line (Files, Editor, Data, Results) put it just above the tab bar */
 .app[data-layout="phone"] .toasts {
   bottom: calc(var(--tabbar-h) + var(--s2));
 }
@@ -1231,7 +1151,7 @@ input.filter::placeholder {
   bottom: auto;
   top: calc(var(--vv-height) - var(--cmdline-h) - var(--s2));
 }
-/* a phone zooms in on a focused text field under 16 px: the editor's text and its numbers too, so they stay in line */
+/* 16 px again, for the editor's text and its numbers, so they stay in line */
 @media (max-width: 699.98px) {
   .editor-cm .cm-editor {
     font-size: max(16px, var(--code));
@@ -1260,8 +1180,6 @@ input.filter::placeholder {
   }
 }
 
-/* Step 4d: dialogs and states (app/views/dialogs/, banners/). The dialog, banner, progress and stage list are ui.css's; this block adds the
-   progress dialog's header row (the take-over button's disabled look is ui.css's `.btn.off`). */
 .dialog .row {
   display: flex;
   align-items: baseline;

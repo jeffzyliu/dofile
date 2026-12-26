@@ -1,6 +1,3 @@
-// The dialogs of the file panel (docs/design/SPEC.md, section 3.10), each drawn with ui/controls/Dialog.tsx while `dialog` holds
-// its kind. The host draws a new dialog for each new value (clash 2 after clash 1); a view unmounted with no answer
-// answers Cancel: Esc's meaning (for a clash, "keep yours for every clash left").
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import type { DialogOf } from "#app/types.ts";
@@ -25,19 +22,21 @@ const close = () => {
   closeDialog();
 };
 
-/** Run `cancel` when the view is unmounted before it answered. Returns `answered()`, to call when it answers. A layout
- *  effect, so the cleanup is there from the first render: an effect runs after the paint, and a view replaced before
- *  that would never cancel. */
+/**
+ * Cancels when the view goes without an answer. A layout effect, so a view replaced before its first paint cancels too.
+ */
 function useAnswer(cancel: () => void) {
   const done = useRef(false);
   const later = useRef(cancel);
   later.current = cancel;
+
   useLayoutEffect(
     () => () => {
       if (!done.current) later.current();
     },
     [],
   );
+
   return () => {
     done.current = true;
   };
@@ -49,11 +48,13 @@ export function ClashDialog({ dialog: d }: { dialog: DialogOf<"clash"> }) {
   const facts = clashNow();
   const [isForRest, setForRest] = useState(false);
   const answered = useAnswer(() => answerClash("stop"));
+
   const give = (a: ClashAnswer) => {
     answered();
     close();
     answerClash(a);
   };
+
   const remainingCount = facts?.remainingCount ?? d.total - d.index;
   const unaskedCount = facts?.unaskedCount ?? 0;
   const words = facts?.words ?? WORDS.upload;
@@ -95,11 +96,11 @@ export function ClashDialog({ dialog: d }: { dialog: DialogOf<"clash"> }) {
 export function DeleteDialog({ dialog: d }: { dialog: DialogOf<"delete"> }) {
   const dirs = new Set(files.value.filter((f) => f.dir).map((f) => f.path));
   const names = d.paths.map((p) => (dirs.has(p) ? `${p}/` : p));
-  const folder = d.paths.some((p) => dirs.has(p));
+  const hasFolder = d.paths.some((p) => dirs.has(p));
+
   const remove = () => {
     close();
-    // the row that opened the dialog goes, and the focus with it: the tree's row in the tab order takes it once the
-    // list has been read again (a list made after the delete, so the row is gone from it)
+    // the focused row goes with the file, so the tree takes the focus once the list has been read again
     deleteEntries(d.paths)
       .then(refresh)
       .then(
@@ -107,6 +108,7 @@ export function DeleteDialog({ dialog: d }: { dialog: DialogOf<"delete"> }) {
         (e) => console.warn(`[dofile] delete: ${e?.message ?? e}`),
       );
   };
+
   return (
     <Dialog
       role="alertdialog"
@@ -124,7 +126,7 @@ export function DeleteDialog({ dialog: d }: { dialog: DialogOf<"delete"> }) {
       }
     >
       <p>
-        {folder
+        {hasFolder
           ? "The folder and its files exist only in this browser. This can't be undone."
           : "It exists only in this browser. This can't be undone."}
       </p>
@@ -137,6 +139,7 @@ export function DeleteAllDialog({ dialog: d }: { dialog: DialogOf<"delete-all"> 
     close();
     deleteAll().catch((e) => console.warn(`[dofile] delete all: ${e?.message ?? e}`));
   };
+
   return (
     <Dialog
       role="alertdialog"
@@ -160,22 +163,25 @@ export function DeleteAllDialog({ dialog: d }: { dialog: DialogOf<"delete-all"> 
 
 export function CloseTabDialog({ dialog: d }: { dialog: DialogOf<"close-tab"> }) {
   const saving = useRef(false);
-  // the dialog stays open while the file is written, so the focus moves once: to the tab now selected when the save
-  // closes the tab, back to the opener when it fails (and a second press saves nothing twice)
+
+  // the dialog stays open while the file is written, so the focus moves only once
   const save = async () => {
     if (saving.current) return;
     saving.current = true;
     const saved = await saveTab(d.path);
-    const isStillAsked = closeDialog(d); // false: cancelled while it was written, or another dialog replaced it
+
+    const isStillAsked = closeDialog(d);
     if (!isStillAsked || !saved || hasEdits(d.path)) return;
     closeTab(d.path);
     focusAfterClose();
   };
+
   const discard = () => {
     close();
     closeTab(d.path);
     focusAfterClose();
   };
+
   return (
     <Dialog
       title={`Save changes to ${baseName(d.path)}?`}
