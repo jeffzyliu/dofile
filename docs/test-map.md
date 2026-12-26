@@ -638,8 +638,9 @@ Sightings in CI, not fixed (2026-11-12 unless said). A run id is a GitHub Action
   and 43350296329 attempt 1 (`[webkit]`). Now skipped in the two WebKit projects (#34).
 - **`shell.spec.ts` "the toolbar does not move"** failed about 3 runs in 8 on the phone profile (locally 5 in 8; no CI
   sighting in 133 runs): its first measurement could come before the web fonts, in the fallback font. Fixed
-  2026-11-13: it and the next test wait for `document.fonts.ready`, and the Latin fonts are preloaded with
-  `font-display: optional` (32 of 32 passed on the phone profile, locally).
+  2026-11-13 by preloading the Latin fonts with `font-display: optional`, and on 2026-12-26 for two later cases
+  (`document.fonts.ready` resolves while a face not yet on screen is unloaded): it and the next test load every face
+  first (`loadFonts`, `web/e2e/fixtures.ts`).
 - **`engine.test.ts` "engine worker: files, run, describe, matrix, Break, a new worker after end()"** failed once when
   Pyodide's CDN did not answer (`micropip`: `fetch failed`, then `ModuleNotFoundError`; run 43381169730, `types, unit
   tests, build`, on #27 `ad1d85e`, 2026-11-13). Passed on the next run.

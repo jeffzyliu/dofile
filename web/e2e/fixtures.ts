@@ -75,6 +75,15 @@ export const ready = (page: Page) => expect.poll(() => engineState(page), { time
 export const twoFrames = (page: Page) =>
   page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
+/** Load every face the stylesheet declares, before a test that measures boxes. document.fonts.ready is not enough: it
+ *  resolves while a face that nothing on screen uses yet is still unloaded, and what is measured while such a face loads is
+ *  in a fallback font: the desktop wordmark's mono 700 on the iPhone profile, until the window widens (62.0 px wide
+ *  against 60.2), and the arrow of a key chip, which is in a complete file that swaps in when it lands. */
+export const loadFonts = async (page: Page) => {
+  const faces = await page.evaluate(async () => (await Promise.all([...document.fonts].map((f) => f.load()))).length);
+  expect(faces, "the stylesheet's faces").toBe(8); // four Latin subsets, four complete files
+};
+
 /** The end of a window in which something late could still happen, in place of a sleep that asserts "nothing happened
  *  by now" (a late focus, a late write, a key's late effect). It covers a late move made by a task, a microtask, a
  *  Preact effect or a frame, and (with `{ store: true }`) a store write, which the store applies in the order issued.

@@ -6,6 +6,7 @@
 import {
   engineState,
   expect,
+  loadFonts,
   putFiles,
   SAMPLE,
   settle,
@@ -273,7 +274,7 @@ test("the toolbar does not move: its box and every button's box are the same in 
 }) => {
   await page.goto("?test=manual");
   await page.waitForFunction(() => "__dofile" in window);
-  await page.evaluate(() => document.fonts.ready); // measured in the page's fonts, not a fallback that is still showing
+  await loadFonts(page); // measured in the page's fonts, not in a fallback
   const head = { kind: "file", fresh_locals: true };
   // the sixteen states of the engine's state machine (src/app/types.ts, EngineState)
   const states: EngineSeed[] = [
@@ -376,7 +377,7 @@ test("the toolbar does not move: its box and every button's box are the same in 
 test("the desktop toolbar's buttons are all one height, and so are the pane heads' controls", async ({ page }) => {
   await page.goto("?test=manual");
   await page.waitForFunction(() => "__dofile" in window);
-  await page.evaluate(() => document.fonts.ready); // measured in the page's fonts, not a fallback that is still showing
+  await loadFonts(page); // measured in the page's fonts, not in a fallback
   for (const width of [1440, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     for (const sel of [null, [6, 7]] as Selection[]) {
@@ -408,10 +409,12 @@ test("the desktop toolbar's buttons are all one height, and so are the pane head
 test("the editor and the log are never mounted again when the layout changes", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
   await page.goto("?test=manual");
-  await page.evaluate(() => {
-    for (const el of document.querySelectorAll(".editor-slot, .log-body"))
-      (el as HTMLElement & { tagged?: boolean }).tagged = true;
+  const panes = page.locator(".editor-slot, .log-body");
+  await expect(panes).toHaveCount(2); // the page renders after goto: main.tsx imports the test hook first
+  await panes.evaluateAll((els) => {
+    for (const el of els) (el as HTMLElement & { tagged?: boolean }).tagged = true;
   });
+
   for (const width of [1024, 390, 699, 700, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     await twoFrames(page);
@@ -483,6 +486,7 @@ test("the folded file list with no files: opened by keyboard, the focus goes to 
 test("phone: the page cannot scroll; only panes do", async ({ page, isMobile }) => {
   test.skip(!isMobile, "the iPhone profile");
   await page.goto("?test=manual");
+  await page.waitForFunction(() => "__dofile" in window);
   await twoFrames(page);
   for (const view of ["files", "editor", "log", "data", "results"] as const) {
     await showPhoneView(page, view);
