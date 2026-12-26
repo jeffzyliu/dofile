@@ -15,8 +15,10 @@ import { expect, putFiles, ready, retryFirstGoto, startEngine, test, unblocked, 
 
 declare global {
   interface Window {
-    __partSeen: { ready: number; lines: [number, string][] }; // the return-visit test's clock (its init script)
-    __runAtReady: Promise<any>; // `display 1`, sent by an init script the moment the page says "ready"
+    // the return-visit test's clock (its init script)
+    __partSeen: { ready: number; lines: [number, string][] };
+    // `display 1`, sent by an init script the moment the page says "ready"
+    __runAtReady: Promise<any>;
     __runAtReadySent: number; // when, Date.now()
   }
 }
@@ -86,7 +88,9 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
   await page.goto("?test");
   await startEngine(page);
   await ready(page);
-  await expect.poll(() => seen.hits, { timeout: 60_000 }).toBe(1); // asked for after the start files, held here
+
+  // asked for after the start files, held here
+  await expect.poll(() => seen.hits, { timeout: 60_000 }).toBe(1);
 
   const t0 = Date.now();
   const r = await run(page, "clear\nset obs 5\ngen x = _n\ndisplay 1");
@@ -377,7 +381,8 @@ test("offline on a first visit: the part never arrives, a graph fails with a cle
   const again = await run(page, "count");
   expect(again.rc).toBe(0); // the engine goes on
 
-  await page.unroute(PART); // online again: the failed graph asked for the part, the next one waits for it
+  // online again: the failed graph asked for the part, the next one waits for it
+  await page.unroute(PART);
   const drawn = await run(page, "scatter x x");
   expect(drawn.rc, drawn.log).toBe(0);
   expect(drawn.images).toHaveLength(1);

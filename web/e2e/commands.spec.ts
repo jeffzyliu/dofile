@@ -70,7 +70,9 @@ test("the filter keeps the names that contain the text, says how many, and bring
   await expect(names(page)).toHaveCount(0);
   await expect(page.getByText("No command starts with or contains that.")).toBeVisible();
   await expect(page.locator("#prefixes")).toBeHidden();
-  await expect(page.getByText("A prefix goes before another command")).toBeHidden(); // the note goes with its list
+
+  // the note goes with its list
+  await expect(page.getByText("A prefix goes before another command")).toBeHidden();
 
   await field.fill("");
   await expect(names(page)).toHaveCount(total);

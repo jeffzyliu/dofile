@@ -69,7 +69,9 @@ test("the tree: folders first with their levels, sizes, folding by keyboard; Ent
   await expect(items.nth(0)).toHaveAttribute("aria-expanded", "false");
   await page.keyboard.press("ArrowRight"); // unfold
   await expect(items).toHaveCount(5);
-  await expect(tree(page).locator("[aria-current]")).toHaveCount(0); // the keys fold and unfold, and select nothing
+
+  // the keys fold and unfold, and select nothing
+  await expect(tree(page).locator("[aria-current]")).toHaveCount(0);
   await page.keyboard.press("ArrowRight"); // into it: raw/
   await expect(row(page, /^raw\//)).toBeFocused();
   await page.keyboard.press("End");
@@ -139,7 +141,9 @@ test("tabs: a second file opens a second tab; a tab with no edits closes at once
     await expect(tabs.getByRole("tab")).toHaveCount(3);
 
     await tabs.getByRole("tab", { name: "c.do" }).focus();
-    await page.keyboard.press("Delete"); // no edits: closes, and the tab to its left is selected and focused
+
+    // no edits: closes, and the tab to its left is selected and focused
+    await page.keyboard.press("Delete");
     await expect.poll(() => openTabs(page)).toEqual(["a.do", "b.do"]);
     await expect(tabs.getByRole("tab", { name: "b.do" })).toBeFocused();
 
@@ -196,7 +200,9 @@ test("tabs: a second file opens a second tab; a tab with no edits closes at once
 
   await again();
   await recordMoves(page);
-  await ask.getByRole("button", { name: "Save", exact: true }).click(); // the editor saves it, then the tab closes
+
+  // the editor saves it, then the tab closes
+  await ask.getByRole("button", { name: "Save", exact: true }).click();
   await expect(ask).toBeHidden();
   await expect.poll(() => openTabs(page)).toEqual(["b.do"]);
   await expect(toastOf(page)).toHaveText("Saved a.do");
@@ -226,8 +232,12 @@ test("tabs: a second file opens a second tab; a tab with no edits closes at once
 
   if (!isPhone(page)) {
     const tabs = page.getByRole("tablist", { name: "Open files" });
-    await expect(tabs.getByRole("tab", { name: "b.do" })).toBeFocused(); // the tab now selected, not the page
-    await settle(page); // the three frames after the tab took the focus: a later move would have come
+
+    // the tab now selected, not the page
+    await expect(tabs.getByRole("tab", { name: "b.do" })).toBeFocused();
+
+    // the three frames after the tab took the focus: a later move would have come
+    await settle(page);
 
     // one move: straight to that tab, not through the editor first (the dialog leaves the focus to the close)
     expect(await movesOf(page)).toEqual(["tab:b.do×"]); // the tab holds its × button
@@ -238,7 +248,9 @@ test("tabs: a second file opens a second tab; a tab with no edits closes at once
   } else {
     // the phone shows no tabs: one move, to the editor, which focusAfterClose chooses (not first back to the switcher)
     await expect(page.locator(".cm-content")).toBeFocused();
-    await settle(page); // the three frames after the editor took the focus: a later move would have come
+
+    // the three frames after the editor took the focus: a later move would have come
+    await settle(page);
     expect(await movesOf(page)).toEqual(["textbox:2"]);
   }
 });
@@ -326,7 +338,9 @@ test("rename in place: F2; a name in use keeps the field open with the reason; E
   await page.keyboard.press("F2");
   const field = page.getByRole("textbox", { name: "New name for a.do" });
   await expect(field).toBeFocused();
-  expect(await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([0, 1]); // "a"
+
+  // "a"
+  expect(await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([0, 1]);
 
   await page.keyboard.type("b");
   await page.keyboard.press("Enter");
@@ -390,7 +404,9 @@ test("a renamed row drawn after the visitor clicked into the editor leaves the f
 
   await page.evaluate(() => (window as any).__answer());
   await expect(row(page, /^b\.do/)).toBeVisible();
-  await settle(page); // the three frames after the row was drawn: its late focus (a Preact effect) would have run
+
+  // the three frames after the row was drawn: its late focus (a Preact effect) would have run
+  await settle(page);
   await expect(editor).toBeFocused();
 
   await page.keyboard.type("z");
@@ -418,7 +434,9 @@ test("a renamed row drawn after the visitor clicked another row leaves the focus
 
   await page.evaluate(() => (window as any).__answer());
   await expect(row(page, /^b\.do/)).toBeVisible();
-  await settle(page); // the three frames after the renamed row was drawn: its late focus would have run
+
+  // the three frames after the renamed row was drawn: its late focus would have run
+  await settle(page);
   await expect(row(page, /^c\.do/)).toBeFocused();
 
   // the request was ended when b.do was drawn, not left to fire when b.do is made the roving row some other way
@@ -447,7 +465,8 @@ test("a menu's arrow keys skip a disabled item in the middle or at the end, and 
   await page.keyboard.press("Home");
   await expect(item("New .do file")).toBeFocused();
 
-  await page.keyboard.press("ArrowRight"); // a menu's keys are Up and Down: Left and Right leave the focus
+  // a menu's keys are Up and Down: Left and Right leave the focus
+  await page.keyboard.press("ArrowRight");
   await settle(page);
   await expect(item("New .do file")).toBeFocused();
   await page.keyboard.press("ArrowLeft");
@@ -469,7 +488,9 @@ test("an item that turns enabled while a menu is open does not move the focus", 
   });
 
   await expect(item("Download all (.zip)")).not.toHaveAttribute("aria-disabled", "true");
-  await settle(page); // the three frames after the item turned enabled: a late move of the focus would have run
+
+  // the three frames after the item turned enabled: a late move of the focus would have run
+  await settle(page);
   await expect(item("Restore the sample")).toBeFocused();
 
   // the keys go on from the focused item, and the one that turned enabled takes part
@@ -497,7 +518,9 @@ test("after a click on a disabled item, Home and the arrows go on from it", asyn
 
   await item("Download all (.zip)").click({ force: true });
   await expect(item("Download all (.zip)")).toBeFocused();
-  await page.keyboard.press("ArrowDown"); // from the clicked item, not from the one before the click
+
+  // from the clicked item, not from the one before the click
+  await page.keyboard.press("ArrowDown");
   await expect(item("Restore the sample")).toBeFocused();
 });
 
@@ -526,7 +549,9 @@ test("the row menu (Shift+F10, right click, the ⋯): Delete asks, Cancel is the
   await page.getByRole("menu", { name: "Actions for b.do" }).getByRole("menuitem", { name: "Delete…" }).click();
   await ask.getByRole("button", { name: "Delete" }).click();
   await expect(row(page, /^b\.do/)).toHaveCount(0);
-  await expect(tree(page).locator('[tabindex="0"]')).toBeFocused(); // the focus goes back to the tree, not the page
+
+  // the focus goes back to the tree, not the page
+  await expect(tree(page).locator('[tabindex="0"]')).toBeFocused();
 
   // a folder: Rename, Download (.zip), Delete…
   await row(page, /^data\//).click({ button: "right" });
@@ -587,7 +612,9 @@ const modifierKeys = (page: Page) =>
         before?.dispatchEvent(new KeyboardEvent("keydown", { key, [mod]: true, bubbles: true, cancelable: true }));
         if (last) prevented.push(`${mod}+${key}`);
         if (document.activeElement !== before) moved.push(`${mod}+${key}`);
-        (before as HTMLElement | null)?.focus(); // the next key starts where this one did, whatever happened
+
+        // the next key starts where this one did, whatever happened
+        (before as HTMLElement | null)?.focus();
       }
     }
 
@@ -727,7 +754,8 @@ test("New .do file and New folder: the name field has the focus within the tap's
   expect(await inTheTap(menu.getByRole("menuitem", { name: "New folder" }))).toBe("folder");
   await page.keyboard.press("Escape");
 
-  expect(await inTheTap(page.getByRole("button", { name: "New file", exact: true }))).toBe("untitled.do"); // the "+"
+  // the "+"
+  expect(await inTheTap(page.getByRole("button", { name: "New file", exact: true }))).toBe("untitled.do");
   expect(await storePaths(page)).toEqual(["a.do"]);
 });
 
@@ -767,7 +795,9 @@ test("a new file: leaving the field writes it (the typed name, else untitled.do)
   await row(page, /^a\.do/).click();
   await expect.poll(() => storePaths(page)).toEqual(["a.do", "b.do"]);
   await listHas(page, "b.do");
-  expect(await openTabs(page)).toEqual(["a.do"]); // the tap opened a.do; the new file is only written
+
+  // the tap opened a.do; the new file is only written
+  expect(await openTabs(page)).toEqual(["a.do"]);
 
   await showFiles(page);
   await newFile(page).click();
@@ -868,7 +898,9 @@ test("a second New while the first one is being written: the second field stays,
     const link = [...document.querySelectorAll("button")].find((b) => b.textContent === "New .do file") as HTMLElement;
     link.click();
     await null;
-    (document.activeElement as HTMLElement).blur(); // the first one is written from here, and takes its time
+
+    // the first one is written from here, and takes its time
+    (document.activeElement as HTMLElement).blur();
     link.click(); // the second offers untitled.do too: the list does not have the first yet
     await null;
   });
@@ -939,7 +971,9 @@ test("a folder's menu: New file here and New folder unfold a folded folder, draw
     await data.click({ button: "right" });
     await page.getByRole("menu", { name: "Actions for data/" }).getByRole("menuitem", { name: item }).click();
     await expect(data).toHaveAttribute("aria-expanded", "true");
-    await expect(data).toHaveAttribute("aria-current", "true"); // the folder it was made in is the current one
+
+    // the folder it was made in is the current one
+    await expect(data).toHaveAttribute("aria-current", "true");
   };
 
   await ask("New file here");
@@ -1456,7 +1490,9 @@ test("a clash dialog that follows another (Keep mine, then the next clash at onc
   for (const name of ["a.do", "b.do"]) {
     const clash = page.getByRole("alertdialog", { name: `${name} is already here` });
     await expect(clash.getByRole("button", { name: "Keep mine" })).toBeFocused();
-    await page.keyboard.press("Enter"); // the next clash opens before this one has given the focus back
+
+    // the next clash opens before this one has given the focus back
+    await page.keyboard.press("Enter");
   }
 
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
@@ -1496,7 +1532,9 @@ test("the clash over a tab with unsaved edits whose file is gone says the file i
   await row(page, /^a\.do/).click();
   await expect.poll(() => openTabs(page)).toEqual(["a.do"]);
   await markDirty(page, "a.do");
-  await page.evaluate(() => window.__dofile.store.remove("a.do")); // as a run's erase does: the tab stays
+
+  // as a run's erase does: the tab stays
+  await page.evaluate(() => window.__dofile.store.remove("a.do"));
   if (isPhone(page)) await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Files" }).click();
 
   await page
@@ -1511,7 +1549,9 @@ test("the clash over a tab with unsaved edits whose file is gone says the file i
 test("the clash over an open file with unsaved edits says so", async ({ page }) => {
   await setUp(page, { "a.do": "old a" });
   await row(page, /^a\.do/).click();
-  await expect.poll(() => openTabs(page)).toEqual(["a.do"]); // the file is read before its tab opens
+
+  // the file is read before its tab opens
+  await expect.poll(() => openTabs(page)).toEqual(["a.do"]);
   await markDirty(page, "a.do");
 
   await page
@@ -1663,7 +1703,8 @@ test("a drop anywhere on the page: the Files pane is marked while a drag is over
         w.__dt.items.add(new File(["display 1\n"], "dropped.do", { type: "text/plain" }));
       }
 
-      const target = document.querySelector(".editor-pane")!; // not the Files pane: a drop anywhere uploads
+      // not the Files pane: a drop anywhere uploads
+      const target = document.querySelector(".editor-pane")!;
       target.dispatchEvent(new DragEvent(type, { dataTransfer: w.__dt, bubbles: true, cancelable: true }));
     }, type);
 
@@ -1778,7 +1819,9 @@ test("a drag that began in the page (a graph image, which Chromium and WebKit li
   await expect(row(page, /^outside\.do/)).toBeVisible();
 
   await fire("dragstart");
-  await page.mouse.move(10, 10); // its dragend never came (the dragged element was removed): the mouse moving ends it
+
+  // its dragend never came (the dragged element was removed): the mouse moving ends it
+  await page.mouse.move(10, 10);
   await page.mouse.move(20, 20);
   await fire("drop", "later.do");
   await expect(row(page, /^later\.do/)).toBeVisible();
@@ -1847,7 +1890,9 @@ test("the phone's file dropdown: Save (on for a text file) at the top, Close and
 
   // the open file, in view
   await expect(menu.getByRole("menuitem", { name: /^file14\.do/ })).toBeInViewport({ ratio: 1 });
-  await expect(first).not.toBeInViewport(); // ... so the top of the list is the part that is scrolled away
+
+  // ... so the top of the list is the part that is scrolled away
+  await expect(first).not.toBeInViewport();
 
   const box = async (l: typeof save) => (await l.boundingBox())!;
   const view = page.viewportSize()!;
@@ -1857,8 +1902,12 @@ test("the phone's file dropdown: Save (on for a text file) at the top, Close and
   expect(list.height).toBeLessThanOrEqual(view.height * 0.7);
   expect(list.height).toBeGreaterThan(view.height * 0.5);
   expect(await menu.locator(".menu-scroll").evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
-  expect((await box(save)).y + (await box(save)).height).toBeLessThanOrEqual(list.y); // above the tabs
-  expect((await box(close)).y).toBeGreaterThanOrEqual(list.y + list.height); // below them, not between
+
+  // above the tabs
+  expect((await box(save)).y + (await box(save)).height).toBeLessThanOrEqual(list.y);
+
+  // below them, not between
+  expect((await box(close)).y).toBeGreaterThanOrEqual(list.y + list.height);
   expect((await box(close)).y + (await box(close)).height).toBeLessThanOrEqual(view.height);
 
   // roving focus walks every item, the pinned ones too: Home is Save, End is the last

@@ -454,7 +454,8 @@ test("the editor's addresses, on its own origin: the editor at its base, every p
     expect(r.headers()["cross-origin-embedder-policy"], url).toBe("require-corp");
   }
 
-  expect(await (await get("/")).text()).toContain('name="dofile-engine-bytes"'); // the editor's page
+  // the editor's page
+  expect(await (await get("/")).text()).toContain('name="dofile-engine-bytes"');
 
   for (const [from, to] of [
     ["/index.html?test", "/?test"],
@@ -516,7 +517,9 @@ test.describe("with scripts off", () => {
     await expect(page.locator("#browsers")).toContainText("Browsers that work");
     await expect(openEditor(page)).toHaveAttribute("href", LOCAL_EDITOR_URL);
     await expect(page.locator("main")).toContainText("pip install dofile");
-    await expect(page.getByRole("button")).toHaveCount(0); // Copy and the theme button work only with the script
+
+    // Copy and the theme button work only with the script
+    await expect(page.getByRole("button")).toHaveCount(0);
 
     await page.goto(`${SITE}commands/`);
     await expect(page.getByRole("heading", { level: 1, name: "Commands" })).toBeVisible();

@@ -28,7 +28,9 @@ test("first visit: Esc does not dismiss the prompt; Not now leaves the page usab
 
   await page.keyboard.press("Escape");
   await expect(prompt).toBeVisible();
-  await expect(prompt.getByRole("button", { name: /^Download/ })).toBeFocused(); // the default (UX-037)
+
+  // the default (UX-037)
+  await expect(prompt.getByRole("button", { name: /^Download/ })).toBeFocused();
 
   await prompt.getByRole("button", { name: "Not now" }).click();
   await expect(prompt).toBeHidden();
@@ -43,7 +45,9 @@ test("first visit: Esc does not dismiss the prompt; Not now leaves the page usab
   await expect(bar.getByRole("button", { name: /^Run$/ })).toHaveCount(0);
   const start = bar.getByRole("button", { name: "Start engine" });
   await expect(start).toBeEnabled();
-  expect(await page.evaluate(() => caches.keys())).toEqual([]); // nothing downloaded: the next visit asks again
+
+  // nothing downloaded: the next visit asks again
+  expect(await page.evaluate(() => caches.keys())).toEqual([]);
 
   // a run through the run controller: refused. Its promise settles with null at once, and no prompt opens
   const refused = await page.evaluate(() => window.__dofile.run('display "RAN"'));
@@ -339,8 +343,12 @@ test("the toolbar does not move: its box and every button's box are the same in 
     await page.setViewportSize({ width, height: 800 });
 
     const seen = new Map<string, string>();
-    const cut: string[] = []; // the states in which the toolbar does not fit its row (it would scroll sideways)
-    const labels: Record<string, string> = {}; // Run's shown label in each state, with a file open and no selection
+
+    // the states in which the toolbar does not fit its row (it would scroll sideways)
+    const cut: string[] = [];
+
+    // Run's shown label in each state, with a file open and no selection
+    const labels: Record<string, string> = {};
 
     for (const st of states) {
       for (const [tab, dirty, sel] of [
@@ -408,15 +416,21 @@ test("the toolbar does not move: its box and every button's box are the same in 
       expect(labels[s], `${s} at ${width} px`).toBe("Start engine");
     expect(labels.ready, `ready at ${width} px`).toMatch(/^Run/);
     expect(labels.ready).not.toContain("Start engine");
-    expect(labels["failed-twice"]).toBe("Not started"); // only a reload helps: nothing to start from here
+
+    // only a reload helps: nothing to start from here
+    expect(labels["failed-twice"]).toBe("Not started");
     for (const s of ["downloading", "starting-list", "starting-worker"]) expect(labels[s]).toBe("Starting…");
-    for (const s of ["checking-lock", "checking-cache"]) expect(labels[s]).toBe("Run"); // the page load: off, undecided
+
+    // the page load: off, undecided
+    for (const s of ["checking-lock", "checking-cache"]) expect(labels[s]).toBe("Run");
 
     expect(
       [...seen.entries()].map(([b, who]) => `${b} (${who})`),
       `at ${width} px the toolbar moved`,
     ).toHaveLength(1);
-    expect([...seen.keys()][0]).toContain(`page ${width}x800`); // never wider or taller than the window
+
+    // never wider or taller than the window
+    expect([...seen.keys()][0]).toContain(`page ${width}x800`);
   }
 });
 
@@ -462,7 +476,9 @@ test("the editor and the log are never mounted again when the layout changes", a
   await page.setViewportSize({ width: 1440, height: 800 });
   await page.goto("?test=manual");
   const panes = page.locator(".editor-slot, .log-body");
-  await expect(panes).toHaveCount(2); // the page renders after goto: main.tsx imports the test hook first
+
+  // the page renders after goto: main.tsx imports the test hook first
+  await expect(panes).toHaveCount(2);
 
   await panes.evaluateAll((els) => {
     for (const el of els) (el as HTMLElement & { tagged?: boolean }).tagged = true;
@@ -508,7 +524,9 @@ test("the folded file list: the Files button says what it does and how many file
   await expect(files).toHaveAttribute("aria-expanded", "true");
   await expect(pane).toBeVisible();
   await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest("#files-pane")))).toBe(true);
-  await expect(pane.getByRole("tree").locator('[tabindex="0"]')).toBeFocused(); // the tree's row, not the head's menu
+
+  // the tree's row, not the head's menu
+  await expect(pane.getByRole("tree").locator('[tabindex="0"]')).toBeFocused();
 
   await page.keyboard.press("Escape");
   await expect(pane).toBeHidden();
@@ -693,7 +711,9 @@ for (const [view, keyboard] of [
     });
 
     expect(rects.views === null).toBe(keyboard); // the tab bar is hidden with the keyboard open
-    if (rects.views) expect(rects.views.bottom - rects.views.top).toBeCloseTo(61, 0); // --tabbar-h with no safe area
+
+    // --tabbar-h with no safe area
+    if (rects.views) expect(rects.views.bottom - rects.views.top).toBeCloseTo(61, 0);
     const lowest = view === "log" ? rects.cmdline!.top : keyboard ? VISIBLE : rects.views!.top;
 
     // the line sits on the keyboard
@@ -726,7 +746,8 @@ test("key hints: none in sight on a phone (the top bar, a file's menu, the ⋯ m
       const seen = (el: Element | null) => {
         if (!el || getComputedStyle(el).visibility === "hidden") return false;
         for (let e: Element | null = el; e && e !== app.parentElement; e = e.parentElement) {
-          if (getComputedStyle(e).display === "contents") continue; // no box of its own (the phone's .out)
+          // no box of its own (the phone's .out)
+          if (getComputedStyle(e).display === "contents") continue;
           const r = e.getBoundingClientRect();
           if (r.width <= 1 || r.height <= 1) return false;
         }

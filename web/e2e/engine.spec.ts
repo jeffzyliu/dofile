@@ -72,7 +72,9 @@ scatter lwage yrsed`,
 
   // a reload: the files come back from the store
   await page.reload();
-  await startEngine(page); // WebKit's in-memory context drops the Cache on a reload: the page asks again there
+
+  // WebKit's in-memory context drops the Cache on a reload: the page asks again there
+  await startEngine(page);
   await ready(page);
   expect((await page.evaluate(() => window.__dofile.store.list())).map((f) => f.path)).toContain("cps.dta");
 
@@ -161,7 +163,9 @@ test("the default start: from the memory snapshot, runs native code and a graph,
     await expect.poll(() => notes.length).toBe(2);
     expect(notes.at(-1)).toContain("read from cache");
     expect(notes.at(-1)).toContain("decompress");
-    expect(notes.join("\n")).not.toContain("NOT CACHED"); // the browser took the files; a refusal would be said here
+
+    // the browser took the files; a refusal would be said here
+    expect(notes.join("\n")).not.toContain("NOT CACHED");
 
     // what the browser keeps is the compressed files (about 46 MB), not the 229 MB they decompress to
     const stored = await page.evaluate(async () => {

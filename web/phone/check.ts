@@ -145,7 +145,9 @@ function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number })
       const el = document.querySelector<HTMLElement>(".phone-strip")!;
       const parts = [...el.children].filter((c) => c.getBoundingClientRect().width > 0 && !c.matches(".spacer"));
       const boxes = parts.map((c) => c.getBoundingClientRect());
-      const said = parts.filter((c) => !c.matches(".strip-actions")); // not the view's own menu at the strip's end
+
+      // not the view's own menu at the strip's end
+      const said = parts.filter((c) => !c.matches(".strip-actions"));
       return {
         text: said.map((c) => c.textContent!.trim()).join(" | "),
         overflow: el.scrollWidth - el.clientWidth,
@@ -298,7 +300,9 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       await d.ready();
       await d.strip("after a run that worked", /^Last run: \d+\.\d\d s \| Engine \d+ MB$/);
       await d.closed("Results");
-      await d.tap("tr:not(.sect ~ .sect ~ tr) .fold", /^Matrices/); // e()'s (the first section); then their number
+
+      // e()'s (the first section); then their number
+      await d.tap("tr:not(.sect ~ .sect ~ tr) .fold", /^Matrices/);
       await d.until("the Copy button", () => Boolean(window.__phone.find("button", "^Copy e\\(b\\)$")));
 
       await d.ask(() => {

@@ -688,10 +688,14 @@ test("the editor: a .csv's columns have their colors, a .log's lines their kinds
 
   await open(page, "notes.md");
   await expect(page.locator(".cm-content .k", { hasText: "Wages" })).toHaveCount(1); // the heading
-  await expect(page.locator(".cm-content .s", { hasText: "wages.do" })).toHaveCount(1); // inline code
+
+  // inline code
+  await expect(page.locator(".cm-content .s", { hasText: "wages.do" })).toHaveCount(1);
 
   await open(page, "meta.json");
-  await expect(page.locator(".cm-content .m", { hasText: '"rows"' })).toHaveCount(1); // a property name
+
+  // a property name
+  await expect(page.locator(".cm-content .m", { hasText: '"rows"' })).toHaveCount(1);
   await expect(page.locator(".cm-content .num")).toHaveText("12");
 
   await open(page, "t.csv");
@@ -1316,7 +1320,9 @@ test("the notes at a run's end wrap in the Log pane, so Go to line stays in view
       const link = [...pre.querySelectorAll("button.jump")]
         .find((b) => b.textContent === "Go to line 17")!
         .getBoundingClientRect();
-      const next = pre.querySelectorAll(".echo")[3].getBoundingClientRect(); // the next run's `. display 1`
+
+      // the next run's `. display 1`
+      const next = pre.querySelectorAll(".echo")[3].getBoundingClientRect();
       return {
         note: note.right <= box.right + 0.5,
         link: link.right <= box.right + 0.5 && link.left >= box.left,
@@ -1423,8 +1429,10 @@ test("the log: under an error, the OQ-10 note where the engine's own words do no
   await expect(page.getByRole("log", { name: "Log" }).locator(".note")).toHaveText([
     "Nothing was preserved. A run restores its data when it ends, so put preserve and restore in the same run.",
     "reghdfe is a community command. OpenDTA, the engine behind dofile, doesn't include it.",
-    "(a tempfile lasts one run: save it under a name to use it in a later run)", // the engine's note; no second one
-    "ftools is a community command. OpenDTA, the engine behind dofile, doesn't include it.", // run 5's, none for 4
+    // the engine's note; no second one
+    "(a tempfile lasts one run: save it under a name to use it in a later run)",
+    // run 5's, none for 4
+    "ftools is a community command. OpenDTA, the engine behind dofile, doesn't include it.",
   ]);
 });
 
@@ -1902,8 +1910,12 @@ test("Break: the run stops before a line, with a note, Go to line and no error m
   } else await expect(statusBar(page)).toContainText(/Running · \d/);
 
   const log = page.getByRole("log", { name: "Log" });
-  await expect(log).toContainText(/pass \d+/); // the echo shows "pass `i'": a number means the loop has run
-  await page.waitForTimeout(800); // the phone's Break pill ignores a tap in its first 600 ms (RunControls.tsx)
+
+  // the echo shows "pass `i'": a number means the loop has run
+  await expect(log).toContainText(/pass \d+/);
+
+  // the phone's Break pill ignores a tap in its first 600 ms (RunControls.tsx)
+  await page.waitForTimeout(800);
 
   if (isPhone(page)) {
     // Break from the Editor view: the Log view shows, where Break's countdown and its outcome are
@@ -2019,7 +2031,8 @@ test("the log follows the end while pasted lines run one after another (the runn
       dt.setData("text/plain", text);
       let e: Event = new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true });
       if ((e as ClipboardEvent).clipboardData?.getData("text/plain") !== text) {
-        e = new Event("paste", { bubbles: true, cancelable: true }); // Firefox: a plain event that carries the data
+        // Firefox: a plain event that carries the data
+        e = new Event("paste", { bubbles: true, cancelable: true });
         Object.defineProperty(e, "clipboardData", { value: dt });
       }
 
@@ -2165,7 +2178,9 @@ const contrastOf = (page: Page, selector: string, pseudo: string | null) =>
 
       const text = getComputedStyle(el, pseudo as string | null);
       const ground = getComputedStyle(el);
-      if (Number(text.opacity) !== 1 || Number(ground.opacity) !== 1) return 0; // greyed by opacity: not measured here
+
+      // greyed by opacity: not measured here
+      if (Number(text.opacity) !== 1 || Number(ground.opacity) !== 1) return 0;
 
       const [a, b] = [lum(text.color), lum(ground.backgroundColor)].sort((x, y) => y - x);
       return (a + 0.05) / (b + 0.05);
@@ -2413,7 +2428,9 @@ test("while the engine starts, a command is refused with words and the draft sta
 
   // the off button says the same when pressed
   await clear();
-  await run.click({ force: true }); // force: Playwright treats an aria-disabled button as not clickable
+
+  // force: Playwright treats an aria-disabled button as not clickable
+  await run.click({ force: true });
   await expect(toast).toHaveText(STARTING);
   await expect(field).toHaveValue("sysuse auto");
 
@@ -2460,7 +2477,9 @@ test("while the engine starts, a command is refused with words and the draft sta
 
   // the toolbar's Start engine, by keyboard: "Starting…" keeps the focus, and a second press says why
   const top = toolbarOf(page).locator(".run-ctl").first();
-  const label = top.locator(".label:not([aria-hidden])"); // the one label shown, of those the button holds
+
+  // the one label shown, of those the button holds
+  const label = top.locator(".label:not([aria-hidden])");
   await expect(label).toHaveText("Start engine");
   await top.focus();
   await page.keyboard.press("Enter");
@@ -2527,7 +2546,9 @@ test("with no engine Import and the log's help links are off: aria-disabled and 
   await expect(imp).not.toHaveAttribute("disabled");
   await imp.focus();
   await expect(imp).toBeFocused();
-  await imp.click({ force: true }); // force: Playwright treats an aria-disabled button as not clickable
+
+  // force: Playwright treats an aria-disabled button as not clickable
+  await imp.click({ force: true });
   await expect(toast).toHaveText("Start the engine to import t.csv");
   await quiet();
 
@@ -3024,7 +3045,8 @@ test("closing the page with unsaved edits asks (the browser's beforeunload promp
   await page.keyboard.insertText("display 2");
   await expect.poll(() => page.evaluate(() => window.__dofile.state.tabs.value[0].dirty)).toBe(true);
 
-  await page.close({ runBeforeUnload: true }); // doesn't wait for the page: the dialog arrives afterwards
+  // doesn't wait for the page: the dialog arrives afterwards
+  await page.close({ runBeforeUnload: true });
   await expect.poll(() => dialogs).toEqual(["beforeunload"]);
   expect(page.isClosed()).toBe(false);
 

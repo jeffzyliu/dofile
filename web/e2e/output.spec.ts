@@ -144,7 +144,9 @@ test("the full-size view: its first focus is the view, not Close; Tab and Shift+
     await showOutputTab(page, "graph");
     const open = page.getByRole("button", { name: "Open full size" });
     await open.focus();
-    await page.keyboard.press("Space"); // a Space that opened the view must not press Close, the first button
+
+    // a Space that opened the view must not press Close, the first button
+    await page.keyboard.press("Space");
     await expect(viewer).toBeVisible();
   }
 
@@ -222,7 +224,8 @@ test("a dialog over the full-size view has the keys: Esc and the arrows leave th
   await expect(viewer.locator(".vtitle")).toHaveText(title ?? "");
 
   if (!isPhone(page)) {
-    await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab"); // WebKit's Tab skips buttons by default
+    // WebKit's Tab skips buttons by default
+    await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
     await expect(page.getByRole("button", { name: "Use dofile in this tab" })).toBeFocused();
   }
 
@@ -278,7 +281,9 @@ test("a .dta tab with no engine shows its two bars, copies the use command, and 
 
   await showTabs(page, [{ path: "data/wages.dta", kind: "dta", dirty: false }], "data/wages.dta", "editor");
   const view = page.locator(".dta-view");
-  await expect(view.locator(".bar").first()).toHaveText("data/wages.dta · 2 KB"); // 2048 bytes, as the file tree says
+
+  // 2048 bytes, as the file tree says
+  await expect(view.locator(".bar").first()).toHaveText("data/wages.dta · 2 KB");
   await expect(view.locator(".cmd")).toHaveText('use "data/wages.dta", clear');
 
   // Load is off with no engine: aria-disabled and `.off`, not disabled, so it can still be focused; a press reaches no
@@ -289,7 +294,9 @@ test("a .dta tab with no engine shows its two bars, copies the use command, and 
   await expect(load).not.toHaveAttribute("disabled");
   await load.focus();
   await expect(load).toBeFocused();
-  await load.click({ force: true }); // force: Playwright treats an aria-disabled button as not clickable
+
+  // force: Playwright treats an aria-disabled button as not clickable
+  await load.click({ force: true });
   await expect(toastOf(page)).toHaveText("Start the engine to load wages.dta");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(await engineState(page)).toBe("none");
@@ -598,7 +605,9 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
   await expect(toastOf(page)).toHaveText("Copied e(N)");
 
   const r2 = rowOf("e(r2)").locator(".val");
-  const whole = (await r2.locator(".full").textContent())!; // the digits in sight are .short; .full has all
+
+  // the digits in sight are .short; .full has all
+  const whole = (await r2.locator(".full").textContent())!;
   const short = (await r2.locator(".short").textContent())!;
   expect(short.length).toBeLessThanOrEqual(10);
   expect(whole.length).toBeGreaterThan(short.length);
@@ -684,7 +693,8 @@ test("the Graph, Data and Results tabs and a .dta tab, after a run through the h
 
   // each row's icon is a Tab stop: Tab from a later group's head reaches its first
   // row's icon, the row tinted, all digits
-  const tab = browserName === "webkit" ? "Alt+Tab" : "Tab"; // Safari's Tab skips buttons unless Option is held
+  // Safari's Tab skips buttons unless Option is held
+  const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
   await page.getByRole("button", { name: /^Locals/ }).focus();
   await page.keyboard.press(tab);
 

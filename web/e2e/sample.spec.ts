@@ -30,7 +30,9 @@ async function menu(page: Page) {
   if (isPhone(page)) {
     await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Files" }).click();
   }
-  await page.getByRole("button", { name: "File actions" }).click(); // on a phone the "Files ⋯" button in the strip
+
+  // on a phone the "Files ⋯" button in the strip
+  await page.getByRole("button", { name: "File actions" }).click();
   return page.getByRole("menu", { name: "File actions" });
 }
 
@@ -105,7 +107,9 @@ test("Restore the sample is an upload of the sample: what is missing comes back 
   await expect(toastOf(page)).toHaveText("Sample restored");
   expect(await stored(page)).toEqual([...ALL, "mine.do"].sort());
   expect(await storedText(page, "mine.do")).toBe("display 1\n");
-  await expect.poll(active).toBe("analysis.do"); // the sample's main do-file is shown, mine.do stays open
+
+  // the sample's main do-file is shown, mine.do stays open
+  await expect.poll(active).toBe("analysis.do");
 
   // nothing differs, nothing is missing: not asked, not written
   await restore();
@@ -154,12 +158,15 @@ test("the sample runs in the real engine to a table and a graph", async ({ page 
 });
 
 test.describe("where the browser does not keep storage", () => {
-  test.use({ persisted: false }); // the browser's own answers: persisted() is false in a test browser
+  // the browser's own answers: persisted() is false in a test browser
+  test.use({ persisted: false });
   test("the sample's first write brings no storage banner; the visitor's own change does", async ({ page }) => {
     await page.goto("?test=manual&sample");
     await unblocked(page);
     await expect.poll(() => stored(page)).toEqual(ALL);
-    await settle(page, { store: true }); // the seed has written its last file: a banner would be drawn by now
+
+    // the seed has written its last file: a banner would be drawn by now
+    await settle(page, { store: true });
     const banner = page.getByText("This browser may clear your files");
     await expect(banner).toHaveCount(0);
 

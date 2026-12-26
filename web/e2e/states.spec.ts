@@ -73,7 +73,9 @@ test("no engine: the banner brings the prompt back; Not now leads to the banner 
 
   const prompt = page.getByRole("dialog", { name: "Download the engine?" });
   await expect(prompt).toBeVisible();
-  await expect(prompt.getByRole("button", { name: /^Download/ })).toBeFocused(); // Download is the default (UX-037)
+
+  // Download is the default (UX-037)
+  await expect(prompt.getByRole("button", { name: /^Download/ })).toBeFocused();
 
   await prompt.getByRole("button", { name: "Not now" }).click();
   await expect.poll(() => engineState(page)).toBe("declined");
@@ -108,7 +110,8 @@ test("the progress dialog: the download with its time and bytes, then the stages
     done: { download: 7.1, unpack: 0.9, python: 0.1 },
   });
 
-  await expect(dlg.getByRole("progressbar")).toHaveCount(0); // the bar is gone once the download is done
+  // the bar is gone once the download is done
+  await expect(dlg.getByRole("progressbar")).toHaveCount(0);
   await expect(dlg.locator("b", { hasText: "Loading your files" })).toBeVisible();
   await expect(dlg.getByText(/^step 4 of 5 · \d+(\.\d)? s$/)).toBeVisible();
   await expect(dlg.locator(".stages li.done")).toHaveCount(3);
@@ -136,7 +139,9 @@ test("another tab: the take-over button is aria-disabled while it is in progress
 
   // a press while it is in progress does nothing: no take-over reaches the machine (it would record a drop)
   const before = await page.evaluate(() => window.__dofile.drops().length);
-  await use.click({ force: true }); // force: Playwright treats an aria-disabled button as not clickable
+
+  // force: Playwright treats an aria-disabled button as not clickable
+  await use.click({ force: true });
   expect(await page.evaluate(() => window.__dofile.drops().length)).toBe(before);
 });
 
@@ -174,7 +179,9 @@ test("a second tab: Start engine goes into the take-over dialog, never straight 
 
   // the visitor's choice in the dialog takes over
   await dlg.getByRole("button", { name: "Use dofile in this tab" }).click();
-  await expect.poll(() => engineState(second)).toBe("none"); // ?test=manual: the lock is this tab's, and nothing starts
+
+  // ?test=manual: the lock is this tab's, and nothing starts
+  await expect.poll(() => engineState(second)).toBe("none");
   await expect.poll(() => engineState(page)).toBe("other-tab-idle");
   await expect(dlg).toHaveCount(0);
   await second.close();
@@ -212,7 +219,9 @@ test("where nothing can start the engine from the page (a failed start that need
 
     // a press is not swallowed in silence, and reaches no machine
     await clear();
-    await start.click({ force: true }); // force: Playwright treats an aria-disabled button as not clickable
+
+    // force: Playwright treats an aria-disabled button as not clickable
+    await start.click({ force: true });
     await expect(toast, name).toHaveText("The engine isn't running");
     await clear();
     await help.click({ force: true });
@@ -494,7 +503,9 @@ test("with a .dta tab active, a banner that goes with the focus hands it to that
 
   await page.keyboard.press("Enter");
   await expect(tab).toBeFocused();
-  expect(await page.evaluate(() => (window as any).__focused)).toEqual(["tab"]); // not the tab, then More actions
+
+  // not the tab, then More actions
+  expect(await page.evaluate(() => (window as any).__focused)).toEqual(["tab"]);
 });
 
 test("from the stopping banner to the waiting banner the focus goes straight across, never through the editor", async ({
@@ -521,7 +532,8 @@ test("from the stopping banner to the waiting banner the focus goes straight acr
     });
   });
 
-  await showEngine(page, { s: "waiting", run, t0: Date.now() - 9000 }); // "Don't reset: wait for it" was pressed
+  // "Don't reset: wait for it" was pressed
+  await showEngine(page, { s: "waiting", run, t0: Date.now() - 9000 });
   const waiting = bannerOf(page, "Waiting for this command to end.");
   await expect(waiting).toBeFocused();
   await twoFrames(page);
@@ -604,7 +616,9 @@ test("one clock: the Break pill, the status bar and the banners agree, and Stopp
     );
     if (!isPhone(page)) {
       await expect(statusBar(page)).toContainText(`resets in ${left} s`);
-      await expect(statusBar(page)).toContainText(` ${fmt(20_000 + 100 * k)}`); // the run's time, in `ticking`'s words
+
+      // the run's time, in `ticking`'s words
+      await expect(statusBar(page)).toContainText(` ${fmt(20_000 + 100 * k)}`);
     }
     if (k < 10) await expect(keep).toHaveCount(0);
     else if (k > 10) await expect(keep).toBeFocused();
@@ -732,7 +746,9 @@ test("Reset asks once anything has run on the engine (data, a global, a scalar);
   // anything a run leaves counts, not only data and e() or r() results: a run that made
   // only a global and a Stata scalar asks
   await ready(page);
-  expect(await page.evaluate(() => window.__dofile.state.engineRuns.value)).toBe(0); // a new engine: nothing has run
+
+  // a new engine: nothing has run
+  expect(await page.evaluate(() => window.__dofile.state.engineRuns.value)).toBe(0);
   expect((await page.evaluate(() => window.__dofile.run("global g hello\nscalar k = 3")))?.rc).toBe(0);
   expect(
     await page.evaluate(() => {
@@ -744,7 +760,9 @@ test("Reset asks once anything has run on the engine (data, a global, a scalar);
   const res = await page.evaluate(() => window.__dofile.state.results.value);
   for (const k of ["e", "r"] as const) {
     const r = res?.[k] ?? { scalars: {}, macros: {}, matrices: {} };
-    expect(Object.keys({ ...r.scalars, ...r.macros, ...r.matrices }), k).toEqual([]); // and no e() or r() results
+
+    // and no e() or r() results
+    expect(Object.keys({ ...r.scalars, ...r.macros, ...r.matrices }), k).toEqual([]);
   }
 
   await more();
@@ -752,7 +770,9 @@ test("Reset asks once anything has run on the engine (data, a global, a scalar);
   await dlg.getByRole("button", { name: "Cancel" }).click();
   await expect(dlg).toHaveCount(0);
   expect(await engineState(page)).toBe("ready");
-  expect((await page.evaluate(() => window.__dofile.run('display "$g"')))?.rc).toBe(0); // Cancel kept the global
+
+  // Cancel kept the global
+  expect((await page.evaluate(() => window.__dofile.run('display "$g"')))?.rc).toBe(0);
 
   // "Run the file again" with 4b's editor: it runs the file whose run the reset cut, not the active tab; it is on with
   // the engine ready and that file open as text, and it is not offered after a Reset the visitor asked for

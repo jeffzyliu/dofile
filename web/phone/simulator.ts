@@ -105,7 +105,9 @@ export async function startPhone(folder: string) {
     const send = (command: { do: string; x?: number; y?: number; text?: string }) => {
       const id = ++sent;
       writeFileSync(`${commandFile}.new`, JSON.stringify({ id, ...command }));
-      renameSync(`${commandFile}.new`, commandFile); // whole or not there: the driver reads it at any moment
+
+      // whole or not there: the driver reads it at any moment
+      renameSync(`${commandFile}.new`, commandFile);
       return answered(id, 60_000);
     };
 

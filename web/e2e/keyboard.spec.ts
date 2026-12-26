@@ -90,7 +90,9 @@ test("a tap on the phone's command line focuses it without scrolling the page, t
   test.skip(!hasTouch, "taps need a touch profile");
 
   await open(page);
-  await showPhoneView(page, "log", { engine: { s: "ready" } }); // with no engine the field is read-only
+
+  // with no engine the field is read-only
+  await showPhoneView(page, "log", { engine: { s: "ready" } });
   const field = page.getByRole("textbox", { name: "Command" });
 
   await field.fill("display 1");
@@ -282,7 +284,9 @@ test("with the keyboard open a touchmove is cancelled unless a scroller under th
   expect(await cancelled("html", -40)).toBe(true); // nor the page's edge
   expect(await cancelled("#scroller", 40)).toBe(false); // room to go on
   expect(await cancelled("#scroller", -40)).toBe(true); // at its start, dragged further
-  expect(await cancelled("#inner", 40)).toBe(false); // a touch on a child: the walk up finds the scroller
+
+  // a touch on a child: the walk up finds the scroller
+  expect(await cancelled("#inner", 40)).toBe(false);
   expect(await cancelled("#inner", -40)).toBe(true);
 
   // a move too short to give an axis is judged on both: a scroller that can go on is not cancelled, a bar is

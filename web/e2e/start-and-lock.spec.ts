@@ -34,7 +34,8 @@ type StartFiles = {
   snapshot: {
     snapshot: { name: string; raw: number; size: number };
     bundle: { name: string; raw: number; size: number };
-    graphics?: { name: string; raw: number; size: number }; // the graphics part: in `download`, no start file
+    // the graphics part: in `download`, no start file
+    graphics?: { name: string; raw: number; size: number };
   };
 };
 type Progress = { received: number; total: number };
@@ -200,7 +201,9 @@ test("download: the counts reach the total, abort keeps the finished files, and 
   // a path of the list, on the server (under the editor's base)
   const at = (path: string) => new URL(path, baseURL).pathname;
   const wanted = list.files.filter((f) => f.download).map((f) => at(f.path));
-  expect(wanted.length).toBeGreaterThanOrEqual(8); // the snapshot's five, the runtime's three, the brotli decoder
+
+  // the snapshot's five, the runtime's three, the brotli decoder
+  expect(wanted.length).toBeGreaterThanOrEqual(8);
   expect(
     list.files.map((f) => f.path),
     "the snapshot's manifest is not a start file",
@@ -502,8 +505,12 @@ test("engine lock: a second tab gets no engine and writes nothing; taking over e
   await expect(otherTabDialog(page)).toBeVisible({ timeout: 30_000 });
   expect(await engineState(page)).toBe("other-tab-idle");
   expect(await page.evaluate(() => window.__dofile.engine.worker)).toBeNull();
-  await expect.poll(() => engineState(second)).not.toMatch(/^(other-tab|checking)/); // it has taken over and decided
-  await startEngine(second); // the first tab filled the Cache, so it starts; a browser that kept nothing asks
+
+  // it has taken over and decided
+  await expect.poll(() => engineState(second)).not.toMatch(/^(other-tab|checking)/);
+
+  // the first tab filled the Cache, so it starts; a browser that kept nothing asks
+  await startEngine(second);
   await ready(second);
   await expect(otherTabDialog(second)).toBeHidden();
   await expect.poll(() => paths(second)).toEqual(["first-tab.do"]); // the same files
