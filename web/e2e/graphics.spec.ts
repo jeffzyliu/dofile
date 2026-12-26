@@ -155,8 +155,8 @@ test("a run at ready that draws nothing does not wait for the graphics part; a B
   expect(seen.hits, "read from the Cache, not fetched again").toBe(1);
 });
 
-// A profile on disk (withProfile), so that the reload is a real return visit on every project. The order is read off the
-// page's own clock (an init script), not the order console events arrive in.
+// A profile on disk (withProfile), so that the reload is a real return visit on every project. The order is read off
+// the page's own clock (an init script), not the order console events arrive in.
 test("a return visit reads the part from the Cache before ready; a graph sent at ready draws", async ({
   playwright,
   browserName,
