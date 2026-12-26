@@ -19,8 +19,11 @@ import { runChild, runShards } from "./lib/shards.ts";
 const out = resolve(arg("--out", `${repo}/.claude/scratch/pytest-wasm`));
 // Left out: files whose tests start subprocesses or need the `mcp` package or the repo's src/ tree, and what web/test covers.
 const REPO_TESTS = ["tests/test_engine.py", "tests/test_engine_web.py"];
-// They start a process, which Pyodide cannot do.
 const EXPECTED_FAILURES = [
+  // alone in its process, it meets a circular import in the vendored engine (in CPython too)
+  "tests_opendta/tests/test_graphics.py",
+  // the others start a process, which Pyodide cannot do
+  "tests_opendta/tests/test_datamgmt.py::test_shell_runs_a_command",
   "tests/test_engine_web.py::test_a_matplotlib_that_cannot_load_does_not_fail_the_run",
   "tests/test_engine_web.py::test_the_new_calls_under_the_sandbox",
 ];
@@ -109,7 +112,7 @@ function readOutcomes(file: string) {
     console.log(`  failed${isExpected ? " as expected" : ""}: ${id}: ${why.replace(/\s+/g, " ").slice(0, 220)}`);
   }
 
-  for (const id of EXPECTED_FAILURES.filter((id) => id.startsWith(`${file}::`))) {
+  for (const id of EXPECTED_FAILURES.filter((id) => id.split("::")[0] === file)) {
     const outcome = report.tests[id]?.outcome ?? "not run";
     if (outcome === "failed") continue;
     unexpected.push(id);

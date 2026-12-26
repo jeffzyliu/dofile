@@ -660,8 +660,8 @@ All fixed in #211.
 
 **In the code and the tests.**
 - `check-pytest` cannot collect OpenDTA's `test_graphics.py`: run as a file of its own, it meets a circular import in the vendored
-  engine (CPython too). In the whole suite (`poe ci`) it runs and passes. A full
-  `check-pytest` therefore ends with exit 1, as it does for `test_datamgmt.py`'s `test_shell_runs_a_command` (it needs a shell).
+  engine (CPython too). In the whole suite (`poe ci`) it runs and passes. The
+  script lists it as an expected failure.
 - Long functions: 12 over 100 lines (9 at the start of the audit), `CommandLine`, `uploadNow` and `TreeRow` the longest after the
   graphics worker's factory.
 - The long ordered tests in `files.test.ts` and `engine.test.ts` are not split: their parts share one store or one worker.
