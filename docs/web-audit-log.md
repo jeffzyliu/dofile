@@ -712,7 +712,7 @@ them:
 - **3.6, the census** (`15-census-after.md`). Import cycles 10 to 0; unused exports 20 to 10; no new licence kind that the
   rules forbid. `src` grew by 30% in lines, the spacing pass included.
 - **Fixed after them**, in the pull request that adds this entry: SPEC's store and `MountArgs` lines and what it says of a failed
-  sync; unused exports; `@codemirror/commands`, which a test imports, is declared; one constant in place of two for 50 rows.
+  sync; unused exports (but `unpackWasmSteps`: made private, it breaks the rule that exports come last); `@codemirror/commands`, which a test imports, is declared; one constant in place of two for 50 rows.
 
 ### The end gate (2026-12-25, macOS)
 
