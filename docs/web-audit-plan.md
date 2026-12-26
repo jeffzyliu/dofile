@@ -283,22 +283,18 @@ phase 2 (S8's typed dispatch and R7r move these files).
 and that stays open there: the design checks on the real pages, the accessibility items, the split of the main chunk,
 the contrast check, the first deploy's checks. This file and the proposal stay where they are until section 8 is done.
 
-### After phase 3: an independent audit (session 6)
+### After phase 3: two independent checks (session 6)
 
-`ponytail:ponytail-audit` over `web/`, as a read that owes nothing to this plan. It
-looks for other things than the plan did (bugs with a concrete case, data loss, what breaks under load, risky code
-with no test, code that should not exist), reports at most 20 findings a run, and changes nothing.
+Decided by the maintainer 2026-12-26, in place of the general over-engineering audit first planned here, which did not fit
+the audit's goals. Both are read-only, by fresh agents that are given the code, not the audit's reports or log:
 
-How the two fit together:
-- The main session spawns one read-only agent per region (the seven sweep regions, or fewer): a general-purpose agent,
-  which can invoke a skill.
-- **A region agent is given the code and nothing else**: not the proposal, this plan, the reports or the audit's log.
-  Told what was fixed, it would confirm it. It invokes the skill on its region, at the load "one visitor, one tab, the
-  files in the browser", and writes the skill's report to a file.
-- The main session then does what the agents may not: drops what the audit's log shows as known or decided, merges
-  duplicates across regions, ranks what is left, and checks each must-fix by reading the code.
-- Models by region, as in section 3: Opus for the engine, storage and file-write regions, Sonnet for the rest.
-- Output: `docs/archive/web-audit-surveys/`, one merged report. Its findings are section 8's first input.
+- **A hunt for lost work:** three agents (the store and the engine's copy, the page's files, the engine's life) look for a
+  sequence that loses, overwrites or hides a visitor's work, and prove each with a script.
+- **A check against the audit's goals:** two agents (the core, the views) ask what is still not met and what a small change
+  would break unnoticed.
+
+The main session checks the serious findings in the code, drops what was already decided, and gives the maintainer one ranked
+list. The result is `docs/archive/web-audit-surveys/16-final-checks.md`; what it leaves is section 8's first input.
 
 ## 5. Branches and pull requests
 
@@ -393,12 +389,12 @@ naming targets and rules rather than lines, since S3 and S5 move code that regis
 ## 8. After the audit: planning the rest of C
 
 These are planning tasks, not builds. Each ends in a section of one new file, `docs/web-audit-redesigns.md`. They run in
-a session of their own (session 7), after the independent audit, on the code as the audit left it, and read the audit's
+a session of their own (session 7), after the final checks, on the code as the audit left it, and read the audit's
 log and the two phase 3 reports in `docs/archive/web-audit-surveys/`.
 
 | # | For | Task | Who | Output |
 |---|---|---|---|---|
-| 1 | all | Read the audit's log, phase 3's census, its whole-diff review and the independent audit for what the audit did not close. | main session | the list the tasks below start from |
+| 1 | all | Read the audit's log, phase 3's census, its whole-diff review and the final checks for what the audit did not close. | main session | the list the tasks below start from |
 | 2 | R1, if it did not run | Check the condition on R1; if it holds, write the R1 note (section 6). | Opus, high | the note, and R1's three items scheduled |
 | 3 | R2 | From B3's record in the audit's log: did the simple fix close the gap, and which tests pin it. Then design the ticket per run: where the ticket travels (the interrupt buffer's one word is Pyodide's; a second word, or a message; and the case with no shared buffer at all), what the machine issues and checks, which cells of SPEC section 5 and which tests in `machine.test.ts` change. | Opus, high | a design note; R2 as items with sizes; a recommendation to do it or drop it, since report 01 would do it only if B3 fell short |
 | 4 | R3, the harness | A trial, not a design: two views that still hold behaviour after the audit (candidates: `Dialog`, the tree) tested under two candidate libraries. Record what each gets wrong about focus against the browsers, the dependency's size and licence, and how many of the remaining e2e-only behaviours a harness could cover. | Sonnet, high | a comparison and a yes or no; the dependency needs the maintainer's approval |
