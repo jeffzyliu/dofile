@@ -248,6 +248,9 @@ Paths in this section are from the repository root.
   eager-import switch (`4465722`), `?graphics=eager&eagerdelay=<s>` (`17577c0`) and timing lines (`59489d1`), both
   marked "drop before any PR". Kept as the only copy of that code; the maintainer: "exp-e1c is a reference copy--icebox
   it for after the audit". No work is live on it, so it does not hold up R1 (the audit plan's condition on R1).
+  Its worktree was deleted on 2026-12-25; the branch is only in the maintainer's own clone. **After the audit, decide
+  whether to keep it:** if it goes, change the lines of `docs/archive/lazy-graphics-experiments.md` that send a reader to
+  its commits.
 - **The phone's graphics import time, far after the audit.** The same import took 12 s, 2.5 s and 0.8-1.2 s in
   different captures on a phone, and the cause was not found; the eager switch did not help
   (`docs/archive/lazy-graphics-experiments.md`). Untried: the eager import in steps of one task each, as the shipped
