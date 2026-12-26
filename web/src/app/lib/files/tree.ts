@@ -73,14 +73,12 @@ export function freePath(dir: string, name: string, taken: Iterable<string>): st
   }
 }
 
-export const NAME_NOT_ALLOWED = "That name isn't allowed.";
-
 /** `self`: the path being renamed, which may keep its name. */
 export function nameProblem(name: string, dir: string, taken: Iterable<string>, self?: string): string | null {
   if (name.trim() === "") return "Enter a name.";
   if (name.includes("/") || name.includes("\\")) return "A name can't contain / or \\.";
   if (CONTROL.test(name)) return "A name can't contain a line break.";
-  if (name === "." || name === "..") return NAME_NOT_ALLOWED;
+  if (name === "." || name === "..") return "That name isn't allowed.";
   if (!dir && name === ".dofile") return "That name is dofile's own.";
   const path = joinPath(dir, name);
   for (const t of taken) if (t === path && t !== self) return `${name} already exists here.`;

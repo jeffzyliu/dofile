@@ -5,7 +5,7 @@ import { saveAs } from "#app/lib/files/save-as.ts";
 import { baseName, extOf, freePath, joinPath, parentOf } from "#app/lib/files/tree.ts";
 
 import { files } from "#app/state/files.ts";
-import { addBanner, banners, say } from "#app/state/notices.ts";
+import { addBanner, banners, say, showToast } from "#app/state/notices.ts";
 import { runMoved } from "#app/state/run.ts";
 
 import { StoreConflict } from "#engine/store.ts";
@@ -23,7 +23,7 @@ const kindOf = (path: string) => {
   return ext === ".dta" ? "dta" : ext === ".png" ? null : "text"; // null: no tab, a graph
 };
 
-function* renameNow(io: Io, from: string, to: string): Turn<void> {
+function* renameNow(io: Io, from: string, to: string, progress: { isRenamed: boolean }): Turn<void> {
   if (from === to) return;
 
   // a run may have deleted a file whose tab is still open: with unsaved edits, that tab keeps the name taken
@@ -43,13 +43,12 @@ function* renameNow(io: Io, from: string, to: string): Turn<void> {
   if (leftTabs.some((t) => isOpenUnsaved(t.path))) throw new StoreConflict(`${to} already exists`, null);
 
   const tabsAside = setAside(leftTabs.map((t) => t.path).filter((p) => newPaths.has(p)));
-  let isRenamed = false;
   try {
     yield* io.rename(from, to);
-    isRenamed = true;
+    progress.isRenamed = true;
   } finally {
     // not in a catch: a rename that times out ends this body with no error (file-turns.ts)
-    if (isRenamed) tabsAside.close();
+    if (progress.isRenamed) tabsAside.close();
     else tabsAside.putBack();
   }
 
@@ -64,9 +63,24 @@ function* renameNow(io: Io, from: string, to: string): Turn<void> {
   const reads = new Map<string, { was: string; text: string | null | Error }>();
   for (const t of tabs.value.filter((t) => within(t.path, from))) {
     const p = movedPath(t.path, from, to);
-    if (kindOf(p) === "text" && willRetype(t.path, "text")) reads.set(p, { was: t.path, text: yield* readText(io, p) });
+    if (kindOf(p) === "text" && willRetype(t.path, "text"))
+      reads.set(p, { was: t.path, text: new Error("the store did not give the file") });
   }
 
+  try {
+    for (const [p, read] of reads) read.text = yield* readText(io, p);
+  } finally {
+    // not after the loop: a read that times out ends this body with no error
+    moveTabs(from, to, before, reads);
+  }
+}
+
+function moveTabs(
+  from: string,
+  to: string,
+  before: ReadonlySet<string>,
+  reads: ReadonlyMap<string, { was: string; text: string | null | Error }>,
+) {
   batch(() => {
     // the file was opened under its new name meanwhile: two tabs must not share a path
     for (const [p, { was }] of reads) if (!before.has(p) && tabs.value.some((t) => t.path === p)) close(was);
@@ -114,11 +128,18 @@ function* removeAll(io: Io, paths: string[]): Turn<void> {
 
 export const fail = (what: string, said: string) => (e: unknown) => {
   console.warn(`[dofile] ${what}: ${(e as Error)?.message ?? e}`);
-  say(said);
+  showToast(said, "error");
 };
 
 export async function renameEntry(from: string, to: string): Promise<void> {
-  return fileTurn((io) => renameNow(io, from, to));
+  const progress = { isRenamed: false };
+  try {
+    await fileTurn((io) => renameNow(io, from, to, progress));
+  } catch (e) {
+    // the rename stands, and renameNow's finally has moved the tabs
+    if (!progress.isRenamed) throw e;
+    console.warn(`[dofile] rename ${from}: ${(e as Error)?.message ?? e}`);
+  }
 }
 
 export const NEW_NAMES = { file: "untitled.do", folder: "folder" } as const;

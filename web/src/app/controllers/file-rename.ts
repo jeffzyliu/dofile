@@ -1,15 +1,7 @@
 import { signal } from "@preact/signals-core";
 
 import { movedPath } from "#app/lib/files/paths.ts";
-import {
-  baseName,
-  freePath,
-  joinPath,
-  NAME_NOT_ALLOWED,
-  nameProblem,
-  newPathProblem,
-  parentOf,
-} from "#app/lib/files/tree.ts";
+import { baseName, freePath, joinPath, nameProblem, newPathProblem, parentOf } from "#app/lib/files/tree.ts";
 
 import { files } from "#app/state/files.ts";
 import { cancel } from "#app/state/focus-targets.ts";
@@ -26,7 +18,7 @@ import { store } from "./store.ts";
 
 const progress = {
   lastFieldId: 0,
-  isEnding: false, // Enter also blurs the field, which would end it twice
+  ending: new Set<number>(), // ids of fields: Enter also blurs its field, which would end it twice
 };
 
 function keepOpen(field: Renaming, problem: string) {
@@ -55,7 +47,7 @@ async function endDraft(field: Renaming, name: string | null, leaving: boolean) 
 
   if (leaving && rovingPath.value === field.path) rovingPath.value = field.from;
 
-  progress.isEnding = true;
+  progress.ending.add(field.id);
   let newPath: string;
   try {
     try {
@@ -75,7 +67,7 @@ async function endDraft(field: Renaming, name: string | null, leaving: boolean) 
     }
     return;
   } finally {
-    progress.isEnding = false;
+    progress.ending.delete(field.id);
   }
 
   if (problem) {
@@ -128,7 +120,7 @@ export function startDraft(kind: keyof typeof NEW_NAMES, dir: string) {
 
 export async function endRename(name: string | null, leaving = false) {
   const field = renaming.value;
-  if (!field || progress.isEnding) return;
+  if (!field || progress.ending.has(field.id)) return;
   if (field.draft) return endDraft(field, name, leaving);
 
   const dir = parentOf(field.path);
@@ -142,13 +134,15 @@ export async function endRename(name: string | null, leaving = false) {
     );
     if (problem) return keepOpen(field, problem);
 
-    progress.isEnding = true;
+    progress.ending.add(field.id);
     try {
       await renameEntry(field.path, newPath);
     } catch (e) {
-      return keepOpen(field, isConflict(e) ? `${name} already exists here.` : NAME_NOT_ALLOWED);
+      if (isConflict(e)) return keepOpen(field, `${name} already exists here.`);
+      console.warn(`[dofile] rename ${field.path}: ${(e as Error)?.message ?? e}`);
+      return keepOpen(field, `Couldn't rename ${baseName(field.path)}. Try again.`);
     } finally {
-      progress.isEnding = false;
+      progress.ending.delete(field.id);
     }
 
     currentDir.value = movedPath(currentDir.value, field.path, newPath);

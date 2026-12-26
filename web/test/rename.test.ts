@@ -13,7 +13,6 @@ const TS = await import("#app/controllers/file-tree.ts");
 const { cancel } = await import("#app/state/focus-targets.ts");
 
 const paths = async () => (await store.list()).map((f) => f.path).sort();
-const NOT_ALLOWED = "That name isn't allowed.";
 
 // say() speaks after a 50 ms window
 async function announcement() {
@@ -115,6 +114,8 @@ test("startDraft: a row for the free default name in the folder, unfolded and ma
   store.blocked = true;
   R.startDraft("file", "");
   assert.equal(R.renaming.value, null);
+  assert.equal(S.toast.value, "Couldn't create the file");
+  assert.equal(S.toastError.value, true);
   assert.equal(await announcement(), "Couldn't create the file");
 });
 
@@ -184,7 +185,7 @@ test("a name that cannot be used keeps the field open with the reason under it, 
   assert.deepEqual(await paths(), ["a.do", "b.do"]);
 });
 
-test("a name the list calls free but the store has: the field says it exists; a source the store has lost: the field says it is not allowed", async () => {
+test("a name the list calls free but the store has: the field says it exists; a source the store has lost, or a store that fails: the field says the rename failed", async () => {
   await reset({ "a.do": "a" });
   await store.write("b.do", bytes("b"));
 
@@ -196,7 +197,33 @@ test("a name the list calls free but the store has: the field says it exists; a 
   R.startRename("a.do");
   await store.remove("a.do");
   await R.endRename("c.do");
-  assert.equal(R.renaming.value!.problem, NOT_ALLOWED);
+  assert.equal(R.renaming.value!.problem, "Couldn't rename a.do. Try again.");
+
+  await reset({ "a.do": "a" });
+  const { rename } = store;
+  store.rename = async () => {
+    throw new DOMException("the disk is full", "QuotaExceededError");
+  };
+  try {
+    R.startRename("a.do");
+    await R.endRename("c.do");
+  } finally {
+    store.rename = rename;
+  }
+  assert.equal(R.renaming.value!.problem, "Couldn't rename a.do. Try again.");
+});
+
+test("Enter in a field while another file's rename is still being written: both are renamed", async () => {
+  await reset({ "a.do": "a", "c.do": "c" });
+  R.startRename("a.do");
+  const first = R.endRename("b.do");
+  R.startRename("c.do");
+  const second = R.endRename("d.do");
+  await Promise.all([first, second]);
+
+  assert.deepEqual(await paths(), ["b.do", "d.do"]);
+  assert.equal(R.renaming.value, null);
+  assert.deepEqual(TS.focusWanted.value, { path: "d.do" });
 });
 
 test("Enter, then the blur as the field goes: one rename", async () => {
@@ -395,6 +422,8 @@ test("a draft whose write fails closes the field, says so, and asks the focus fo
 
   assert.equal(R.renaming.value, null);
   assert.deepEqual(TS.focusWanted.value, { path: null, anywhere: false });
+  assert.equal(S.toast.value, "Couldn't create the file");
+  assert.equal(S.toastError.value, true);
   assert.equal(await announcement(), "Couldn't create the file");
   assert.deepEqual(await paths(), ["a.do"]);
 });
