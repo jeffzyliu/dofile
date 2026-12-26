@@ -262,9 +262,14 @@ test("a rename while another tab has the files, and one the store does not answe
 
   const { rename } = store;
   let isAsked = false;
-  store.rename = () => {
+  let land = () => {};
+  const landing = new Promise<void>((resolve) => {
+    land = resolve;
+  });
+  store.rename = async (from, to) => {
     isAsked = true;
-    return new Promise(() => {});
+    await landing;
+    return rename.call(store, from, to);
   };
   t.mock.timers.enable({ apis: ["setTimeout"] });
   try {
@@ -274,9 +279,21 @@ test("a rename while another tab has the files, and one the store does not answe
     await slow;
   } finally {
     t.mock.timers.reset();
-    store.rename = rename;
   }
   assert.equal(R.renaming.value!.problem, "Renaming a.do is taking too long. It may still be renamed.");
+
+  try {
+    const again = R.endRename("b.do");
+    await sleep(5);
+    land();
+    await again;
+  } finally {
+    store.rename = rename;
+  }
+  assert.deepEqual(await paths(), ["b.do"]);
+  assert.equal(R.renaming.value, null, "the field closes when the rename lands");
+  assert.deepEqual(TS.focusWanted.value, { path: "b.do" });
+  assert.equal(S.toast.value, "", "the second Enter asked for what is done");
 });
 
 test("Enter in a field while another file's rename is still being written: both are renamed", async () => {

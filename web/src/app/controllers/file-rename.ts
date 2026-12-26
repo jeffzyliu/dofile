@@ -13,12 +13,13 @@ import { tabs } from "./documents.ts";
 import { openFile } from "./file-open.ts";
 import { createEntry, fail, NEW_NAMES, renameEntry } from "./file-ops.ts";
 import { currentDir, focusRow, focusTree, rovingPath, unfold } from "./file-tree.ts";
-import { isTimeout } from "./file-turns.ts";
+import { lateAnswer } from "./file-turns.ts";
 import { refresh } from "./files.ts";
 import { store } from "./store.ts";
 
 const progress = {
   lastFieldId: 0,
+  landedAs: new Map<number, string>(), // by field id: the path a rename gave after its time limit
   ending: new Set<number>(), // ids of fields: Enter also blurs its field, which would end it twice
 };
 
@@ -28,7 +29,17 @@ function keepOpen(field: Renaming, problem: string) {
   say(problem);
 }
 
+function endRenamed(field: Renaming, newPath: string) {
+  currentDir.value = movedPath(currentDir.value, field.path, newPath);
+  if (renaming.value?.id !== field.id) return;
+  renaming.value = null;
+  focusRow(newPath);
+}
+
 async function endFailedRename(field: Renaming, name: string, e: unknown) {
+  const newPath = joinPath(parentOf(field.path), name);
+  if (progress.landedAs.get(field.id) === newPath) return; // asked again before it landed
+
   const couldNot = `Couldn't rename ${baseName(field.path)}`;
   if (isConflict(e)) {
     const exists = `${name} already exists here.`;
@@ -36,8 +47,15 @@ async function endFailedRename(field: Renaming, name: string, e: unknown) {
   }
 
   console.warn(`[dofile] rename ${field.path}: ${(e as Error)?.message ?? e}`);
-  if (isTimeout(e))
+  const late = lateAnswer(e);
+  if (late) {
+    const land = () => {
+      progress.landedAs.set(field.id, newPath);
+      endRenamed(field, newPath);
+    };
+    void late.then(land, () => {}); // refused after all: the field is still open
     return keepOpen(field, `Renaming ${baseName(field.path)} is taking too long. It may still be renamed.`);
+  }
   if (store.blocked) return keepOpen(field, `${couldNot}: dofile is open in another tab.`);
 
   await refresh();
@@ -166,13 +184,9 @@ export async function endRename(name: string | null, leaving = false) {
     } finally {
       progress.ending.delete(field.id);
     }
-
-    currentDir.value = movedPath(currentDir.value, field.path, newPath);
   }
 
-  if (renaming.value?.id !== field.id) return;
-  renaming.value = null;
-  focusRow(newPath);
+  endRenamed(field, newPath);
 }
 
 export function clearProblem(field: Renaming) {

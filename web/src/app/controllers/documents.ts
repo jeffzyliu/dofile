@@ -31,6 +31,8 @@ import { wrap } from "#app/state/layout.ts";
 import { addBanner, banners, dismiss, openDialog, say, showToast } from "#app/state/notices.ts";
 import { lastRun } from "#app/state/run.ts";
 
+import { isConflict } from "#engine/store.ts";
+
 import { fileTurn } from "./file-turns.ts";
 
 interface TextPart {
@@ -393,6 +395,14 @@ export function ranOver(
   return r.t === "shown" ? "shown" : dirty ? "kept" : "same";
 }
 
+/** The file has come, but could not be read. */
+export function gotUnreadFile(path: string): void {
+  const d = find(path);
+  if (!d) return;
+  d.mayGetFile = false;
+  cancelSave(path);
+}
+
 export const mayGetFile = (path: string): boolean => find(path)?.mayGetFile === true;
 
 export const stateOf = (path: string): EditorState | undefined => textOfDoc(find(path))?.state.peek();
@@ -429,16 +439,23 @@ export async function save(path: string | undefined = activeTab.peek() ?? undefi
   const ours = () => isOpen(d) && d.content.peek() === part;
   let written = d.path.peek();
 
-  try {
+  const write = async () => {
     const issued = await fileTurn(function* (io) {
       if (!ours()) return null;
       written = d.path.peek();
       const bytes = new TextEncoder().encode(fileText(text, part.form, written));
       return yield* io.issue(written, bytes, d.mayGetFile ? "absent" : undefined);
     });
-    if (!issued) return false;
+    return (await issued?.answer) ?? null;
+  };
 
-    await issued.answer;
+  try {
+    const saved = await write().catch((e) => {
+      // an earlier Save wrote the file in the way: had the rename landed, the tab would still wait or have dropped this Save
+      if (isConflict(e) && !d.mayGetFile) return write();
+      throw e;
+    });
+    if (!saved) return false;
   } catch (e) {
     const message = (e as Error)?.message ?? String(e);
     if (ours()) addBanner({ b: "save-failed", path: d.path.peek(), message });
