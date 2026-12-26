@@ -7,7 +7,7 @@ const editorPort = Number(new URL(LOCAL_EDITOR_URL).port);
 
 export default defineConfig({
   testDir: "e2e",
-  globalSetup: "./e2e/global-setup.ts", // refuses a server that serves another folder's build
+  globalSetup: "./e2e/global-setup.ts",
   // some tests start the engine twice, and each wait for it may take 300 s
   timeout: 600_000,
   reporter: "list",

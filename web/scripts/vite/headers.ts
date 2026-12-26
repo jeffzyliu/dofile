@@ -24,7 +24,6 @@ export const slash =
     res.writeHead(307, { Location: `${to}${url.search}` }).end();
   };
 
-/** The host does not serve `_headers` either. */
 export function hideHeadersFile(middlewares: Connect.Server): void {
   middlewares.use("/_headers", (_req, res) => {
     res.statusCode = 404;

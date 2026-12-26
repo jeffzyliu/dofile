@@ -26,7 +26,7 @@ import { chromium, firefox, webkit } from "@playwright/test";
 import { arg } from "../scripts/lib/args.ts";
 import { EDITOR_OUT } from "../scripts/urls.ts";
 
-const WAIT_LIMIT_MS = 300_000; // for the engine, a first run, or a "graphics part" line
+const WAIT_LIMIT_MS = 300_000;
 const WARMED_NOTES_LIMIT_MS = 30_000;
 const BYTES_PER_S_PER_MBPS = 125_000;
 
@@ -139,7 +139,7 @@ const watchEngine = () => {
     if (s === "asking") window.__dofile.start();
     if ((s === "ready" || s === "failed" || s === "failed-twice") && !window.__engineAt)
       window.__engineAt = { s, at: performance.now() };
-  }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-engine"] }); // <html> may not exist yet
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-engine"] });
 };
 const secondsToReady = async (page: Page) => {
   await page.waitForFunction(() => window.__engineAt, null, { timeout: WAIT_LIMIT_MS });
@@ -195,7 +195,7 @@ const runAtReady = ({ code, delayMs }: { code: string; delayMs: number }) => {
         window.__firstRun = r;
       });
     if (delayMs) setTimeout(submit, delayMs);
-    else submit(); // in the observer itself: no timer in between
+    else submit();
   }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-engine"] });
 };
 const sec = (ms: number) => Number((ms / 1000).toFixed(2));
@@ -293,10 +293,8 @@ async function visit(
     });
   }
 
-  // such as "download 12.0s, decompress 0.6s, ..."
   const notes: string[] = [];
 
-  // such as "[dofile] graphics part: landed ..."
   const partNotes: string[] = [];
   page.on("console", (m) => {
     if (m.text().includes("[dofile] snapshot start")) notes.push(m.text().replace("[dofile] snapshot start: ", ""));
@@ -326,13 +324,13 @@ async function visit(
     const warm = await secondsToReady(page);
 
     const t = Date.now();
-    await partLine("written", coldParts); // the import's idle steps follow
+    await partLine("written", coldParts);
     const writtenAtMs = Date.now() - t;
 
     await new Promise((resolve) => setTimeout(resolve, importDelayMs));
     const warmedBeforeSubmit = partNotes.slice(coldParts).some((n) => n.startsWith("graphics part: warmed"));
     const x = await page.evaluate((code) => window.__runAndTime(code), CODES[during]);
-    await partLine("warmed", coldParts, WARMED_NOTES_LIMIT_MS).catch(() => {}); // only for its notes
+    await partLine("warmed", coldParts, WARMED_NOTES_LIMIT_MS).catch(() => {});
     await ctx.close();
     return {
       ready: warm,
@@ -361,7 +359,6 @@ async function visit(
     await page.waitForFunction(() => window.__firstRun, null, { timeout: WAIT_LIMIT_MS });
     const w = (await page.evaluate(() => window.__firstRun))!;
 
-    // only for its notes
     if (lazy) await partLine("warmed", coldParts);
     await ctx.close();
 

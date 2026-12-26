@@ -20,7 +20,7 @@ export function devURL(host: string, port: number): string {
 export const SITE_OUT = "dist/site";
 export const EDITOR_OUT = "dist/app";
 
-const env = (name: string) => process.env[name] || undefined; // empty: unset
+const env = (name: string) => process.env[name] || undefined;
 const urls = env("DOFILE_URLS");
 const siteGiven = env("DOFILE_SITE_URL");
 const editorGiven = env("DOFILE_EDITOR_URL");

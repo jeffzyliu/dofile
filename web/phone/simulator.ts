@@ -5,8 +5,8 @@ import { resolve } from "node:path";
 
 import { waitFor } from "./wait.ts";
 
-const DEVICE = "com.apple.CoreSimulator.SimDeviceType.iPhone-16"; // 393 px wide
-const NAME = "dofile-phone-check-"; // then the process id of the check that made it
+const DEVICE = "com.apple.CoreSimulator.SimDeviceType.iPhone-16";
+const NAME = "dofile-phone-check-";
 
 const simctl = (...args: string[]) =>
   execFileSync("xcrun", ["simctl", ...args], { encoding: "utf8", stdio: "pipe" }).trim();
@@ -20,7 +20,6 @@ const alive = (pid: number) => {
   }
 };
 
-/** A check that was killed left its simulator behind. */
 function sweep() {
   const { devices } = JSON.parse(simctl("list", "devices", "--json")) as {
     devices: Record<string, { name: string; udid: string }[]>;
@@ -51,7 +50,7 @@ export async function startPhone(folder: string) {
   let driver: ChildProcess | undefined;
   const remove = () => {
     if (driver?.exitCode === null) driver.kill("SIGKILL");
-    simctl("delete", udid); // shuts it down first
+    simctl("delete", udid);
   };
 
   try {
@@ -108,7 +107,7 @@ export async function startPhone(folder: string) {
       return answered(id, 60_000);
     };
 
-    await answered(0, 300_000); // the driver's build is in it
+    await answered(0, 300_000); // the driver is built first
 
     return {
       ios: runtime.version,

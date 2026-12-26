@@ -21,7 +21,7 @@ export async function serve(upstream: number) {
 
   const server = createServer(async (req, res) => {
     if (req.url === "/__phone/next") {
-      poll?.({}); // an earlier page's
+      poll?.({});
 
       const mine = (body: object) => {
         if (poll === mine) poll = null;

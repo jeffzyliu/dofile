@@ -43,7 +43,7 @@ const editorSource = resolve(process.env.DOFILE_EDITOR_DIR ?? editorDefault);
 const devList = startListDev(publicDir, stamp, inputs);
 
 const site = (): UserConfig => ({
-  appType: "mpa", // a path that is no file is a 404: never the editor in its place
+  appType: "mpa",
   base: "/",
   // The two dev servers start together. With one cache folder, the one that wrote its dependencies last replaced the
   // other's, whose page then got 504s and stayed blank.

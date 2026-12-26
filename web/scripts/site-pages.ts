@@ -1,4 +1,3 @@
-/** `commands`: each name with the length of its shortest form. `denied`: those the page turns off. */
 export type CommandData = { commands: Record<string, number>; prefixes: string[]; denied: string[] };
 
 /** The interpreter handles these itself, so the registry lacks them; src/stata/language.ts has the same six. */
@@ -25,7 +24,6 @@ export function fillTokens(html: string, tokens: { version?: string; engineMB?: 
   return out;
 }
 
-/** `editorBase`: the path to isolate, which Break needs; null for a folder without the editor. */
 export function headersFile(editorBase: string | null, noindex = false): string {
   const rules = new Map<string, string[]>();
   if (editorBase !== null)

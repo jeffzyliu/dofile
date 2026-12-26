@@ -4,7 +4,6 @@ import { defineConfig, devices } from "@playwright/test";
 
 import { LOCAL_EDITOR_URL } from "./scripts/urls.ts";
 
-// scripts/shots.ts sets SHOTS_APP (the build to serve) and SHOTS_DIR (the baseline).
 const app = resolve(process.env.SHOTS_APP ?? ".");
 const port = process.env.E2E_PORT ?? "4173";
 const baseline = resolve(process.env.SHOTS_DIR ?? `.shots/${port}/baseline`);
@@ -23,7 +22,7 @@ const editorPort = Number(new URL(LOCAL_EDITOR_URL).port);
 export default defineConfig({
   testDir: "screenshots",
   globalSetup: "./screenshots/global-setup.ts",
-  timeout: 600_000, // the engine walk starts an engine
+  timeout: 600_000,
   workers: 1, // the engine's memory and the pixels must not depend on a neighbour
   retries: 0, // a state that differs once is a finding, not a flake to retry away
   reporter: "list",

@@ -18,7 +18,7 @@ import { waitFor } from "./wait.ts";
 
 const web = resolve(import.meta.dirname, "..");
 const folder = resolve(web, ".phone");
-const GAP_PX = 8; // --s2: the toast's distance from what is under it
+const GAP_PX = 8;
 const WIDTH_PX = 393;
 
 let failures = 0;
@@ -36,7 +36,6 @@ const exactly = (text: string) => `^${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"
 function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number }) {
   const until = (what: string, fn: () => unknown, timeout?: number) => waitFor(what, () => ask(fn), timeout);
 
-  /** Resolves the engine's state at the moment of the tap. */
   const tap = async (selector: string, text?: string | RegExp) => {
     const name = `${selector}${text ? ` ${text}` : ""}`;
     const like = typeof text === "string" ? exactly(text) : text?.source;
@@ -136,7 +135,6 @@ function driver(phone: Phone, { ask }: Server, origin: { x: number; y: number })
       const parts = [...el.children].filter((c) => c.getBoundingClientRect().width > 0 && !c.matches(".spacer"));
       const boxes = parts.map((c) => c.getBoundingClientRect());
 
-      // not the view's own menu at the strip's end
       const said = parts.filter((c) => !c.matches(".strip-actions"));
       return {
         text: said.map((c) => c.textContent!.trim()).join(" | "),
@@ -250,15 +248,15 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       await d.closed("Files");
       await d.tap('[role=treeitem][title="wrong.do"] .name');
       await d.until("wrong.do open", () => window.__dofile.state.activeTab.value === "wrong.do");
-      await d.tap(".topbar .btn.primary:not(.off)"); // Run: its words hold every label it can have
+      await d.tap(".topbar .btn.primary:not(.off)");
       await d.until("the run's end", () => window.__dofile.state.lastRun.value?.rc === 111, 60_000);
       await d.ready();
       await d.strip("after the error", /^r\(111\) \| line 3 · \d+\.\d\d s \| Engine \d+ MB \| Go to line 3$/);
 
       await d.closed("Files");
       await d.tap('[role=treeitem][title="wrong.do"] .row-more');
-      await d.tap("[role=menuitem]", /^Rename/); // then its shortcut, which the phone hides
-      await d.type(".rename-field", "renamed\n"); // over the selected name: the extension stays
+      await d.tap("[role=menuitem]", /^Rename/);
+      await d.type(".rename-field", "renamed\n");
       await d.until("renamed.do in the list", () =>
         Boolean(document.querySelector('[role=treeitem][title="renamed.do"]')),
       );
@@ -291,7 +289,6 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       await d.strip("after a run that worked", /^Last run: \d+\.\d\d s \| Engine \d+ MB$/);
       await d.closed("Results");
 
-      // the matrices of the first section, e()
       await d.tap("tr:not(.sect ~ .sect ~ tr) .fold", /^Matrices/);
       await d.until("the Copy button", () => Boolean(window.__phone.find("button", "^Copy e\\(b\\)$")));
 
@@ -302,7 +299,7 @@ const cases: [name: string, run: (d: Driver, origin: { x: number; y: number }) =
       await d.until("the run", () => document.documentElement.dataset.engine === "running");
       await d.strip("in a run", /^Running( \| Engine \d+ MB)?$/);
 
-      await d.view("Results"); // a phone's run opens the Log
+      await d.view("Results");
       same("the engine at the tap on Copy", await d.tap("button", "Copy e(b)"), "running");
       await d.ready();
       await d.until("a toast", () => window.__phone.toasts.length > 0);
@@ -361,7 +358,6 @@ async function main() {
 
   mkdirSync(folder, { recursive: true });
 
-  // `build` is Xcode's cache
   for (const f of readdirSync(folder)) if (f !== "build") rmSync(resolve(folder, f), { recursive: true });
 
   const port = await freePort();

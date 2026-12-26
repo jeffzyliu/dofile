@@ -7,7 +7,6 @@ import type { About, SnapshotManifest } from "#engine/types.ts";
 
 import { extraWheelsDir, wheels } from "./lib/wheels.ts";
 
-/** `extraWheels`: file name -> SHA-256. */
 export interface BuildInputs {
   wheel: string;
   wheelHash: string;
@@ -67,7 +66,7 @@ export function inputs(): BuildInputs {
 export function about(
   { wheel }: Pick<BuildInputs, "wheel"> = inputs(),
 ): Pick<About, "dofile" | "engine_commit" | "stata_version"> {
-  const version = wheel.split("-")[1]; // {name}-{version}-{python}-{abi}-{platform}.whl
+  const version = wheel.split("-")[1];
   if (!wheel.startsWith("dofile-") || !version)
     throw new Error(`cannot read the version from the wheel's name: ${wheel}`);
   const stamp = readFileSync(new URL("../src/dofile/_vendor/opendta/VENDORED", web), "utf8");
@@ -129,7 +128,6 @@ export function staleness(
   return why.length ? `the snapshot is stale: ${why.join("; ")}. Run \`npm run snapshot\` in web/` : null;
 }
 
-/** `files`: bytes by path under public/. */
 export interface StageRecord extends BuildInputs {
   files: Record<string, number>;
 }

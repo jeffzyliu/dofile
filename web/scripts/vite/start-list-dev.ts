@@ -13,7 +13,7 @@ export function startListDev(publicDir: string, stamp: string, inputs: () => Bui
     try {
       stale = stageStaleness(readInputs(), publicDir);
     } catch (e) {
-      stale = e instanceof Error ? e.message : String(e); // no wheel in .wheel/ any more
+      stale = e instanceof Error ? e.message : String(e);
     }
 
     if (stale && stale !== warned) console.warn(`[dofile] ${stale}, then restart \`npm run dev\``);
@@ -22,9 +22,7 @@ export function startListDev(publicDir: string, stamp: string, inputs: () => Bui
     let key = "";
     try {
       key = readFileSync(`${publicDir}/snapshot/manifest.json`, "utf8");
-    } catch {
-      /* no snapshot: the list says so */
-    }
+    } catch {}
 
     if (key !== list.key || !list.json) {
       const manifest = key ? JSON.parse(key) : null;

@@ -19,7 +19,6 @@ import { runChild as runScript, runShards } from "./lib/shards.ts";
 import { bootFromSnapshot, defaultDir, NATIVE_CHECKS } from "./snapshot-node.ts";
 
 const dir = resolve(arg("--dir", defaultDir));
-// started first, so that a long tail does not hide the rest
 const PYODIDE_SLOW = [
   "0408_mata_moptimize",
   "1907_models",
@@ -46,7 +45,6 @@ async function boot() {
   return bootFromSnapshot(dir);
 }
 
-// ---- a child process: one share of the work ----
 if (hasFlag("--child")) {
   const kind = arg("--child", "");
   const mine = arg("--case", "").split(",").filter(Boolean);
@@ -179,7 +177,6 @@ def run_case(case):
   process.exit(0);
 }
 
-// ---- the parent ----
 if (!hasFlag("--normal")) {
   const record = readManifest(dir);
   const why = record ? staleness(record, inputs()) : `no snapshot in ${dir}`;
@@ -207,7 +204,7 @@ type ChildOutcome = { code: number | null; result: { failed?: number } | null; t
 const runChild = async (childArgs: string[], limitS: number): Promise<ChildOutcome> => {
   let result: ChildOutcome["result"] = null;
   const { code, timedOut } = await runScript(fileURLToPath(import.meta.url), ["--child", ...childArgs, ...passArgs], {
-    limitS: limitS || undefined, // 0: no limit
+    limitS: limitS || undefined,
     onLine: (line) => {
       if (line.startsWith("RESULT ")) result = JSON.parse(line.slice(7));
       else console.log(line);

@@ -89,15 +89,13 @@ async function shot(page: Page, name: string, mask: Locator[] = []) {
   const expected = `${name}.png`;
 
   try {
-    // first with no allowance, so that a small difference that passes is still counted
     await expect(page, name).toHaveScreenshot(expected, { mask, maxDiffPixels: 0 });
     record(name, 0, allow);
   } catch (e) {
     const m = /(\d+) pixels? \(ratio [\d.]+ of all image pixels\) (?:is|are) different/.exec(String(e));
-    const diff = m ? Number(m[1]) : -1; // -1: not a count (no baseline, another size)
+    const diff = m ? Number(m[1]) : -1;
     record(name, diff, allow);
 
-    // again with the allowance, and soft, so that the other shots still run
     if (diff < 0 || diff > allow)
       await expect.soft(page, name).toHaveScreenshot(expected, { mask, maxDiffPixels: allow });
   }
@@ -223,7 +221,6 @@ for (const [name, show] of DIALOGS)
 test("dialog-progress: the download with its bar", async ({ page }) => {
   await open(page);
 
-  // in the future: the elapsed time stays at 0 s
   await showEngine(
     page,
     { s: "downloading", received: 14.2e6, total: 48e6, t0: Date.now() + 3_600_000 },
@@ -321,7 +318,6 @@ for (const [name, banner] of BANNERS)
     await open(page);
     await addBanner(page, banner);
 
-    // a phone shows a banner only in the views of its kind: the first that has it
     const seen = page.locator(".banner:visible");
     for (const phoneView of ["editor", "log", "files", "data", "results"] as const) {
       await view(page, phoneView);
