@@ -70,7 +70,8 @@ type Wiring = {
 };
 let wiring: Wiring | null = null; // null until connectEngine
 const DROPS_KEPT = 200;
-const runHandlers: RunHandlers = { began() {}, log() {}, ended() {}, engineReady() {}, engineGone() {} }; // connectRun fills it
+// connectRun fills it
+const runHandlers: RunHandlers = { began() {}, log() {}, ended() {}, engineReady() {}, engineGone() {} };
 
 /** Wire the controller to the page's transport and engine lock. A second call replaces the wiring: the machine, the queue,
  *  the handles and the drop record are cleared, and nothing of the earlier wiring can act any more. open() then starts
@@ -100,6 +101,7 @@ function connectEngine({
     clearTimeout(breakTimer);
     download?.stop.abort();
   }
+
   const handles: Handles = {
     breakTimer: undefined,
     download: null,
@@ -108,6 +110,7 @@ function connectEngine({
         engineWriter.graphicsPart.value = p;
       }) ?? null,
   };
+
   wiring = {
     env: { snapshotStart, canInterrupt, graceMs, engineBytes, manual },
     reader: client,
@@ -179,6 +182,7 @@ function enqueue(happening: PlainEvent | (AnyAnswer & { ticket: Ticket })): Step
 function drain(mine: Wiring, watched: MachineEvent | null): Step | null {
   let watchedStep: Step | null = null;
   mine.stepping = true;
+
   try {
     while (mine === wiring && mine.machine) {
       const event = mine.queue.shift();
@@ -201,6 +205,7 @@ function drain(mine: Wiring, watched: MachineEvent | null): Step | null {
 function apply(mine: Wiring, step: Step, event: MachineEvent | null) {
   const before = mine.machine;
   mine.machine = step.machine;
+
   if (event && step.outcome !== "taken") {
     mine.dropped.push({
       type: event.type,
@@ -211,11 +216,13 @@ function apply(mine: Wiring, step: Step, event: MachineEvent | null) {
     if (mine.dropped.length > DROPS_KEPT) mine.dropped.shift();
     return;
   }
+
   try {
     if (step.machine.state !== before?.state) engineWriter.engine.value = view(step.machine.state);
   } finally {
     for (const effect of step.effects) {
-      if (mine !== wiring) break; // an effect replaced the wiring: nothing of this one acts any more
+      // an effect replaced the wiring: nothing of this one acts any more
+      if (mine !== wiring) break;
       mine.perform(effect);
     }
   }
@@ -268,6 +275,7 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: EngineLock, handl
   function startDownload(ticket: Ticket, say: Reply<"start-download">) {
     const stop = new AbortController();
     handles.download = { ticket, stop };
+
     builds
       .download({
         signal: stop.signal,
@@ -285,10 +293,12 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: EngineLock, handl
         },
       );
   }
+
   /** A run whose worker was ended says nothing: the machine has cut it already. */
   function sendRun({ ticket, code, head }: Extract<Effect, { do: "send-run" }>, say: Reply<"send-run">) {
     const theme = resolvedTheme.value;
     runHandlers.began(head, theme);
+
     lifecycle
       .run(ticket, { code, fresh_locals: head.fresh_locals, plot_theme: theme }, (text) => runHandlers.log(text))
       .then(
@@ -301,6 +311,7 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: EngineLock, handl
         },
       );
   }
+
   return (effect) => {
     switch (effect.do) {
       case "take-lock": {
@@ -368,6 +379,7 @@ function performer(lifecycle: Lifecycle, builds: Builds, lock: EngineLock, handl
         return;
       case "close-dialog":
         if (!Notices.closeDialog(effect.dialog)) return;
+
         // the page is inert while a dialog is open: the editor takes the focus from the render that removed it
         if (effect.focusEditor) askFocus("editor", { from: fromAnywhere });
         return;

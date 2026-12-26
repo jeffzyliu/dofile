@@ -25,7 +25,8 @@ export const runWriter = {
   data: signal<DataSummary | null>(null),
   rows: signal<BrowseRows | null>(null),
   memory: signal<Memory | null>(null),
-  graphs: signal<Graph[]>([]), // a run's graphs, and a .png opened from the files; "Clear log" empties
+  // a run's graphs, and a .png opened from the files; "Clear log" empties
+  graphs: signal<Graph[]>([]),
 };
 /** A rename moved the file or folder `from` to `to`: the last run and the log's run heads and ends follow it, so
  *  "Go to line" opens the renamed file, not the old name (which a new file may take). Lives here, not in app/controllers/run.ts, which
@@ -64,7 +65,8 @@ export function selectGraphAt(place: number) {
   const list = graphs.value;
   if (list.length) selectGraph(list[Math.min(Math.max(place, 0), list.length - 1)].n);
 }
-export const graphFull: ReadonlySignal<boolean> = fullSizeOpen; // the full-size graph view is open, on graphIndex
+// the full-size graph view is open, on graphIndex
+export const graphFull: ReadonlySignal<boolean> = fullSizeOpen;
 export function showFullSize() {
   fullSizeOpen.value = true;
 }

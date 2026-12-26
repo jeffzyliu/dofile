@@ -16,6 +16,7 @@ export function DismissibleBanner({
   ...rest
 }: Omit<BannerProps, "ref" | "focusable"> & { banner: BannerRecord }) {
   const ref = useFocusOnLeave<HTMLDivElement>();
+
   return (
     <Banner
       {...rest}

@@ -56,6 +56,7 @@ export function followRun(doc: string, saved: string | null, text: string | null
   const runText = text === null ? null : editorText(text);
   if (runText !== null && runText === saved) return { t: "same" };
   if (runText === null || doc !== saved) return { t: "kept", dirty: runText === null || doc !== runText };
+
   let from = 0;
   while (from < doc.length && from < runText.length && doc[from] === runText[from]) from++;
   let end = 0;
