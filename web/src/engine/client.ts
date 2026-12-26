@@ -479,14 +479,16 @@ export class EngineClient implements Reader, Lifecycle, Builds {
         fetch.downloading = true;
         this.#showGraphics(part);
         bytes = await this.#downloadGraphics(part, fetch, fresh);
-        // cached only beside start files that are cached already
-        if (cache && (await cache.match(part.heapURL)))
-          await cache
-            .put(part.url, new Response(bytes, { headers: { "Content-Type": "application/octet-stream" } }))
-            .catch((e: any) => console.warn(`[dofile] graphics part not cached: ${e?.name}: ${e?.message}`));
       }
+
       if (bytes.length !== part.file.size)
         throw new Error(`${part.url}: ${bytes.length} bytes arrived, the build's list says ${part.file.size}`);
+
+      // cached only beside start files that are cached already
+      if (!hit && cache && (await cache.match(part.heapURL)))
+        await cache
+          .put(part.url, new Response(bytes, { headers: { "Content-Type": "application/octet-stream" } }))
+          .catch((e: any) => console.warn(`[dofile] graphics part not cached: ${e?.name}: ${e?.message}`));
     } catch (e: any) {
       why = `the graphics files could not be downloaded (${e?.message ?? e}); they are fetched again when next needed`;
     }
