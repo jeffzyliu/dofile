@@ -19,15 +19,6 @@ type OutputSignals =
   | "copiedRow"
   | "openMatrices"
   | "dtaInfo";
-type ControllerSignals =
-  | "editorAsked"
-  | "filesOpen"
-  | "renaming"
-  | "currentDir"
-  | "folded"
-  | "rovingPath"
-  | "findAt"
-  | "findOpen"
-  | "findText";
+type ControllerSignals = "editorAsked" | "filesOpen" | "renaming" | "folded" | "findAt" | "findOpen" | "findText";
 
 export type OnlyTheViewsOwnSignalsAreWritable = Expect<Same<WritableSignals, OutputSignals | ControllerSignals>>;

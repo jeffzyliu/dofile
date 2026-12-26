@@ -11,7 +11,7 @@ import { bytes, emptyStore, sleep, text, until as waitUntil } from "./helpers.ts
 const { S } = await import("./state-all.ts");
 const { store } = await import("#app/controllers/store.ts");
 const { afterRun, connectFiles, refresh, reloadFromStore } = await import("#app/controllers/files.ts");
-const { openStore } = await import("#engine/store.ts");
+const { HIDDEN, openStore, within } = await import("#engine/store.ts");
 const D = await import("#app/controllers/documents.ts");
 D.startDocuments();
 const { openFile, toBase64 } = await import("#app/controllers/file-open.ts");
@@ -100,6 +100,14 @@ test("names and paths: sizes, a free name, what is wrong with a new name (a cont
   assert.equal(T.freePath("", "untitled.do", ["untitled.do", "untitled-2.do"]), "untitled-3.do");
   assert.equal(T.freePath("data", "folder", ["data/folder"]), "data/folder-2");
 
+  for (const [path, top] of [
+    ["a", "a"],
+    ["a/b", "a"],
+    ["ab", "a"],
+    ["a", "a/b"],
+  ])
+    assert.equal(P.within(path, top), within(path, top), "lib/ may not import the store, so it has its own copy");
+
   const taken = ["clean.do", "data", "data/wages.dta"];
   assert.equal(T.nameProblem("clean.do", "", taken), "clean.do already exists here.");
   assert.equal(T.nameProblem("clean.do", "", taken, "clean.do"), null, "its own name is not taken");
@@ -108,7 +116,7 @@ test("names and paths: sizes, a free name, what is wrong with a new name (a cont
   assert.equal(T.nameProblem("  ", "", taken), "Enter a name.");
   assert.match(T.nameProblem("a/b.do", "", taken) ?? "", /can't contain/);
   assert.match(T.nameProblem("..", "", taken) ?? "", /isn't allowed/);
-  assert.match(T.nameProblem(".dofile", "", taken) ?? "", /dofile's own/);
+  assert.match(T.nameProblem(HIDDEN, "", taken) ?? "", /dofile's own/);
 
   const listed = [
     { path: "clean.do", dir: false, size: 1, mtime: 0 },

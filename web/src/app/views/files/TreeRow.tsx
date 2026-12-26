@@ -20,7 +20,7 @@ import {
   startDraft,
   startRename,
 } from "#app/controllers/file-rename.ts";
-import { currentDir, focusRow, rove, toggle } from "#app/controllers/file-tree.ts";
+import { currentDir, focusRow, rove, setCurrentDir, toggle } from "#app/controllers/file-tree.ts";
 
 import { Icon } from "#app/ui/controls/Icon.tsx";
 import type { MenuItem } from "#app/ui/controls/Menu.tsx";
@@ -144,11 +144,11 @@ export function TreeRow({
 
   const activate = () => {
     if (row.dir) {
-      currentDir.value = row.path;
+      setCurrentDir(row.path);
       toggle(row.path, true);
     } else {
       void openFile(row.path);
-      currentDir.value = parentOf(row.path);
+      setCurrentDir(parentOf(row.path));
     }
   };
 
@@ -226,7 +226,7 @@ export function TreeRow({
         rove(row.path);
         // a second tap leaves the folder for the top one; the second click of a double-click means "open it"
         if (row.dir && currentDir.value === row.path) {
-          if (e.detail < 2) currentDir.value = "";
+          if (e.detail < 2) setCurrentDir("");
         } else {
           activate();
         }

@@ -40,7 +40,7 @@ afterEach(() => {
   doc.activeElement = doc.body;
   filesOpen.value = false;
   findOpen.value = false;
-  TS.rovingPath.value = null;
+  TS.setRovingPath(null);
 });
 
 test("focusRow makes the row the roving one and asks for it by path; focusTree asks for the row in the tab order", () => {

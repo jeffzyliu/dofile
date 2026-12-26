@@ -373,6 +373,7 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - A first visit writes the sample and opens `analysis.do`, once; never over a visitor's files; not after a delete-all.
   - Restore: writes what is missing, says "already here", asks in the clash dialog about a changed file.
   - A failed seed write is tried again, and a seed cut short is finished; where storage is not kept, the seed brings no storage banner.
+- `engine-words.test.ts`: the page's engine still says the words that the log's notes (`views/log/notes.ts`) look for.
 - `sample-run.test.ts`: the sample's do-files in the page's engine: rc 0, one graph, every output line of the landing
   page's "What a run looks like" in the log.
 - `imports.test.ts`: the architecture rules that Biome (`biome.json`, `biome/architecture.grit`) and the compiler cannot hold,

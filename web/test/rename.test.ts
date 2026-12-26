@@ -31,9 +31,9 @@ async function reset(files: Record<string, string> = {}) {
 
   for (const t of D.tabs.value) D.close(t.path);
   R.renaming.value = null;
-  TS.rovingPath.value = null;
+  TS.setRovingPath(null);
   cancel("tree");
-  TS.currentDir.value = "";
+  TS.setCurrentDir("");
   TS.folded.value = new Set();
   S.showToast("");
   await announcement();
@@ -64,7 +64,7 @@ async function countCalls(body: () => Promise<void>) {
 }
 
 test("startRename: the field takes the row in the tab order, remembers the row it came from, and ends a waiting focus request", () => {
-  TS.rovingPath.value = "b.do";
+  TS.setRovingPath("b.do");
   TS.focusRow("b.do");
 
   R.startRename("a.do");
@@ -134,7 +134,7 @@ test("Enter with a usable name renames, closes the field, and asks the focus for
 
 test("Enter on a folder that holds the current folder: the current folder follows the rename", async () => {
   await reset({ "data/sub/x.do": "x" });
-  TS.currentDir.value = "data/sub";
+  TS.setCurrentDir("data/sub");
 
   R.startRename("data");
   await R.endRename("input");
@@ -372,7 +372,7 @@ test("a field that another field has replaced is left alone: its blur does nothi
 
 test("a draft's Esc writes nothing and gives the focus back to the row the field came from", async () => {
   await reset({ "a.do": "a" });
-  TS.rovingPath.value = "a.do";
+  TS.setRovingPath("a.do");
   R.startDraft("file", "");
 
   const calls = await countCalls(() => R.endRename(null));
@@ -454,7 +454,7 @@ test("Enter in a draft with a name in use keeps the field open with the reason; 
 
 test("leaving a draft's field writes the typed name, opens nothing, and leaves the focus where the visitor tapped", async () => {
   await reset({ "a.do": "a" });
-  TS.rovingPath.value = "a.do";
+  TS.setRovingPath("a.do");
   R.startDraft("file", "");
 
   await R.leaveField(R.renaming.value!, "clean.do");
