@@ -83,7 +83,8 @@ const TYPES: Record<string, string> = {
   ".svg": "image/svg+xml",
   ".css": "text/css",
 };
-const COMPRESS = new Set([".html", ".js", ".mjs", ".json", ".wasm", ".svg", ".css"]); // a host does not recompress .bin or .whl
+// a host does not recompress .bin or .whl
+const COMPRESS = new Set([".html", ".js", ".mjs", ".json", ".wasm", ".svg", ".css"]);
 const memo = new Map<string, { raw: Buffer; br: Buffer | null }>();
 const body = (path: string) => {
   if (!memo.has(path)) {
@@ -318,8 +319,11 @@ async function visit(
     });
   }
 
-  const notes: string[] = []; // the snapshot start's own breakdown ("download 12.0s, decompress 0.6s, ..."), from the worker's console
-  const partNotes: string[] = []; // a lazy build's "[dofile] graphics part: landed|written|warmed ..." lines
+  // the snapshot start's own breakdown ("download 12.0s, decompress 0.6s, ..."), from the worker's console
+  const notes: string[] = [];
+
+  // a lazy build's "[dofile] graphics part: landed|written|warmed ..." lines
+  const partNotes: string[] = [];
   page.on("console", (m) => {
     if (m.text().includes("[dofile] snapshot start")) notes.push(m.text().replace("[dofile] snapshot start: ", ""));
     if (m.text().includes("[dofile] graphics part")) partNotes.push(m.text().replace("[dofile] ", ""));
@@ -334,7 +338,8 @@ async function visit(
     }
   };
 
-  const url = `${base}/?test${mode === "snapshot" ? "" : "&snapshot=0"}`; // the snapshot is the page's default; ?test: its state, for a failure's message
+  // the snapshot is the page's default; ?test: its state, for a failure's message
+  const url = `${base}/?test${mode === "snapshot" ? "" : "&snapshot=0"}`;
   served.bytes = 0;
   await page.goto(url);
   const cold = await secondsToReady(page);
@@ -385,7 +390,9 @@ async function visit(
     const warm = await secondsToReady(page);
     await page.waitForFunction(() => window.__firstRun, null, { timeout: WAIT_LIMIT_MS });
     const w = (await page.evaluate(() => window.__firstRun))!;
-    if (lazy) await partLine("warmed", coldParts); // only for its notes: the run above did not wait for it
+
+    // only for its notes: the run above did not wait for it
+    if (lazy) await partLine("warmed", coldParts);
     await ctx.close();
 
     const timed = (x: Timed, ready: number): FirstRunTimes => ({

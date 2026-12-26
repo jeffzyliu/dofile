@@ -40,7 +40,8 @@ export function engineLock({
             resolve(true);
             return new Promise(() => {}); // never released by this tab
           })
-          .catch((e) => (held ? onLost(e) : refused(e))); // a stolen lock rejects the holder's request with AbortError
+          // a stolen lock rejects the holder's request with AbortError
+          .catch((e) => (held ? onLost(e) : refused(e)));
       } catch (e) {
         refused(e);
       }

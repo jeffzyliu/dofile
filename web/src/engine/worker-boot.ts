@@ -71,7 +71,9 @@ async function loadFromSnapshot(
   const t0 = performance.now();
   let last = t0;
   const laps: string[] = [];
-  const secs: [string, number][] = []; // laps: text for the console; secs: [name, seconds] for the page's summary
+
+  // laps: text for the console; secs: [name, seconds] for the page's summary
+  const secs: [string, number][] = [];
   const notCached: string[] = []; // why there is no Cache to read, if there is none
   const isFile = base.startsWith("file:"); // Node, the tests: no Cache API by design
 
@@ -194,7 +196,9 @@ async function writePartAtStart(
   try {
     const tUnpack = performance.now();
     const native = !isFile && brotliMode !== "wasm" && hasNativeBrotli();
-    const [raw, decoder] = await unpackAsync(brotliWasm!, packed, file, native); // a snapshot start has brotli-wasm
+
+    // a snapshot start has brotli-wasm
+    const [raw, decoder] = await unpackAsync(brotliWasm!, packed, file, native);
     const unpackS = secondsSince(tUnpack);
 
     const tWrite = performance.now();
@@ -233,7 +237,8 @@ async function importCapped(indexURL: string | undefined, bytes: number): Promis
 export interface Browser {
   start(root: string): string;
   keep_breaks(putBack: () => void): void;
-  lazy_graphics(wait: (ms: number) => string): void; // a lazy snapshot (waitGraphics, or a part boot wrote)
+  // a lazy snapshot (waitGraphics, or a part boot wrote)
+  lazy_graphics(wait: (ms: number) => string): void;
   graphics_written(): void;
   warm_graphics(start: number, count: number): number;
   run(
@@ -453,7 +458,9 @@ export async function startEngine(
     lazyGraphics(browser, graphics, graphics.sab); // a lazy part: nothing else of it before `startup`
   } else if (graphics) {
     await writePartAtStart(py, graphics.file, part);
-    browser.lazy_graphics(() => ""); // for openpyxl, which was imported without Pillow (_keep_pictures); nothing waits
+
+    // for openpyxl, which was imported without Pillow (_keep_pictures); nothing waits
+    browser.lazy_graphics(() => "");
     browser.graphics_written(); // importlib's caches
     partWritten(graphics);
   }

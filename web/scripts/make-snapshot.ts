@@ -80,7 +80,9 @@ const mplParts = [
   "pytz",
   "six",
 ];
-await installEngine(py, { mock: noMpl ? mplParts : [] }); // the dofile wheel and the wheels of web/wheels/ (pyreadstat)
+
+// the dofile wheel and the wheels of web/wheels/ (pyreadstat)
+await installEngine(py, { mock: noMpl ? mplParts : [] });
 lap("dofile and its dependencies installed");
 
 if (noMpl) {

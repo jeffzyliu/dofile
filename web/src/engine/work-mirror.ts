@@ -318,7 +318,8 @@ export class WorkMirror {
       const full = `${ROOT}/${path}`;
       const mtime = mtimes.get(path as string) ?? Date.now();
       this.#fs.mkdirTree(this.#path.dirname(full));
-      this.#fs.writeFile(full, new Uint8Array(bytes), { canOwn: true }); // the bytes just read: no second copy
+      // the bytes just read: no second copy
+      this.#fs.writeFile(full, new Uint8Array(bytes), { canOwn: true });
       this.#fs.utime(full, mtime, mtime);
     }
   }
@@ -331,7 +332,9 @@ export class WorkMirror {
 
     for (const path of resync.paths) {
       if (this.#exists(`${ROOT}/${path}`)) this.#removeTree(`${ROOT}/${path}`);
-      this.#forget(path); // /work has the store's version there now: a run's refused write to it is not owed any more
+
+      // /work has the store's version there now: a run's refused write to it is not owed any more
+      this.#forget(path);
     }
 
     // a run's deletion of a folder the page has something in, or made, is not owed any more

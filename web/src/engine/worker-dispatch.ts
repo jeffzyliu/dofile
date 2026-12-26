@@ -60,11 +60,15 @@ export function dispatcher(table: OpTable, { post, errorOf, afterResult, afterEr
     try {
       if (!entry) throw new Error(`unknown op ${op}`);
       const result = await entry.handle(args ?? {}, id);
-      post({ id, result } as FromWorker, result instanceof Uint8Array ? [result.buffer] : []); // a file: moved, not copied
+
+      // a file: moved, not copied
+      post({ id, result } as FromWorker, result instanceof Uint8Array ? [result.buffer] : []);
     } catch (e) {
       failed = true;
       error = e;
-      const saved = (e as { saved?: SavedRun } | null)?.saved; // on what `run` throws (worker.ts, saveFailedRun)
+
+      // on what `run` throws (worker.ts, saveFailedRun)
+      const saved = (e as { saved?: SavedRun } | null)?.saved;
       const say = ({ message, name, type }: PageError) =>
         post({ id, error: message, name, type, ...(saved && { saved }) }, []);
       try {

@@ -180,7 +180,8 @@ if (import.meta.main) {
     ? staleness(record, inputs(), askedKnobs())
     : `no snapshot in ${snapshotDir}. Run \`npm run snapshot\` in web/`;
   if (why) {
-    console.log(process.argv.includes("--warn") ? `warning: ${why}` : why); // --warn: `npm run dev`, which starts anyway
+    // --warn: `npm run dev`, which starts anyway
+    console.log(process.argv.includes("--warn") ? `warning: ${why}` : why);
     process.exit(1);
   }
   console.log(`the snapshot in ${snapshotDir} is of this checkout's wheels and Pyodide ${record!.pyodide}`);

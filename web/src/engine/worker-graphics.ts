@@ -18,17 +18,20 @@ class ReadFailed extends Error {}
 // the warm-up imports the three heavy modules one a step (browser.py, warm_graphics), then WARM_BATCH a step
 const HEAVY_WARM_MODULES = 3;
 const WARM_BATCH = 20;
-const UNPACK_STEP_BYTES = 256 << 10; // input bytes: ~1.1 MB out, ~0.12 s at the 9 MB/s brotli-wasm did on an iPhone
+// input bytes: ~1.1 MB out, ~0.12 s at the 9 MB/s brotli-wasm did on an iPhone
+const UNPACK_STEP_BYTES = 256 << 10;
 
 /** The unpack, one state. Each phase but none and warmed names the copy whose bytes it came from (boot's write, without
  *  a shared buffer: copy 0, the first fetch). */
 type Unpack =
   | { phase: "none" }
-  | { phase: "native"; copy: number } // the browser's decoder unpacks it; a graph's unpack takes over (unpacking)
+  // the browser's decoder unpacks it; a graph's unpack takes over (unpacking)
+  | { phase: "native"; copy: number }
   | { phase: "unpacking"; copy: number; steps: Generator<number, Uint8Array, void>; t0: number; longest: number }
   | { phase: "unpacked"; copy: number; raw: Uint8Array; secs: number; decoder: "wasm" | "native"; longest: number }
   | { phase: "written"; copy: number }
-  | { phase: "warming"; copy: number; at: number; t0: number; longest: number } // at: warm_graphics's next step
+  // at: warm_graphics's next step
+  | { phase: "warming"; copy: number; at: number; t0: number; longest: number }
   | { phase: "warmed" };
 
 /** What the part's work reads but does not own: the worker's, as they are when it is called. */
@@ -53,13 +56,15 @@ export function graphicsWorker(env: GraphicsEnv) {
     timer: 0 as ReturnType<typeof setTimeout> | 0,
     // the unpack
     unpack: { phase: "none" } as Unpack,
-    nativeRunning: false, // the browser's decoder is unpacking a copy, which the unpack may have left since
+    // the browser's decoder is unpacking a copy, which the unpack may have left since
+    nativeRunning: false,
     // copies and damage
     nativeFailedOn: null as number | null, // the copy the browser's decoder failed on
     // the copy it was found on; said once, by a graph
     damage: null as { copy: number; why: string; said: boolean } | null,
     // this run
-    run: { askedOn: null as number | null, writtenAt: 0 }, // askedOn: the copy when it asked for a fetch again
+    // askedOn: the copy when it asked for a fetch again
+    run: { askedOn: null as number | null, writtenAt: 0 },
   };
 
   const work = (): PartWork => ({
@@ -250,7 +255,9 @@ export function graphicsWorker(env: GraphicsEnv) {
         },
         (e) => {
           console.warn(`[dofile] graphics part: native brotli failed (${e?.message ?? e}); using brotli-wasm`);
-          rec.nativeFailedOn = copy; // the next step starts the brotli-wasm unpack, which says if it is damaged
+
+          // the next step starts the brotli-wasm unpack, which says if it is damaged
+          rec.nativeFailedOn = copy;
           if (still()) rec.unpack = { phase: "none" };
         },
       )

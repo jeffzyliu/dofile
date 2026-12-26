@@ -103,7 +103,8 @@ export const stata = StreamLanguage.define<State>({
     }
 
     if (stream.eatSpace()) return null;
-    if (state.atCommand && stream.match(/^\*.*/)) return "comment"; // * comments only where a command could start
+    // * comments only where a command could start
+    if (state.atCommand && stream.match(/^\*.*/)) return "comment";
     if (stream.match("/*")) {
       state.comment = 1;
       return "comment";

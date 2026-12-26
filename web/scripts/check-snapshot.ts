@@ -277,7 +277,9 @@ await Promise.all([conformance, runShards(only === "conformance" ? [] : cases, s
 
 const expectedDiffer = problems.filter((c) => EXPECTED_DIFFER.includes(c));
 problems.splice(0, problems.length, ...problems.filter((c) => !EXPECTED_DIFFER.includes(c)));
-const nowPass = passed.filter((c) => EXPECTED_DIFFER.includes(c)); // the package arrived: take it off the list
+
+// the package arrived: take it off the list
+const nowPass = passed.filter((c) => EXPECTED_DIFFER.includes(c));
 
 console.log(
   `\n${((performance.now() - t0) / 1000).toFixed(0)} s: ${ran} compat cases run (limit ${timeoutS} s each), ` +

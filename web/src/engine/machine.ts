@@ -28,7 +28,8 @@ const issue = (m: Machine): Ticket => mint(m.issued + 1);
 
 /** Fixed at load; given once to initial(). */
 export interface Env {
-  snapshotStart: boolean; // the snapshot start: the first stage is "download" (a cache read), else "python"
+  // the snapshot start: the first stage is "download" (a cache read), else "python"
+  snapshotStart: boolean;
   canInterrupt: boolean; // SharedArrayBuffer exists; without it Break resets at once
   graceMs: number; // 5000: how long Break waits before the engine is reset
   engineBytes: number | null; // the total shown before the first progress event
@@ -109,7 +110,8 @@ export const accepts = (s: RowName, type: MachineEvent["type"]): boolean => TABL
 export interface Machine {
   readonly env: Env;
   readonly state: State;
-  readonly issued: Ticket; // the last ticket issued; a Ticket itself, so it cannot be written as a literal
+  // the last ticket issued; a Ticket itself, so it cannot be written as a literal
+  readonly issued: Ticket;
   readonly crashes: 0 | 1; // worker crashes since an engine was last ready
 }
 /** One step: the machine after it, what the caller must do, and whether the event did anything. */
@@ -147,7 +149,8 @@ type Happening =
   | { type: "list-failed"; ticket: Ticket; reason: FetchFailReason; detail: string }
   // the worker
   | { type: "stage"; ticket: Ticket; stage: Stage }
-  | { type: "started"; ticket: Ticket; storeFailure?: StoreCause } // storeFailure: why the worker has no file store
+  // storeFailure: why the worker has no file store
+  | { type: "started"; ticket: Ticket; storeFailure?: StoreCause }
   | {
       type: "start-failed";
       ticket: Ticket;
@@ -163,7 +166,8 @@ type Happening =
     }
   // a run's answer, and the Break timer
   | { type: "run-ended"; ticket: Ticket; result: RunResult }
-  | { type: "run-failed"; ticket: Ticket; message: string; saved?: SavedRun } // saved: of the run's files, all the same
+  // saved: of the run's files, all the same
+  | { type: "run-failed"; ticket: Ticket; message: string; saved?: SavedRun }
   | { type: "break-timeout"; ticket: Ticket };
 /** at: Date.now(), stamped once, where the controller queues the event. */
 export type MachineEvent = Happening & { at: number };
@@ -200,7 +204,8 @@ export type Effect =
   | { do: "engine-gone" }
   | { do: "show-dialog"; dialog: "download" | "other-tab" }
   | { do: "close-dialog"; dialog: "download" | "other-tab"; focusEditor: boolean }
-  | { do: "add-reset-banner"; reason: string; kind: ResetKind; cause: CrashCause | null; run: RunHead | null } // run: the run this reset cut
+  // run: the run this reset cut
+  | { do: "add-reset-banner"; reason: string; kind: ResetKind; cause: CrashCause | null; run: RunHead | null }
   | { do: "add-store-banner"; cause: StoreCause }
   | { do: "say"; line: Line }
   | { do: "warn"; text: string };

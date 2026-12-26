@@ -15,7 +15,8 @@ export async function problems(site: string, editor: string, get: typeof fetch =
   // a redirect is not followed: a login page or another site in its place must not count as the page
   const load = async (url: string) => {
     try {
-      const res = await get(url, { redirect: "manual", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }); // a server that never answers must not hold the deploy group
+      // a server that never answers must not hold the deploy group
+      const res = await get(url, { redirect: "manual", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       if (res.status === 200) return res;
       out.push(`${url} answered ${res.status}`);
     } catch (e) {

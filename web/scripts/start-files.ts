@@ -112,7 +112,9 @@ export function writeStartFiles(
 
   writeFileSync(`${dir}/index.html`, text);
   writeFileSync(`${dir}/start-files.json`, JSON.stringify(list));
-  rmSync(`${dir}/snapshot/manifest.json`, { force: true }); // the build's records, not files of the site
+
+  // the build's records, not files of the site
+  rmSync(`${dir}/snapshot/manifest.json`, { force: true });
   rmSync(`${dir}/stage.json`, { force: true });
   return list;
 }

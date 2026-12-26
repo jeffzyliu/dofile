@@ -33,7 +33,8 @@ const take = (flag: string) => {
   return i < 0 ? undefined : rest.splice(i, 2)[1];
 };
 const dir = resolve(web, take("--dir") ?? `.shots/${port}/baseline`);
-const diffs = resolve(dir, "..", "diffs.jsonl"); // one line for each shot of the compare (spec: SHOTS_DIFFS)
+// one line for each shot of the compare (spec: SHOTS_DIFFS)
+const diffs = resolve(dir, "..", "diffs.jsonl");
 const nearMisses = resolve(dir, "..", "near-misses.txt");
 
 /** The states whose diff is 1 to its allowance: they passed, and a small real change is among them. */

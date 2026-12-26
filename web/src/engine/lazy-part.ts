@@ -225,7 +225,8 @@ export type UnpackPhase = "none" | "native" | "unpacking" | "unpacked" | "writte
 export type PartWork = {
   started: boolean; // `startup` was answered
   phase: UnpackPhase;
-  nativeRunning: boolean; // the browser's decoder is unpacking a copy, which the unpack may have left since
+  // the browser's decoder is unpacking a copy, which the unpack may have left since
+  nativeRunning: boolean;
   damagedOn: number | null; // the copy damage was found on, said or not
   useNative: (copy: number) => boolean;
   file: { size: number; raw: number };

@@ -99,7 +99,9 @@ const crashed: string[] = [];
 
 const runOne = async (file: string) => {
   const started = performance.now();
-  rmSync(`${out}/${basename(file)}.json`, { force: true }); // a result left by an earlier run would hide a crash
+
+  // a result left by an earlier run would hide a crash
+  rmSync(`${out}/${basename(file)}.json`, { force: true });
 
   const { code, timedOut } = await runChild(
     fileURLToPath(import.meta.url),

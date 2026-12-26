@@ -123,7 +123,8 @@ export interface Lifecycle {
 export interface Builds {
   cached(): Promise<boolean>;
   download(o: { onProgress?: (p: Progress) => void; signal?: AbortSignal }): Promise<Downloaded>;
-  build(): Promise<Build | null>; // the list, fetched fresh and checked (checkBuild); null for the normal start
+  // the list, fetched fresh and checked (checkBuild); null for the normal start
+  build(): Promise<Build | null>;
   forgetDownload(): Promise<void>;
   onGraphics?(listener: (p: GraphicsProgress) => void): () => void; // the tests' fakes have none
 }
@@ -144,7 +145,8 @@ export class EngineClient implements Reader, Lifecycle, Builds {
   declare wasm: object | null | undefined;
   declare lastId: number;
   #live: Live | null = null;
-  #startFailed = false; // a start failed in this page: the worker may have deleted a damaged file from the Cache
+  // a start failed in this page: the worker may have deleted a damaged file from the Cache
+  #startFailed = false;
   #graphics: GraphicsPart | null = null;
   #graphicsListeners = new Set<(p: GraphicsProgress) => void>();
 
@@ -278,7 +280,9 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       if (!this.snapshotURL || !this.caches) return false;
       const list = await this.fetchStartFiles();
       const name = `dofile-snapshot-${list.built}`;
-      if (!list.built || !(await this.caches.has(name))) return false; // has() first: open() would make an empty one
+
+      // has() first: open() would make an empty one
+      if (!list.built || !(await this.caches.has(name))) return false;
       const cache = await this.caches.open(name);
       for (const f of list.files) if (f.download && !(await cache.match(new URL(f.path, list.base).href))) return false;
 
@@ -383,7 +387,9 @@ export class EngineClient implements Reader, Lifecycle, Builds {
       let n = 0;
       for (;;) {
         const { done, value } = await reader.read();
-        stop.signal.throwIfAborted(); // a browser may still hand over what it had buffered: an aborted file is not kept
+
+        // a browser may still hand over what it had buffered: an aborted file is not kept
+        stop.signal.throwIfAborted();
         if (done) break;
         chunks.push(value);
         n += value.length;
@@ -533,7 +539,8 @@ export class EngineClient implements Reader, Lifecycle, Builds {
     let bytes: Uint8Array<ArrayBuffer> | null = null;
     let why = "";
     try {
-      if (fresh) await cache?.delete(part.url).catch(() => {}); // damaged: not read again, now or after a reload
+      // damaged: not read again, now or after a reload
+      if (fresh) await cache?.delete(part.url).catch(() => {});
       hit = await cache?.match(part.url);
       if (hit) bytes = new Uint8Array(await hit.arrayBuffer());
       else {
@@ -565,7 +572,8 @@ export class EngineClient implements Reader, Lifecycle, Builds {
 
   async #downloadGraphics(part: GraphicsPart, fetch: PartFetch, fresh: boolean): Promise<Uint8Array<ArrayBuffer>> {
     if (part.url.startsWith("file:")) {
-      const fsName = "node:fs/promises"; // Node only (the tests); a variable so the bundler leaves it alone
+      // Node only (the tests); a variable so the bundler leaves it alone
+      const fsName = "node:fs/promises";
       return new Uint8Array(await (await import(/* @vite-ignore */ fsName)).readFile(new URL(part.url)));
     }
 
@@ -651,7 +659,9 @@ export class EngineClient implements Reader, Lifecycle, Builds {
 
       const p = live.pending.get(data.id);
       if (!p) return;
-      if ("log" in data) return p.onLog?.(data.log); // a chunk of a running run's log: the call stays pending
+
+      // a chunk of a running run's log: the call stays pending
+      if ("log" in data) return p.onLog?.(data.log);
 
       live.pending.delete(data.id);
       if ("error" in data)

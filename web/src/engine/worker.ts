@@ -15,13 +15,15 @@ import { dispatcher, errorForPage as pageError } from "./worker-dispatch.ts";
 import { graphicsWorker } from "./worker-graphics.ts";
 
 declare global {
-  var dofileStore: MirrorStore | undefined; // in the Node tests, a stand-in for the store (test/node-worker.ts)
+  // in the Node tests, a stand-in for the store (test/node-worker.ts)
+  var dofileStore: MirrorStore | undefined;
 }
 // The DOM types make `self` a Window, which has no postMessage(message, transfer).
 declare const self: Window & typeof globalThis & { postMessage(message: unknown, transfer: Transferable[]): void };
 
 let py: SnapshotPy;
-let errnoCodes: Record<string, number> | undefined; // py's, read once: reading a name of a dead `py` throws
+// py's, read once: reading a name of a dead `py` throws
+let errnoCodes: Record<string, number> | undefined;
 let browser: Browser;
 let interrupt: Int32Array | null = null;
 let snapshotStart = false;
@@ -190,7 +192,8 @@ const table: OpTable = {
     queued: true,
     async handle({ name, runId }) {
       await booted;
-      if (runId !== resultsRunId) return { changed: true }; // the ops run in order: a run ahead of this one made newer results
+      // the ops run in order: a run ahead of this one made newer results
+      if (runId !== resultsRunId) return { changed: true };
       return JSON.parse(browser.matrix(name));
     },
   },
@@ -261,7 +264,8 @@ async function runNow({ code, fresh_locals, plot_theme }: { code: string } & Run
           self.postMessage({ id, log }),
         );
       } finally {
-        if (!pythonDied()) setInterruptBuffer(null); // it would throw, in place of the error that ended Python
+        // it would throw, in place of the error that ended Python
+        if (!pythonDied()) setInterruptBuffer(null);
       }
 
       result = JSON.parse(text);
