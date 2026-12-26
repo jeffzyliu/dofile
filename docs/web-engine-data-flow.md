@@ -44,7 +44,7 @@ Worker, and the dofile interpreter runs inside that Python. As a kitchen behind 
 ```mermaid
 flowchart TD
   M["Wiring, the only place that constructs<br/>main.tsx"]
-  V["Views: buttons, editor, log<br/>app/*.tsx"]
+  V["Views: buttons, editor, log<br/>app/views/, app/ui/"]
   ST["State: one module of signals per owner<br/>app/state/"]
   RUN["Run controller<br/>app/controllers/run.ts"]
   ENG["Engine controller<br/>app/controllers/engine.ts"]
@@ -92,19 +92,20 @@ What each file owns and talks to: section 2.2.
 
 ## 2.1 Conventions you need first
 
-- **TypeScript everywhere.** `engine/`, `app/*.ts` and the tests are `.ts` files that Node runs by removing the types:
+- **TypeScript everywhere.** `engine/`, `app/`'s `.ts` files and the tests are files that Node runs by removing the types:
   imports spell the `.ts` extension and only erasable syntax is used (`npm run check` enforces it). `engine/` has no
-  framework and no DOM, and never imports `app/`. `app/*.ts` controllers import `@preact/signals-core`. Only `.tsx` views
-  import Preact, and no `.ts` file imports a `.tsx`.
+  framework and no DOM, and never imports `app/`. The state modules and controllers import `@preact/signals-core`. Only
+  `views/` and `ui/` import Preact, and no `.ts` file imports a `.tsx`.
 - **One machine decides.** `engine/machine.ts` holds the sixteen states, the events, the effects and
-  `transition(machine, event)`, one pure function with no clock, timer or signal that imports only types. No counter, flag
-  or comparison of state names outside it decides a state. SPEC section 5's transition matrix is generated from it, and a
+  `transition(machine, event)`, one pure function with no clock, timer or signal that imports only types. No counter or flag
+  outside it decides a state. SPEC section 5's transition matrix is generated from it, and a
   test compares the two.
 - **Signals.** `signal(x)` is an observable cell (`.value` reads and writes); a component that reads `.value` re-renders on
   change. A signal with one owner is a `ReadonlySignal`: views cannot assign it, and its owner writes it through a writer
   object (`engineWriter`, `runWriter`, `filesWriter`) that only the owner imports.
 - **Views never touch the transport or the machine.** They call controller actions (`engine.start()`, `run.runCode()`) and
-  read signals. The one exception by design is the file store, which views call directly.
+  read signals. The one exception by design is the file store, which views read directly; every
+  write goes through a turn (`app/controllers/file-turns.ts`).
 - **Errors are classified by fields, never by text.** Transport errors carry `kind`
   (`failed | failed-twice | updated | reset | stopped | no-engine | op`), plus `reason` and the worker's error `name`.
   Messages are for the console.
@@ -117,7 +118,7 @@ What each file owns and talks to: section 2.2.
 | Layer | File | Owns | Talks to |
 |---|---|---|---|
 | Wiring | `main.tsx` | nothing durable; builds the one transport and engine lock, connects the controllers (`connectFiles`, `connectRun`, `connectEngine`), starts the page's effects (`startTheme()`, `startClock()`, `startDocuments()`) and calls `open()`. Nothing else constructs or connects | everything, once, at load |
-| Views | `app/**/*.tsx` | nothing durable | controllers, `state/`, `store` |
+| Views | `app/views/`, `app/ui/` | nothing durable | controllers, `state/`, `store` |
 | State | `app/state/` | all signals | nobody |
 | Run controller | `app/controllers/run.ts`: runs code, stores what a run leaves; reads no engine state | `log`, `lastRun`, `results`, `macros`, `data`, `rows`, `memory`, `graphs`, `history` | engine controller (`run`, `call`), `files.ts` |
 | Engine controller | `app/controllers/engine.ts`: the machine's one caller; feeds events in, performs the effects, writes `engine` from the machine's state | `engine`, the reset banner, the Break timer and the download's abort handle | machine, transport, engine lock, `files.ts`, `run.ts` (through its handlers) |
