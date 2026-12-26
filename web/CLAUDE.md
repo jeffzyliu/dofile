@@ -46,8 +46,7 @@ before a rename: a rule for the old name would pass without checking anything.
   `// biome-ignore format:` line above.
 - **State** has one module of signals per owner, in `src/app/state/`. Either a controller owns it (read-only exports and one
   `...Writer` object) or the module does (private signals and functions that write them). The open tabs are the exception:
-  `controllers/documents.ts` keeps one record per tab, and a tab changes only through its functions. Views read signals and call
-  the controllers' actions. A type a view needs lives in `src/app/types.ts`.
+  `controllers/documents.ts` keeps one record per tab, and a tab changes only through its functions. A type a view needs lives in `src/app/types.ts`.
 - **Views.** What two views need goes down a layer (`ui/`, `controllers/`, `state/`, `lib/`), or `App.tsx` hands one view to
   another as a prop. Dialogs and banners go through the registries `views/dialogs/index.tsx` and `views/banners/index.tsx`. A
   phone piece sits next to its desktop counterpart, and components read `isPhone` rather than take a `phone` prop. Toolbar buttons
@@ -63,8 +62,10 @@ before a rename: a rule for the old name would pass without checking anything.
 - **Test-only code is `src/app/dev/`**, loaded only with `?test` (`?kblog` for the keyboard log). A spec that needs the hook
   `window.__dofile` or `<html data-engine>` opens with `?test`; `?test=manual` starts no engine until the test calls `start()`, and
   the sample needs `?sample` too. Set up the page's state with the helpers in `e2e/seed.ts`, not a signal written in the spec.
+  Only `dev/` writes the hook or `data-engine`, and a spec takes the hook's type from `e2e/hook.ts`.
   The store is blocked until the tab lock answers: wait for `!store.blocked` before a write.
-- **e2e:** a context or page a test makes itself needs `keepFiles(context)` or `retryFirstGoto(page)` (`e2e/fixtures.ts`). To assert
+- **e2e:** a context a test makes itself needs `keepFiles(context)`, a page `retryFirstGoto(page)`. They are in `e2e/fixtures.ts`, as
+  are the helpers several specs share. To assert
   that a late focus or write did not happen, wait for the event it would follow, then `settle(page)`: it covers tasks, microtasks,
   effects and frames (and, with `{ store: true }`, the store's own order), not a timer over about 50 ms. A fixed sleep stays only
   where a run must go on (Break's loop) or where a run, dialog or download must not start.
@@ -79,8 +80,8 @@ before a rename: a rule for the old name would pass without checking anything.
   journal is the only way a page change reaches `/work`**: never write a file through the worker alone. A run's changes are found by
   modification time **and** size; do not drop either. Contract: SPEC section 7.
 - **One browser tab owns the files and the engine** (`src/engine/lock.ts`). A tab without the lock starts no worker and writes nothing.
-- **Errors from `client.ts` carry a `kind`** (`ClientError` in `src/engine/types.ts`), and the worker's answers a `name` and `type`.
-  Keep these on a new failure path: the page decides from them, never from the text.
+- **Errors from `client.ts` carry a `kind`** (`ClientError` in `src/engine/types.ts`), and the worker's answers a `name`, a `type` and, for a
+  failed run, `saved` (its files). Keep these on a new failure path: the page decides from them, never from the text.
 - **The Web Worker is built as one file** (`inlineDynamicImports` in `vite.config.ts`): a chunk that imports the worker's entry made
   iOS Safari run it twice.
 - **No pandas in the page**, so `export sasxport` is rc 199 there (ODT-32), and cases 1701 and 1911 are a strict xfail in

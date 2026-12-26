@@ -14,7 +14,7 @@ paths:
 
 ## Exports
 
-Exports come last in a file, after the private types, state and helpers. **The file's logic comes first,** so where that
+A file exports inline, in one block at its end, after the private types, state and helpers. **The file's logic comes first,** so where that
 order would break it up:
 
 - a file meant to be read from top to bottom keeps its order, with each helper beside what it serves, and says so;
