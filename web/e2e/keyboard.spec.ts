@@ -8,6 +8,7 @@ import { expect, test, twoFrames, unblocked } from "./fixtures.ts"; // storage k
 import { seedGraphs, showPhoneView } from "./seed.ts";
 
 const PHONE = { width: 390, height: 844 };
+const KBLOG_ID = "kblog"; // the overlay's id (app/dev/keyboard-log.ts)
 /** The editor page at a phone's size with the test hook and no engine, `query` added to the URL. */
 async function open(page: Page, query = "") {
   await page.setViewportSize(PHONE);
@@ -32,7 +33,7 @@ test("the keyboard's layout: with the keyboard open, .app is the visible area fr
   page,
 }) => {
   await open(page);
-  await expect(page.locator("#kblog")).toHaveCount(0);
+  await expect(page.locator(`#${KBLOG_ID}`)).toHaveCount(0);
   await showPhoneView(page, "log", { toast: "Saved analysis.do" });
   await keyboard(page, 400);
   await twoFrames(page);
@@ -90,22 +91,22 @@ test("a tap on the phone's command line focuses it without scrolling the page, t
 
 test("?kblog: the overlay lists the events, takes no taps, and is not there without the flag", async ({ page }) => {
   await open(page, "&kblog");
-  const log = page.locator("#kblog");
+  const log = page.locator(`#${KBLOG_ID}`);
   await expect(log).toBeVisible();
   await expect(log).toContainText("start");
   // the taps go through it, to what is under it
-  const through = await page.evaluate(() => {
-    const box = document.getElementById("kblog")!.getBoundingClientRect();
+  const through = await page.evaluate((id) => {
+    const box = document.getElementById(id)!.getBoundingClientRect();
     const under = document.elementFromPoint(box.left + box.width / 2, box.top + 5);
-    return { pointer: getComputedStyle(document.getElementById("kblog")!).pointerEvents, under: under?.id ?? "" };
-  });
+    return { pointer: getComputedStyle(document.getElementById(id)!).pointerEvents, under: under?.id ?? "" };
+  }, KBLOG_ID);
   expect(through.pointer).toBe("none");
-  expect(through.under).not.toBe("kblog");
+  expect(through.under).not.toBe(KBLOG_ID);
   // a focus is listed
   await showPhoneView(page, "log");
   await page.getByRole("textbox", { name: "Command" }).focus();
   await expect(log).toContainText("focusin");
-  expect(await page.evaluate(() => document.activeElement?.id)).not.toBe("kblog");
+  expect(await page.evaluate(() => document.activeElement?.id)).not.toBe(KBLOG_ID);
 });
 
 // With the keyboard open, the editor's caret is scrolled above it, at once when the keyboard is first seen (and again
