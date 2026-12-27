@@ -90,12 +90,10 @@ left for later: `docs/web-audit-redesigns.md`.
   `docs/icebox.md`, "Accessibility".
 - **Engine code** (done: #86, #87): step 3.5's three gaps, a lost Break and two store failures that were not shown.
 - **Build:** code splitting of the main chunk (step 4 C 20; 562 kB raw, 191 kB gzip on 2026-11-13, over Vite's 500 kB warning).
-- **To verify or check:** the off controls' contrast (#26: Load, Import and help links at 0.45 opacity measure 2.2 to 3.8 to 1);
-  a held Enter on a banner button that hands the focus to the editor ("Try again", "Run the file again"), whose repeats may type
-  newlines into CodeMirror; #37's unchecked items (Cmd+Enter in a `<select>`, the 1 px ring's contrast, the status bar's fit at
-  1200 px); the UI round's nice-to-haves 6 (IME `isComposing`), 8 (ring contrast) and 9 (the `.log` focus ring's radius and its
-  off-screen bottom edge). The #26 and #30 review nice-to-haves were dropped (their reports were deleted): the audit reads that
-  code.
+- **To verify or check** (done, 2026-12-26). Fixed: a held Enter on a button that hands the focus to the editor typed blank lines
+  there, and the log's focus ring lost its bottom edge. Nothing to do: the app has no `<select>`, the rings' contrast is well
+  over 3 to 1, a test covers the status bar at 1200 px, and `isComposing` is handled. Left as it is: the off controls at 0.45
+  opacity (WCAG exempts disabled controls).
 - **Tests:** what the tests do not cover (the views are tried only by e2e; `check-pytest` and `check-numeric` run by hand);
   one Playwright test of a streamed run in a real browser (step 1 checked streaming in Node only); Tab out of the open ⋯ menu
   at phone width (`e2e/shell.spec.ts` checks the desktop only). New specs import `test` from `e2e/fixtures.ts`.

@@ -1,5 +1,5 @@
 import type { StateEffect } from "@codemirror/state";
-import { EditorState, Prec } from "@codemirror/state";
+import { EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { signal } from "@preact/signals-core";
 import type { RefObject } from "preact";
@@ -23,21 +23,10 @@ const runKey = () => {
   runByKey();
   return true;
 };
-const keys = [
-  keymap.of([
-    { key: "Ctrl-Enter", run: runKey },
-    { key: "Meta-Enter", run: runKey },
-  ]),
-  Prec.highest(
-    EditorView.domEventHandlers({
-      keydown: (e) => {
-        if (!(e.repeat && e.key === "Enter" && (e.ctrlKey || e.metaKey))) return false;
-        e.preventDefault();
-        return true;
-      },
-    }),
-  ),
-];
+const keys = keymap.of([
+  { key: "Ctrl-Enter", run: runKey },
+  { key: "Meta-Enter", run: runKey },
+]);
 
 const emptyState = EditorState.create({ doc: "", extensions: [EditorState.readOnly.of(true)] });
 
@@ -88,6 +77,32 @@ function onRunKey(e: KeyboardEvent) {
   if (!e.repeat) runByKey();
 }
 
+/**
+ * An Enter still held from the button that moved the focus here types no lines, and a held Ctrl or Cmd+Enter runs once.
+ * It listens on the host, ahead of CodeMirror, which on iOS sends an Enter again as a new press.
+ */
+function ignoreHeldEnterIn(host: HTMLElement) {
+  let enterBeganHere = false;
+  const onFocus = () => {
+    enterBeganHere = false;
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== "Enter") return;
+    if (!e.repeat) enterBeganHere = true;
+    if (!e.repeat || (enterBeganHere && !e.ctrlKey && !e.metaKey)) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  host.addEventListener("focusin", onFocus, true);
+  host.addEventListener("keydown", onKeyDown, true);
+  return () => {
+    host.removeEventListener("focusin", onFocus, true);
+    host.removeEventListener("keydown", onKeyDown, true);
+  };
+}
+
 function mount(host: HTMLElement, view: RefObject<EditorView | null>) {
   const v = new EditorView({ parent: host, state: emptyState });
   view.current = v;
@@ -124,7 +139,9 @@ function mount(host: HTMLElement, view: RefObject<EditorView | null>) {
   });
 
   addEventListener("keydown", onKey);
+  const allowHeldEnter = ignoreHeldEnterIn(host);
   return () => {
+    allowHeldEnter();
     detach();
     v.scrollDOM.removeEventListener("scroll", onScroll);
     removeEventListener("keydown", onKey);

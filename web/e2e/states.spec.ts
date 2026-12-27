@@ -10,6 +10,7 @@ import {
   putFiles,
   ready,
   retryFirstGoto,
+  settle,
   startEngine,
   statusBar,
   test,
@@ -852,6 +853,35 @@ test("a hint's help link pressed while a run is on or a start is on its way says
     await expect(toast, name).toHaveText(words);
   }
   expect(await page.evaluate(() => window.__dofile.state.history.value)).toEqual([]);
+});
+
+test("an Enter held on a button that moves the focus into the editor types no lines there; one pressed in the editor does", async ({
+  page,
+}) => {
+  const lineCount = () => page.locator(".cm-line").count();
+
+  await page.evaluate(() => window.__dofile.store.write("held.do", new TextEncoder().encode("display 1")));
+  if (isPhone(page)) await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Files" }).click();
+  await page
+    .getByRole("tree", { name: "Files" })
+    .getByRole("treeitem", { name: /^held\.do/ })
+    .click();
+  await expect(page.locator(".cm-content")).toHaveAttribute("aria-label", "Editor: held.do");
+  await showEngine(page, { s: "failed", reason: "unknown", detail: "cause", message: "words" });
+
+  await page.locator(".banner").getByRole("button", { name: "Try again" }).focus();
+  await page.keyboard.down("Enter");
+  await expect(page.locator(".cm-content")).toBeFocused();
+  await page.keyboard.down("Enter");
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await settle(page);
+  expect(await lineCount(), "the button's Enter").toBe(1);
+
+  await page.keyboard.down("Enter");
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect.poll(lineCount, "the editor's own Enter").toBe(3);
 });
 
 test("a held Enter on a Run button presses it once: the repeats of the key click nothing (the toolbar's Run, the phone's Run, the command line's Start engine and Run command)", async ({
