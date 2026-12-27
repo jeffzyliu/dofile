@@ -139,6 +139,8 @@ test("the layout: desktop panes or the phone's views; the theme button cycles an
   await expect(menu.getByRole("menuitem", { name: "Download all (.zip)" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(menu.getByRole("menuitemcheckbox", { name: "Wrap lines" })).toBeFocused();
+  await page.keyboard.press("d");
+  await expect(menu.getByRole("menuitem", { name: "Download all (.zip)" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(more).toBeFocused();

@@ -98,7 +98,8 @@ Files and the editor work in every engine state except `other-tab` (section 5).
   and the folder never both look selected (`aria-current`; in forced colors a Highlight outline). A tap on a file opens it and makes its folder current; a tap on the empty space under the rows makes the
   top current (the way back on a phone, where the Files head is hidden). Folding the current folder, or a folder above it, makes
   the folded folder's parent current (Left on a current top-level folder: the top). Up, Down, Home, End, Right and Left move or
-  fold only and select nothing.
+  fold only and select nothing, and a letter moves to the next row that starts with it. A row says its position among its
+  siblings; an empty folder has no `aria-expanded`.
 - **Upload:** the Upload link, "Upload files", "Upload a folder", or a drop anywhere; folder paths are kept. A name that exists asks (3.10).
   Replacing the open file reloads it in the editor (`F 3.3`). P1 stores a .zip as one file. Uploads run one at a time, a
   name clash never replaces another dialog (it waits for it to close), and a drop while a dialog is open, or while another
@@ -1464,7 +1465,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   opener has left the page, to the editor or "More actions" (`state/focus-targets.ts` `focusStable`), after the timers its answer
   set and only for a focus left on nothing, so it moves once (`ui/focus/modal-trap.ts` `useModalTrap`, which the full-size view uses too); a bottom sheet
   under 700 px); `MenuButton` and `openMenu({label, items, anchor | at})` (one menu at a time, in the top layer, arrows,
-  Home, End (the menu owns its active item, a position among all its items; an item takes the focus from its own render), Esc returns focus, Tab closes and moves on from the trigger; an item is `{label, onSelect | href, hint,
+  Home, End and an item's first letter (the menu owns its active item, a position among all its items; an item takes the focus from its own render), Esc returns focus, Tab closes and moves on from the trigger; an item is `{label, onSelect | href, hint,
   danger, disabled, keepOpen}` or `"rule"`; `keepOpen` leaves the menu open with the focus on the item, as the phone's
   "Theme: ◐ System" does to cycle the theme; `items` may be a function, called at each render of the open menu, so the
   signals it reads keep the labels current); `Tablist` (roving focus, arrows select; `tabpanelProps(prefix, id)` for the panel);
