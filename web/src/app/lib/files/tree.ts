@@ -13,6 +13,9 @@ export interface Row {
   dir: boolean;
   size: number;
   expanded?: boolean; // folders only
+  isEmpty: boolean; // a folder with nothing in it
+  position: number; // among its siblings, 1-based
+  siblingCount: number; // itself too
 }
 
 export const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
@@ -51,8 +54,17 @@ export function treeRows(files: FileInfo[], folded: ReadonlySet<string> = new Se
     const here = (children.get(dir) ?? []).sort(
       (a, b) => Number(b.dir) - Number(a.dir) || byName(baseName(a.path), baseName(b.path)),
     );
-    for (const f of here) {
-      const row: Row = { path: f.path, name: baseName(f.path), depth, dir: f.dir, size: f.size };
+    for (const [i, f] of here.entries()) {
+      const row: Row = {
+        path: f.path,
+        name: baseName(f.path),
+        depth,
+        dir: f.dir,
+        size: f.size,
+        isEmpty: f.dir && !children.has(f.path),
+        position: i + 1,
+        siblingCount: here.length,
+      };
       if (f.dir) row.expanded = !folded.has(f.path);
       rows.push(row);
       if (f.dir && row.expanded) walk(f.path, depth + 1);

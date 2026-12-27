@@ -31,14 +31,12 @@ To weigh first in the post-merge review:
   screen-reader user may have no way to it. Left because a control inside a `treeitem` would be nested. 2026-11-11.
 
 The rest:
-- **The tree's rows say no position.** Its flat rows (`TreeRow`) have `aria-level` but no `aria-setsize` or
-  `aria-posinset`, and the tree has no typeahead (a letter moves nowhere). 2026-11-11.
 - **Delete in the tree.** After a delete the focus goes to the open file's row, else the first row (`views/dialogs/FileDialogs.tsx`
   `focusTree` once the list is read again, the tree's `tabbable`), not the deleted row's neighbour; a row has no Delete key (only its menu). 2026-11-11.
 - **Rename in the tree.** The rename field sits inside the `treeitem` (`RenameField`); leaving it with a name that cannot be
   used cancels the rename and says nothing (its `onBlur`). Enter with such a name says why. 2026-11-11.
-- **Tree states.** Folders never have `aria-selected`, and an empty folder has `aria-expanded` (`TreeRow`). 2026-11-11.
-- **Menu keys.** `ui/controls/Menu.tsx` has no typeahead; the arrows skip disabled items; a menu whose items were all disabled would
+- **Tree states.** Folders never have `aria-selected` (`TreeRow`). 2026-11-11.
+- **Menu keys.** in `ui/controls/Menu.tsx` a letter finds no item whose label is not plain text (the phone's file dropdown); the arrows skip disabled items; a menu whose items were all disabled would
   take no focus, so Esc would not reach it (no current menu has all its items disabled); a key hint is part of the item's
   name ("Rename F2"), not `aria-keyshortcuts`. 2026-11-11.
 - **Tabs.** Up and Down also move in the horizontal `Tablist`; `tabpanelProps` sets no `tabindex`; the open-file tabs

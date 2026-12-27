@@ -83,6 +83,21 @@ test("treeRows: folders first, then files, by name (numbers in order, case ignor
   assert.equal(T.treeRows(files, new Set(["data"]))[0].expanded, false);
 });
 
+test("treeRows: each row's position among its siblings; only a folder with nothing in it is empty, a folded one is not", () => {
+  const files = [info("data/a.do"), info("data/b.do"), info("new", 0, true), info("c.do")];
+  const about = (folded: string[]) =>
+    T.treeRows(files, new Set(folded)).map((r) => [r.path, r.position, r.siblingCount, r.isEmpty]);
+
+  assert.deepEqual(about([]), [
+    ["data", 1, 3, false],
+    ["data/a.do", 1, 2, false],
+    ["data/b.do", 2, 2, false],
+    ["new", 2, 3, true],
+    ["c.do", 3, 3, false],
+  ]);
+  assert.deepEqual(about(["data"])[0], ["data", 1, 3, false]);
+});
+
 test("names and paths: sizes, a free name, what is wrong with a new name (a control character too), tab labels, row counts", () => {
   assert.deepEqual([0, 999, 1000, 41_200, 999_499, 999_500, 1_234_567, 48_600_000, 2_500_000_000].map(formatSize), [
     "0 B",

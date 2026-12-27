@@ -72,7 +72,11 @@ test("the tree: folders first with their levels, sizes, folding by keyboard; Ent
   await expect(items.nth(0)).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await expect(items.nth(0)).toBeFocused();
-  await page.keyboard.press("End");
+  await expect(items.nth(0)).toHaveAttribute("aria-setsize", "2");
+  await expect(row(page, /^a\.do/)).toHaveAttribute("aria-posinset", "2");
+  await page.keyboard.press("w");
+  await expect(row(page, /^wages\.dta/)).toBeFocused();
+  await page.keyboard.press("a");
   await expect(row(page, /^a\.do/)).toBeFocused();
 
   await page.keyboard.press("Enter");
