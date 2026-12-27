@@ -49,7 +49,7 @@ the maintainer's post-merge review (a table in the history).
 | **PyPI release**: a non-pre-release, so `pip install dofile` works; it comes before the launch, since the landing page tells people to run `pip install dofile`. Trusted Publishing, no stored token ([releasing.md](releasing.md)) | phase 2 step 7 | pre-release only |
 | **Launch**: the domain (`dofile.dev`, bought; the split is built and deployed), Chrome, Firefox and Safari on desktop and phone, a link from the README | phase 2 step 10 | open |
 | **Lazy matplotlib** (experiment, [lazy-matplotlib.md](lazy-matplotlib.md)) | phase 2 step 4a | not started, no code |
-| **Later UI work** (8 items, below) | "After step 6: later UI work" | items 1, 7 and 8 built; the rest not started |
+| **Later UI work** (8 items, below) | "After step 6: later UI work" | items 1, 3, 7 and 8 built; the rest not started |
 
 Done (in the history): phase 2 steps 1 to 5, 4b to 4e, 8 (landing page, sample, clean-room check; #18) and 9 (CI and deploy);
 prototype 1 steps 0 to 5 and 3.5.
@@ -157,7 +157,7 @@ run first", was dropped: the queued run is gone, #26).
    run; an unknown command only warns ("No, warn only"). The same for the command line. It would replace the paste heuristics
    `opensComment` and `opensBlock` (step 4 B 3, C 11) and bears on A 5's multi-line command line. Command names can come from
    `src/stata/commands.json`; argument checks need the engine's parser (not stage 1).
-3. **Reorder the editor's tabs by dragging** (review decision 21, accepted): no drag by touch.
+3. **Reorder the editor's tabs by dragging:** built (SPEC 3.2).
 4. **Move files:** a "Move…" with a typed path first, drag in the file tree later (review decision 21: no drag by touch). Move
    refuses a name that exists.
 5. **Rename from a right click on an editor tab** (review decision 21): a tab's Rename uses the Move dialog.

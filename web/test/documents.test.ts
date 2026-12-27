@@ -43,6 +43,23 @@ test("addText and addDta open tabs at the end, each text tab with its document f
   assert.equal(D.textOf("w.dta"), null);
 });
 
+test("moveTab: the tab takes its new place, and the active tab and the unsaved text stay", () => {
+  for (const path of ["a.do", "b.do", "c.do"]) D.addText(path, "x");
+  D.activate("a.do");
+  type("a.do", 0, "y");
+  const paths = () => D.tabs.value.map((t) => t.path);
+
+  D.moveTab("a.do", 2);
+  assert.deepEqual(paths(), ["b.do", "c.do", "a.do"]);
+  assert.equal(D.activeTab.value, "a.do");
+  assert.equal(D.textOf("a.do"), "yx");
+
+  D.moveTab("c.do", 0);
+  assert.deepEqual(paths(), ["c.do", "b.do", "a.do"]);
+  D.moveTab("gone.do", 0);
+  assert.deepEqual(paths(), ["c.do", "b.do", "a.do"]);
+});
+
 test("a file's form is kept: the editor's text has \\n and no BOM, textOf gives it back as the file had it", () => {
   D.addText("win.csv", "﻿a\r\nb\r\n");
   assert.equal(D.stateOf("win.csv")!.doc.toString(), "a\nb\n");

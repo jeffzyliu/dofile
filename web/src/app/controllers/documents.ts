@@ -249,6 +249,14 @@ export function activate(path: string): void {
   if (d) active.value = d;
 }
 
+/** `to`: the tab's new place, 0-based. */
+export function moveTab(path: string, to: number): void {
+  const d = find(path);
+  if (!d) return;
+  const rest = records.peek().filter((x) => x !== d);
+  records.value = [...rest.slice(0, to), d, ...rest.slice(to)];
+}
+
 export function close(path: string): void {
   setAside([path]).close();
 }

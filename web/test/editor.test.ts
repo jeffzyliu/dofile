@@ -8,6 +8,7 @@ import type { LastRun, RunHead } from "#app/types.ts";
 import { CSV_COLORS, csvFields } from "#app/lib/editor/csv.ts";
 import { lineDeleted, onLastRun, onRunStart } from "#app/lib/editor/error-mark.ts";
 import { editorText, fileText, followVersion, formOf, savedForm } from "#app/lib/editor/ran-over.ts";
+import { tabPlace } from "#app/lib/editor/tab-order.ts";
 import { classify, hintParts, plainLog, runError } from "#app/lib/log/classify.ts";
 import {
   jumpLine,
@@ -1128,4 +1129,30 @@ test("roveKey leaves alone a key with Alt, Ctrl or Cmd (Alt+Left is Back), keeps
     assert.equal(roveKey(press(key), 1, 3, { axis: "both", wrap: true }), null, key);
   assert.equal(roveKey(press("Home"), -1, 0, { axis: "both", wrap: true }), null, "no places");
   assert.equal(roveKey(press("ArrowDown"), 0, 0, { axis: "y", wrap: false }), null, "no places");
+});
+
+test("tabPlace: past a neighbour's middle the tab takes its place, past several at once too, and it never swaps back under a still pointer", () => {
+  const boxes = (...widths: number[]) =>
+    widths.map((width, i) => {
+      const left = widths.slice(0, i).reduce((sum, w) => sum + w, 0);
+      return { left, right: left + width };
+    });
+  const even = boxes(100, 100, 100);
+  assert.deepEqual(
+    [0, 149, 151, 251, 999].map((x) => tabPlace(even, 0, x)),
+    [0, 0, 1, 2, 2],
+  );
+  assert.deepEqual(
+    [299, 151, 149, 49, -50].map((x) => tabPlace(even, 2, x)),
+    [2, 2, 1, 0, 0],
+  );
+
+  for (const [a, b] of [
+    [40, 200],
+    [200, 40],
+  ]) {
+    const passed = Array.from({ length: 241 }, (_, x) => x).filter((x) => tabPlace(boxes(a, b), 0, x) === 1);
+    assert.ok(passed.length > 0);
+    for (const x of passed) assert.equal(tabPlace(boxes(b, a), 1, x), 1, `${a} and ${b} at ${x}`);
+  }
 });
