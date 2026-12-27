@@ -230,7 +230,9 @@ Files and the editor work in every engine state except `other-tab` (section 5).
   (`aria-disabled` and read-only, not `disabled`: a field that has the focus when a start fails keeps it),
   with the hint "Start the engine to run code" as its placeholder, a dashed border, `cursor: not-allowed` and a muted (not accent) focus ring, so the hint shows only while the field is empty.
   Enter in the off field says the hint in a toast. Turning the field off never changes its text: a typed draft stays, greyed, and is usable when the engine is back. The
-  hint and the draft are the muted color at full opacity (the text contrast, 4.5), not the disabled opacity. The
+  hint and the draft are the muted color at full opacity (the text contrast, 4.5), not the disabled opacity.
+  **`cls`** clears the log and the graphs as "Clear log" does, without asking, and is added to the history. The page does
+  it, not the engine, so it works during a run and while the engine starts; in a do-file `cls` does nothing. The
   button is then "Start engine" (what the toolbar's does), in words on a phone too: no width is reserved for it, so
   the phone's button is the 44 px icon with an engine and wider without one, and the field takes what is left. A paste
   into the field with no engine is an ordinary paste. The log's `help x` links are off then (`aria-disabled` and
@@ -1117,7 +1119,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
     `requestRun` does (`Requested` in run.ts). `how` is `"started"` when the command runs now (`ready`); only then is it
     added to `history` (not twice in a row), also when the run ends in an error, and the command line clears its field.
     `"refused"` in any other state (the page load: `checking-lock`, `checking-cache`; a start or a run in
-    progress; no engine, where the views offer no run) and for an empty command. When it did not start, `history`
+    progress; no engine, where the views offer no run) and for an empty command. `"cleared"` for `cls`, in any state. When it did not start, `history`
     is unchanged and the text stays in the field. `done` is the run's result once it has run (after the after-run reads),
     or null at once when it did not start. Nothing is held for later: no run waits for the engine.
   - `files.ts` owns `files`, `fresh`, `persisted`, the download-failed banner (below) and the storage banner (S 19: once per visit, when `persisted` is false

@@ -47,9 +47,9 @@ the maintainer's post-merge review (a table in the history).
 | **Two origins**: `dofile.dev` and `app.dofile.dev` | prototype 1 step 6 (deployment) | built, first deploy still to run |
 | **Verification and phone pass**: the verification list below, a real-phone pass, the Safari storage re-check | prototype 1 step 7 | not started |
 | **PyPI release**: a non-pre-release, so `pip install dofile` works; it comes before the launch, since the landing page tells people to run `pip install dofile`. Trusted Publishing, no stored token ([releasing.md](releasing.md)) | phase 2 step 7 | pre-release only |
-| **Launch**: the domain (`dofile.dev`, bought; the split is built, not yet deployed), Chrome, Firefox and Safari on desktop and phone, a link from the README | phase 2 step 10 | open |
+| **Launch**: the domain (`dofile.dev`, bought; the split is built and deployed), Chrome, Firefox and Safari on desktop and phone, a link from the README | phase 2 step 10 | open |
 | **Lazy matplotlib** (experiment, [lazy-matplotlib.md](lazy-matplotlib.md)) | phase 2 step 4a | not started, no code |
-| **Later UI work** (8 items, below) | "After step 6: later UI work" | items 1 and 8 built; the rest not started |
+| **Later UI work** (8 items, below) | "After step 6: later UI work" | items 1, 7 and 8 built; the rest not started |
 
 Done (in the history): phase 2 steps 1 to 5, 4b to 4e, 8 (landing page, sample, clean-room check; #18) and 9 (CI and deploy);
 prototype 1 steps 0 to 5 and 3.5.
@@ -165,8 +165,7 @@ run first", was dropped: the queued run is gone, #26).
 5. **Rename from a right click on an editor tab** (review decision 21): a tab's Rename uses the Move dialog.
 6. **Hold back the presentation of very quick operations** (about 100 ms), so buttons, the status bar and the running banner do
    not flash; the internal state is unchanged. Placed here by review decision 9; covers step 4 C 2 and the "Running…" flash.
-7. **`cls`** at the command line clears the log (review decision 20, accepted): no confirmation; it clears the graphs too, like
-   Clear log; it works during a run; command line only (in a do-file it stays an error, with a hint). `clear` keeps its meaning.
+7. **`cls`** at the command line clears the log: built (SPEC 3.5).
 8. **Remember the open tabs across reloads:** built (SPEC 3.2).
 
 Deferred to prototype 2 (decided 2026-11-10): the Help tab; highlighters for .py, .R, .tex, .sql and .yaml; the

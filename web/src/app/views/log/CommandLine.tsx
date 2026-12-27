@@ -11,7 +11,7 @@ import { isPhone } from "#app/state/layout.ts";
 import { showToast } from "#app/state/notices.ts";
 import { history } from "#app/state/run.ts";
 
-import { runCommand } from "#app/controllers/run.ts";
+import { isClearCommand, runCommand } from "#app/controllers/run.ts";
 import { startEngine, startHint, startOffer } from "#app/controllers/start.ts";
 
 import { Icon } from "#app/ui/controls/Icon.tsx";
@@ -41,7 +41,7 @@ function sayRefused() {
 }
 
 function submit() {
-  if (runCommand(field.value).how === "started") {
+  if (runCommand(field.value).how !== "refused") {
     field.value = "";
     recalled.index = -1;
   } else if (field.value.trim()) {
@@ -55,7 +55,7 @@ export function CommandLine() {
 
   const offer = startOffer(engine.value);
 
-  const busy = offer === null && !takesRun(engine.value);
+  const busy = offer === null && !takesRun(engine.value) && !isClearCommand(field.value);
 
   const onKey = (e: KeyboardEvent) => {
     if (isComposingKey(e)) return;

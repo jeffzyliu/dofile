@@ -237,6 +237,31 @@ test("runCommand: added to history (not twice in a row), run as a command with t
   assert.equal(await empty.done, null);
 });
 
+test("runCommand: cls clears the log and the graphs, during a run too, and starts none; with other words it is a command", async () => {
+  await readyEngine();
+  const graph = { n: 1, png: "P", theme: "light", from: "run" } as const;
+  writable(S.graphs).value = [graph];
+
+  const run = runCommand("summarize");
+  client.latestRun.onLog("1\n");
+  assert.equal(runCommand(" cls ").how, "cleared");
+  assert.deepEqual(S.graphs.value, []);
+  assert.deepEqual(
+    logItems().map((i) => i.t),
+    ["head", "text"],
+    "the running command's text stays, so the rest of its log still arrives",
+  );
+  assert.deepEqual(S.history.value, ["summarize", "cls"]);
+  assert.equal(client.worker.runs.length, 1);
+
+  client.latestRun.done.resolve(result());
+  await run.done;
+  const again = runCommand("cls x");
+  assert.equal(again.how, "started");
+  client.latestRun.done.resolve(result());
+  await again.done;
+});
+
 test("runCommand: a command that does not run is not in history (so the field keeps it): refused, with no engine too, where it opens no prompt; one that runs is, an error too", async () => {
   setUp();
   engine.open();
