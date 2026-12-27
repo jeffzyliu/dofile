@@ -142,7 +142,7 @@ Files and the editor work in every engine state except `other-tab` (section 5).
 
 - **The open tabs come back on the next visit** (`controllers/open-tabs.ts`): the same tabs in the same order, the same one
   shown, each with its saved text; unsaved edits do not. `dofile.tabs` in localStorage has `{ paths, active }`. A file that
-  is gone or is not text any more is left out, with no message; if it was the one shown, the last tab is. All of the browser's
+  is gone, cannot be read or is not text any more is left out, with no message; if it was the one shown, the last tab is. All of the browser's
   tabs share the record, so only the one that owns the files writes it, and a tab that takes over opens the other's tabs if
   it has none of its own.
 

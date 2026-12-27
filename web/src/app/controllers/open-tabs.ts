@@ -1,11 +1,13 @@
 // The open tabs, kept for the next visit. Every tab of the browser reads the same record, so only the one that owns the
 // files writes it.
 
-import { batch, effect } from "@preact/signals-core";
+import { effect } from "@preact/signals-core";
 
 import { extOf } from "#app/lib/files/tree.ts";
 
 import { saved } from "#app/state/saved.ts";
+
+import { isNoSuchFile } from "#engine/store.ts";
 
 import { activate, activeTab, addDta, addText, tabs } from "./documents.ts";
 import { decodeText } from "./file-open.ts";
@@ -19,7 +21,10 @@ interface KeptTabs {
   active: string | null;
 }
 
-let restored = false; // until then, that no tab is open says nothing about what to keep
+const restoring = {
+  done: false, // until then, that no tab is open says nothing about what to keep
+  count: 0,
+};
 
 function keptTabs(): KeptTabs | null {
   try {
@@ -32,38 +37,43 @@ function keptTabs(): KeptTabs | null {
 
 function keepTabs() {
   const now: KeptTabs = { paths: tabs.value.map((t) => t.path), active: activeTab.value };
-  if (!restored || store.blocked) return;
+  if (!restoring.done || store.blocked) return;
   saved.set(KEY, now.paths.length ? JSON.stringify(now) : null);
 }
 
-/** Says nothing of a file that is gone or cannot be shown: the visitor did not just ask for it. */
-async function openKept({ paths, active }: KeptTabs) {
-  await fileTurn(function* (io) {
-    const stored = new Set((yield* io.list()).filter((f) => !f.dir).map((f) => f.path));
-    const adds: (() => void)[] = [];
+/**
+ * Says nothing of a file that is gone or cannot be shown: the visitor did not just ask for it. False when another tab
+ * took the files over meanwhile.
+ */
+async function openKept({ paths, active }: KeptTabs): Promise<boolean> {
+  const mine = ++restoring.count;
+  // after a take-over and back, what was read before it may be old
+  const isCurrent = () => mine === restoring.count && !store.blocked;
 
-    for (const path of paths.filter((p) => stored.has(p))) {
+  // a turn for each, so that a read the store never answers holds up no more than its own file
+  for (const path of paths) {
+    await fileTurn(function* (io) {
+      if (!isCurrent()) return;
+
       if (extOf(path) === ".dta") {
-        adds.push(() => addDta(path));
-        continue;
-      }
-
-      try {
+        const stored = yield* io.info(path);
+        if (stored && !stored.dir && isCurrent()) addDta(path);
+      } else {
         const text = decodeText(yield* io.read(path), true);
-        if (text !== null) adds.push(() => addText(path, text));
-      } catch (e) {
-        console.warn(`[dofile] reopen ${path}: ${(e as Error)?.message ?? e}`);
+        if (text !== null && isCurrent()) addText(path, text);
       }
-    }
 
-    batch(() => {
-      for (const add of adds) add();
-      if (activeTab.peek() !== null) return; // the visitor has opened a file meanwhile
-
-      const shown = tabs.peek().find((t) => t.path === active) ?? tabs.peek().at(-1);
-      if (shown) activate(shown.path);
+      if (path === active && activeTab.peek() === null) activate(path);
+    }).catch((e) => {
+      if (!isNoSuchFile(e)) console.warn(`[dofile] reopen ${path}: ${(e as Error)?.message ?? e}`);
     });
-  });
+  }
+
+  if (!isCurrent()) return false;
+
+  const last = tabs.peek().at(-1);
+  if (last && activeTab.peek() === null) activate(last.path);
+  return true;
 }
 
 export const startKeepingTabs = (): (() => void) => effect(keepTabs);
@@ -73,15 +83,9 @@ export async function restoreTabs(): Promise<void> {
   if (store.blocked) return;
 
   const kept = keptTabs();
-  if (kept && (!restored || !tabs.peek().length)) {
-    try {
-      await openKept(kept);
-    } catch (e) {
-      console.warn(`[dofile] reopen the tabs: ${(e as Error)?.message ?? e}`);
-      return; // the record stays as it is, for the next visit
-    }
-  }
+  if (kept && (!restoring.done || !tabs.peek().length) && !(await openKept(kept))) return;
 
-  restored = true;
-  keepTabs();
+  restoring.done = true;
+  // with none back, the store may have failed: the record stays until the visitor opens a file
+  if (tabs.peek().length) keepTabs();
 }

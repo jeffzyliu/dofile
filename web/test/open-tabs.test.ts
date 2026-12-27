@@ -59,8 +59,8 @@ test("a reload opens the same tabs in the same order, with the same one shown", 
   assert.equal(D.activeTab.value, "c.do");
   assert.equal(D.textOf("c.do"), "* c.do\n");
   assert.deepEqual(
-    D.tabs.value.map((t) => t.dirty),
-    [false, false, false],
+    D.tabs.value.map((t) => `${t.kind} ${t.dirty}`),
+    ["text false", "dta false", "text false"],
   );
 });
 
@@ -129,19 +129,62 @@ test("taking over again keeps this tab's own tabs, and opens the other's when it
   assert.deepEqual(open(), ["b.do"]);
 });
 
-test("when the store cannot list its files, the record stays for the next visit", async () => {
+test("a file that cannot be read holds up no other; when none can, the record stays until the visitor opens a file", async (t) => {
+  const { read } = store;
+  const broken = new Set(["b.do"]);
+  t.mock.method(store, "read", async (path: string) => {
+    if (broken.has(path)) throw new Error("the disk is gone");
+    return read.call(store, path);
+  });
+
+  keep(["a.do", "b.do", "c.do"], "b.do");
+  await (await visit()).restoreTabs();
+  assert.deepEqual(open(), ["a.do", "c.do"]);
+
+  broken.add("a.do");
+  const page = await visit();
   keep(["a.do", "b.do"], "a.do");
-  const { list } = store;
-  store.list = async () => {
-    throw new Error("the disk is gone");
-  };
-  try {
-    await (await visit()).restoreTabs();
-  } finally {
-    store.list = list;
-  }
+  await page.restoreTabs();
   assert.deepEqual(open(), []);
   assert.deepEqual(kept(), { paths: ["a.do", "b.do"], active: "a.do" });
+
+  await openFile("c.do");
+  assert.deepEqual(kept(), { paths: ["c.do"], active: "c.do" });
+});
+
+test("text read before another tab took the files over is not shown after taking them back", async (t) => {
+  const { read } = store;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const slow = async (path: string) => {
+    const old = await read.call(store, path);
+    await held;
+    return old;
+  };
+  t.mock.method(store, "read", slow, { times: 1 });
+
+  const page = await visit();
+  keep(["a.do"], "a.do");
+  const first = page.restoreTabs();
+  await tick();
+  await store.write("a.do", bytes("* saved by the other tab\n"));
+  const second = page.restoreTabs();
+  release();
+  await Promise.all([first, second]);
+
+  assert.equal(D.textOf("a.do"), "* saved by the other tab\n");
+  assert.deepEqual(kept(), { paths: ["a.do"], active: "a.do" });
+});
+
+test("a file with a BOM keeps it when its tab comes back", async () => {
+  const text = `${String.fromCharCode(0xfeff)}x`;
+  await store.write("a.txt", bytes(text));
+  const page = await visit();
+  keep(["a.txt"], "a.txt");
+  await page.restoreTabs();
+  assert.equal(D.textOf("a.txt"), text);
 });
 
 test("a record that is not one is ignored", async () => {
