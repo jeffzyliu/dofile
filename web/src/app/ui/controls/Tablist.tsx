@@ -84,7 +84,7 @@ export function Tablist<T extends string>({
       e,
       tabs.findIndex((t) => t.id === value),
       tabs.length,
-      { axis: "both", wrap: true },
+      { axis: "x", wrap: true },
     );
     if (next === null) return;
     e.preventDefault();

@@ -2,7 +2,7 @@ import type { ReadonlySignal } from "@preact/signals-core";
 import { signal } from "@preact/signals-core";
 
 import { within } from "#app/lib/files/paths.ts";
-import { folderOrAbove, parentOf } from "#app/lib/files/tree.ts";
+import { folderOrAbove, parentOf, treeRows } from "#app/lib/files/tree.ts";
 
 import { files } from "#app/state/files.ts";
 import type { From } from "#app/state/focus-targets.ts";
@@ -34,6 +34,14 @@ export function focusRow(path: string) {
 
 export function focusTree(anywhere = false) {
   ask("tree", { from: anywhere ? fromAnywhere : fromTree });
+}
+
+/** The visible row that takes a deleted one's place: the next that stays, else the one above; null for none. */
+export function rowBeside(path: string): string | null {
+  const rows = treeRows(files.value, folded.value).map((r) => r.path);
+  const at = rows.indexOf(path);
+  if (at < 0) return null;
+  return rows.slice(at).find((p) => !within(p, path)) ?? rows[at - 1] ?? null;
 }
 
 export function rove(path: string) {

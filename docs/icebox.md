@@ -31,15 +31,13 @@ To weigh first in the post-merge review:
   screen-reader user may have no way to it. Left because a control inside a `treeitem` would be nested. 2026-11-11.
 
 The rest:
-- **Delete in the tree.** After a delete the focus goes to the open file's row, else the first row (`views/dialogs/FileDialogs.tsx`
-  `focusTree` once the list is read again, the tree's `tabbable`), not the deleted row's neighbour; a row has no Delete key (only its menu). 2026-11-11.
-- **Rename in the tree.** The rename field sits inside the `treeitem` (`RenameField`); leaving it with a name that cannot be
-  used cancels the rename and says nothing (its `onBlur`). Enter with such a name says why. 2026-11-11.
+- **Delete in the tree.** A row has no Delete key (only its menu). 2026-11-11.
+- **Rename in the tree.** The rename field sits inside the `treeitem` (`RenameField`). 2026-11-11.
 - **Tree states.** Folders never have `aria-selected` (`TreeRow`). 2026-11-11.
 - **Menu keys.** in `ui/controls/Menu.tsx` a letter finds no item whose label is not plain text (the phone's file dropdown); the arrows skip disabled items; a menu whose items were all disabled would
   take no focus, so Esc would not reach it (no current menu has all its items disabled); a key hint is part of the item's
   name ("Rename F2"), not `aria-keyshortcuts`. 2026-11-11.
-- **Tabs.** Up and Down also move in the horizontal `Tablist`; `tabpanelProps` sets no `tabindex`; the open-file tabs
+- **Tabs.** `tabpanelProps` sets no `tabindex`; the open-file tabs
   (`views/editor/EditorTabs.tsx`) have no `aria-controls`, and the editor is not a `tabpanel`. 2026-11-11.
 - **The full-size graph view** (`views/full-size/index.tsx`) is a hand-made `role="dialog" aria-modal` with its own focus trap;
   the rest of the page is not inert under it (a native `<dialog>` would make it so). 2026-11-11.
@@ -71,13 +69,6 @@ estimated splits) are the study's, not checked again here.
 
 ## Infrastructure and CI (added 2026-11-12)
 
-- **Infrastructure as code, and branch previews.** One entry, three parts, put here by the maintainer. (a) A research report
-  on infrastructure as code (Terraform and the others) for a reader who knows nothing about Terraform; it should compare the
-  options with what the site does today (`deploy.yml` runs wrangler against Cloudflare, `web/wrangler.jsonc` and
-  `web/wrangler.app.jsonc`). (b) Branch previews: built without Terraform, `preview.yml` uploads a preview of both Workers
-  for each pull request from a branch of this repo (`wrangler versions upload --preview-alias pr-<N>`). (c) Block the deploy
-  until main's CI has passed: done, `deploy.yml` calls `ci.yml`, `web.yml` and `lint.yml` and deploys only after all three
-  pass. Open: (a), the report.
 - **Why an engine start can hang.** A start that spends a minute in one stage now says so and offers a reload (SPEC section 5),
   but nothing ends it. The one stall seen was with `?snapshot=0` (`docs/phase2-history.md`, "Prototype 1: the record from
   'Where things stand'"). Open: can the snapshot start, the page's default, stall the same way? 2026-11-12.

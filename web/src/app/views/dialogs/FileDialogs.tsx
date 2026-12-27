@@ -11,7 +11,7 @@ import { closeDialog } from "#app/state/notices.ts";
 import { focusAfterClose } from "#app/controllers/close-focus.ts";
 import { close as closeTab, save as saveTab, tabs } from "#app/controllers/documents.ts";
 import { deleteAll, deleteEntries, deleteFailed } from "#app/controllers/file-ops.ts";
-import { focusTree } from "#app/controllers/file-tree.ts";
+import { focusRow, focusTree, rowBeside } from "#app/controllers/file-tree.ts";
 import type { ClashAnswer } from "#app/controllers/file-upload.ts";
 import { answerClash, clashNow, WORDS } from "#app/controllers/file-upload.ts";
 import { refresh } from "#app/controllers/files.ts";
@@ -99,11 +99,20 @@ export function DeleteDialog({ dialog: d }: { dialog: DialogOf<"delete"> }) {
   const hasFolder = d.paths.some((p) => dirs.has(p));
 
   const remove = () => {
+    const beside = rowBeside(d.paths[0]);
+    const focusBeside = () => {
+      if (beside !== null && files.value.some((f) => f.path === beside)) {
+        focusRow(beside);
+      } else {
+        focusTree();
+      }
+    };
+
     close();
     // the focused row goes with the file, so the tree takes the focus once the list has been read again
     deleteEntries(d.paths)
       .then(refresh)
-      .then(() => focusTree(), deleteFailed(names.join(", ")));
+      .then(focusBeside, deleteFailed(names.join(", ")));
   };
 
   return (
