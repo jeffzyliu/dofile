@@ -657,7 +657,7 @@ body {
   color: var(--ink);
 }
 
-.subhead h3 {
+.subhead h2 {
   font: inherit;
   letter-spacing: inherit;
   text-transform: inherit;

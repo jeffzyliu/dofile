@@ -86,9 +86,8 @@ left for later: `docs/web-audit-redesigns.md`.
     outside `fileTurn` (`docs/icebox.md`).
   - Focus consolidation: #45 made one focus-hooks file; check what is left of the `.focus()` calls (about 38 in 18 files before).
 - **Three cheap checks** (done: `archive/web-audit-surveys/15-census-after.md`): unused code (knip), the licences of the web dependencies, stale docs.
-- **Design checks on the real pages:** `npm run axe`, `tabwalk` and `fonts` read the mockups from `file:` URLs, frozen since 2026-12-26;
-  only axe runs on the built landing and commands pages (`e2e/landing.spec.ts`; step 5 C 5). Also e2e per user flow, and the
-  accessibility items of `docs/icebox.md`, "Accessibility".
+- **Design checks on the real pages** (done: `web/e2e/design.spec.ts`). Still open: the accessibility items of
+  `docs/icebox.md`, "Accessibility".
 - **Engine code** (done: #86, #87): step 3.5's three gaps, a lost Break and two store failures that were not shown.
 - **Build:** code splitting of the main chunk (step 4 C 20; 562 kB raw, 191 kB gzip on 2026-11-13, over Vite's 500 kB warning).
 - **To verify or check:** the off controls' contrast (#26: Load, Import and help links at 0.45 opacity measure 2.2 to 3.8 to 1);

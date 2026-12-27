@@ -39,12 +39,6 @@ curl -sfL -o ibm-plex-sans-400-complete.woff2 $b/@ibm/plex-sans@1.1.0/fonts/comp
 curl -sfL -o ibm-plex-sans-600-complete.woff2 $b/@ibm/plex-sans@1.1.0/fonts/complete/woff2/IBMPlexSans-SemiBold.woff2
 ```
 
-Accessibility (axe-core through `@axe-core/playwright`, a `web/` dev dependency): `cd web && npm run axe` checks every mockup
-in light and dark, at 1440 and 390 wide (and `?running`), against WCAG 2.x A/AA and axe's best practices; exit code 1 on any
-violation. `npm run axe -- <page.html> [--json out.json] [--browser firefox]` picks pages (paths from `web/`).
-`npm run tabwalk [-- --verbose]` presses Tab through the landing page, the editor and the phone Log tab and fails if focus
-lands on something a sighted user can't see (axe can't check that).
-
 Rebuild (from `docs/design/`):
 
 ```bash

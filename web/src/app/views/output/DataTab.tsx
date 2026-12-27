@@ -128,7 +128,7 @@ function Browse({ d, r }: { d: Summary; r: Rows }) {
   return (
     <>
       <div class="subhead">
-        <h3>Browse</h3>
+        <h2>Browse</h2>
         <span class="aside">
           {label} · read only
           {r.more > 0 && (

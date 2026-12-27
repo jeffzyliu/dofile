@@ -44,11 +44,11 @@ function StripPart({ p }: { p: StatusPart }) {
 
 export function PhoneStrip({ children }: { children?: ComponentChildren }) {
   return (
-    <div class="phone-strip">
+    <section class="phone-strip" aria-label="Status">
       {statusNow("short").map((p) => (
         <StripPart key={p.t} p={p} />
       ))}
       {children}
-    </div>
+    </section>
   );
 }
