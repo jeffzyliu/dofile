@@ -140,6 +140,12 @@ Files and the editor work in every engine state except `other-tab` (section 5).
   position), and a run's text shown in a clean tab keeps it as it is. `controllers/documents.ts` keeps each hidden tab's
   `EditorView.scrollSnapshot()`; the view hands it the last one it saw while its pane is hidden.
 
+- **The open tabs come back on the next visit** (`controllers/open-tabs.ts`): the same tabs in the same order, the same one
+  shown, each with its saved text; unsaved edits do not. `dofile.tabs` in localStorage has `{ paths, active }`. A file that
+  is gone, cannot be read or is not text any more is left out, with no message; if it was the one shown, the last tab is. All of the browser's
+  tabs share the record, so only the one that owns the files writes it, and a tab that takes over opens the other's tabs if
+  it has none of its own.
+
 ### 3.3 Editor (P1, step 4b)
 - CodeMirror 6 with `web/src/stata/language.ts` for .do and .ado; other text as in 3.11. Edits are never blocked, during a run
   too. Save is explicit (button, Ctrl/Cmd+S): `store.write`, then the toast "Saved analysis.do".
@@ -1466,7 +1472,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   the meta tag, which holds start-files.json's `download` size (the files the page fetches, not its own); the page fetches nothing for it. `t0` of `starting-list` and `starting-worker` is when
   the current stage began, and a stage seen twice adds up in `done` (the snapshot start reads the cache after
   `download()`). `outputTab` has no "help" (P2). New signals: `layout` ("phone" under 700 px), `resolvedTheme` (computed:
-  what a run sends as `plot_theme`), `graphFull`. Kept in localStorage: `dofile.theme`, `dofile.split`, `dofile.wrap`. Whether
+  what a run sends as `plot_theme`), `graphFull`. Kept in localStorage: `dofile.theme`, `dofile.split`, `dofile.wrap`, `dofile.tabs` (3.2). Whether
   to ask before the download is read from the Cache, not stored.
 - **Engine controller choices.** The controller decides nothing itself; the machine's table does (section 5). It reads an
   error's `kind`, `reason` and `name`, never its text. A `download()` failure other than "Stop download" is `failed` at once, with no worker (section 6), with the

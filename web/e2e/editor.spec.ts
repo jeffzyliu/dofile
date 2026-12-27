@@ -2824,6 +2824,24 @@ test("Run doesn't save: an edit typed in the editor runs, the tab stays unsaved 
   expect(await page.evaluate(() => window.__dofile.state.tabs.value[0].dirty)).toBe(false);
 });
 
+test("a reload opens the same tabs again, with the same one shown and its saved text; a file deleted meanwhile is left out", async ({
+  page,
+}) => {
+  await setUp(page, { "a.do": "display 1\n", "b.do": "display 2\n", "c.do": "display 3\n" });
+  for (const path of ["b.do", "c.do", "a.do", "b.do"]) await open(page, path);
+
+  const openTabs = () => page.evaluate(() => window.__dofile.state.tabs.value.map((t) => t.path));
+  await page.reload();
+  await expect.poll(openTabs).toEqual(["b.do", "c.do", "a.do"]);
+  await expect(page.locator(".cm-content")).toContainText("display 2");
+
+  await page.evaluate(() => window.__dofile.store.remove("b.do"));
+  await page.reload();
+  await expect.poll(openTabs).toEqual(["c.do", "a.do"]);
+  await expect(page.locator(".cm-content")).toContainText("display 1");
+  await expect(toastOf(page)).toHaveCount(0);
+});
+
 test("a tab with typed edits asks before it closes, while another file opens beside it without asking: Cancel keeps the edits, Don't save drops them, Save writes them", async ({
   page,
 }) => {
