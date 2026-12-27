@@ -4,7 +4,7 @@ import { AxeBuilder } from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
 import { LOCAL_SITE_URL } from "../scripts/urls.ts";
-import { expect, isPhone, loadFonts, ready, run, settle, startEngine, test, unblocked } from "./fixtures.ts";
+import { expect, isPhone, ready, run, settle, startEngine, test, unblocked } from "./fixtures.ts";
 import type { PhoneView } from "./seed.ts";
 import {
   addBanner,
@@ -32,7 +32,6 @@ async function open(page: Page) {
   await page.goto("?test=manual&sample");
   await unblocked(page);
   await expect.poll(() => page.evaluate(() => window.__dofile.state.activeTab.value)).toBe("analysis.do");
-  await loadFonts(page);
   await settle(page, { store: true });
 }
 
@@ -169,7 +168,6 @@ async function ranRegression(page: Page) {
   await page.goto("?test&sample");
   await startEngine(page);
   await ready(page);
-  await loadFonts(page);
   await run(page, REGRESSION);
 }
 
