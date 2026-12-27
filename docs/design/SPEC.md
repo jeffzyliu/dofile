@@ -146,6 +146,10 @@ Files and the editor work in every engine state except `other-tab` (section 5).
   tabs share the record, so only the one that owns the files writes it, and a tab that takes over opens the other's tabs if
   it has none of its own.
 
+- **Order of the tabs:** a tab is dragged along the strip with the mouse, not by touch, and takes a neighbour's place as it passes
+  it; Shift+← and Shift+→ move the focused tab one place, and the live region says "a.do: tab 2 of 3". The order is kept across
+  a reload.
+
 ### 3.3 Editor (P1, step 4b)
 - CodeMirror 6 with `web/src/stata/language.ts` for .do and .ado; other text as in 3.11. Edits are never blocked, during a run
   too. Save is explicit (button, Ctrl/Cmd+S): `store.write`, then the toast "Saved analysis.do".

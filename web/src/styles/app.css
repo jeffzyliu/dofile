@@ -403,6 +403,8 @@ body {
 }
 .file-tabs .tab {
   cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .filebar {

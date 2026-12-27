@@ -160,7 +160,7 @@ run first", was dropped: the queued run is gone, #26).
    run; an unknown command only warns ("No, warn only"). The same for the command line. It would replace the paste heuristics
    `opensComment` and `opensBlock` (step 4 B 3, C 11) and bears on A 5's multi-line command line. Command names can come from
    `src/stata/commands.json`; argument checks need the engine's parser (not stage 1).
-3. **Reorder the editor's tabs by dragging** (review decision 21, accepted): no drag by touch.
+3. **Reorder the editor's tabs by dragging:** built (SPEC 3.2).
 4. **Move files:** a "Move…" with a typed path first, drag in the file tree later (review decision 21: no drag by touch). Move
    refuses a name that exists.
 5. **Rename from a right click on an editor tab** (review decision 21): a tab's Rename uses the Move dialog.

@@ -2867,6 +2867,46 @@ test("a reload opens the same tabs again, with the same one shown and its saved 
   await expect(toastOf(page)).toHaveCount(0);
 });
 
+test("an open-file tab moves with the mouse and with Shift+arrow, keeps the focus, and a reload keeps the order; a click only shows it", async ({
+  page,
+}) => {
+  test.skip(isPhone(page), "a phone has no tab strip");
+  await setUp(page, { "a.do": "1\n", "a-longer-name.do": "2\n", "c.do": "3\n" });
+  for (const path of ["a.do", "a-longer-name.do", "c.do"]) await open(page, path);
+
+  const openTabs = () => page.evaluate(() => window.__dofile.state.tabs.value.map((t) => t.path));
+  const tab = (name: string) => page.getByRole("tablist", { name: "Open files" }).getByRole("tab", { name });
+  const middle = async (name: string) => {
+    const b = (await tab(name).boundingBox())!;
+    return [b.x + b.width / 2, b.y + b.height / 2] as const;
+  };
+
+  await page.mouse.move(...(await middle("a.do")));
+  await page.mouse.down();
+  const [x, y] = await middle("c.do");
+  await page.mouse.move(x + 10, y, { steps: 8 });
+  await expect.poll(openTabs).toEqual(["a-longer-name.do", "c.do", "a.do"]);
+  await page.mouse.up();
+  await expect(tab("a.do")).toHaveAttribute("aria-selected", "true");
+  await expect(tab("a.do")).toBeFocused();
+
+  await page.mouse.move(...(await middle("c.do")));
+  expect(await openTabs()).toEqual(["a-longer-name.do", "c.do", "a.do"]);
+  await tab("c.do").click();
+  await expect(tab("c.do")).toHaveAttribute("aria-selected", "true");
+  expect(await openTabs()).toEqual(["a-longer-name.do", "c.do", "a.do"]);
+
+  await tab("c.do").focus();
+  await page.keyboard.press("Shift+ArrowLeft");
+  await expect.poll(openTabs).toEqual(["c.do", "a-longer-name.do", "a.do"]);
+  await expect(tab("c.do")).toBeFocused();
+  await page.keyboard.press("Shift+ArrowLeft");
+  expect(await openTabs()).toEqual(["c.do", "a-longer-name.do", "a.do"]);
+
+  await page.reload();
+  await expect.poll(openTabs).toEqual(["c.do", "a-longer-name.do", "a.do"]);
+});
+
 test("a tab with typed edits asks before it closes, while another file opens beside it without asking: Cancel keeps the edits, Don't save drops them, Save writes them", async ({
   page,
 }) => {
