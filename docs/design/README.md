@@ -16,7 +16,7 @@ The build spec for the pages is [`SPEC.md`](SPEC.md). This README is the history
 | `system/` | deliverable 5: the component sheet and its README |
 | `frozen/` | the tokens and components that `system/` and `mockups/` load, copied from `web/src/styles/` on 2026-12-26; the live page never loads them |
 | `specimen/` | the font specimen; the chosen IBM Plex files and their license are in `web/src/styles/fonts/` |
-| `axe.mjs`, `tabwalk.mjs`, `contrast.mjs`, `fonts.mjs` | the checks (`cd web && npm run axe`, `tabwalk`, `contrast`, `fonts`) |
+| `contrast.mjs` | the contrast check of the live page's tokens (`cd web && npm run contrast`). The other checks are `web/e2e/design.spec.ts` |
 | [`staging.md`](staging.md) | the R5 note (web audit): who stages `public/`, who reads it, and the design that replaces the config's module-load copies |
 | [`lazy-graphics.md`](lazy-graphics.md) | the R1 note (web audit): the lazy graphics part's shared region, written and read only through a seqlock utility (`seqlock.ts`), the page's and the worker's machines on it, the races between them, the tests, and R1's three items. Approved 2026-11-23 |
 | [`web-layout.md`](web-layout.md) | the note for phase 3 of the web audit, item 3.0: where exports go in a file, the shape of the state modules, the folders under `web/src/app` with a map of every file, and file names. Decided 2026-12-25 |

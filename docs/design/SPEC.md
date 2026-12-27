@@ -1532,7 +1532,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
   tallest at that width. Safari pans the page up to a focused field before the page hears of it, so while the keyboard
   is open a pan is scrolled straight back; the phone's command line takes a tap's focus itself with `preventScroll`, so
   it is never panned; and the editor's caret is scrolled above the keyboard when it opens and again once it has settled
-  (iPhone measurements: `docs/phone-keyboard-experiment.md`; `?kblog` shows the viewport's events on screen). The editor page's viewport meta has `minimum-scale=1, maximum-scale=1, user-scalable=no` (the maintainer's choice on 2026-11-12, to steady the phone keyboard; it limits pinch zoom, and axe's `meta-viewport` would flag it if axe ran on the editor). The theme button's labels for light and dark follow the spec's for system:
+  (iPhone measurements: `docs/phone-keyboard-experiment.md`; `?kblog` shows the viewport's events on screen). The editor page's viewport meta has `minimum-scale=1, maximum-scale=1, user-scalable=no` (the maintainer's choice on 2026-11-12, to steady the phone keyboard; it limits pinch zoom, and `e2e/design.spec.ts` accepts axe's `meta-viewport` for it). The theme button's labels for light and dark follow the spec's for system:
   "Theme: light. Press for dark, then to follow the system." and "Theme: dark. Press to follow the system, then light."
   A tab controls its panel only while selected (`aria-controls`).
 - **Screen wake lock (`app/controllers/wakelock.ts`).** On a phone a locked screen suspends the page and the browser may discard it,
@@ -1782,8 +1782,9 @@ questions" (`docs/phase2-history.md`); the first real deploy's checks are below,
 
 ## 9. Tests (step 6)
 
-One Playwright file per flow in `web/e2e/`, in Chromium, Firefox, WebKit and the iPhone profile. The proof-of-concept page's tests are gone; the cases they covered are named in the last column. `npm run axe`, `tabwalk`, `contrast`
-and `fonts` also run over the real editor, landing and commands pages, light and dark, 1440 and 390 wide.
+One Playwright file per flow in `web/e2e/`, in Chromium, Firefox, WebKit and the iPhone profile. The proof-of-concept page's tests are gone; the cases they covered are named in the last column. `design.spec.ts`
+runs axe, light and dark, and the fonts' weights over the editor's states on a desktop and a phone, and walks the Tab key
+through the editor and the site's pages at 1440 and 390 px.
 
 | Flow | The e2e test that must exist | Covered in part today by |
 |---|---|---|

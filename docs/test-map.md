@@ -485,6 +485,10 @@ Specs:
     `/_headers`, isolation headers on the editor's origin only.
   - The pages request only their own `/assets/`, all from the site's origin and nothing from the editor's; with scripts
     off both are complete.
+- `design.spec.ts` (Chromium and the iPhone profile): the design checks on the live pages.
+  - axe, light and dark, and no text in a weight that is not shipped: the editor's panes, menus, dialogs and banners, a run's
+    output, an open `.dta`. What axe may still report is in the file's `ACCEPTED`, each with its reason.
+  - The fonts of the landing and commands pages. Tab stops only where a visitor can see it (Chromium, at two widths).
 - `commands.spec.ts` (step 5): every name of `commands.json` once and in order, the shortest form in bold, the prefixes,
   `shell` and `webuse` marked off; the filter and its count; no help-page link or manual wording.
 - `sample.spec.ts` (step 5): the sample project.
