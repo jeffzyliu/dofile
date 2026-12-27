@@ -26,12 +26,10 @@ Each item was checked against the code on 2026-11-11 and is stated as the code b
 prototype, by the maintainer's decision of 2026-11-11; they belong with the plan's step 6 (accessibility on the real pages).
 
 To weigh first in the post-merge review:
-- **The row menu is out of reach without a keyboard or a pointer.** The file tree row's ⋯ (`views/files/TreeRow.tsx` `TreeRow`)
-  is `aria-hidden` and opens only on a click, so the row menu needs Shift+F10, the menu key or a right click. A touch
-  screen-reader user may have no way to it. Left because a control inside a `treeitem` would be nested. 2026-11-11.
+- **The row menu on a phone, with a screen reader.** The row's ⋯ is a button there (`views/files/TreeRow.tsx`), but inside a
+  `treeitem`, and nobody has tried it with VoiceOver or TalkBack. 2026-12-26.
 
 The rest:
-- **Delete in the tree.** A row has no Delete key (only its menu). 2026-11-11.
 - **Rename in the tree.** The rename field sits inside the `treeitem` (`RenameField`). 2026-11-11.
 - **Tree states.** Folders never have `aria-selected` (`TreeRow`). 2026-11-11.
 - **Menu keys.** in `ui/controls/Menu.tsx` a letter finds no item whose label is not plain text (the phone's file dropdown); the arrows skip disabled items; a menu whose items were all disabled would

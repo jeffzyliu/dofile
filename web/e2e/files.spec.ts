@@ -1169,6 +1169,31 @@ test("after a delete the focus goes to the next row that stays, past a folder's 
   await expect(row(page, /^b\.do/)).toBeFocused();
 });
 
+test("the Delete key on a row asks as its menu does, with Cancel the default; in the rename field it edits the name", async ({
+  page,
+}) => {
+  await setUp(page, { "a.do": "1\n", "b.do": "2\n" });
+  const ask = page.getByRole("alertdialog", { name: "Delete a.do?" });
+
+  await row(page, /^a\.do/).focus();
+  await page.keyboard.press("Delete");
+  await expect(ask.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(ask).toBeHidden();
+  await expect(row(page, /^a\.do/)).toBeFocused();
+
+  await page.keyboard.press("F2");
+  await page.keyboard.press("Delete");
+  await expect(nameField(page, "a.do")).toHaveValue(".do");
+  await expect(ask).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await page.keyboard.press("Delete");
+  await ask.getByRole("button", { name: "Delete" }).click();
+  await expect(row(page, /^b\.do/)).toBeFocused();
+  expect(await storePaths(page)).toEqual(["b.do"]);
+});
+
 test("deleting a nested current folder makes the folder above it current, in the highlight and in the label", async ({
   page,
 }) => {
@@ -1927,6 +1952,9 @@ test("the row's ⋯: the menu hangs from it (at the row's right edge on a phone)
   await setUp(page, { "a.do": "1\n", "b.do": "2\n" });
   const a = row(page, /^a\.do/);
   const menu = page.getByRole("menu", { name: "Actions for a.do" });
+
+  const button = a.getByRole("button", { name: "Actions for a.do" });
+  await expect(button).toHaveCount(isPhone(page) ? 1 : 0);
 
   await a.locator(".row-more").click();
   await expect(menu).toBeVisible();
