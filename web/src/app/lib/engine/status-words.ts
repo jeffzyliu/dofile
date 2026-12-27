@@ -101,6 +101,11 @@ export function runningWhat(run: RunHead): string {
   return "a command";
 }
 
+export const SLOW_START = {
+  head: "The engine is taking longer than usual to start.",
+  rest: "You can keep waiting, or reload the page to try again.",
+};
+
 export const FAILED_HEAD = "The engine didn't start.";
 export const FILES_SAFE = "Your files are safe: you can still edit and download them.";
 

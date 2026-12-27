@@ -109,6 +109,34 @@ test("the progress dialog: the download with its time and bytes, then the stages
   await expect(dlg).toHaveCount(0);
 });
 
+test("a start that hangs: the dialog, and the banner once it is closed, say it is slow and offer a reload; both go when the start moves on", async ({
+  page,
+}) => {
+  const stage = (name: string, agoMs: number) => ({
+    s: "starting-worker" as const,
+    stage: name,
+    t0: Date.now() - agoMs,
+    done: { download: 7.1 },
+  });
+  const words =
+    "The engine is taking longer than usual to start. You can keep waiting, or reload the page to try again.";
+  await showEngine(page, stage("python", 61_000), { d: "download" });
+
+  const dlg = page.getByRole("dialog", { name: "Getting the engine ready" });
+  await expect(dlg).toContainText(words);
+  await expect(dlg.getByRole("button", { name: "Reload the page" })).toBeVisible();
+  await expect(dlg.getByRole("button", { name: "Edit files while it loads" })).toBeFocused();
+  await dlg.getByRole("button", { name: "Edit files while it loads" }).click();
+
+  if (isPhone(page)) await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Editor" }).click();
+  const banner = page.locator('.banners[data-place="editor"]');
+  await expect(banner).toContainText(words);
+  await expect(banner.getByRole("button", { name: "Reload the page" })).toBeVisible();
+
+  await showEngine(page, stage("files", 0));
+  await expect(banner).not.toContainText(words);
+});
+
 test("another tab: the take-over button is aria-disabled while it is in progress, with the same label", async ({
   page,
 }) => {

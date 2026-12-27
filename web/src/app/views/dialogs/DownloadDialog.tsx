@@ -4,9 +4,10 @@
 import type { DialogOf, Stage } from "#app/types.ts";
 
 import { beforeDownload, engineLoading, engineStarting } from "#app/lib/engine/predicates.ts";
-import { ofTotal, secs, stageNow, stagesOf } from "#app/lib/engine/status-words.ts";
+import { ofTotal, SLOW_START, secs, stageNow, stagesOf } from "#app/lib/engine/status-words.ts";
 import { megabytes } from "#app/lib/files/bytes.ts";
 
+import { isStartSlow } from "#app/state/clock.ts";
 import { engine, engineBytes, graphicsPart } from "#app/state/engine.ts";
 import { closeDialog } from "#app/state/notices.ts";
 
@@ -49,6 +50,11 @@ function ProgressDialog() {
           {st.s === "downloading" && (
             <button type="button" class="btn quiet" onClick={eng.stopDownload}>
               Stop download
+            </button>
+          )}
+          {isStartSlow.value && (
+            <button type="button" class="btn quiet" onClick={() => location.reload()}>
+              Reload the page
             </button>
           )}
           <span class="spacer" />
@@ -108,6 +114,11 @@ function ProgressDialog() {
             );
           })}
         </ol>
+      )}
+      {isStartSlow.value && (
+        <p>
+          <b>{SLOW_START.head}</b> {SLOW_START.rest}
+        </p>
       )}
     </Dialog>
   );
