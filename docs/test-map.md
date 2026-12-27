@@ -667,8 +667,6 @@ Sightings in CI, not fixed (2026-11-12 unless said). A run id is a GitHub Action
 - **`?snapshot=0` normal boot stalls at "Loading packages" in WebKit on Linux.** 2 sightings: runs 43295867614
   (`[iphone]`)
   and 43350296329 attempt 1 (`[webkit]`). Now skipped in the two WebKit projects (#34).
-- **`design.spec.ts` "the fonts of the landing and commands pages"** failed once on the iPhone profile: a font's
-  `load()` gave "A network error occurred" (run 52041568940 attempt 1, 2026-12-27; cause not found).
 - **`shell.spec.ts` "the toolbar does not move"** failed about 3 runs in 8 on the phone profile (locally 5 in 8; no CI
   sighting in 133 runs): its first measurement could come before the web fonts, in the fallback font. Fixed
   2026-11-13 by preloading the Latin fonts with `font-display: optional`, and on 2026-12-26 for two later cases
