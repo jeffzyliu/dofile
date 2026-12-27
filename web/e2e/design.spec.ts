@@ -202,7 +202,6 @@ test("axe and the fonts: a run's log, results, data and graph, and an open .dta 
 test("the fonts of the landing and commands pages", async ({ page }) => {
   for (const url of [LOCAL_SITE_URL, `${LOCAL_SITE_URL}commands/`]) {
     await page.goto(url);
-    await loadFonts(page);
     expect(await fontProblems(page), url).toEqual([]);
   }
 });
