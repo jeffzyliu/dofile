@@ -86,6 +86,11 @@ test("the layout: desktop panes or the phone's views; the theme button cycles an
     await expect(themeItem).toHaveAccessibleName("Theme: Dark");
     await expect(themeItem).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe("dark");
+
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("menu", { name: "More actions" })).toBeHidden();
+    await expect(page.locator(".app :focus")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "More actions" })).not.toBeFocused();
     return;
   }
 

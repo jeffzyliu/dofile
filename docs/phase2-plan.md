@@ -89,14 +89,14 @@ left for later: `docs/web-audit-redesigns.md`.
 - **Design checks on the real pages** (done: `web/e2e/design.spec.ts`). Still open: the accessibility items of
   `docs/icebox.md`, "Accessibility".
 - **Engine code** (done: #86, #87): step 3.5's three gaps, a lost Break and two store failures that were not shown.
-- **Build:** code splitting of the main chunk (step 4 C 20; 562 kB raw, 191 kB gzip on 2026-11-13, over Vite's 500 kB warning).
+- **Build** (measured 2026-12-26, no change): the page's script is 597 kB, 202 kB gzipped. CodeMirror and the page's own code are most
+  of it and are needed at once; only the Markdown and JSON parsers could load later, for about 20 kB gzipped.
 - **To verify or check** (done, 2026-12-26). Fixed: a held Enter on a button that hands the focus to the editor typed blank lines
   there, and the log's focus ring lost its bottom edge. Nothing to do: the app has no `<select>`, the rings' contrast is well
   over 3 to 1, a test covers the status bar at 1200 px, and `isComposing` is handled. Left as it is: the off controls at 0.45
   opacity (WCAG exempts disabled controls).
-- **Tests:** what the tests do not cover (the views are tried only by e2e; `check-pytest` and `check-numeric` run by hand);
-  one Playwright test of a streamed run in a real browser (step 1 checked streaming in Node only); Tab out of the open ⋯ menu
-  at phone width (`e2e/shell.spec.ts` checks the desktop only). New specs import `test` from `e2e/fixtures.ts`.
+- **Tests:** what the tests do not cover (the views are tried only by e2e; `check-pytest` and `check-numeric` run by hand).
+  New specs import `test` from `e2e/fixtures.ts`.
 - **The first real deploy's checks** (Open, critical).
 
 ## Verification and phone pass (prototype 1 step 7)
