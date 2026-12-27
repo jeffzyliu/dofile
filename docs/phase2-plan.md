@@ -49,7 +49,7 @@ the maintainer's post-merge review (a table in the history).
 | **PyPI release**: a non-pre-release, so `pip install dofile` works; it comes before the launch, since the landing page tells people to run `pip install dofile`. Trusted Publishing, no stored token ([releasing.md](releasing.md)) | phase 2 step 7 | pre-release only |
 | **Launch**: the domain (`dofile.dev`, bought; the split is built, not yet deployed), Chrome, Firefox and Safari on desktop and phone, a link from the README | phase 2 step 10 | open |
 | **Lazy matplotlib** (experiment, [lazy-matplotlib.md](lazy-matplotlib.md)) | phase 2 step 4a | not started, no code |
-| **Later UI work** (8 items, below) | "After step 6: later UI work" | item 8 built; the rest not started |
+| **Later UI work** (8 items, below) | "After step 6: later UI work" | items 1 and 8 built; the rest not started |
 
 Done (in the history): phase 2 steps 1 to 5, 4b to 4e, 8 (landing page, sample, clean-room check; #18) and 9 (CI and deploy);
 prototype 1 steps 0 to 5 and 3.5.
@@ -65,8 +65,8 @@ maintainer decides on the ones that are unsure.
   "updated"). Step 5 C 1.
 - **The two origins are split before the site is announced.** The browser keeps the visitors' files, the downloaded engine,
   the tab lock, the sample's mark and the theme per origin, so a split after visitors used `dofile.dev/app/` would leave their
-  files behind. Built, not yet deployed.
-- **The rest of the audit** (below): the code audit is done; the design checks and the cheap items are not.
+  files behind. Built and deployed.
+- **The rest of the audit** (below): the code audit, the cheap checks and the design checks are done; what is open is listed there.
 
 ## The audit (prototype 1 step 6)
 
@@ -153,8 +153,7 @@ browser suite was not run).
 The audit is done, so these can start. The order among them is set when the work is scheduled (review decision 17, "queued
 run first", was dropped: the queued run is gone, #26).
 
-1. **Run only from a `.do` or `.ado` file** (review decision 18, accepted): Run is disabled with a reason; Ctrl/Cmd+Enter shows
-   a toast; Run selection follows the same rule; a file with no extension does not run. Overlaps step 4 A 12 and C 3.
+1. **Run only from a `.do` or `.ado` file:** built (SPEC 3.4).
 2. **Syntax checking of the active buffer**, with underlines (review decision 19, changed by the maintainer: "i do want to
    reject syntax errors"): stage 1 only, the page's own lexer. A syntax error (an unclosed quote, brace or comment) refuses the
    run; an unknown command only warns ("No, warn only"). The same for the command line. It would replace the paste heuristics

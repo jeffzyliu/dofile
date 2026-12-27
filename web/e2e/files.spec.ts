@@ -1799,6 +1799,7 @@ test("the phone's file dropdown: Save (on for a text file) at the top, Close and
     await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Files" }).click();
   }
 
+  await markDirty(page, "file14.do");
   await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Editor" }).click();
   await page.getByRole("button", { name: /\. Open files/ }).click();
   const menu = page.getByRole("menu", { name: "Open files" });

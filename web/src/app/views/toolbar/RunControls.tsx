@@ -9,7 +9,7 @@ import { engine, isolated } from "#app/state/engine.ts";
 import { showPhone } from "#app/state/layout.ts";
 import { showToast } from "#app/state/notices.ts";
 
-import { activeTab, save, selection, tabs } from "#app/controllers/documents.ts";
+import { canSave, save, selection } from "#app/controllers/documents.ts";
 import { runFile, runSelection } from "#app/controllers/editor-commands.ts";
 import * as eng from "#app/controllers/engine.ts";
 import type { RunButton } from "#app/controllers/run-buttons.ts";
@@ -58,10 +58,6 @@ export function RunControls() {
   const run = runButton(engine.value, activeRunRefusal.value);
   const brk = breakButton(engine.value, isolated.value);
   const sel = selection.value;
-  const editorTab = tabs.value.find((t) => t.path === activeTab.value);
-  const dirty = editorTab?.dirty ?? false;
-
-  const isTextTab = editorTab?.kind === "text";
   const usable = !run.disabled && !run.busy && !run.start;
 
   // new elements for each label: one vnode cannot be placed twice
@@ -126,13 +122,18 @@ export function RunControls() {
       </button>
       <button
         type="button"
-        class={`btn ${controlClass()}`}
-        disabled={!isTextTab}
-        aria-keyshortcuts={isTextTab ? modShortcut("S") : undefined}
-        onClick={() => void save()}
+        class={`btn ${controlClass()}${canSave.value ? "" : " off"}`}
+        // not `disabled`: a Save that works turns the button off under the focus
+        aria-disabled={!canSave.value || undefined}
+        title={canSave.value ? undefined : "No changes to save"}
+        aria-keyshortcuts={modShortcut("S")}
+        onKeyDown={ignoreHeldEnter}
+        onClick={() => {
+          if (canSave.value) void save();
+        }}
       >
         <Labels
-          at={isTextTab && dirty ? 0 : 1}
+          at={canSave.value ? 0 : 1}
           labels={[
             <>
               Save
