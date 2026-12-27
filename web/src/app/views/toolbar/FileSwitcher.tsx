@@ -4,7 +4,7 @@ import { baseName, tabLabels } from "#app/lib/files/tree.ts";
 
 import { showPhone } from "#app/state/layout.ts";
 
-import { activate, activeTab, askClose, save, tabs } from "#app/controllers/documents.ts";
+import { activate, activeTab, askClose, canSave, save, tabs } from "#app/controllers/documents.ts";
 
 import { Icon } from "#app/ui/controls/Icon.tsx";
 import type { MenuItem } from "#app/ui/controls/Menu.tsx";
@@ -18,7 +18,7 @@ const switcherItems = (): MenuItem[] => {
   return [
     {
       label: "Save",
-      disabled: tabs.value.find((t) => t.path === active)?.kind !== "text",
+      disabled: !canSave.value,
       onSelect: () => {
         void save();
       },
