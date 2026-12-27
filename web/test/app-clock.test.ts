@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { startClock } from "#app/state/clock.ts";
+import { isStartSlow, startClock } from "#app/state/clock.ts";
 
 import { S, useWiring, writable } from "./wiring.ts";
 
@@ -34,4 +34,23 @@ test("the clock ticks only while a run or a load is on, starts each from the tru
   t.mock.timers.tick(100);
   assert.equal(S.now.value, from + 100, "a load ticks too");
   stopAgain();
+});
+
+test("a start is slow once one stage has taken a minute; the next stage counts from its own start, and a run is never one", (t) => {
+  t.mock.timers.enable({ apis: ["setInterval", "Date"], now: 50_000 });
+  const stop = startClock();
+  const engine = writable(S.engine);
+  engine.value = { s: "starting-worker", stage: "python", t0: 50_000, done: {} } as typeof engine.value;
+
+  t.mock.timers.tick(59_900);
+  assert.equal(isStartSlow.value, false);
+  t.mock.timers.tick(100);
+  assert.equal(isStartSlow.value, true);
+
+  engine.value = { s: "starting-worker", stage: "files", t0: 110_000, done: {} } as typeof engine.value;
+  assert.equal(isStartSlow.value, false);
+
+  engine.value = { s: "running", t0: 0, run: { kind: "command" } } as typeof engine.value;
+  assert.equal(isStartSlow.value, false);
+  stop();
 });

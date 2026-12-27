@@ -109,9 +109,23 @@ export const twoFrames = (page: Page) =>
 
 // For a test that measures boxes. document.fonts.ready is not enough: it resolves while a face that nothing on screen
 // uses yet is still unloaded, and what is measured then is in a fallback font.
+// Call it right after opening the page: WebKit on Linux now and then rejects a face whose request was answered 200, and
+// a reload, which has the files cached, is the only way to load it again.
 export const loadFonts = async (page: Page) => {
-  const faces = await page.evaluate(async () => (await Promise.all([...document.fonts].map((f) => f.load()))).length);
-  expect(faces, "the stylesheet's faces").toBe(8); // four Latin subsets, four complete files
+  const load = () =>
+    page.evaluate(async () => {
+      const loads = await Promise.allSettled([...document.fonts].map((f) => f.load()));
+      return loads.map((l) => l.status);
+    });
+
+  let loads = await load();
+  if (loads.includes("rejected")) {
+    console.log("a font did not load: reloading the page once");
+    await page.reload();
+    await page.waitForFunction(() => "__dofile" in window);
+    loads = await load();
+  }
+  expect(loads, "four Latin subsets, four complete files").toEqual(Array(8).fill("fulfilled"));
 };
 
 // The end of the time in which something late (a focus, a write) could still happen. Call it after the event the late
