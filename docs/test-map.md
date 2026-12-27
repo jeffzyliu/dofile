@@ -443,7 +443,7 @@ Specs:
   - New .do file and New folder; drafts in a folder; the current folder (selecting, folding, rename and delete).
   - The phone's strip, file dropdown (44 px targets) and "Files ⋯"; the desktop's tablist.
 - `states.spec.ts` (step 4d): engine states and their banners.
-  - The prompt, Not now, the progress dialog, the take-over button and a real second tab.
+  - The prompt, Not now, the progress dialog, a start that hangs, the take-over button and a real second tab.
   - The off command line where nothing can start the engine (`aria-disabled`, the hint, toasts, nothing dropped).
   - A held Enter on Run or Start engine clicks once; the 320 px phone layout.
   - Each banner (running, stopping, waiting, storage, store-failed, reset, failed, download-failed) and where the focus goes.

@@ -1,5 +1,7 @@
 // No role="alert" here: on a phone another view may hide the editor's banners, and a hidden alert is never announced.
 // The machine's `say` announces them.
+import { useEffect } from "preact/hooks";
+
 import type { BannerOf, EngineStateOf } from "#app/types.ts";
 
 import {
@@ -11,17 +13,18 @@ import {
   resetIn,
   resetWords,
   runningWhat,
+  SLOW_START,
   STOPPING_AFTER_S,
   twiceWords,
 } from "#app/lib/engine/status-words.ts";
 import { megabytes } from "#app/lib/files/bytes.ts";
 import { ticking } from "#app/lib/run/words.ts";
 
-import { secondsSince, secondsSinceBreak, secondsToReset } from "#app/state/clock.ts";
+import { isStartSlow, secondsSince, secondsSinceBreak, secondsToReset } from "#app/state/clock.ts";
 import { engine, engineBytes, isolated } from "#app/state/engine.ts";
 import { hasFiles } from "#app/state/files.ts";
 import { focusStable } from "#app/state/focus-targets.ts";
-import { dismiss } from "#app/state/notices.ts";
+import { dismiss, say } from "#app/state/notices.ts";
 import { runningHead } from "#app/state/run.ts";
 
 import { tabs } from "#app/controllers/documents.ts";
@@ -143,6 +146,25 @@ function DeclinedBanner() {
   );
 }
 
+function SlowStartBanner() {
+  useEffect(() => {
+    say(`${SLOW_START.head} ${SLOW_START.rest}`);
+  }, []);
+
+  return (
+    <Banner
+      kind="warn"
+      actions={
+        <button type="button" class="btn" onClick={() => location.reload()}>
+          Reload the page
+        </button>
+      }
+    >
+      <b>{SLOW_START.head}</b> {SLOW_START.rest}
+    </Banner>
+  );
+}
+
 function RunningBanner({ t0, run }: { t0: number; run: Parameters<typeof runningWhat>[0] }) {
   const time = ticking(secondsSince(t0));
   return (
@@ -206,6 +228,7 @@ const BROWSERS_URL = `${LANDING_URL}#browsers`;
 
 export function EditorStateBanners() {
   const st = engine.value;
+  if (isStartSlow.value) return <SlowStartBanner />;
   if (st.s === "declined") return <DeclinedBanner />;
   if (st.s === "failed") return <FailedBanner reason={st.reason} twice={false} message={st.message} />;
   if (st.s === "failed-twice") return <FailedBanner reason={st.reason} twice message={st.message} />;
