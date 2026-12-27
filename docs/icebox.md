@@ -78,12 +78,9 @@ estimated splits) are the study's, not checked again here.
   for each pull request from a branch of this repo (`wrangler versions upload --preview-alias pr-<N>`). (c) Block the deploy
   until main's CI has passed: done, `deploy.yml` calls `ci.yml`, `web.yml` and `lint.yml` and deploys only after all three
   pass. Open: (a), the report.
-- **A watchdog for the engine start.** Nothing times out the `starting-worker` state: `machine.ts` has only the Break grace
-  timer, and `client.ts` `start()` waits on `mount`, `boot` and `startup` with no limit. A worker that stalls (the
-  `?snapshot=0` stall in `docs/phase2-history.md`, "Prototype 1: the record from 'Where things stand'") leaves a visitor on "Getting the engine ready" for good. Open question:
-  can the snapshot start, the page's default, stall the same way? The stall was seen only with `?snapshot=0`, and the code
-  has no automatic fallback from the snapshot to the normal boot (by grep, not a full read). The words a failed start shows
-  are the maintainer's. 2026-11-12.
+- **Why an engine start can hang.** A start that spends a minute in one stage now says so and offers a reload (SPEC section 5),
+  but nothing ends it. The one stall seen was with `?snapshot=0` (`docs/phase2-history.md`, "Prototype 1: the record from
+  'Where things stand'"). Open: can the snapshot start, the page's default, stall the same way? 2026-11-12.
 - **Split `check-snapshot` in CI.** The `memory snapshot` job takes about 8 to 11 minutes, `check-snapshot` being most of
   it. It now runs on a pull request only when the snapshot's inputs change (`web.yml`, from `web/scripts/snapshot-inputs.txt`); when it runs, `web ok`
   still waits for it. Not tried: split it into shards with its `--cases` and `--only` options. 2026-11-12, 2026-11-13.

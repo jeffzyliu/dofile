@@ -443,7 +443,7 @@ Specs:
   - New .do file and New folder; drafts in a folder; the current folder (selecting, folding, rename and delete).
   - The phone's strip, file dropdown (44 px targets) and "Files ⋯"; the desktop's tablist.
 - `states.spec.ts` (step 4d): engine states and their banners.
-  - The prompt, Not now, the progress dialog, the take-over button and a real second tab.
+  - The prompt, Not now, the progress dialog, a start that hangs, the take-over button and a real second tab.
   - The off command line where nothing can start the engine (`aria-disabled`, the hint, toasts, nothing dropped).
   - A held Enter on Run or Start engine clicks once; the 320 px phone layout.
   - Each banner (running, stopping, waiting, storage, store-failed, reset, failed, download-failed) and where the focus goes.
@@ -667,6 +667,10 @@ Sightings in CI, not fixed (2026-11-12 unless said). A run id is a GitHub Action
 - **`?snapshot=0` normal boot stalls at "Loading packages" in WebKit on Linux.** 2 sightings: runs 43295867614
   (`[iphone]`)
   and 43350296329 attempt 1 (`[webkit]`). Now skipped in the two WebKit projects (#34).
+- **WebKit on Linux rejects a font whose request was answered 200.** 3 sightings on the iPhone profile, 2026-12-27, all in
+  `design.spec.ts` through `loadFonts` (runs 52041568940, 52042036338, 52043625136). Cause not found; perhaps
+  `font-display: optional`. `design.spec.ts` reads no box that depends on a font, so it no longer loads them; the two
+  tests of `shell.spec.ts` that do reload the page once ("a font did not load" in the job's log).
 - **`shell.spec.ts` "the toolbar does not move"** failed about 3 runs in 8 on the phone profile (locally 5 in 8; no CI
   sighting in 133 runs): its first measurement could come before the web fonts, in the fallback font. Fixed
   2026-11-13 by preloading the Latin fonts with `font-display: optional`, and on 2026-12-26 for two later cases
