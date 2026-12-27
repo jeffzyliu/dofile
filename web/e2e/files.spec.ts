@@ -72,7 +72,11 @@ test("the tree: folders first with their levels, sizes, folding by keyboard; Ent
   await expect(items.nth(0)).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await expect(items.nth(0)).toBeFocused();
-  await page.keyboard.press("End");
+  await expect(items.nth(0)).toHaveAttribute("aria-setsize", "2");
+  await expect(row(page, /^a\.do/)).toHaveAttribute("aria-posinset", "2");
+  await page.keyboard.press("w");
+  await expect(row(page, /^wages\.dta/)).toBeFocused();
+  await page.keyboard.press("a");
   await expect(row(page, /^a\.do/)).toBeFocused();
 
   await page.keyboard.press("Enter");
@@ -1799,6 +1803,7 @@ test("the phone's file dropdown: Save (on for a text file) at the top, Close and
     await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Files" }).click();
   }
 
+  await markDirty(page, "file14.do");
   await page.getByRole("tablist", { name: "Views" }).getByRole("tab", { name: "Editor" }).click();
   await page.getByRole("button", { name: /\. Open files/ }).click();
   const menu = page.getByRole("menu", { name: "Open files" });

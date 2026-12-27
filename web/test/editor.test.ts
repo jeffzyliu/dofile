@@ -25,7 +25,7 @@ import {
 import { matches } from "#app/controllers/log-find.ts";
 
 import type { RoveAxis } from "#app/ui/focus/keys.ts";
-import { ignoreHeldEnter, isHeldEnter, roveKey } from "#app/ui/focus/keys.ts";
+import { ignoreHeldEnter, isHeldEnter, letterKey, roveKey } from "#app/ui/focus/keys.ts";
 
 import { isRunKey, isSaveKey } from "#app/views/editor/keys.ts";
 import { commandEnd, echoLines, echoText, inBlocks, nestedTarget, unsavedTarget } from "#app/views/log/align.ts";
@@ -1103,6 +1103,19 @@ test("the roving-key rule (ui/focus/keys.ts roveKey), the rows of axis and wrap 
   assert.equal(roveKey(press("ArrowDown"), -1, 3, { axis: "y", wrap: false }), 0);
   assert.equal(roveKey(press("ArrowUp"), -1, 3, { axis: "y", wrap: false }), 0);
   assert.equal(roveKey(press("ArrowLeft"), -1, 1, { axis: "x", wrap: true }), 0, "one place: wraps onto itself");
+});
+
+test("letterKey: the next name with the typed letter, case ignored, around the end; not for Space, a named key, a key with Alt, Ctrl or Cmd, or a letter no name has", () => {
+  const key = (k: string, mods = {}) => ({ key: k, altKey: false, ctrlKey: false, metaKey: false, ...mods });
+  const names = ["data", "Delete", "a.do", "10 x"];
+  assert.equal(letterKey(key("d"), 0, names), 1);
+  assert.equal(letterKey(key("D"), 1, names), 0);
+  assert.equal(letterKey(key("a"), 2, names), 2, "the only match: it stays");
+  assert.equal(letterKey(key("1"), -1, names), 3);
+  for (const k of [" ", "Enter", "F2", "z"]) assert.equal(letterKey(key(k), 0, names), null, k);
+  for (const mod of ["altKey", "ctrlKey", "metaKey"])
+    assert.equal(letterKey(key("d", { [mod]: true }), 0, names), null);
+  assert.equal(letterKey(key("d"), -1, []), null);
 });
 
 test("roveKey leaves alone a key with Alt, Ctrl or Cmd (Alt+Left is Back), keeps one with Shift, and ignores keys that are not its own and a widget with no place", () => {

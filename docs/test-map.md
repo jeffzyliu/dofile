@@ -467,7 +467,7 @@ Specs:
     typed
     draft survives a loss of the engine; a start in progress and a failed start (toasts, kept text, retry, no second
     request).
-  - A .dta tab: Save off, the command line disabled.
+  - Save off with nothing to save (it keeps the focus once it has saved); a .dta tab: Save off, the command line disabled.
   - Run, Run selection, Break (its note "before line N", no error mark), the command line (pastes that stop at an
     error).
   - The phone keyboard's flags and straight quotes (kept in a .md); a tap on Run keeps the focus.

@@ -34,3 +34,18 @@ export function roveKey(
   }
   return wrap ? ((to % count) + count) % count : Math.min(Math.max(to, 0), count - 1);
 }
+
+/** The next name after `at` that starts with the typed letter, around the end; null: no letter, or no such name. */
+export function letterKey(
+  e: { key: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean },
+  at: number, // -1 for none
+  names: readonly string[],
+): number | null {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.key.length !== 1 || e.key === " ") return null;
+  const letter = e.key.toLowerCase();
+  for (let step = 1; step <= names.length; step++) {
+    const i = (at + step) % names.length;
+    if (names[i].toLowerCase().startsWith(letter)) return i;
+  }
+  return null;
+}

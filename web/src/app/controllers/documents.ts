@@ -216,6 +216,9 @@ export const textTabPaths = (): (() => string | null)[] =>
     .filter(textOfDoc)
     .map((d) => () => (isOpen(d) ? d.path.peek() : null));
 export const activeTab: ReadonlySignal<string | null> = computed(() => active.value?.path.value ?? null);
+export const canSave: ReadonlySignal<boolean> = computed(
+  () => tabs.value.find((t) => t.path === activeTab.value)?.dirty ?? false,
+);
 /** 1-based, whole lines. */
 export const selection: ReadonlySignal<[number, number] | null> = linesOfShown();
 
