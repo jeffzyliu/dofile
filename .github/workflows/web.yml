@@ -129,7 +129,17 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      # it takes under a minute, but Ubuntu's package mirror can crawl until the job's limit. The second try keeps the packages
+      # that have arrived; apt-get runs as root, so `timeout` cannot stop it, and it would hold the package lock
+      - run: |
+          install() { timeout 300 npx playwright install --with-deps "$BROWSER"; }
+          install && exit
+          echo "::warning::installing $BROWSER failed or took over 5 minutes: trying once more"
+          sudo pkill -x apt-get || true
+          timeout 30 sh -c 'while pgrep -x apt-get > /dev/null; do sleep 1; done' || true
+          install
+        env:
+          BROWSER: ${{ matrix.browser }}
       # builds the snapshot (the page's default start; needs the network once: micropip fetches openpyxl from PyPI) and the page,
       # then this job's project against `vite preview`. Quality 5: a build in seconds instead of
       # minutes, about 25% bigger; the tests don't depend on the size. One test starts the page with ?snapshot=0 (the normal boot).
