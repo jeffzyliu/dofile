@@ -1389,7 +1389,7 @@ test("the toolbar's Save is off with nothing to save, on after an edit, and off 
   test.skip(isPhone(page), "the toolbar (the phone's file dropdown is tested below)");
 
   await setUp(page, { "a.do": "display 1\n" });
-  const save = page.getByRole("button", { name: "Save", exact: true });
+  const save = toolbarOf(page).getByRole("button", { name: /^Save/ });
   await expect(save).toHaveAttribute("aria-disabled", "true");
   await open(page, "a.do");
   await expect(save).toHaveAttribute("aria-disabled", "true");
@@ -1559,6 +1559,7 @@ test("a .dta tab: Save is off, and when the engine's dialog closes by itself the
 
   await setUp(page, { "d.dta": "not read here", "a.do": "display 1\n" });
   await open(page, "a.do");
+  await markDirty(page, "a.do");
 
   const save = toolbarOf(page).locator(".run-ctl").nth(3);
   await expect(save).toBeEnabled();
@@ -1759,6 +1760,7 @@ test("Ctrl/Cmd+Enter with the focus on a toolbar button runs the file once and d
   await startEngine(page);
   await ready(page);
   await open(page, "a.do");
+  await markDirty(page, "a.do");
 
   const button = toolbarOf(page).getByRole("button", isPhone(page) ? { name: "More actions" } : { name: /^Save/ });
   await expect(button).toBeEnabled();
