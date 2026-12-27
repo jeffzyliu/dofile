@@ -18,19 +18,16 @@ snapshot is the default start (a return visit in 1.2 s, a first visit in 1.7 s u
 brotli 11; one real iPhone took about 3 s to unpack with the browser's own decoder, [pyodide-snapshot.md](pyodide-snapshot.md)).
 The editor page, the landing and commands pages and the sample project are built and merged (prototype 1 steps 0 to 5, pull
 requests #13, #17 and #18, then fix rounds up to #55). CI runs on every pull request and every push to `main`, and each merge
-to `main` deploys, once the tests pass, to `dofile.dev` and `app.dofile.dev` ([deploying.md](deploying.md); the first deploy
-is still to run). PyPI has only pre-releases (`0.1.0.dev2` the newest)
+to `main` deploys, once the tests pass, to `dofile.dev` and `app.dofile.dev` ([deploying.md](deploying.md)). PyPI has only pre-releases (`0.1.0.dev2` the newest)
 ([releasing.md](releasing.md)).
 
-The maintainer bought `dofile.dev` on 2026-11-14 and set up its Cloudflare zone. The two-origin split (`dofile.dev` for the
-landing and commands pages, `app.dofile.dev` for the editor), pull request previews, a gated production deploy and
-`docs/deploying.md` are built and reviewed (branch `deploy/dofile-dev`); the first deploy is still to run.
+The two-origin split (`dofile.dev` for the landing and commands pages, `app.dofile.dev` for the editor), pull request previews
+and a gated production deploy are live. The audit is done (2026-12-26).
 
-**Next, in this order:** the audit (the two-origin pull request merges before the launch; open question 7 places it
-against the first deploy's checks); the verification and phone pass; the PyPI release; the launch.
+**Next, in this order:** the rest of the verification and phone pass; the PyPI release; the launch.
 
-**Waiting on the maintainer:** the review and merge of the two-origin pull request; the iPhone sitting (the phone command line,
-the wake lock with the phone locked 30 s, review decision 6's zoom).
+**Waiting on the maintainer:** Cloudflare's "Always Use HTTPS" setting; the real-device part of the phone pass (the phone command
+line, the wake lock with the phone locked 30 s, review decision 6's zoom).
 
 ## Step numbers
 
@@ -43,9 +40,9 @@ the maintainer's post-merge review (a table in the history).
 
 | Remaining work | Old numbers | Status |
 |---|---|---|
-| **Audit**: the full-web-code audit, the design checks on the real pages, the first real deploy's checks | phase 2 step 6 (its last part); prototype 1 step 6, with 6r folded in | **the code audit is done** (2026-12-25: the sessions of `archive/web-audit-plan.md`; the record is `web-audit-log.md`; what is left of it, `web-audit-redesigns.md`). Still open, below: the design checks, the accessibility items, the split of the main chunk, the contrast check, the first deploy's checks |
-| **Two origins**: `dofile.dev` and `app.dofile.dev` | prototype 1 step 6 (deployment) | built, first deploy still to run |
-| **Verification and phone pass**: the verification list below, a real-phone pass, the Safari storage re-check | prototype 1 step 7 | not started |
+| **Audit**: the full-web-code audit, the design checks on the real pages, the first real deploy's checks | phase 2 step 6 (its last part); prototype 1 step 6, with 6r folded in | done (2026-12-26; the record is `web-audit-log.md`; what it left, `web-audit-redesigns.md`) |
+| **Two origins**: `dofile.dev` and `app.dofile.dev` | prototype 1 step 6 (deployment) | live |
+| **Verification and phone pass**: the verification list below, a real-phone pass, the Safari storage re-check | prototype 1 step 7 | the parts a Mac can do are done (2026-12-26); the real devices are open |
 | **PyPI release**: a non-pre-release, so `pip install dofile` works; it comes before the launch, since the landing page tells people to run `pip install dofile`. Trusted Publishing, no stored token ([releasing.md](releasing.md)) | phase 2 step 7 | pre-release only |
 | **Launch**: the domain (`dofile.dev`, bought; the split is built and deployed), Chrome, Firefox and Safari on desktop and phone, a link from the README | phase 2 step 10 | open |
 | **Lazy matplotlib** (experiment, [lazy-matplotlib.md](lazy-matplotlib.md)) | phase 2 step 4a | not started, no code |
@@ -60,13 +57,8 @@ Open items that are a data-loss or wrong-result bug, a security or clean-room is
 deploy. Everything else open is in this plan's lists, `docs/icebox.md` or `docs/test-map.md` ("Known flaky tests"). The
 maintainer decides on the ones that are unsure.
 
-- **The first real deploy's checks** block the first real deploy: SPEC section 8, "To look at on the first real deploy" (the
-  edge's redirects, 404s and headers on 304s; a tab of the old build left open across a deploy shows a failed download, not
-  "updated"). Step 5 C 1.
-- **The two origins are split before the site is announced.** The browser keeps the visitors' files, the downloaded engine,
-  the tab lock, the sample's mark and the theme per origin, so a split after visitors used `dofile.dev/app/` would leave their
-  files behind. Built and deployed.
-- **The rest of the audit** (below): the code audit, the cheap checks and the design checks are done; what is open is listed there.
+- **`http://` is answered, not redirected** (found 2026-12-26): "Always Use HTTPS" is off in Cloudflare. Browsers use HTTPS for any
+  `.dev` address, so only other clients see it. The maintainer turns it on.
 
 ## The audit (prototype 1 step 6)
 
@@ -97,13 +89,15 @@ left for later: `docs/web-audit-redesigns.md`.
   opacity (WCAG exempts disabled controls).
 - **Tests:** what the tests do not cover (the views are tried only by e2e; `check-pytest` and `check-numeric` run by hand).
   New specs import `test` from `e2e/fixtures.ts`.
-- **The first real deploy's checks** (Open, critical).
+- **The first real deploy's checks** (done, 2026-12-26: SPEC section 8).
 
 ## Verification and phone pass (prototype 1 step 7)
 
 The maintainer's step. It runs the verification list below, and:
 
-- The 48 MB download figure; Break on a long model fit in a browser; `pyreadstat` on a real iPhone; a phone over HTTPS with
+- Done 2026-12-26: Break on a long model fit (600,000 rows, 12 variables, a loop of fits and one long bootstrap: stopped in under
+  0.6 s with the data kept, in Chromium, Firefox and WebKit); `npm run phone` in the iPhone simulator (every check passed).
+- The 48 MB download figure; `pyreadstat` on a real iPhone; a phone over HTTPS with
   the cache working; a first visit over a real network; that the host compresses the `.wasm`.
 - A real iPhone session: the phone command line; the wake lock with the phone locked for 30 s; the page does not scroll or
   bounce; with the keyboard open the command line sits right above it and the tab bar is hidden; a toast sits above the command
@@ -131,17 +125,19 @@ browser suite was not run).
       2026-11-07, e() and r() of all 98 programs agreed to 1e-9 for 95% of estimation results).
 - [~] Upload a replication package's .do and .dta files: a do-file with absolute Windows paths that starts with `cd` runs
       without edits, and the log notes each mapped path. The e2e does this for one file (`use C:\Users\me\proj\cps`, the note,
-      a regression to 1e-6, `e2e/engine.spec.ts`) in four browser profiles; a real replication package has not been tried
-      (verification pass).
+      a regression to 1e-6, `e2e/engine.spec.ts`) in four browser profiles. Ten public packages from Zenodo were tried on
+      2026-12-26: every file named was found or reported, and no package ran to its end. What stopped them: `ssc install` (2),
+      other add-on commands (3), `collect` (1), an old `svyset` form (1), and do-files that never load their data or lack a file (4,
+      not dofile's fault; one package has two do-files).
 - [x] Reload the page: files are still there; data in memory is not, and the page says so. In the e2e: Save, reload, files
       and the editor's text come back; Reset gives a new engine with no data and the files kept (not rechecked in detail).
 - [~] Break stops `while 1 {}` with rc 1 and keeps the data (e2e, four profiles). A long single command is ended by restarting
       the worker and the page says the data is gone: tested in Node (`web/test/app-*.test.ts`), not in a browser. Break on a long
-      model fit was not tried (verification pass).
+      model fit stops it in under 0.6 s (2026-12-26).
 - [~] Works in current Chrome, Firefox and Safari. Chromium, Firefox and WebKit pass the e2e (and an iPhone 15 profile); one
       real iPhone was tried by hand; Chrome and Edge as shipped, Android and Safari on a Mac were not (verification pass).
-- [ ] No request leaves the page after load except for the static assets (the browser's network tab). Not checked for the
-      editor. `e2e/landing.spec.ts` checks that the landing and commands pages ask only for their own assets, by path only (it
+- [x] No request leaves the page after load except for the static assets, and Cloudflare's count of page visits, which Cloudflare
+      adds to both sites and the pages say (the maintainer, 2026-12-26). Checked for the editor in three browsers. `e2e/landing.spec.ts` checks that the landing and commands pages ask only for their own assets, by path only (it
       ignores the host). `?snapshot=0` uses the CDN by design (verification pass).
 - [~] `pip install dofile` works from PyPI: `pip install --pre dofile` does (`0.1.0.dev2`); no non-pre-release yet (PyPI
       release).

@@ -236,7 +236,7 @@ preview's `_headers` say `X-Robots-Tag: noindex`.
 
 ## 5. Checklist for the first production deploy
 
-Work through `docs/design/SPEC.md`, section 8, "URLs", "To look at on the first real deploy". In short:
+Work through `docs/design/SPEC.md`, section 8, "URLs", "The first real deploy's checks" (done 2026-12-26, but for a reload in Safari itself). In short:
 - `https://dofile.dev/`, `https://dofile.dev/commands/` and `https://app.dofile.dev/` load.
 - In the editor's console, `crossOriginIsolated` is `true`.
 - The engine download size on the landing page matches the editor's prompt.
@@ -246,7 +246,8 @@ Work through `docs/design/SPEC.md`, section 8, "URLs", "To look at on the first 
 
 Also check:
 - `whois dofile.dev` shows your details redacted (section 1).
-- `http://dofile.dev` is refused or upgraded, never served over plain HTTP.
+- `http://dofile.dev` is refused or upgraded, never served over plain HTTP: turn on SSL/TLS, Edge Certificates, "Always Use
+  HTTPS" in Cloudflare (off on 2026-12-26).
 
 ## 6. The old workers.dev address
 

@@ -1580,7 +1580,7 @@ export const announce: ReadonlySignal<string>;           // the hidden live regi
 ### As built in step 5 (landing, commands, sample; branch `prototype1-step5`)
 
 The maintainer's list for step 5 (decided, waiting for confirmation, open) is "Step 5: decisions and open
-questions" (`docs/phase2-history.md`); the first real deploy's checks are below, under "To look at on the first real deploy".
+questions" (`docs/phase2-history.md`); the first real deploy's checks are below, under "The first real deploy's checks".
 
 - **URLs** (decided by the maintainer in the review of step 5; the editor's own subdomain, decided later, is built: two origins).
   The landing page is the root of the site's origin, `https://dofile.dev/`, and the commands page `/commands/`; the editor is a
@@ -1628,8 +1628,9 @@ questions" (`docs/phase2-history.md`); the first real deploy's checks are below,
   `:8788/`. The editor's process has its own state folder (`--persist-to`, in `cf:dev`): in the one run made without it, started
   together with the site's, the second process died ("Address already in use", then a locked SQLite file); the flag was not
   tried alone against that.
-- **To look at on the first real deploy** (the edge itself is not checked: its compression and caching, the custom domains,
-  `deploy.yml`'s upload):
+- **The first real deploy's checks** (done 2026-12-26 on the live site; all as the list says. Every redirect is a 307 and its
+  `Location` a path. The 304s carry both isolation headers. The engine starts, runs and starts again after a reload in Chromium, Firefox
+  and Playwright's WebKit; the reload in Safari itself was not tried):
   1. `https://dofile.dev/`, `/commands/` and `https://app.dofile.dev/`: in the editor's console `crossOriginIsolated` is true,
      and the download size on the prompt and on the landing page agree.
   2. The redirects: `/commands` to its folder (site); and, not requested on workerd, `/commands.html`, `/commands/index.html` and

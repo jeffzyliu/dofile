@@ -158,7 +158,10 @@ export function DownloadDialog(_: { dialog: DialogOf<"download"> }) {
           ) : null}
           . Later visits use the copy your browser keeps and start in a few seconds.
         </p>
-        <p class="meta">On a phone, Wi-Fi is best. Your files stay in this browser; they are never sent anywhere.</p>
+        <p class="meta">
+          On a phone, Wi-Fi is best. Your files stay in this browser; they are never sent anywhere. Visits to this page
+          are counted.
+        </p>
       </Dialog>
     );
   }
