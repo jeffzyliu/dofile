@@ -6,6 +6,7 @@ import { parentOf } from "#app/lib/files/tree.ts";
 import { isComposingKey } from "#app/lib/input/composing.ts";
 
 import { fresh } from "#app/state/files.ts";
+import { isPhone } from "#app/state/layout.ts";
 import { openDialog } from "#app/state/notices.ts";
 
 import { activeTab, tabs } from "#app/controllers/documents.ts";
@@ -22,12 +23,14 @@ import {
 } from "#app/controllers/file-rename.ts";
 import { currentDir, focusRow, rove, setCurrentDir, toggle } from "#app/controllers/file-tree.ts";
 
-import { Icon } from "#app/ui/controls/Icon.tsx";
+import { Icon, isMac } from "#app/ui/controls/Icon.tsx";
 import type { MenuItem } from "#app/ui/controls/Menu.tsx";
 import { closeMenu, openMenu, openMenuState } from "#app/ui/controls/Menu.tsx";
 import { UnsavedDot } from "#app/ui/controls/UnsavedDot.tsx";
 import { useFocusOnMount, useFocusTarget } from "#app/ui/focus/hooks.ts";
 import { letterKey, roveKey } from "#app/ui/focus/keys.ts";
+
+import { isDeleteKey } from "./keys.ts";
 
 const askDelete = (path: string) => {
   openDialog({ d: "delete", paths: [path] });
@@ -142,6 +145,16 @@ export function TreeRow({
     anchor: HTMLElement | null = point ? null : el,
   ) => openMenu({ label: menuLabel(row), items: () => rowItems(row), anchor, point, restore: el });
 
+  const toggleMenuAtMore = (e: MouseEvent) => {
+    e.stopPropagation();
+    const more = e.currentTarget as HTMLElement;
+    if (openMenuState.value?.anchor === more) {
+      closeMenu();
+    } else {
+      showMenu(more.closest("li") as HTMLElement, undefined, more);
+    }
+  };
+
   const activate = () => {
     if (row.dir) {
       setCurrentDir(row.path);
@@ -154,6 +167,10 @@ export function TreeRow({
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.target !== e.currentTarget) return; // typed in the rename field
+    if (isDeleteKey(e, { mac: isMac })) {
+      e.preventDefault();
+      return askDelete(row.path);
+    }
     if (e.altKey || e.ctrlKey || e.metaKey) return;
 
     const i = rows.indexOf(row);
@@ -272,21 +289,23 @@ export function TreeRow({
           {tab?.dirty && <UnsavedDot />}
           {!row.dir && fresh.value.has(row.path) && <span class="badge">new</span>}
           {!row.dir && <span class="size">{formatSize(row.size)}</span>}
-          <span
-            class="row-more"
-            aria-hidden="true"
-            onClick={(e) => {
-              e.stopPropagation();
-              const more = e.currentTarget;
-              if (openMenuState.value?.anchor === more) {
-                closeMenu();
-              } else {
-                showMenu(more.closest("li") as HTMLElement, undefined, more);
-              }
-            }}
-          >
-            <Icon name="more" />
-          </span>
+          {isPhone.value ? (
+            // a phone's screen reader has no other way to the menu
+            <button
+              type="button"
+              class="row-more"
+              aria-label={menuLabel(row)}
+              aria-haspopup="menu"
+              tabIndex={-1}
+              onClick={toggleMenuAtMore}
+            >
+              <Icon name="more" />
+            </button>
+          ) : (
+            <span class="row-more" aria-hidden="true" onClick={toggleMenuAtMore}>
+              <Icon name="more" />
+            </span>
+          )}
         </>
       )}
     </li>

@@ -124,10 +124,12 @@ Files and the editor work in every engine state except `other-tab` (section 5).
   list, not drawn: drop target, upload count (`WS 4`), inline rename and "name already exists" (DS-7), could not save, too big
   (OQ-16).
 - **Keyboard and ARIA:** `role="tree"`, flat rows with `aria-level`, `aria-expanded` on folders, `aria-selected`,
-  `aria-haspopup="menu"`. Roving focus: one row in the tab order (the open file); arrows move, Enter opens (3.11), F2 renames.
+  `aria-haspopup="menu"`. Roving focus: one row in the tab order (the open file); arrows move, Enter opens (3.11), F2 renames,
+  Delete (on a Mac Cmd+Backspace too) asks to delete.
   After a delete the focus goes to the next row that stays, else the one above. A rename left with a name that can't be used is
   dropped, and a toast says why ("b.do already exists here. a.do keeps its name.").
-  The ⋯ is `aria-hidden` (a control inside a treeitem would be nested).
+  The ⋯ is `aria-hidden` (a control inside a treeitem would be nested), except on a phone, where it is a button named
+  "Actions for a.do", outside the tab order: a screen reader has no other way to the menu there.
 
 ### 3.2 Editor tabs (P1, step 4a)
 - One tab per open file, several at once (`FD` 2026-11-08; `F 2.2`, where opening replaced the text, is superseded). A tab

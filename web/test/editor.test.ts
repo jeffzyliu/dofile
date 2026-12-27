@@ -28,6 +28,7 @@ import type { RoveAxis } from "#app/ui/focus/keys.ts";
 import { ignoreHeldEnter, isHeldEnter, letterKey, roveKey } from "#app/ui/focus/keys.ts";
 
 import { isRunKey, isSaveKey } from "#app/views/editor/keys.ts";
+import { isDeleteKey } from "#app/views/files/keys.ts";
 import { commandEnd, echoLines, echoText, inBlocks, nestedTarget, unsavedTarget } from "#app/views/log/align.ts";
 import type { RunOne } from "#app/views/log/paste.ts";
 import { inTurnWords, opensBlock, pastedLines, runInTurn } from "#app/views/log/paste.ts";
@@ -1091,6 +1092,28 @@ test("the roving-key rule (ui/focus/keys.ts roveKey), the rows of axis and wrap 
   assert.equal(roveKey(press("ArrowDown"), -1, 3, { axis: "y", wrap: false }), 0);
   assert.equal(roveKey(press("ArrowUp"), -1, 3, { axis: "y", wrap: false }), 0);
   assert.equal(roveKey(press("ArrowLeft"), -1, 1, { axis: "x", wrap: true }), 0, "one place: wraps onto itself");
+});
+
+test("isDeleteKey (views/files/keys.ts): Delete alone, and Cmd+Backspace on a Mac only", () => {
+  const press = (key: string, o: object = {}) => ({
+    key,
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    ...o,
+  });
+
+  for (const mac of [true, false]) {
+    assert.equal(isDeleteKey(press("Delete"), { mac }), true);
+    assert.equal(isDeleteKey(press("Backspace"), { mac }), false);
+    assert.equal(isDeleteKey(press("Backspace", { metaKey: true }), { mac }), mac);
+    assert.equal(isDeleteKey(press("Delete", { metaKey: true }), { mac }), false);
+    for (const mod of ["altKey", "ctrlKey", "shiftKey"]) {
+      assert.equal(isDeleteKey(press("Delete", { [mod]: true }), { mac }), false, mod);
+      assert.equal(isDeleteKey(press("Backspace", { metaKey: true, [mod]: true }), { mac }), false, mod);
+    }
+  }
 });
 
 test("letterKey: the next name with the typed letter, case ignored, around the end; not for Space, a named key, a key with Alt, Ctrl or Cmd, or a letter no name has", () => {
