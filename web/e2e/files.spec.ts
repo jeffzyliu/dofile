@@ -1147,6 +1147,28 @@ test("a tap on a file makes its folder current; renaming the current folder keep
   await expect(plus(page)).toHaveAccessibleName("New file");
 });
 
+test("after a delete the focus goes to the next row that stays, past a folder's own files, and from the last row to the one above", async ({
+  page,
+}) => {
+  await setUp(page, { "a.do": "1\n", "b.do": "2\n", "data/c.do": "3\n", "data/d.do": "4\n", "z.do": "5\n" });
+
+  const remove = async (name: RegExp) => {
+    await row(page, name).focus();
+    await page.keyboard.press("Shift+F10");
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(row(page, name)).toHaveCount(0);
+  };
+
+  await remove(/^data\//);
+  await expect(row(page, /^a\.do/)).toBeFocused();
+  await remove(/^a\.do/);
+  await expect(row(page, /^b\.do/)).toBeFocused();
+  await remove(/^z\.do/);
+  await expect(row(page, /^b\.do/)).toBeFocused();
+});
+
 test("deleting a nested current folder makes the folder above it current, in the highlight and in the label", async ({
   page,
 }) => {

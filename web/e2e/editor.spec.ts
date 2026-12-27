@@ -956,12 +956,12 @@ test("the Output tabs by keyboard: each key moves the focus to the tab it select
   await expect(tab("Log")).toBeFocused();
   await expect(field).not.toBeFocused();
 
-  await page.keyboard.press("ArrowDown");
-  await expect(tab("Graph")).toBeFocused();
-  await page.keyboard.press("ArrowUp");
-  await expect(tab("Log")).toBeFocused();
-  await page.keyboard.press("ArrowUp");
-  await expect(tab("Results")).toBeFocused();
+  for (const key of ["ArrowDown", "ArrowUp"]) {
+    await page.keyboard.press(key);
+    await settle(page);
+    await expect(tab("Log"), key).toBeFocused();
+    await expect(tab("Log"), key).toHaveAttribute("aria-selected", "true");
+  }
 });
 
 test("Clear log asks first: Cancel and Esc keep the log and the graphs, Clear log removes them and the head stays", async ({

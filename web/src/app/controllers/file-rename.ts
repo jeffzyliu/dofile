@@ -198,13 +198,15 @@ export async function leaveField(field: Renaming, name: string): Promise<void> {
   if (renaming.value?.id !== field.id) return;
   if (field.draft) return endRename(name, true);
 
-  const usable =
-    name === baseName(field.path) ||
-    !nameProblem(
-      name,
-      parentOf(field.path),
-      files.value.map((f) => f.path),
-      field.path,
-    );
-  return endRename(usable ? name : null);
+  const oldName = baseName(field.path);
+  if (name === oldName || name.trim() === "") return endRename(null);
+
+  const problem = nameProblem(
+    name,
+    parentOf(field.path),
+    files.value.map((f) => f.path),
+    field.path,
+  );
+  if (problem) showToast(`${problem} ${oldName} keeps its name.`);
+  return endRename(problem ? null : name);
 }

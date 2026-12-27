@@ -8,7 +8,7 @@ export const ignoreHeldEnter = (e: { key: string; repeat: boolean; preventDefaul
   if (isHeldEnter(e)) e.preventDefault();
 };
 
-export type RoveAxis = "x" | "y" | "both";
+export type RoveAxis = "x" | "y";
 
 /** null: not a key for this widget. One with a modifier is left alone, as Alt+Left is the browser's Back. */
 export function roveKey(
@@ -18,16 +18,16 @@ export function roveKey(
   { axis, wrap }: { axis: RoveAxis; wrap: boolean },
 ): number | null {
   if (e.altKey || e.ctrlKey || e.metaKey || count < 1) return null;
-  const across = axis !== "y";
-  const down = axis !== "x";
+  const next = axis === "x" ? "ArrowRight" : "ArrowDown";
+  const previous = axis === "x" ? "ArrowLeft" : "ArrowUp";
   let to: number;
   if (e.key === "Home") {
     to = 0;
   } else if (e.key === "End") {
     to = count - 1;
-  } else if ((across && e.key === "ArrowRight") || (down && e.key === "ArrowDown")) {
+  } else if (e.key === next) {
     to = at + 1;
-  } else if ((across && e.key === "ArrowLeft") || (down && e.key === "ArrowUp")) {
+  } else if (e.key === previous) {
     to = at - 1;
   } else {
     return null;

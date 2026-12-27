@@ -1034,22 +1034,10 @@ test("which key press is Run (keys.ts isRunKey): Ctrl or Cmd with Enter, no Alt,
   assert.equal(isRunKey(press({ ctrlKey: true, key: "s", code: "KeyS" })), false);
 });
 
-test("the roving-key rule (ui/focus/keys.ts roveKey), the rows of axis and wrap a widget can ask for (both axes, one axis; wrap, stop)", () => {
+test("the roving-key rule (ui/focus/keys.ts roveKey), the rows of axis and wrap a widget can ask for (across, down; wrap, stop)", () => {
   const press = (key: string, o: object = {}) => ({ key, altKey: false, ctrlKey: false, metaKey: false, ...o });
 
   const rows: { axis: RoveAxis; wrap: boolean; moves: [string, number | null][] }[] = [
-    {
-      axis: "both",
-      wrap: true,
-      moves: [
-        ["ArrowRight", 2],
-        ["ArrowDown", 2],
-        ["ArrowLeft", 0],
-        ["ArrowUp", 0],
-        ["Home", 0],
-        ["End", 2],
-      ],
-    },
     {
       axis: "x",
       wrap: true,
@@ -1123,11 +1111,12 @@ test("roveKey leaves alone a key with Alt, Ctrl or Cmd (Alt+Left is Back), keeps
 
   for (const mod of ["altKey", "ctrlKey", "metaKey"])
     for (const key of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"])
-      assert.equal(roveKey(press(key, { [mod]: true }), 1, 3, { axis: "both", wrap: true }), null, `${mod}+${key}`);
-  assert.equal(roveKey(press("ArrowDown", { shiftKey: true }), 1, 3, { axis: "both", wrap: true }), 2);
+      for (const axis of ["x", "y"] as const)
+        assert.equal(roveKey(press(key, { [mod]: true }), 1, 3, { axis, wrap: true }), null, `${mod}+${key}`);
+  assert.equal(roveKey(press("ArrowDown", { shiftKey: true }), 1, 3, { axis: "y", wrap: true }), 2);
   for (const key of ["Enter", " ", "Tab", "Escape", "Delete", "F2", "PageDown", "a"])
-    assert.equal(roveKey(press(key), 1, 3, { axis: "both", wrap: true }), null, key);
-  assert.equal(roveKey(press("Home"), -1, 0, { axis: "both", wrap: true }), null, "no places");
+    assert.equal(roveKey(press(key), 1, 3, { axis: "x", wrap: true }), null, key);
+  assert.equal(roveKey(press("Home"), -1, 0, { axis: "x", wrap: true }), null, "no places");
   assert.equal(roveKey(press("ArrowDown"), 0, 0, { axis: "y", wrap: false }), null, "no places");
 });
 

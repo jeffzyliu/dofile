@@ -339,15 +339,23 @@ test("leaving a rename's field: a usable name renames, the same name or a name t
   assert.deepEqual(await paths(), ["b.do", "c.do"]);
   assert.equal(R.renaming.value, null, "cancelled, not kept open");
   assert.deepEqual(focusWanted.value, { path: "b.do" });
+  assert.equal(S.toast.value, "c.do already exists here. b.do keeps its name.");
+  S.showToast("");
 
   R.startRename("b.do");
   await R.leaveField(R.renaming.value!, "b.do");
   assert.equal(R.renaming.value, null);
 
   R.startRename("b.do");
+  await R.leaveField(R.renaming.value!, " ");
+  assert.deepEqual(await paths(), ["b.do", "c.do"]);
+  assert.equal(S.toast.value, "", "the same name and an empty one say nothing");
+
+  R.startRename("b.do");
   await R.leaveField(R.renaming.value!, "a/b.do");
   assert.deepEqual(await paths(), ["b.do", "c.do"]);
   assert.equal(R.renaming.value, null);
+  assert.equal(S.toast.value, "A name can't contain / or \\. b.do keeps its name.");
 });
 
 test("a field that another field has replaced is left alone: its blur does nothing, and its rename's end does not take the focus", async () => {

@@ -125,6 +125,8 @@ Files and the editor work in every engine state except `other-tab` (section 5).
   (OQ-16).
 - **Keyboard and ARIA:** `role="tree"`, flat rows with `aria-level`, `aria-expanded` on folders, `aria-selected`,
   `aria-haspopup="menu"`. Roving focus: one row in the tab order (the open file); arrows move, Enter opens (3.11), F2 renames.
+  After a delete the focus goes to the next row that stays, else the one above. A rename left with a name that can't be used is
+  dropped, and a toast says why ("b.do already exists here. a.do keeps its name.").
   The ⋯ is `aria-hidden` (a control inside a treeitem would be nested).
 
 ### 3.2 Editor tabs (P1, step 4a)
