@@ -28,10 +28,9 @@ landing and commands pages, `app.dofile.dev` for the editor), pull request previ
 
 **Next, in this order:** the audit (the two-origin pull request merges before the launch; open question 7 places it
 against the first deploy's checks); the verification and phone pass; the PyPI release; the launch.
-The later UI work waits until after the audit.
 
 **Waiting on the maintainer:** the review and merge of the two-origin pull request; the iPhone sitting (the phone command line,
-the wake lock with the phone locked 30 s, review decision 6's zoom); how they saw Home open `analysis.do` (later UI work, 8).
+the wake lock with the phone locked 30 s, review decision 6's zoom).
 
 ## Step numbers
 
@@ -50,7 +49,7 @@ the maintainer's post-merge review (a table in the history).
 | **PyPI release**: a non-pre-release, so `pip install dofile` works; it comes before the launch, since the landing page tells people to run `pip install dofile`. Trusted Publishing, no stored token ([releasing.md](releasing.md)) | phase 2 step 7 | pre-release only |
 | **Launch**: the domain (`dofile.dev`, bought; the split is built, not yet deployed), Chrome, Firefox and Safari on desktop and phone, a link from the README | phase 2 step 10 | open |
 | **Lazy matplotlib** (experiment, [lazy-matplotlib.md](lazy-matplotlib.md)) | phase 2 step 4a | not started, no code |
-| **Later UI work** (8 items, below) | "After step 6: later UI work" | not started; nothing is built before the audit |
+| **Later UI work** (8 items, below) | "After step 6: later UI work" | item 8 built; the rest not started |
 
 Done (in the history): phase 2 steps 1 to 5, 4b to 4e, 8 (landing page, sample, clean-room check; #18) and 9 (CI and deploy);
 prototype 1 steps 0 to 5 and 3.5.
@@ -150,9 +149,9 @@ browser suite was not run).
 - [~] `pip install dofile` works from PyPI: `pip install --pre dofile` does (`0.1.0.dev2`); no non-pre-release yet (PyPI
       release).
 
-## Later UI work (the maintainer's ideas, 2026-11-12; not started)
+## Later UI work (the maintainer's ideas, 2026-11-12)
 
-Nothing here is built before the audit. The order among them is set when the work is scheduled (review decision 17, "queued
+The audit is done, so these can start. The order among them is set when the work is scheduled (review decision 17, "queued
 run first", was dropped: the queued run is gone, #26).
 
 1. **Run only from a `.do` or `.ado` file** (review decision 18, accepted): Run is disabled with a reason; Ctrl/Cmd+Enter shows
@@ -170,10 +169,7 @@ run first", was dropped: the queued run is gone, #26).
    not flash; the internal state is unchanged. Placed here by review decision 9; covers step 4 C 2 and the "Running…" flash.
 7. **`cls`** at the command line clears the log (review decision 20, accepted): no confirmation; it clears the graphs too, like
    Clear log; it works during a run; command line only (in a do-file it stays an error, with a hint). `clear` keeps its meaning.
-8. **Remember the open tabs across reloads.** A tab without the engine's lock neither reads nor writes storage, so the tab that
-   holds the lock would keep them. Open: how the maintainer saw Home open `analysis.do` (the code opens it on a first visit only).
-   Scheduled first after the audit (the maintainer, 2026-11-16): the active tab too, in localStorage or the store. The
-   audit's workspace design note leaves room for it (`docs/design/workspace.md`).
+8. **Remember the open tabs across reloads:** built (SPEC 3.2).
 
 Deferred to prototype 2 (decided 2026-11-10): the Help tab; highlighters for .py, .R, .tex, .sql and .yaml; the
 unknown-command underline and per-file list; the selection-run warning about an unset local; unpacking a .zip on upload. Also P2:

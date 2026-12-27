@@ -370,6 +370,8 @@ loop, so a file has more tests than `test(` lines; `npm run test-counts` counts 
   - The filter; the theme button equals the editor's.
   - The clean-room greps: trademark line kept, no "CDN", no Stata example dataset, manual, `.sthlp`, `.ado` or
     stata.com.
+- `open-tabs.test.ts`: the tabs kept for the next visit (`src/app/controllers/open-tabs.ts`) on the real store module: what is
+  kept and when, what comes back, files that are gone, a take-over.
 - `sample.test.ts`: the sample project's page logic (`src/app/controllers/sample.ts`) on the real store module.
   - The generated `sample-files.ts` is current.
   - A first visit writes the sample and opens `analysis.do`, once; never over a visitor's files; not after a delete-all.

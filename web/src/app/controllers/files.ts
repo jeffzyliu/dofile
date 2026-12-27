@@ -13,6 +13,7 @@ import { gotUnreadFile, mayGetFile, seenText, tabs, textTabPaths } from "./docum
 import type { Writer } from "./file-follow.ts";
 import { followStored, replaceStored } from "./file-follow.ts";
 import { fileTurn, turnsOn } from "./file-turns.ts";
+import { restoreTabs } from "./open-tabs.ts";
 import { SAMPLE_PATHS, seedSample } from "./sample.ts";
 
 type Store = {
@@ -143,9 +144,11 @@ export function own() {
   for (const t of tabs.value) void followOpen(t.path, "other-tab");
 
   mine.seeding = new Set(SAMPLE_PATHS);
-  void seedSample().finally(() => {
-    mine.seeding = new Set();
-  });
+  void seedSample()
+    .finally(() => {
+      mine.seeding = new Set();
+    })
+    .then(restoreTabs);
 }
 
 export function block() {

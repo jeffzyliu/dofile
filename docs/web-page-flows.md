@@ -686,6 +686,7 @@ flowchart LR
 | **Rename across a `.do` name** | as Rename | as Rename | `a.txt` with a BOM renamed `a.do`: the next Save writes no BOM. `a.do` with a BOM, never saved here, renamed `a.txt`: the next Save keeps it. | kept | kept | moved | the same bytes |
 | **Rename to a name that opens another way** | a clean tab takes the new kind in its place (`retype`: a text name is read from the store first, in the rename's turn; a name that is not text, or a file the store cannot give, or not in time, closes it); a tab with edits stays as it is; a `.png` name closes a clean tab | | | | | | |
 | **Close** (`close`) | dropped | dropped | dropped | the tab is gone | dropped with the tab's state | both dismissed | unchanged ("Don't save" loses the edits) |
+| **The next visit's tabs** (`open-tabs.ts` `restoreTabs`, once the sample's turn is over) | as Open, of each kept tab in order, in one turn | the same | `formOf` the file | off | none | none; a file that is gone or is not text is left out | not written |
 | **First visit's sample** (`sample.ts` `seedSample`: an empty store and no mark) | as Open, of `analysis.do`, once the three files are written | the same | `\n`, no BOM | off | none | none; the seed's own writes bring no storage banner (`files.ts`, by the store's change row) | the sample's three files |
 | **"Restore the sample" over an open tab** (an upload: `replaceStored` → `reload`) | the sample's text (`decodeText(bytes, true)`), a new state | the same | `formOf` it: `\n`, no BOM, so a `\r\n` or BOM tab saves the sample's form from then on | off | gone (new state) | both dismissed | the sample's bytes. Asked first (the clash dialog, the sample's words) when the file differs from the sample or the tab has unsaved edits; a file that holds the sample's bytes, with no unsaved edits, is not written and its tab is left as it is; a missing file is written with no question, and its open tab, if any, follows as in the upload row. |
 | **Upload and "Replace with uploaded"** (`replaceStored` → `reload`) | the uploaded text, a new state (undo history gone) | the same | `formOf` the upload | off | gone (new state) | both dismissed | the uploaded bytes. Not text: the tab closes. A clash with the same bytes, no unsaved edits, is not written and its tab is left as it is. Text typed since the answer: asked again before the write; typed during it, the next row. |
@@ -738,6 +739,7 @@ has then (a rename may have moved it meanwhile), decodes it strictly (BOM kept, 
   before its tab moves, …"; "rename to a text name: a file that is not text closes its tab …"
 - `web/test/documents.test.ts`: every test (open, close, move, retype, reload, a run over a tab, the dot derived, the
   view attached)
+- `web/test/open-tabs.test.ts`: every test (the tabs kept for the next visit)
 - `web/test/save.test.ts`: every test (Save against a rename and a delete, the Save rule's cases, a run that keeps
   the edits, a Save pressed while a reload's or a run's read waits, a Save whose turn comes before a reload's)
 - `web/e2e/editor.spec.ts`:

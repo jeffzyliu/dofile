@@ -413,13 +413,7 @@ In the same pull request as the move, passing against the new module before the 
 
 ## 8. Room for remembering the open tabs
 
-**Remembering the open tabs across reloads** (`docs/phase2-plan.md`, "Later UI work", item 8) is not built here. Its
-place is `editor/documents.ts`: the tab list is one private list, so one effect there sees every change it would save
-(the paths, their kinds, the active one). Restoring is `openFile` for each path in order, then `activate`; `openFile`
-already opens nothing for a file that is gone (`files/open.ts:54-60`). Only the tab that holds the lock saves and
-restores: where `own` unblocks the store (`files.ts:41-52`), beside the first visit's sample. Where it is kept
-(localStorage or the store) stays that item's open choice; nothing here depends on it. Unsaved text across a reload is
-not part of it.
+Built 2026-12-26 as `controllers/open-tabs.ts`: SPEC 3.2 says what it does.
 
 ## 9. Evidence
 

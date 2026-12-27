@@ -11,6 +11,7 @@ import { startTheme } from "#app/state/theme.ts";
 import { startDocuments, tabs } from "#app/controllers/documents.ts";
 import { connectEngine, connectRun, lost, open } from "#app/controllers/engine.ts";
 import { connectFiles } from "#app/controllers/files.ts";
+import { startKeepingTabs } from "#app/controllers/open-tabs.ts";
 import { handlers } from "#app/controllers/run.ts";
 import { store } from "#app/controllers/store.ts";
 import { watchViewport } from "#app/controllers/viewport.ts";
@@ -42,6 +43,7 @@ console.info(capLine(memcap));
 startTheme();
 startClock();
 startDocuments();
+startKeepingTabs();
 const narrow = matchMedia("(max-width: 699.98px)");
 const fit = () => {
   Layout.setLayout(narrow.matches ? "phone" : "desktop");
