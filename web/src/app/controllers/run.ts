@@ -148,7 +148,13 @@ function addGraphs(r: RunResult, runId: number, theme: "light" | "dark") {
   keepGraphs(added);
 }
 
-type Requested = { how: "started"; done: Promise<RunResult> } | { how: "refused"; done: Promise<null> };
+function remember(command: string) {
+  if (W.history.value.at(-1) !== command) W.history.value = [...W.history.value, command];
+}
+
+type Refused = { how: "refused"; done: Promise<null> };
+type Requested = { how: "started"; done: Promise<RunResult> } | Refused;
+type RequestedCommand = Requested | { how: "cleared"; done: Promise<null> };
 
 export const handlers: engine.RunHandlers = { began, log: streamed, ended, engineReady, engineGone };
 
@@ -167,13 +173,21 @@ export async function runCode(code: string, head: RunHead): Promise<RunResult | 
   return requestRun(code, head).done;
 }
 
-export function runCommand(text: string): Requested {
+export const isClearCommand = (text: string): boolean => text.trim() === "cls";
+
+export function runCommand(text: string): RequestedCommand {
   const command = text.trim();
   if (!command) return { how: "refused", done: Promise.resolve(null) };
-  const requested = requestRun(command, { kind: "command", fresh_locals: false });
-  if (requested.how === "started" && W.history.value.at(-1) !== command) {
-    W.history.value = [...W.history.value, command];
+
+  if (isClearCommand(command)) {
+    clearLog();
+    remember(command);
+    say("Log cleared");
+    return { how: "cleared", done: Promise.resolve(null) };
   }
+
+  const requested = requestRun(command, { kind: "command", fresh_locals: false });
+  if (requested.how === "started") remember(command);
   return requested;
 }
 

@@ -65,5 +65,6 @@ export const putBack = (lines: readonly string[], r: InTurn, fieldText: string):
 export const runOne: RunOne = (line) => {
   const before = lastRun.value;
   const requested = runCommand(line);
+  if (requested.how === "cleared") return { how: "started", done: Promise.resolve(0) };
   return requested.how === "started" ? { how: "started", done: whenEnds(before, requested.done) } : { how: "refused" };
 };

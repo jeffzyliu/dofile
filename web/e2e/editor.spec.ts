@@ -2035,6 +2035,31 @@ test("the command line: Enter runs and clears, ↑ recalls; a paste of lines run
   expect(await page.evaluate(() => window.__dofile.state.history.value.length)).toBe(runCount);
 });
 
+test("cls clears the log and the graphs without asking, by Enter and by the button, during a run too", async ({
+  page,
+}) => {
+  await page.goto("?test=manual");
+  await page.waitForFunction(() => "__dofile" in window);
+  if (isPhone(page)) await view(page, "Log");
+  await showEngine(page, { s: "running", t0: Date.now(), run: { kind: "command", fresh_locals: false } });
+
+  const log = page.getByRole("log", { name: "Log" });
+  const field = page.getByRole("textbox", { name: "Command" });
+  const button = page.getByRole("button", { name: "Run command" });
+
+  for (const press of [() => field.press("Enter"), () => button.click()]) {
+    await seedLog(page, [{ t: "head" }, { t: "text", runId: 1, text: ". display 1\n1\n" }]);
+    await expect(log).toContainText("display 1");
+    await field.fill("cls");
+    await expect(button).not.toHaveAttribute("aria-disabled", "true");
+
+    await press();
+    await expect(log).not.toContainText("display 1");
+    await expect(field).toHaveValue("");
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  }
+});
+
 test("the phone's command line: the Run button runs the text as Enter does, an empty field runs nothing, and the field keeps the focus either way", async ({
   page,
 }) => {
