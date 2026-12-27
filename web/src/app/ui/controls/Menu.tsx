@@ -2,7 +2,7 @@ import { signal } from "@preact/signals";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 
-import { roveKey } from "#app/ui/focus/keys.ts";
+import { letterKey, roveKey } from "#app/ui/focus/keys.ts";
 
 // a function is called at each render of the open menu, so its items follow the signals it reads
 type Items = MenuItem[] | (() => MenuItem[]);
@@ -233,7 +233,9 @@ export function MenuHost() {
 
   addPlaces(items);
 
-  const enabledPlaces = [...places].flatMap(([item, place]) => (item.disabled ? [] : [place]));
+  const enabledItems = [...places].filter(([item]) => !item.disabled);
+  const enabledPlaces = enabledItems.map(([, place]) => place);
+  const enabledNames = enabledItems.map(([item]) => (typeof item.label === "string" ? item.label : ""));
 
   // a place among all the items, so it holds when another item turns enabled or disabled
   const focusPlace =
@@ -244,7 +246,9 @@ export function MenuHost() {
     const enabledBefore = enabledPlaces.filter((place) => place < focusPlace).length;
     const enabledIndex =
       enabledPlaces.includes(focusPlace) || e.key !== "ArrowDown" ? enabledBefore : enabledBefore - 1;
-    const next = roveKey(e, enabledIndex, enabledPlaces.length, { axis: "y", wrap: true });
+    const next =
+      roveKey(e, enabledIndex, enabledPlaces.length, { axis: "y", wrap: true }) ??
+      letterKey(e, enabledIndex, enabledNames);
 
     if (next !== null) {
       e.preventDefault();

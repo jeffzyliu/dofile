@@ -27,7 +27,7 @@ import type { MenuItem } from "#app/ui/controls/Menu.tsx";
 import { closeMenu, openMenu, openMenuState } from "#app/ui/controls/Menu.tsx";
 import { UnsavedDot } from "#app/ui/controls/UnsavedDot.tsx";
 import { useFocusOnMount, useFocusTarget } from "#app/ui/focus/hooks.ts";
-import { roveKey } from "#app/ui/focus/keys.ts";
+import { letterKey, roveKey } from "#app/ui/focus/keys.ts";
 
 const askDelete = (path: string) => {
   openDialog({ d: "delete", paths: [path] });
@@ -164,7 +164,13 @@ export function TreeRow({
       if (to) focusRow(to.path);
     };
 
-    const next = roveKey(e, i, rows.length, { axis: "y", wrap: false });
+    const next =
+      roveKey(e, i, rows.length, { axis: "y", wrap: false }) ??
+      letterKey(
+        e,
+        i,
+        rows.map((r) => r.name),
+      );
     if (next !== null) return go(next);
 
     switch (e.key) {
@@ -213,7 +219,9 @@ export function TreeRow({
       style={row.depth ? { "--d": row.depth } : undefined}
       title={field ? undefined : row.path}
       aria-level={row.depth + 1}
-      aria-expanded={row.dir ? row.expanded : undefined}
+      aria-setsize={row.siblingCount}
+      aria-posinset={row.position}
+      aria-expanded={row.isEmpty ? undefined : row.expanded}
       aria-selected={row.dir ? undefined : open}
       aria-current={current ? "true" : undefined}
       aria-haspopup="menu"
