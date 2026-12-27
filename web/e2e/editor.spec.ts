@@ -19,6 +19,7 @@ import {
   test,
   toastOf,
   toolbarOf,
+  unblocked,
 } from "./fixtures.ts";
 import type { LastRun } from "./seed.ts";
 import {
@@ -2886,11 +2887,13 @@ test("a reload opens the same tabs again, with the same one shown and its saved 
 
   const openTabs = () => page.evaluate(() => window.__dofile.state.tabs.value.map((t) => t.path));
   await page.reload();
+  await unblocked(page);
   await expect.poll(openTabs).toEqual(["b.do", "c.do", "a.do"]);
   await expect(page.locator(".cm-content")).toContainText("display 2");
 
   await page.evaluate(() => window.__dofile.store.remove("b.do"));
   await page.reload();
+  await unblocked(page);
   await expect.poll(openTabs).toEqual(["c.do", "a.do"]);
   await expect(page.locator(".cm-content")).toContainText("display 1");
   await expect(toastOf(page)).toHaveCount(0);

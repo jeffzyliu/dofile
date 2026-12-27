@@ -890,10 +890,14 @@ input.filter::placeholder {
   overflow: visible;
   padding-bottom: var(--s4);
 }
-.log-body .log:focus-visible,
+.log-body .log:focus-visible {
+  box-shadow: none;
+}
+.log-body:has(> .log:focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--accent); /* on the scroller: the log's own bottom edge is off the screen */
+}
 .cmdline .field:focus-visible {
   box-shadow: inset 0 0 0 1px var(--accent);
-  border-radius: inherit;
 }
 
 .log button.glink {
